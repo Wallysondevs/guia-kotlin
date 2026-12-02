@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin async e await — fazer várias coisas ao mesmo tempo e juntar os resultados | Guia Kotlin</title>
+<meta name="description" content="async e await do Kotlin para quem nunca programou: o Deferred como a senha de um pedido, duas consultas ao mesmo tempo, o tempo total real medido com measureTimeMillis (e por que ele varia), awaitAll com uma lista, launch × async, o await logo depois do async que estraga tudo, a exceção real dentro de um async e os erros reais de usar o Deferred como se fosse o valor.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">async e await</span></h1>
+
+<p class="intro">Na aula <a href="suspend.html">Funções suspend e delay</a>, a Ana consultou o preço do pão e depois o do bolo, um de cada vez. Se cada consulta demora, as esperas se somam. O <code>launch</code> faria as duas ao mesmo tempo, mas não devolve resultado nenhum. Para isso existe o <strong><code>async</code></strong> ("assíncrono"): ele lança uma coroutine que <strong>calcula um valor</strong>, e o <strong><code>await</code></strong> ("aguardar") pega esse valor quando ele fica pronto. Nesta aula você vai medir o tempo de verdade e ver a diferença.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que o <code>async</code> devolve (um <code>Deferred</code>) e o que o <code>await()</code> faz.</li>
+  <li>Medir o tempo de um trecho com <code>measureTimeMillis</code>, e por que o número muda a cada vez.</li>
+  <li>Fazer várias consultas ao mesmo tempo com uma lista e <code>awaitAll()</code>.</li>
+  <li>Quando usar <code>launch</code> e quando usar <code>async</code>.</li>
+  <li>O erro que deixa tudo lento de novo: o <code>await</code> logo depois do <code>async</code>.</li>
+  <li>O que acontece quando um <code>async</code> lança uma exceção, e os erros reais de usar o <code>Deferred</code> como se fosse o valor.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>, na máquina da Ana, compilados na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, com a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
+</pre>
+
+<hr>
+
+<h2>A ideia: a senha do pedido</h2>
+<p>Na lanchonete ao lado da padaria, você pede um pastel e recebe uma <strong>senha</strong>. A senha não é o pastel: é a promessa de que ele vai ficar pronto. Enquanto espera, você pode pedir um suco no outro balcão e pegar outra senha. Quando chamam o seu número, você troca a senha pelo pastel.</p>
+<ul>
+  <li><code>async { … }</code> é fazer o pedido: começa a preparar e te dá a senha na hora.</li>
+  <li>A senha é um <strong><code>Deferred</code></strong> ("adiado"): um valor que ainda vai chegar.</li>
+  <li><code>senha.await()</code> é trocar a senha pelo pedido: se ainda não está pronto, você espera (a coroutine suspende); se já está, recebe na hora.</li>
+</ul>
+<p>O ganho vem de pegar <strong>todas as senhas primeiro</strong> e só depois esperar.</p>
+
+<hr>
+
+<h2>1. Um de cada vez, com o relógio</h2>
+<p>No sistema do fornecedor, o preço do pão demora 300 ms para chegar, e o do bolo, 500 ms. Para medir o tempo, a Ana usou <code>measureTimeMillis</code> ("medir o tempo em milissegundos"), do pacote <code>kotlin.system</code>: ele roda o bloco e devolve quantos milissegundos o bloco levou.</p>
+
+<pre class="file" data-file="sequencial.kt">import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val tempo = measureTimeMillis {
+        val pao = buscarPreco("pão")
+        val bolo = buscarPreco("bolo")
+        println("Total: ${pao * 5 + bolo}")
+    }
+    println("Levou $tempo ms")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar sequencial.kt -include-runtime -d sequencial.jar
+$ java -cp sequencial.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SequencialKt
+Total: 28.75
+Levou 806 ms
+</pre>
+
+<dl class="anatomy">
+  <dt>val tempo = measureTimeMillis { … }</dt><dd>Roda o bloco e guarda em <code>tempo</code> (um <code>Long</code>) quantos milissegundos se passaram. O bloco pode chamar funções suspend, porque o <code>measureTimeMillis</code> é <code>inline</code>.</dd>
+  <dt>Total: 28.75</dt><dd>5 pães a 0,75 mais um bolo de 25,00.</dd>
+  <dt>Levou 806 ms</dt><dd>300 ms do pão <strong>mais</strong> 500 ms do bolo, e uns milissegundos do próprio programa. A segunda consulta só começou quando a primeira terminou.</dd>
+</dl>
+
+<div class="warning">
+<strong>O tempo medido muda</strong>
+<p>A Ana rodou de novo e saiu <code>806 ms</code> outra vez, mas não conte com isso: em outra rodada pode sair 803, 811 ou 830, dependendo do que o computador está fazendo. O <code>delay(300)</code> garante <strong>pelo menos</strong> 300 ms, nunca o número exato. Por isso nenhum exercício deste guia confere o tempo; só os valores calculados.</p>
+</div>
+
+<hr>
+
+<h2>2. As duas consultas ao mesmo tempo</h2>
+<p>O mesmo programa com <code>async</code>: primeiro as duas senhas, depois as duas esperas.</p>
+
+<pre class="file" data-file="juntos.kt">import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val tempo = measureTimeMillis {
+        val pao = async { buscarPreco("pão") }
+        val bolo = async { buscarPreco("bolo") }
+        println("Total: ${pao.await() * 5 + bolo.await()}")
+    }
+    println("Levou $tempo ms")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar juntos.kt -include-runtime -d juntos.jar
+$ java -cp juntos.jar:kotlinx-coroutines-core-jvm-1.11.0.jar JuntosKt
+Total: 28.75
+Levou 508 ms
+$ java -cp juntos.jar:kotlinx-coroutines-core-jvm-1.11.0.jar JuntosKt
+Total: 28.75
+Levou 509 ms
+</pre>
+
+<dl class="anatomy">
+  <dt>val pao = async { buscarPreco("pão") }</dt><dd>Lança uma coroutine que busca o preço do pão e devolve <strong>na hora</strong> a senha, um <code>Deferred&lt;Double&gt;</code> ("um <code>Double</code> que vai chegar"). O programa não espera: passa logo para o bolo.</dd>
+  <dt>val bolo = async { buscarPreco("bolo") }</dt><dd>A segunda senha. Agora as duas consultas estão esperando <strong>juntas</strong>.</dd>
+  <dt>pao.await()</dt><dd>Troca a senha pelo valor. A coroutine principal suspende até o preço do pão chegar (300 ms); depois, o <code>bolo.await()</code> espera o que falta do bolo (mais 200 ms, porque o bolo já estava esperando desde o começo).</dd>
+  <dt>Levou 508 ms</dt><dd>O tempo da consulta mais longa (500 ms), e não a soma. Na segunda rodada, 509 ms: o número varia um pouco, o total calculado não.</dd>
+</dl>
+
+<p>Com o tipo escrito, e o total no formato de dinheiro (<a href="format.html">Formatando Números</a>):</p>
+
+<pre class="file" data-file="formato.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val pao: Deferred&lt;Double&gt; = async { buscarPreco("pão") }
+    val bolo: Deferred&lt;Double&gt; = async { buscarPreco("bolo") }
+    val total = pao.await() * 5 + bolo.await()
+    println("Total: R$ ${"%.2f".format(total)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar formato.kt -include-runtime -d formato.jar
+$ java -cp formato.jar:kotlinx-coroutines-core-jvm-1.11.0.jar FormatoKt
+Total: R$ 28,75
+</pre>
+
+<p>Repare na vírgula: o <code>"%.2f".format</code> usa o idioma do computador, e o da Ana está em português do Brasil. O <code>println(28.75)</code> da seção anterior mostrou ponto, porque o <code>toString</code> de um <code>Double</code> não olha o idioma.</p>
+
+<div class="trykotlin" data-goal="out:Total: R$ 28,75;;src:async[\s\S]*async;;src:\.await\(\)">
+<p class="try-task"><strong>Missão:</strong> as duas consultas estão em sequência. Faça as duas ao mesmo tempo: troque <code>buscarPreco("pão")</code> por <code>async { buscarPreco("pão") }</code> (e o mesmo para o bolo) e use <code>.await()</code> na conta do total. A saída continua <code>Total: R$ 28,75</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val pao = buscarPreco("pão")
+    val bolo = buscarPreco("bolo")
+    val total = pao * 5 + bolo
+    println("Total: R$ ${"%.2f".format(total)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val pao = async { buscarPreco("pão") }
+    val bolo = async { buscarPreco("bolo") }
+    val total = pao.await() * 5 + bolo.await()
+    println("Total: R$ ${"%.2f".format(total)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Uma lista de consultas: <code>awaitAll</code></h2>
+<p>Para muitos produtos, a Ana cria um <code>async</code> para cada um com <a href="map-filter.html"><code>map</code></a> e espera todos com <code>awaitAll()</code> ("aguardar todos"). Neste exemplo, cada consulta demora 100 ms por letra do nome do produto, e avisa quando chega:</p>
+
+<pre class="file" data-file="lista.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(100L * produto.length)
+    println("Chegou o preço de $produto")
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "bolo" -&gt; 25.0
+        "sonho" -&gt; 6.0
+        "cuscuz" -&gt; 8.0
+        else -&gt; 0.0
+    }
+}
+
+fun main() = runBlocking {
+    val produtos = listOf("sonho", "pão", "bolo", "cuscuz")
+    val precos = produtos.map { async { buscarPreco(it) } }.awaitAll()
+    println("Preços: $precos")
+    println("Soma: ${precos.sum()}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar lista.kt -include-runtime -d lista.jar
+$ time java -cp lista.jar:kotlinx-coroutines-core-jvm-1.11.0.jar ListaKt
+Chegou o preço de pão
+Chegou o preço de bolo
+Chegou o preço de sonho
+Chegou o preço de cuscuz
+Preços: [6.0, 0.75, 25.0, 8.0]
+Soma: 39.75
+
+real	0m0,864s
+user	0m0,132s
+sys	0m0,058s
+</pre>
+
+<dl class="anatomy">
+  <dt>produtos.map { async { buscarPreco(it) } }</dt><dd>Para cada produto, um <code>async</code>. O resultado é uma <code>List&lt;Deferred&lt;Double&gt;&gt;</code>: uma lista de senhas. As quatro consultas começam juntas.</dd>
+  <dt>.awaitAll()</dt><dd>Espera todas as senhas e devolve a lista dos valores, uma <code>List&lt;Double&gt;</code>.</dd>
+  <dt>a ordem dos "Chegou"</dt><dd>Os preços chegaram na ordem do tempo de cada consulta: pão (3 letras, 300 ms), bolo (400 ms), sonho (500 ms), cuscuz (600 ms).</dd>
+  <dt>Preços: [6.0, 0.75, 25.0, 8.0]</dt><dd>Mas a lista final está na ordem <strong>dos produtos</strong> (sonho, pão, bolo, cuscuz), não na ordem de chegada. O <code>awaitAll</code> devolve cada valor no lugar da sua senha.</dd>
+  <dt>real	0m0,864s</dt><dd>A consulta mais longa (600 ms), mais a abertura da JVM. Uma de cada vez, seriam 300 + 400 + 500 + 600 = 1800 ms.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas"><code>launch</code> × <code>async</code></h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th><code>launch { … }</code></th><th><code>async { … }</code></th></tr>
+<tr><td>Na padaria</td><td>Anotar uma tarefa no quadro</td><td>Fazer um pedido e receber a senha</td></tr>
+<tr><td>Devolve</td><td><code>Job</code></td><td><code>Deferred&lt;T&gt;</code> (que também é um <code>Job</code>)</td></tr>
+<tr><td>Resultado</td><td>Nenhum: a tarefa só "faz"</td><td>O valor da última linha do bloco, com <code>await()</code></td></tr>
+<tr><td>Esperar terminar</td><td><code>job.join()</code></td><td><code>deferred.await()</code> (espera e devolve o valor)</td></tr>
+<tr><td>Vários de uma vez</td><td><code>joinAll(…)</code></td><td><code>awaitAll()</code> numa lista</td></tr>
+<tr><td>Quando usar</td><td>Escrever na tela, gravar, avisar</td><td>Buscar ou calcular algo que você vai usar depois</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>await</code> logo depois do <code>async</code> (sem erro, mas lento)</strong>
+<pre class="file" data-file="logoawait.kt">import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(if (produto == "pão") 300 else 500)
+    return if (produto == "pão") 0.75 else 25.0
+}
+
+fun main() = runBlocking {
+    val tempo = measureTimeMillis {
+        val pao = async { buscarPreco("pão") }.await()
+        val bolo = async { buscarPreco("bolo") }.await()
+        println("Total: ${pao * 5 + bolo}")
+    }
+    println("Levou $tempo ms")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar logoawait.kt -include-runtime -d logoawait.jar
+$ java -cp logoawait.jar:kotlinx-coroutines-core-jvm-1.11.0.jar LogoawaitKt
+Total: 28.75
+Levou 808 ms
+</pre>
+<p>Tem <code>async</code>, mas levou 808 ms, como o programa sequencial. O <code>.await()</code> grudado no <code>async</code> pega a senha e já fica esperando no balcão: o pedido do bolo só é feito depois que o pão chega. <strong>Como consertar:</strong> crie <strong>todos</strong> os <code>async</code> primeiro e só depois chame os <code>await()</code>, como na seção 2.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou a senha como se fosse o valor</strong>
+<pre class="file" data-file="semawait.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(300)
+    return 0.75
+}
+
+fun main() = runBlocking {
+    val pao = async { buscarPreco("pão") }
+    val total = pao * 5
+    println("Total: $total")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar semawait.kt -include-runtime -d semawait.jar
+semawait.kt:10:21: error: unresolved reference 'times' for operator '*' on receiver of type 'Deferred&lt;Double&gt;'.
+    val total = pao * 5
+                    ^
+</pre>
+<p>"Referência não resolvida: <code>'times'</code> para o operador <code>*</code> num valor do tipo <code>Deferred&lt;Double&gt;</code>." Por trás do <code>*</code>, o Kotlin chama uma função chamada <code>times</code> (<a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>), e uma senha não sabe ser multiplicada: quem sabe é o <code>Double</code> que vai chegar. <strong>Como consertar:</strong> <code>pao.await() * 5</code>.</p>
+<p>No <code>println</code>, o engano não dá erro, mas mostra a senha em vez do preço:</p>
+<pre class="file" data-file="println.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val pao = async {
+        delay(300)
+        0.75
+    }
+    println(pao)
+    println(pao.await())
+    println(pao)
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar println.kt -include-runtime -d println.jar
+$ java -cp println.jar:kotlinx-coroutines-core-jvm-1.11.0.jar PrintlnKt
+DeferredCoroutine{Active}@504bae78
+0.75
+DeferredCoroutine{Completed}@504bae78
+</pre>
+<p><code>DeferredCoroutine{Active}</code> é a senha de um pedido ainda em preparo ("ativo"); depois do <code>await</code>, a mesma senha aparece como <code>{Completed}</code> ("completo"). O número depois do <code>@</code> identifica o objeto na memória e pode mudar de um computador para outro: não conte com ele.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma exceção dentro de um <code>async</code></strong>
+<p>O fornecedor não conhece o pastel, e a função lança uma exceção (<a href="throw.html">Lançando Exceções</a>). Cada consulta demora 100 ms por letra, então o pão (300 ms) chega antes de o pastel (600 ms) falhar:</p>
+<pre class="file" data-file="excecao.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(100L * produto.length)
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "bolo" -&gt; 25.0
+        else -&gt; throw IllegalArgumentException("Produto desconhecido: $produto")
+    }
+}
+
+fun main() = runBlocking {
+    val pao = async { buscarPreco("pão") }
+    val pastel = async { buscarPreco("pastel") }
+    println("Pão: ${pao.await()}")
+    println("Pastel: ${pastel.await()}")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar excecao.kt -include-runtime -d excecao.jar
+$ java -cp excecao.jar:kotlinx-coroutines-core-jvm-1.11.0.jar ExcecaoKt
+Pão: 0.75
+Exception in thread "main" java.lang.IllegalArgumentException: Produto desconhecido: pastel
+	at ExcecaoKt.buscarPreco(excecao.kt:8)
+	at ExcecaoKt$buscarPreco$1.invokeSuspend(excecao.kt)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTaskKt.resume(DispatchedTask.kt:233)
+	at kotlinx.coroutines.DispatchedTaskKt.dispatch(DispatchedTask.kt:152)
+	at kotlinx.coroutines.CancellableContinuationImpl.dispatchResume(CancellableContinuationImpl.kt:470)
+	at kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core(CancellableContinuationImpl.kt:504)
+	at kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core$default(CancellableContinuationImpl.kt:493)
+	at kotlinx.coroutines.CancellableContinuationImpl.resumeUndispatched(CancellableContinuationImpl.kt:596)
+	at kotlinx.coroutines.EventLoopImplBase$DelayedResumeTask.run(EventLoop.common.kt:490)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+	at kotlinx.coroutines.BuildersKt.runBlockingImpl(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+	at kotlinx.coroutines.BuildersKt.runBlockingK(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+	at kotlinx.coroutines.BuildersKt.runBlockingK$default(Unknown Source)
+	at ExcecaoKt.main(excecao.kt:12)
+	at ExcecaoKt.main(excecao.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>Pão: 0.75</dt><dd>O pão chegou e foi mostrado. O pastel ainda estava esperando.</dd>
+  <dt>Exception in thread "main" java.lang.IllegalArgumentException: Produto desconhecido: pastel</dt><dd>A exceção do <code>async</code> do pastel derrubou o programa inteiro: o <code>runBlocking</code> repassa para fora a exceção de qualquer coroutine lançada dentro dele. O "Pastel:" nunca apareceu.</dd>
+  <dt>at ExcecaoKt.buscarPreco(excecao.kt:8)</dt><dd>Onde ela nasceu: a linha 8, o <code>throw</code>. É a linha que importa.</dd>
+  <dt>as linhas do meio (kotlinx.coroutines…)</dt><dd>São da biblioteca: o caminho que a pausa e a volta da coroutine fizeram por dentro. Pode pular todas.</dd>
+  <dt>at ExcecaoKt.main(excecao.kt:12)</dt><dd>O <code>runBlocking</code> do <code>main</code>, na linha 12. O <code>java</code> terminou com código 1.</dd>
+</dl>
+<p><strong>Como tratar:</strong> um <code>try</code>/<code>catch</code> (<a href="excecoes.html">Exceções</a>) <strong>dentro</strong> do <code>async</code>, em volta da chamada que pode falhar, devolvendo um valor padrão. Como as exceções se espalham entre coroutines é assunto de <a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>val d = async { valor }</code></td><td>Lança uma coroutine que calcula um valor; devolve na hora um <code>Deferred&lt;T&gt;</code></td></tr>
+<tr><td><code>d.await()</code></td><td>Suspende até o valor ficar pronto e o devolve</td></tr>
+<tr><td><code>lista.map { async { … } }.awaitAll()</code></td><td>Uma coroutine para cada item; devolve a lista dos valores, na ordem da lista</td></tr>
+<tr><td><code>measureTimeMillis { … }</code></td><td>Roda o bloco e devolve quantos milissegundos ele levou (<code>import kotlin.system.measureTimeMillis</code>)</td></tr>
+<tr><td><code>async { … }.await()</code> grudados</td><td>Não ganha tempo nenhum: crie todos os <code>async</code> antes dos <code>await</code></td></tr>
+<tr><td>Exceção num <code>async</code></td><td>Derruba o <code>runBlocking</code> (e o programa), com o stack trace da linha do <code>throw</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Pegar o valor</h3>
+<p>Complete para pegar o preço que o <code>async</code> calculou:</p>
+<div class="ex-code">val preco = senha.<input data-answer="await()" aria-label="função que pega o valor"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O tipo da senha</h3>
+<p>Qual é o tipo de <code>async { 0.75 }</code>? (Escreva com o tipo de dentro.)</p>
+<div class="ex-code"><input data-answer="Deferred&lt;Double&gt;" aria-label="tipo do async"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quanto tempo, mais ou menos?</h3>
+<p>Três consultas com <code>delay(200)</code>, <code>delay(700)</code> e <code>delay(400)</code>, cada uma num <code>async</code>, todas criadas antes dos <code>await</code>. Uns quantos milissegundos o bloco leva, no mínimo?</p>
+<div class="ex-code"><input data-answer="700" aria-label="milissegundos"> ms</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. A Ana quer gravar um aviso no log ao mesmo tempo que atende o caixa, e não precisa de resultado nenhum. O que usar?</p>
+<label><input type="radio" name="q4"> <code>async</code> com <code>await</code></label>
+<label><input type="radio" name="q4"> <code>launch</code></label>
+<label><input type="radio" name="q4"> <code>measureTimeMillis</code></label>
+<label><input type="radio" name="q4"> <code>awaitAll</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. <code>listOf("sonho", "pão").map { async { buscarPreco(it) } }.awaitAll()</code>: o pão chega primeiro. Em que ordem ficam os preços na lista?</p>
+<label><input type="radio" name="q5"> Na ordem de chegada: pão, depois sonho</label>
+<label><input type="radio" name="q5"> Em ordem diferente a cada vez</label>
+<label><input type="radio" name="q5"> Na ordem dos produtos: sonho, depois pão</label>
+<label><input type="radio" name="q5"> Em ordem crescente de preço</label>
+</div>
+
+<h3>Missão final: todos os preços de uma vez</h3>
+
+<div class="trykotlin" data-goal="out:Preços: [6.0, 0.75, 25.0, 8.0];;out:Soma: 39.75;;src:awaitAll\(\)">
+<p class="try-task"><strong>Missão:</strong> o programa busca os preços um de cada vez. Faça todas as consultas ao mesmo tempo: troque <code>produtos.map { buscarPreco(it) }</code> por <code>produtos.map { async { buscarPreco(it) } }.awaitAll()</code>. A saída deve continuar <code>Preços: [6.0, 0.75, 25.0, 8.0]</code> e <code>Soma: 39.75</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(100L * produto.length)
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "bolo" -&gt; 25.0
+        "sonho" -&gt; 6.0
+        "cuscuz" -&gt; 8.0
+        else -&gt; 0.0
+    }
+}
+
+fun main() = runBlocking {
+    val produtos = listOf("sonho", "pão", "bolo", "cuscuz")
+    val precos = produtos.map { buscarPreco(it) }
+    println("Preços: $precos")
+    println("Soma: ${precos.sum()}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(100L * produto.length)
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "bolo" -&gt; 25.0
+        "sonho" -&gt; 6.0
+        "cuscuz" -&gt; 8.0
+        else -&gt; 0.0
+    }
+}
+
+fun main() = runBlocking {
+    val produtos = listOf("sonho", "pão", "bolo", "cuscuz")
+    val precos = produtos.map { async { buscarPreco(it) } }.awaitAll()
+    println("Preços: $precos")
+    println("Soma: ${precos.sum()}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>async { … }</code> lança uma coroutine que calcula um valor e devolve na hora um <code>Deferred&lt;T&gt;</code>, a "senha" do pedido.</li>
+  <li><code>await()</code> troca a senha pelo valor, suspendendo até ele ficar pronto.</li>
+  <li>O ganho de tempo vem de criar <strong>todos</strong> os <code>async</code> antes dos <code>await</code>: o tempo total vira o da consulta mais longa, e não a soma.</li>
+  <li><code>lista.map { async { … } }.awaitAll()</code> faz uma consulta por item e devolve os valores na ordem da lista.</li>
+  <li><code>measureTimeMillis { … }</code> mede um trecho em milissegundos; o número muda a cada rodada.</li>
+  <li><code>launch</code> para tarefas sem resultado; <code>async</code> quando você vai usar o valor. Uma exceção num <code>async</code> derruba o <code>runBlocking</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
