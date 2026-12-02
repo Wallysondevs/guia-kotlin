@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Listas — listOf e mutableListOf | Guia Kotlin</title>
+<meta name="description" content="Listas do Kotlin para quem nunca programou: listOf e mutableListOf, imutável e mutável, o índice [0], size, lastIndex e indices, como o println mostra uma lista, getOrNull, e os erros reais do Kotlin 2.5 (add em List, set em List, índice fora da lista, tipo errado, val reatribuída).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Listas</span></h1>
+
+<p class="intro">Até aqui, cada variável guardou <strong>um</strong> valor: um nome, um preço, uma nota. Mas a lista de compras da Ana tem vários itens, a turma tem várias notas, a fila da padaria tem várias pessoas. Para guardar vários valores numa variável só, em ordem, o Kotlin tem a <strong>lista</strong> (<code>List</code>). Nesta aula você vai criar listas que não mudam, com <code>listOf</code>, e listas que mudam, com <code>mutableListOf</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar uma lista com <code>listOf</code> e ver como o <code>println</code> a mostra: <code>[pão, leite, café]</code>.</li>
+  <li>Pegar um item pela posição, <code>compras[0]</code>, contando do zero.</li>
+  <li>Saber o tamanho com <code>size</code>, e usar <code>lastIndex</code> e <code>indices</code>.</li>
+  <li>Percorrer a lista com <code>for</code>.</li>
+  <li>A diferença entre lista <strong>imutável</strong> (<code>listOf</code>) e <strong>mutável</strong> (<code>mutableListOf</code>).</li>
+  <li>Os erros reais: <code>add</code> numa <code>List</code>, a posição que não existe (<code>IndexOutOfBoundsException</code>), o tipo errado e a lista vazia sem tipo.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: um papel com linhas numeradas</h2>
+<p>Pense na lista de compras que a Ana leva à padaria: um papel com uma linha para cada item, um embaixo do outro. A ordem importa (o primeiro item é o primeiro que ela pega), e o mesmo item pode até aparecer duas vezes. Agora imagine que cada linha do papel tem um número na frente, começando do <strong>zero</strong>: linha 0, linha 1, linha 2. Esse número é o <strong>índice</strong> do item, e é por ele que você pede um item à lista.</p>
+<p>Existem dois tipos de papel. Um foi <strong>impresso</strong>: dá para ler, mas não dá para escrever nada nele (a lista <strong>imutável</strong>, de <code>listOf</code>). O outro é um <strong>caderno a lápis</strong>: dá para acrescentar, trocar e apagar itens (a lista <strong>mutável</strong>, de <code>mutableListOf</code>).</p>
+
+<hr>
+
+<h2>1. Criando uma lista com <code>listOf</code></h2>
+
+<pre class="file" data-file="compras.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println(compras)
+    println(compras[0])
+    println(compras[2])
+    println(compras.size)
+    println(compras.lastIndex)
+    println(compras[compras.size - 1])
+}
+</pre>
+
+<pre class="term">$ kotlinc compras.kt -include-runtime -d compras.jar
+$ java -jar compras.jar
+[pão, leite, café]
+pão
+café
+3
+2
+café
+</pre>
+
+<dl class="anatomy">
+  <dt>listOf("pão", "leite", "café")</dt><dd>"Lista de": cria uma lista com os valores entre parênteses, separados por vírgula, <strong>nessa ordem</strong>. O resultado é do tipo <code>List&lt;String&gt;</code>, que se lê "lista de String".</dd>
+  <dt>println(compras) → [pão, leite, café]</dt><dd>É assim que uma lista vira texto: entre colchetes, com os itens separados por vírgula e espaço. Os textos aparecem <strong>sem</strong> aspas.</dd>
+  <dt>compras[0]</dt><dd>O item da posição 0, o <strong>primeiro</strong>: <code>pão</code>. Os colchetes depois do nome da lista pedem um item pelo índice. Como a contagem começa do zero, <code>compras[2]</code> é o <strong>terceiro</strong>, <code>café</code>.</dd>
+  <dt>compras.size</dt><dd>"Tamanho": quantos itens a lista tem, 3.</dd>
+  <dt>compras.lastIndex</dt><dd>"Último índice": a posição do último item, 2. É sempre <code>size - 1</code>, porque a contagem começa do zero.</dd>
+  <dt>compras[compras.size - 1]</dt><dd>O último item, calculado pelo tamanho. Dá o mesmo que <code>compras[compras.lastIndex]</code>.</dd>
+</dl>
+
+<div class="tip"><strong>Por que começa do zero?</strong> O índice diz quantos passos você anda a partir do começo da lista. O primeiro item está a 0 passos, o segundo a 1 passo. As letras de uma <code>String</code> funcionam igual (<a href="strings.html">Strings</a>): <code>"pão"[0]</code> é <code>'p'</code>.</div>
+
+<div class="trykotlin" data-goal="out:Segundo item: leite;;out:Total: 4 itens;;src:compras\.size">
+<p class="try-task"><strong>Missão:</strong> a lista tem 4 itens. Mostre o <strong>segundo</strong> item (lembre que a contagem começa do zero) e troque o <code>?</code> pelo tamanho da lista, usando <code>compras.size</code>. Deve sair <code>Segundo item: leite</code> e <code>Total: 4 itens</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café", "manteiga")
+    println("Segundo item: ${compras[2]}")
+    println("Total: ? itens")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café", "manteiga")
+    println("Segundo item: ${compras[1]}")
+    println("Total: ${compras.size} itens")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Listas de outros tipos</h2>
+<p>Uma lista pode guardar qualquer tipo: números, decimais, booleanos. O Kotlin descobre o tipo dos itens sozinho (a <a href="tipos.html">inferência</a>), mas você também pode escrevê-lo.</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val notas: List&lt;Double&gt; = listOf(8.5, 7.0, 9.25)
+    val idades = listOf(12, 15, 14)
+    val vazia = listOf&lt;String&gt;()
+    val tudo = listOf("Ana", 30, true)
+    println(notas)
+    println(idades)
+    println(vazia)
+    println(vazia.size)
+    println(tudo)
+    println("Notas da Bia: $notas")
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+[8.5, 7.0, 9.25]
+[12, 15, 14]
+[]
+0
+[Ana, 30, true]
+Notas da Bia: [8.5, 7.0, 9.25]
+</pre>
+
+<dl class="anatomy">
+  <dt>val notas: List&lt;Double&gt;</dt><dd>O tipo escrito por extenso: "lista de Double". O que vai entre <code>&lt;</code> e <code>&gt;</code> é o tipo dos itens. (Esse jeito de escrever tipos tem aula própria: <a href="genericos.html">Genéricos</a>.)</dd>
+  <dt>listOf(12, 15, 14)</dt><dd>Sem o tipo escrito, o Kotlin vê que todos são inteiros e decide: <code>List&lt;Int&gt;</code>.</dd>
+  <dt>listOf&lt;String&gt;()</dt><dd>Uma lista <strong>vazia</strong>. Sem itens, o Kotlin não tem como adivinhar o tipo, então você diz qual é entre <code>&lt;</code> e <code>&gt;</code>. O <code>println</code> mostra <code>[]</code>, e o tamanho é 0.</dd>
+  <dt>listOf("Ana", 30, true)</dt><dd>Misturar tipos compila (a lista vira <code>List&lt;Any&gt;</code>, "lista de qualquer coisa"), mas quase nunca é uma boa ideia: depois você não sabe o que tem em cada posição. Prefira uma lista de um tipo só.</dd>
+  <dt>"Notas da Bia: $notas"</dt><dd>Num <a href="templates.html">template</a>, a lista entra com o mesmo texto do <code>println</code>, com os colchetes.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Percorrendo a lista com <code>for</code></h2>
+<p>Para fazer alguma coisa com <strong>cada</strong> item, use o <a href="for.html">for</a>: ele passa pelos itens um por um, na ordem da lista.</p>
+
+<pre class="file" data-file="percorrer.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (item in compras) {
+        println("- $item")
+    }
+    for (i in compras.indices) {
+        println("$i: ${compras[i]}")
+    }
+    println(compras.indices)
+}
+</pre>
+
+<pre class="term">$ kotlinc percorrer.kt -include-runtime -d percorrer.jar
+$ java -jar percorrer.jar
+- pão
+- leite
+- café
+0: pão
+1: leite
+2: café
+0..2
+</pre>
+
+<dl class="anatomy">
+  <dt>for (item in compras)</dt><dd>"Para cada item em compras": a cada volta, <code>item</code> vale o próximo valor da lista. Você não precisa saber o tamanho nem mexer com índices. É o jeito mais comum.</dd>
+  <dt>for (i in compras.indices)</dt><dd>Quando você também quer o <strong>número</strong> da posição: <code>indices</code> ("índices") são todas as posições válidas da lista. A cada volta, <code>i</code> vale 0, depois 1, depois 2, e <code>compras[i]</code> é o item daquela posição.</dd>
+  <dt>println(compras.indices) → 0..2</dt><dd>Os índices são um <a href="intervalos.html">intervalo</a>: de 0 até o último índice.</dd>
+</dl>
+
+<hr>
+
+<h2>4. A lista que muda: <code>mutableListOf</code></h2>
+<p>A lista do <code>listOf</code> é só para ler. O pedido que o caixa vai anotando, que cresce e muda, precisa de uma lista <strong>mutável</strong>, feita com <code>mutableListOf</code>:</p>
+
+<pre class="file" data-file="mutavel.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite")
+    println(pedido)
+    pedido.add("café")
+    println(pedido)
+    pedido[0] = "pão de queijo"
+    println(pedido)
+    pedido.remove("leite")
+    println(pedido)
+    println(pedido.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc mutavel.kt -include-runtime -d mutavel.jar
+$ java -jar mutavel.jar
+[pão, leite]
+[pão, leite, café]
+[pão de queijo, leite, café]
+[pão de queijo, café]
+2
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf("pão", "leite")</dt><dd>"Lista mutável de": igual ao <code>listOf</code>, mas a lista aceita mudanças. O tipo é <code>MutableList&lt;String&gt;</code>.</dd>
+  <dt>pedido.add("café")</dt><dd>"Adicionar": põe o item no <strong>fim</strong> da lista. O tamanho passa de 2 para 3.</dd>
+  <dt>pedido[0] = "pão de queijo"</dt><dd>Troca o item da posição 0. Os colchetes servem para ler e, numa lista mutável, também para escrever.</dd>
+  <dt>pedido.remove("leite")</dt><dd>"Remover": tira o item com esse valor. Os que vinham depois sobem uma posição.</dd>
+  <dt>val pedido</dt><dd>A lista é mutável, mas a variável é <code>val</code>. Não é contradição: o <code>val</code> diz que <code>pedido</code> vai ser <strong>sempre a mesma lista</strong>; o conteúdo dela é que muda. É como um caderno: você escreve e apaga nas folhas, mas não troca o caderno. Use <code>val</code> com listas mutáveis, como faz quase todo código Kotlin.</dd>
+</dl>
+
+<p>A lista de tudo o que uma lista sabe fazer (<code>add</code>, <code>remove</code>, <code>contains</code>, <code>indexOf</code>, <code>joinToString</code>…) está na próxima aula, <a href="listas-metodos.html">Métodos de Lista</a>.</p>
+
+<div class="trykotlin" data-goal="out:[pão, leite, café];;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: ele tenta pôr <code>"café"</code> numa lista feita com <code>listOf</code>. Clique em Rodar para ver o erro. Depois troque <code>listOf</code> pela função que cria uma lista mutável, para sair <code>[pão, leite, café]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedido = listOf("pão", "leite")
+    pedido.add("café")
+    println(pedido)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite")
+    pedido.add("café")
+    println(pedido)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Começando vazia</h2>
+<p>Muitas vezes a lista começa sem nada, e os itens chegam aos poucos: a fila da padaria abre vazia, e as pessoas vão chegando. Como não há itens para o Kotlin adivinhar o tipo, escreva o tipo entre <code>&lt;</code> e <code>&gt;</code>:</p>
+
+<pre class="file" data-file="vazia.kt">fun main() {
+    val fila = mutableListOf&lt;String&gt;()
+    println(fila)
+    fila.add("Bia")
+    fila.add("Caio")
+    println(fila)
+    val leitura: List&lt;String&gt; = fila
+    println(leitura)
+    fila.add("Duda")
+    println(leitura)
+}
+</pre>
+
+<pre class="term">$ kotlinc vazia.kt -include-runtime -d vazia.jar
+$ java -jar vazia.jar
+[]
+[Bia, Caio]
+[Bia, Caio]
+[Bia, Caio, Duda]
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf&lt;String&gt;()</dt><dd>Uma lista mutável vazia de textos. O <code>println</code> mostra <code>[]</code>.</dd>
+  <dt>val leitura: List&lt;String&gt; = fila</dt><dd>Uma <code>MutableList</code> também é uma <code>List</code>, então dá para guardá-la numa variável do tipo <code>List</code>. Por essa variável, só dá para <strong>ler</strong> (<code>leitura.add</code> não compila).</dd>
+  <dt>[Bia, Caio, Duda] (a última linha)</dt><dd>A surpresa: <code>leitura</code> e <code>fila</code> são a <strong>mesma</strong> lista, vista por dois nomes. Quando a <code>fila</code> ganhou a Duda, a <code>leitura</code> mostrou a Duda também. <code>List</code> quer dizer "por aqui você só lê", e não "esta lista nunca muda".</dd>
+</dl>
+
+<hr>
+
+<h2>6. Pegando um item sem medo: <code>getOrNull</code></h2>
+<p>Pedir uma posição que não existe faz o programa parar (veja em <a href="#errado">Quando dá errado</a>). Quando você não tem certeza de que a posição existe, peça com <code>getOrNull</code>:</p>
+
+<pre class="file" data-file="seguro.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println(compras.getOrNull(1))
+    println(compras.getOrNull(5))
+    println(compras.getOrElse(5) { "nada" })
+    println(compras.get(0))
+}
+</pre>
+
+<pre class="term">$ kotlinc seguro.kt -include-runtime -d seguro.jar
+$ java -jar seguro.jar
+leite
+null
+nada
+pão
+</pre>
+
+<dl class="anatomy">
+  <dt>getOrNull(5)</dt><dd>"Pegar ou nulo": devolve o item, ou <code>null</code> se a posição não existe. O resultado é <code>String?</code>, e você trata o nulo como aprendeu em <a href="elvis.html">O Operador Elvis</a>: <code>compras.getOrNull(5) ?: "nada"</code>.</dd>
+  <dt>getOrElse(5) { "nada" }</dt><dd>"Pegar ou senão": se a posição não existe, usa o valor das chaves.</dd>
+  <dt>get(0)</dt><dd>O mesmo que <code>compras[0]</code>. Os colchetes são só um jeito mais curto de chamar o <code>get</code> ("pegar").</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th></tr>
+<tr><td>Uma lista que não vai mudar</td><td><code>listOf("pão", "leite")</code> (o padrão: comece por ela)</td></tr>
+<tr><td>Uma lista que vai crescer ou mudar</td><td><code>mutableListOf("pão", "leite")</code></td></tr>
+<tr><td>Começar vazia</td><td><code>mutableListOf&lt;String&gt;()</code> (com o tipo)</td></tr>
+<tr><td>O primeiro item</td><td><code>lista[0]</code></td></tr>
+<tr><td>O último item</td><td><code>lista[lista.lastIndex]</code> ou <code>lista[lista.size - 1]</code></td></tr>
+<tr><td>Um item que talvez não exista</td><td><code>lista.getOrNull(i)</code></td></tr>
+<tr><td>Fazer algo com cada item</td><td><code>for (item in lista)</code></td></tr>
+<tr><td>Cada item e a sua posição</td><td><code>for (i in lista.indices)</code></td></tr>
+</table>
+</div>
+<p><strong>Qual usar:</strong> o costume do Kotlin é o mesmo do <code>val</code> e do <code>var</code> (<a href="val-var.html">Variáveis</a>). Comece com <code>listOf</code>; se o programa precisar mudar a lista, troque para <code>mutableListOf</code>. Uma lista que não muda é mais fácil de entender: em qualquer linha do programa, ela tem os mesmos itens.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>add</code> numa lista do <code>listOf</code></strong>
+<pre class="file" data-file="e_add.kt">fun main() {
+    val compras = listOf("pão", "leite")
+    compras.add("café")
+    println(compras)
+}
+</pre>
+<pre class="term">$ kotlinc e_add.kt -include-runtime -d e_add.jar
+e_add.kt:3:13: error: unresolved reference 'add' on receiver of type 'List&lt;String&gt;'.
+    compras.add("café")
+            ^^^
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>e_add.kt:3:13</dt><dd>Arquivo, linha 3, coluna 13: onde começa o <code>add</code>.</dd>
+  <dt>unresolved reference 'add' on receiver of type 'List&lt;String&gt;'</dt><dd>"Referência não resolvida: <code>add</code> num valor do tipo <code>List&lt;String&gt;</code>." Para o Kotlin, uma <code>List</code> simplesmente <strong>não tem</strong> o método <code>add</code>: ela é só de leitura.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>kotlinc</code> terminou com código 1 e não gerou o jar.</dd>
+</dl>
+<p><strong>Como consertar:</strong> crie a lista com <code>mutableListOf</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Trocar um item de uma lista do <code>listOf</code></strong>
+<pre class="file" data-file="e_set.kt">fun main() {
+    val compras = listOf("pão", "leite")
+    compras[0] = "bolo"
+}
+</pre>
+<pre class="term">$ kotlinc e_set.kt -include-runtime -d e_set.jar
+e_set.kt:3:12: error: no 'set' operator method providing array access.
+    compras[0] = "bolo"
+           ^^^
+</pre>
+<p>"Nenhum método operador <code>set</code> que permita o acesso com colchetes." Ler com <code>compras[0]</code> chama o <code>get</code>; escrever com <code>compras[0] = …</code> chama o <code>set</code> ("definir"), que a <code>List</code> não tem. A mensagem é outra, mas a causa e o conserto são os mesmos: <code>mutableListOf</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A posição que não existe</strong>
+<pre class="file" data-file="e_indice.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println(compras[3])
+}
+</pre>
+<pre class="term">$ kotlinc e_indice.kt -include-runtime -d e_indice.jar
+$ java -jar e_indice.jar
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at java.base/java.util.Arrays$ArrayList.get(Arrays.java:4225)
+	at E_indiceKt.main(e_indice.kt:3)
+	at E_indiceKt.main(e_indice.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>Index 3 out of bounds for length 3</dt><dd>"Índice 3 fora dos limites para o comprimento 3." A lista tem 3 itens, nas posições 0, 1 e 2. A posição 3 seria o <strong>quarto</strong> item, que não existe. Esse é o erro mais comum com listas: esquecer que a contagem começa do zero.</dd>
+  <dt>ArrayIndexOutOfBoundsException</dt><dd>"Exceção de índice de array fora dos limites." Compilou sem erro (o <code>kotlinc</code> não sabe quantos itens a lista vai ter); o erro só aparece quando o programa roda, e o <code>java</code> termina com código 1.</dd>
+  <dt>at java.util.Arrays$ArrayList.get</dt><dd>Por dentro, a lista do <code>listOf</code> é uma lista do Java guardada num <a href="arrays.html">array</a>, e por isso o nome tem <code>Array</code>.</dd>
+  <dt>at E_indiceKt.main(e_indice.kt:3)</dt><dd>A linha do seu programa: a 3.</dd>
+</dl>
+<p>Numa lista do <code>mutableListOf</code>, o mesmo erro sai com outro nome, <code>IndexOutOfBoundsException</code>, e com outras linhas internas do Java:</p>
+<pre class="file" data-file="e_indice2.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite", "café")
+    println(pedido[3])
+}
+</pre>
+<pre class="term">$ kotlinc e_indice2.kt -include-runtime -d e_indice2.jar
+$ java -jar e_indice2.jar
+Exception in thread "main" java.lang.IndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:365)
+	at java.base/java.util.ArrayList.get(ArrayList.java:428)
+	at E_indice2Kt.main(e_indice2.kt:3)
+	at E_indice2Kt.main(e_indice2.kt)
+</pre>
+<p><strong>Como consertar:</strong> use índices de <code>0</code> até <code>lastIndex</code> (ou percorra com <code>for (i in lista.indices)</code>), ou peça com <code>getOrNull(i)</code>, que devolve <code>null</code> em vez de parar o programa.</p>
+</div>
+
+<div class="cenario">
+<strong>Um item do tipo errado</strong>
+<pre class="file" data-file="e_tipo.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite")
+    pedido.add(3)
+}
+</pre>
+<pre class="term">$ kotlinc e_tipo.kt -include-runtime -d e_tipo.jar
+e_tipo.kt:3:16: error: argument type mismatch: actual type is 'Int', but 'String' was expected.
+    pedido.add(3)
+               ^
+</pre>
+<p>"Tipo do argumento não confere: o tipo recebido é <code>Int</code>, mas era esperado <code>String</code>." A lista nasceu com textos, então é uma <code>MutableList&lt;String&gt;</code>, e só aceita textos. <strong>Como consertar:</strong> <code>pedido.add("3 sonhos")</code>, ou uma lista de outro tipo.</p>
+</div>
+
+<div class="cenario">
+<strong>Lista vazia sem o tipo</strong>
+<pre class="file" data-file="e_vazia.kt">fun main() {
+    val fila = mutableListOf()
+    println(fila)
+}
+</pre>
+<pre class="term">$ kotlinc e_vazia.kt -include-runtime -d e_vazia.jar
+e_vazia.kt:2:16: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    val fila = mutableListOf()
+               ^^^^^^^^^^^^^
+</pre>
+<p>"Não foi possível inferir o tipo para o parâmetro de tipo <code>T</code>. Especifique-o." O <code>T</code> é o "tipo dos itens" que fica entre <code>&lt;</code> e <code>&gt;</code>. Sem itens e sem tipo escrito, o Kotlin não tem como saber. <strong>Como consertar:</strong> <code>mutableListOf&lt;String&gt;()</code> ou <code>val fila: MutableList&lt;String&gt; = mutableListOf()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Trocar a lista inteira de uma <code>val</code></strong>
+<pre class="file" data-file="e_val.kt">fun main() {
+    val pedido = mutableListOf("pão")
+    pedido = mutableListOf("bolo")
+}
+</pre>
+<pre class="term">$ kotlinc e_val.kt -include-runtime -d e_val.jar
+e_val.kt:3:5: error: 'val' cannot be reassigned.
+    pedido = mutableListOf("bolo")
+    ^^^^^^
+</pre>
+<p>"Uma <code>val</code> não pode receber outro valor." Mudar o <strong>conteúdo</strong> da lista mutável pode (<code>pedido.add</code>, <code>pedido[0] = …</code>); pôr <strong>outra lista</strong> no lugar, não. <strong>Como consertar:</strong> mude o conteúdo (<code>pedido.clear()</code> e depois <code>pedido.add("bolo")</code>) ou, se precisar mesmo trocar a lista, use <code>var</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>listOf(a, b, c)</code></td><td>Lista só de leitura (<code>List</code>)</td><td><code>listOf("pão", "leite")</code></td></tr>
+<tr><td><code>mutableListOf(a, b)</code></td><td>Lista que muda (<code>MutableList</code>)</td><td><code>mutableListOf("pão")</code></td></tr>
+<tr><td><code>listOf&lt;T&gt;()</code>, <code>mutableListOf&lt;T&gt;()</code></td><td>Lista vazia do tipo <code>T</code></td><td><code>mutableListOf&lt;String&gt;()</code> → <code>[]</code></td></tr>
+<tr><td><code>lista[i]</code>, <code>lista.get(i)</code></td><td>O item da posição <code>i</code> (do zero)</td><td><code>listOf("a", "b")[1]</code> → <code>b</code></td></tr>
+<tr><td><code>lista[i] = x</code></td><td>Troca o item (só na mutável)</td><td><code>pedido[0] = "bolo"</code></td></tr>
+<tr><td><code>lista.size</code></td><td>Quantos itens</td><td><code>listOf("a", "b").size</code> → <code>2</code></td></tr>
+<tr><td><code>lista.lastIndex</code></td><td>A última posição (<code>size - 1</code>)</td><td><code>listOf("a", "b").lastIndex</code> → <code>1</code></td></tr>
+<tr><td><code>lista.indices</code></td><td>Todas as posições</td><td><code>listOf("a", "b").indices</code> → <code>0..1</code></td></tr>
+<tr><td><code>lista.getOrNull(i)</code></td><td>O item, ou <code>null</code></td><td><code>listOf("a").getOrNull(5)</code> → <code>null</code></td></tr>
+<tr><td><code>lista.add(x)</code>, <code>lista.remove(x)</code></td><td>Põe no fim / tira (só na mutável)</td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>unresolved reference 'add' on receiver of type 'List&lt;String&gt;'</code></td><td>Lista do <code>listOf</code>: use <code>mutableListOf</code></td></tr>
+<tr><td><code>no 'set' operator method providing array access.</code></td><td><code>lista[i] = x</code> numa <code>List</code></td></tr>
+<tr><td><code>IndexOutOfBoundsException: Index 3 out of bounds for length 3</code></td><td>A posição não existe (o último índice é <code>size - 1</code>)</td></tr>
+<tr><td><code>argument type mismatch: actual type is 'Int', but 'String' was expected.</code></td><td>Item de outro tipo</td></tr>
+<tr><td><code>cannot infer type for type parameter 'T'.</code></td><td>Lista vazia sem o tipo</td></tr>
+<tr><td><code>'val' cannot be reassigned.</code></td><td>Trocou a lista inteira de uma <code>val</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual a saída?</h3>
+<p>O que mostra <code>println(listOf("sonho", "bolo", "broa")[1])</code>?</p>
+<div class="ex-code"><input data-answer="bolo" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para criar uma lista que aceita <code>add</code>:</p>
+<div class="ex-code">val fila = <input data-answer="mutableListOf" aria-label="função que cria a lista">("Bia", "Caio")</div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<p>Uma lista tem 5 itens. Quanto vale o <code>lastIndex</code> dela?</p>
+<div class="ex-code"><input data-answer="4" aria-label="último índice"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(listOf("pão", "café"))</code>?</p>
+<label><input type="radio" name="q4"> <code>pão, café</code></label>
+<label><input type="radio" name="q4"> <code>[pão, café]</code></label>
+<label><input type="radio" name="q4"> <code>["pão", "café"]</code></label>
+<label><input type="radio" name="q4"> <code>List@1b6d3586</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. O que acontece com <code>val compras = listOf("pão")</code> seguido de <code>compras.add("leite")</code>?</p>
+<label><input type="radio" name="q5"> A lista fica <code>[pão, leite]</code></label>
+<label><input type="radio" name="q5"> O programa roda e para com uma exceção</label>
+<label><input type="radio" name="q5"> Não compila: <code>unresolved reference 'add'</code></label>
+<label><input type="radio" name="q5"> O <code>add</code> é ignorado</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. Uma lista tem os itens <code>[pão, leite, café]</code>. O que <code>lista[3]</code> faz?</p>
+<label><input type="radio" name="q6"> Para o programa com <code>IndexOutOfBoundsException</code> (ou <code>ArrayIndexOutOfBoundsException</code>)</label>
+<label><input type="radio" name="q6"> Devolve <code>café</code></label>
+<label><input type="radio" name="q6"> Devolve <code>null</code></label>
+<label><input type="radio" name="q6"> Não compila</label>
+</div>
+
+<h3>Missão final: a chamada da turma</h3>
+
+<div class="trykotlin" data-goal="out:1. Bia;;out:2. Caio;;out:3. Duda;;out:Presentes: 3">
+<p class="try-task"><strong>Missão:</strong> a professora começa a chamada com a lista vazia. Adicione <code>"Bia"</code>, <code>"Caio"</code> e <code>"Duda"</code> à lista <code>presentes</code>, nessa ordem. O <code>for</code> já mostra cada nome com o número da chamada (a posição mais 1). Deve sair <code>1. Bia</code>, <code>2. Caio</code>, <code>3. Duda</code> e <code>Presentes: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val presentes = mutableListOf&lt;String&gt;()
+
+    for (i in presentes.indices) {
+        println("${i + 1}. ${presentes[i]}")
+    }
+    println("Presentes: ${presentes.size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val presentes = mutableListOf&lt;String&gt;()
+    presentes.add("Bia")
+    presentes.add("Caio")
+    presentes.add("Duda")
+    for (i in presentes.indices) {
+        println("${i + 1}. ${presentes[i]}")
+    }
+    println("Presentes: ${presentes.size}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma lista guarda vários valores em ordem, numa variável só. O <code>println</code> mostra <code>[pão, leite, café]</code>.</li>
+  <li><code>listOf</code> cria uma <code>List</code>, só de leitura; <code>mutableListOf</code> cria uma <code>MutableList</code>, que aceita <code>add</code>, <code>remove</code> e <code>lista[i] = x</code>.</li>
+  <li>Os índices começam do <strong>zero</strong>: <code>lista[0]</code> é o primeiro, e o último é <code>lista[lista.lastIndex]</code> (<code>size - 1</code>).</li>
+  <li><code>for (item in lista)</code> passa por cada item; <code>for (i in lista.indices)</code> passa por cada posição.</li>
+  <li>Uma lista vazia precisa do tipo: <code>mutableListOf&lt;String&gt;()</code>.</li>
+  <li>Comece com <code>listOf</code> e <code>val</code>; use <code>mutableListOf</code> quando a lista precisar mudar.</li>
+  <li>Uma posição que não existe faz o programa parar com <code>IndexOutOfBoundsException</code>; o <code>getOrNull</code> devolve <code>null</code> no lugar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
