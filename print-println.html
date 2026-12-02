@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin print e println — mostrar na tela, com e sem pular linha | Guia Kotlin</title>
+<meta name="description" content="print e println no Kotlin para quem nunca programou: a diferença entre escrever e pular de linha, montar uma linha em pedaços, textos colados, números e contas, o \n dentro do texto, a pergunta na mesma linha da resposta com readln e os erros reais do Kotlin 2.5.0 (print vazio, dois argumentos, sem parênteses, nome errado).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">print e println</span></h1>
+
+<p class="intro">Na aula <a href="primeiro-programa.html">Seu Primeiro Programa</a>, o <code>println</code> mostrou textos e contas na tela, cada um na sua linha. Ele tem um irmão, o <code>print</code>, que escreve <strong>sem pular de linha</strong>. A diferença é uma letra só no nome (o <code>ln</code>, de <em>line</em>, "linha"), mas muda o desenho da tela inteira. Nesta aula você aprende quando usar cada um.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A diferença entre <code>print</code> (escreve e fica na mesma linha) e <code>println</code> (escreve e pula para a próxima).</li>
+  <li>Como montar uma linha em pedaços, e por que os textos às vezes saem colados.</li>
+  <li>Como os dois mostram números, contas e <code>true</code>/<code>false</code>.</li>
+  <li>O <code>\n</code>, que pula de linha no meio de um texto.</li>
+  <li>Por que as perguntas ao usuário costumam usar <code>print</code>.</li>
+  <li>Os erros reais: <code>print()</code> vazio, dois valores, sem parênteses e nome errado.</li>
+</ul>
+</div>
+
+<p>Os programas desta aula rodaram na máquina da Ana com o <strong>Kotlin 2.5.0</strong>, na pasta <code>~/print</code>.</p>
+
+<hr>
+
+<h2>A ideia: a máquina de escrever</h2>
+<p>Pense numa máquina de escrever antiga. Você digita uma palavra, e o papel fica parado logo depois dela, esperando a próxima. Para começar outra linha, você puxa a alavanca: o papel sobe uma linha e volta para o começo.</p>
+<ul>
+  <li><code>print</code> é <strong>digitar</strong>: escreve e o "papel" fica parado no fim do que foi escrito.</li>
+  <li><code>println</code> é <strong>digitar e puxar a alavanca</strong>: escreve e já deixa o papel no começo da linha de baixo.</li>
+</ul>
+<p>Na tela, o "papel parado" é o <strong>cursor</strong>, o lugar onde a próxima letra vai aparecer.</p>
+
+<hr>
+
+<h2>1. Uma linha em pedaços</h2>
+<p>Com <code>print</code>, vários pedaços vão parar na mesma linha. O <code>println</code> do fim fecha a linha:</p>
+
+<pre class="file" data-file="pedacos.kt">fun main() {
+    print("Pão ")
+    print("e ")
+    println("café")
+    println("Fim do pedido")
+}
+</pre>
+
+<pre class="term">$ cd ~/print
+$ kotlinc pedacos.kt -include-runtime -d pedacos.jar
+$ java -jar pedacos.jar
+Pão e café
+Fim do pedido
+</pre>
+
+<p>O que aconteceu, instrução por instrução:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Instrução</th><th>O que aparece</th><th>Onde o cursor fica</th></tr>
+<tr><td><code>print("Pão ")</code></td><td><code>Pão </code></td><td>Na mesma linha, depois do espaço</td></tr>
+<tr><td><code>print("e ")</code></td><td><code>Pão e </code></td><td>Na mesma linha</td></tr>
+<tr><td><code>println("café")</code></td><td><code>Pão e café</code></td><td>No começo da linha de baixo</td></tr>
+<tr><td><code>println("Fim do pedido")</code></td><td><code>Fim do pedido</code></td><td>No começo da linha de baixo</td></tr>
+</table>
+</div>
+
+<p>Repare nos espaços <strong>dentro</strong> das aspas: <code>"Pão "</code> e <code>"e "</code>. O <code>print</code> não põe espaço nenhum por conta própria. Ele escreve exatamente o que está entre as aspas.</p>
+
+<dl class="anatomy">
+  <dt>print</dt><dd>"Imprimir": mostra o valor e deixa o cursor logo depois dele.</dd>
+  <dt>println</dt><dd><em>print line</em>, "imprimir linha": mostra o valor e pula para o começo da linha seguinte.</dd>
+  <dt>( … )</dt><dd>Os dois recebem <strong>um</strong> valor entre parênteses: um texto, um número, uma conta.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Pão e café">
+<p class="try-task"><strong>Missão:</strong> este programa mostra <code>Pãocafé</code>, tudo grudado. Faça ele mostrar <code>Pão e café</code>, mexendo só nos textos entre aspas (ou acrescentando um <code>print</code> no meio).</p>
+<pre class="script" data-file="main.kt">fun main() {
+    print("Pão")
+    println("café")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    print("Pão ")
+    print("e ")
+    println("café")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Só <code>print</code>: tudo colado</h2>
+<p>O que acontece se o cardápio da padaria for feito só com <code>print</code>?</p>
+
+<pre class="file" data-file="colado.kt">fun main() {
+    print("Pão francês")
+    print("Pão de queijo")
+    print("Café com leite")
+}
+</pre>
+
+<pre class="term" data-cwd="~/print">$ kotlinc colado.kt -include-runtime -d colado.jar
+$ java -jar colado.jar
+Pão francêsPão de queijoCafé com leiteana@notebook:~/print$   « o prompt grudou no fim
+</pre>
+
+<p>Dois problemas. Os itens saíram colados um no outro, porque nenhum deles pula de linha. E, como o último também não pulou, o <strong>prompt</strong> do terminal (o <code>ana@notebook:~/print$</code>, que espera o próximo comando) apareceu grudado no fim do texto. O Kotlin não reclama de nada disso: não é um erro de escrita, é o programa fazendo exatamente o que você mandou.</p>
+<p>Para provar que não há nenhuma quebra de linha no fim, a Ana passou a saída pelo <code>od -c</code>, que mostra cada byte (o <code>tail -3</code> mostra só as últimas linhas da resposta dele):</p>
+
+<pre class="term" data-cwd="~/print">$ java -jar colado.jar | od -c | tail -3
+0000020   o       d   e       q   u   e   i   j   o   C   a   f 303 251
+0000040       c   o   m       l   e   i   t   e
+0000052
+</pre>
+
+<p>A saída termina em <code>l e i t e</code>, sem o <code>\n</code> que marca a quebra de linha (o <code>303 251</code> é o jeito do <code>od</code> mostrar o <code>é</code>, que ocupa 2 bytes). <strong>Regra prática:</strong> a última coisa que um programa escreve deve ser um <code>println</code>.</p>
+
+<hr>
+
+<h2>3. Números, contas e outros valores</h2>
+<p>Os dois mostram qualquer valor, não só texto. Sem aspas, a conta é feita antes:</p>
+
+<pre class="file" data-file="total.kt">fun main() {
+    print("Total: R$ ")
+    println(3 * 2 + 3)
+    print(10)
+    print(20)
+    println(30)
+    println(2 + 3)
+    println(true)
+    println(3.14)
+}
+</pre>
+
+<pre class="term" data-cwd="~/print">$ kotlinc total.kt -include-runtime -d total.jar
+$ java -jar total.jar
+Total: R$ 9
+102030
+5
+true
+3.14
+</pre>
+
+<dl class="anatomy">
+  <dt>print("Total: R$ ") + println(3 * 2 + 3)</dt><dd>O jeito mais simples de pôr um texto e um número na mesma linha: o <code>print</code> escreve o rótulo e o <code>println</code> escreve o resultado da conta (3 pães de R$ 2 mais um café de R$ 3) e fecha a linha. O <code>R$</code> aparece normalmente porque o <code>$</code> está seguido de um espaço. (Juntar texto e valor numa coisa só é assunto da aula <a href="templates.html">String Templates</a>.)</dd>
+  <dt>102030</dt><dd>Três números com <code>print</code>, sem nada entre eles, viram um "número" só na tela: 10, 20 e 30 colados.</dd>
+  <dt>true</dt><dd>Um valor <strong>booleano</strong> (verdadeiro ou falso; aula <a href="boolean.html">Booleanos</a>) aparece em inglês, como foi escrito.</dd>
+  <dt>3.14</dt><dd>Um número decimal aparece com <strong>ponto</strong>, mesmo no computador da Ana, que está em português. O <code>println</code> não usa o costume do país; para mostrar <code>3,14</code>, existe o <code>format</code> (aula <a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>4. O <code>\n</code>: pular de linha no meio do texto</h2>
+<p>Dentro das aspas, a dupla <code>\n</code> (barra invertida e n, de <em>new line</em>, "nova linha") não aparece na tela: ela <strong>é</strong> uma quebra de linha. Um <code>println</code> com um <code>\n</code> no meio mostra duas linhas, e um <code>print</code> com <code>\n</code> no fim funciona como um <code>println</code>:</p>
+
+<pre class="file" data-file="quebra.kt">fun main() {
+    println("Padaria do Bairro\nAberta das 6h às 20h")
+    print("Pão francês\n")
+    print("Café\n")
+}
+</pre>
+
+<pre class="term" data-cwd="~/print">$ kotlinc quebra.kt -include-runtime -d quebra.jar
+$ java -jar quebra.jar
+Padaria do Bairro
+Aberta das 6h às 20h
+Pão francês
+Café
+</pre>
+
+<p>Funciona, mas um <code>println</code> por linha é mais fácil de ler e de mudar depois. Use o <code>\n</code> quando o texto precisar mesmo de uma quebra no meio. O <code>\n</code> e os outros códigos com barra invertida são explicados em <a href="strings.html">Strings</a>.</p>
+
+<hr>
+
+<h2>5. A pergunta na mesma linha da resposta</h2>
+<p>O lugar onde o <code>print</code> mais aparece é antes de ler o teclado. O <code>readln()</code> (<em>read line</em>, "ler linha"; aula <a href="readln.html">Lendo o Teclado</a>) espera a pessoa digitar uma linha e teclar <kbd>Enter</kbd>. Veja a mesma pergunta feita dos dois jeitos, com a Ana digitando <code>Ana</code>:</p>
+
+<pre class="file" data-file="pergunta1.kt">fun main() {
+    println("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+
+<pre class="file" data-file="pergunta2.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+
+<pre class="term" data-cwd="~/print">$ java -jar pergunta1.jar
+Qual é o seu nome?
+Ana
+Olá, Ana!
+$ java -jar pergunta2.jar
+Qual é o seu nome? Ana
+Olá, Ana!
+</pre>
+
+<p>Com <code>println</code>, o cursor pulou de linha e a Ana digitou embaixo da pergunta. Com <code>print</code>, o cursor ficou depois do espaço do <code>"Qual é o seu nome? "</code>, e o nome apareceu ao lado, como num formulário. O <code>Ana</code> no meio da saída é o que ela digitou (o <kbd>Enter</kbd> dela é que pulou a linha). Por isso o espaço no fim da pergunta é importante: sem ele, ficaria <code>Qual é o seu nome?Ana</code>.</p>
+
+<div class="trykotlin" data-digitar="Ana">
+<p class="try-task"><strong>Experimente:</strong> rode e responda no terminal da caixa. Depois troque o <code>print</code> da pergunta por <code>println</code> e veja onde o cursor vai parar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Os três programas abaixo mostram as mesmas duas linhas, <code>Pão e café</code> e <code>Fim do pedido</code>:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    // 1) um println por linha
+    println("Pão e café")
+    println("Fim do pedido")
+
+    // 2) a primeira linha em pedaços
+    print("Pão ")
+    print("e ")
+    println("café")
+    println("Fim do pedido")
+
+    // 3) um texto só, com \n no meio
+    println("Pão e café\nFim do pedido")
+}
+</pre>
+
+<p>(As linhas que começam com <code>//</code> são <strong>comentários</strong>: anotações para quem lê, que o Kotlin ignora. Eles têm uma aula própria: <a href="comentarios.html">Comentários</a>.)</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Mostrar uma linha inteira</td><td><code>println("…")</code>: é o normal</td></tr>
+<tr><td>Fazer uma pergunta antes do <code>readln()</code></td><td><code>print("Pergunta? ")</code>, com espaço no fim</td></tr>
+<tr><td>Montar uma linha aos poucos (um rótulo e depois um valor)</td><td><code>print</code> para os pedaços e <code>println</code> no último</td></tr>
+<tr><td>Uma linha em branco</td><td><code>println()</code></td></tr>
+<tr><td>Um texto que precisa de quebra no meio</td><td><code>\n</code> dentro das aspas</td></tr>
+<tr><td>A última coisa que o programa escreve</td><td>Sempre um <code>println</code> (ou um texto terminado em <code>\n</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>print()</code> vazio</strong>
+<pre class="file" data-file="vazio.kt">fun main() {
+    print()
+}
+</pre>
+<pre class="term" data-cwd="~/print">$ kotlinc vazio.kt -include-runtime -d vazio.jar
+vazio.kt:2:5: error: none of the following candidates is applicable:
+
+fun print(message: Any?): Unit
+fun print(message: Int): Unit
+fun print(message: Long): Unit
+fun print(message: Byte): Unit
+fun print(message: Short): Unit
+fun print(message: Char): Unit
+fun print(message: Boolean): Unit
+fun print(message: Float): Unit
+fun print(message: Double): Unit
+fun print(message: CharArray): Unit
+    print()
+    ^^^^^
+vazio.kt:2:5: error: no value passed for parameter 'message'.
+    print()
+    ^^^^^
+</pre>
+<p>O <code>println()</code> vazio existe (pula uma linha), mas o <code>print()</code> vazio <strong>não</strong>: escrever nada e não pular linha não faria nada. A mensagem tem duas partes:</p>
+<dl class="anatomy">
+  <dt>none of the following candidates is applicable:</dt><dd>"Nenhuma das candidatas a seguir serve." Existem várias versões do <code>print</code> (uma para texto, outra para <code>Int</code>, outra para <code>Boolean</code>…), e o Kotlin lista todas. Todas recebem um <code>message</code> ("mensagem"); nenhuma aceita zero valores.</dd>
+  <dt>no value passed for parameter 'message'.</dt><dd>A explicação curta: "nenhum valor foi passado para o parâmetro <code>message</code>". Um <strong>parâmetro</strong> é uma informação que a função espera receber (aula <a href="parametros.html">Parâmetros e Retorno</a>).</dd>
+</dl>
+<p><strong>Como consertar:</strong> passe o que deve ser mostrado, <code>print("…")</code>, ou use <code>println()</code> se a ideia era pular uma linha.</p>
+</div>
+
+<div class="cenario">
+<strong>Dois valores separados por vírgula</strong>
+<pre class="file" data-file="dois.kt">fun main() {
+    println("Pão", "café")
+}
+</pre>
+<pre class="term" data-cwd="~/print">$ kotlinc dois.kt -include-runtime -d dois.jar
+dois.kt:2:5: error: none of the following candidates is applicable:
+
+fun println(message: Any?): Unit:
+  Too many arguments for 'fun println(message: Any?): Unit'.
+
+fun println(message: Int): Unit:
+  Too many arguments for 'fun println(message: Int): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun println(message: Long): Unit:
+  Too many arguments for 'fun println(message: Long): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun println(message: Byte): Unit:
+  Too many arguments for 'fun println(message: Byte): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun println(message: Short): Unit:
+  Too many arguments for 'fun println(message: Short): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun println(message: Char): Unit:
+  Too many arguments for 'fun println(message: Char): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Char' was expected.
+
+fun println(message: Boolean): Unit:
+  Too many arguments for 'fun println(message: Boolean): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Boolean' was expected.
+
+fun println(message: Float): Unit:
+  Too many arguments for 'fun println(message: Float): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+
+fun println(message: Double): Unit:
+  Too many arguments for 'fun println(message: Double): Unit'.
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+
+fun println(message: CharArray): Unit:
+  Too many arguments for 'fun println(message: CharArray): Unit'.
+  Argument type mismatch: actual type is 'String', but 'CharArray' was expected.
+
+fun println(): Unit:
+  Too many arguments for 'fun println(): Unit'.
+  Too many arguments for 'fun println(): Unit'.
+    println("Pão", "café")
+    ^^^^^^^
+</pre>
+<p>Uma mensagem enorme para um engano pequeno. Em algumas linguagens (como o Python), <code>print("Pão", "café")</code> mostra os dois valores. No Kotlin, o <code>println</code> recebe <strong>um</strong> valor só. O Kotlin testou cada versão do <code>println</code> e explicou por que nenhuma serve: <code>Too many arguments</code>, "argumentos demais" (um <strong>argumento</strong> é o valor que você passa entre os parênteses). Nas versões para números, ele também reclama do tipo: <code>Argument type mismatch: actual type is 'String', but 'Int' was expected</code>, "o argumento é um texto, mas era esperado um <code>Int</code>". Diante de uma lista assim, procure a frase que se repete: aqui, <code>Too many arguments</code>. <strong>Como consertar:</strong> um texto só, <code>println("Pão e café")</code>, ou um <code>print</code> para cada pedaço.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem os parênteses</strong>
+<pre class="file" data-file="semparen.kt">fun main() {
+    println "Oi"
+}
+</pre>
+<pre class="term" data-cwd="~/print">$ kotlinc semparen.kt -include-runtime -d semparen.jar
+semparen.kt:2:5: error: function invocation 'println()' expected.
+    println "Oi"
+    ^^^^^^^
+semparen.kt:2:13: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println "Oi"
+            ^^^^
+</pre>
+<p>"Era esperada uma chamada de função, <code>println()</code>": para usar uma função, o nome vem colado nos parênteses. A segunda mensagem diz que o <code>"Oi"</code> sobrou: "pedaços inesperados (use <code>;</code> para separar expressões na mesma linha)". A dica do <code>;</code> não serve aqui; o problema são os parênteses. <strong>Como consertar:</strong> <code>println("Oi")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Nome errado</strong>
+<pre class="file" data-file="printn.kt">fun main() {
+    printn("Oi")
+}
+</pre>
+<pre class="term" data-cwd="~/print">$ kotlinc printn.kt -include-runtime -d printn.jar
+printn.kt:2:5: error: unresolved reference 'printn'.
+    printn("Oi")
+    ^^^^^^
+</pre>
+<p>"Referência não resolvida: <code>printn</code>". Faltou o <code>l</code> de <code>println</code>, e o Kotlin não conhece nada com esse nome. <strong>Como consertar:</strong> <code>println</code> (p-r-i-n-t-l-n) ou <code>print</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo de saída</th></tr>
+<tr><td><code>println("Oi")</code></td><td>Mostra e pula de linha</td><td><code>Oi</code> e o cursor na linha de baixo</td></tr>
+<tr><td><code>print("Oi")</code></td><td>Mostra e fica na mesma linha</td><td><code>Oi</code> e o cursor logo depois</td></tr>
+<tr><td><code>println()</code></td><td>Só pula de linha</td><td>Uma linha em branco</td></tr>
+<tr><td><code>print()</code></td><td>Não existe: erro <code>no value passed for parameter 'message'</code></td><td>—</td></tr>
+<tr><td><code>println(3 * 2 + 3)</code></td><td>Faz a conta e mostra</td><td><code>9</code></td></tr>
+<tr><td><code>println(3.14)</code></td><td>Decimal sempre com ponto</td><td><code>3.14</code></td></tr>
+<tr><td><code>println("a\nb")</code></td><td><code>\n</code> quebra a linha no meio do texto</td><td><code>a</code> e <code>b</code> em duas linhas</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para o programa mostrar <code>Bom dia, Ana!</code> numa linha só:</p>
+<div class="ex-code"><input data-answer="print" aria-label="função que não pula linha">("Bom dia, ")<br>println("Ana!")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual é a saída?</h3>
+<p>O que este trecho mostra? <code>print(1)</code> / <code>print(2)</code> / <code>println(3)</code></p>
+<div class="ex-code">Mostra <input data-answer="123" aria-label="saída do trecho"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Quantas linhas aparecem na tela com <code>println("A")</code> / <code>println()</code> / <code>println("B")</code>?</p>
+<label><input type="radio" name="q3"> 2</label>
+<label><input type="radio" name="q3"> 3, sendo a do meio em branco</label>
+<label><input type="radio" name="q3"> 1</label>
+<label><input type="radio" name="q3"> Dá erro: <code>println()</code> precisa de um valor</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Qual é o melhor jeito de escrever uma pergunta antes de um <code>readln()</code>?</p>
+<label><input type="radio" name="q4"> <code>println("Quantos pães?")</code></label>
+<label><input type="radio" name="q4"> <code>print()</code></label>
+<label><input type="radio" name="q4"> <code>print("Quantos pães?")</code>, sem espaço no fim</label>
+<label><input type="radio" name="q4"> <code>print("Quantos pães? ")</code>, com espaço no fim</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. O que acontece com <code>println("Pão", "café")</code>?</p>
+<label><input type="radio" name="q5"> Mostra <code>Pão café</code></label>
+<label><input type="radio" name="q5"> Mostra <code>Pãocafé</code></label>
+<label><input type="radio" name="q5"> Erro de compilação: o <code>println</code> recebe um valor só</label>
+<label><input type="radio" name="q5"> Mostra <code>Pão</code> numa linha e <code>café</code> na outra</label>
+</div>
+
+<h3>Missão final: a nota da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Total: R$ 9;;src:\bprint\(">
+<p class="try-task"><strong>Missão:</strong> a Ana comprou 3 pães de R$ 2 e um café de R$ 3. Termine a nota: acrescente uma linha que mostre <code>Total: R$ 9</code>, usando um <code>print</code> para o rótulo <code>"Total: R$ "</code> e um <code>println</code> com a conta <code>3 * 2 + 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Nota da Padaria")
+    println("3 pães x R$ 2")
+    println("1 café: R$ 3")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Nota da Padaria")
+    println("3 pães x R$ 2")
+    println("1 café: R$ 3")
+    print("Total: R$ ")
+    println(3 * 2 + 3)
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou as três linhas da nota e, por último, <code>Total: R$ 9</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>println(valor)</code> mostra o valor e pula de linha; <code>print(valor)</code> mostra e deixa o cursor na mesma linha.</li>
+  <li>Com <code>print</code>, os pedaços saem colados: os espaços têm de estar dentro das aspas.</li>
+  <li><code>println()</code> sozinho dá uma linha em branco; <code>print()</code> sozinho é erro.</li>
+  <li>Os dois recebem <strong>um</strong> valor: texto, número, conta, <code>true</code>/<code>false</code>. Decimais saem com ponto (<code>3.14</code>).</li>
+  <li><code>\n</code> dentro das aspas quebra a linha no meio do texto.</li>
+  <li>Use <code>print("Pergunta? ")</code> antes do <code>readln()</code>, e termine o programa com um <code>println</code> para o prompt não grudar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
