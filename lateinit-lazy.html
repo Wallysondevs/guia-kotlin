@@ -141,10 +141,10 @@ $ echo $?
 </pre>
 
 <dl class="anatomy">
-  <dt>kotlin.UninitializedPropertyAccessException</dt><dd>"Exceção de acesso a propriedade não inicializada", uma exceção do próprio Kotlin (o nome começa com <code>kotlin.</code>, não com <code>java.</code>).</dd>
+  <dt>kotlin.<wbr>Uninitialized<wbr>Property<wbr>Access<wbr>Exception</dt><dd>"Exceção de acesso a propriedade não inicializada", uma exceção do próprio Kotlin (o nome começa com <code>kotlin.</code>, não com <code>java.</code>).</dd>
   <dt>lateinit property cliente has not been initialized</dt><dd>"A propriedade <code>lateinit</code> <code>cliente</code> não foi inicializada." Diz o nome da propriedade: é por onde começar a procurar.</dd>
-  <dt>at Pedido.getCliente(cedo.kt:2)</dt><dd>A exceção nasceu no <code>get</code> do <code>cliente</code> (na JVM, ele se chama <code>getCliente</code>; veja <a href="propriedades.html">Propriedades, get e set</a>), declarado na linha 2.</dd>
-  <dt>at CedoKt.main(cedo.kt:11)</dt><dd>Quem leu cedo demais: o <code>main</code>, linha 11. A linha 12, que daria o valor, nunca rodou.</dd>
+  <dt>at Pedido.<wbr>getCliente(cedo.kt:2)</dt><dd>A exceção nasceu no <code>get</code> do <code>cliente</code> (na JVM, ele se chama <code>getCliente</code>; veja <a href="propriedades.html">Propriedades, get e set</a>), declarado na linha 2.</dd>
+  <dt>at CedoKt.<wbr>main(cedo.kt:11)</dt><dd>Quem leu cedo demais: o <code>main</code>, linha 11. A linha 12, que daria o valor, nunca rodou.</dd>
   <dt>echo $? → 1</dt><dd>O programa terminou com código 1.</dd>
 </dl>
 
