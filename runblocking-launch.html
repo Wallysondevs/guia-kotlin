@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin runBlocking e launch — abrir o mundo das coroutines e lançar tarefas | Guia Kotlin</title>
+<meta name="description" content="runBlocking e launch do Kotlin para quem nunca programou: o runBlocking como a porta entre o programa comum e as coroutines, que espera todas as tarefas de dentro; o launch que lança uma tarefa e segue em frente; a ordem real das linhas numa thread só, com e sem delay; o Job e o join; runBlocking que devolve um valor; e os erros reais de launch sem escopo e do main que devolve um Job.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">runBlocking e launch</span></h1>
+
+<p class="intro">Na aula <a href="coroutines.html">Coroutines: o que são</a>, a padaria da Ana assou dois bolos ao mesmo tempo com duas palavras novas: <code>runBlocking</code> e <code>launch</code>. Agora você vai ver cada uma de perto. O <code>runBlocking</code> abre a porta do mundo das coroutines e só fecha quando todas as tarefas terminam. O <code>launch</code> lança uma tarefa nova e segue em frente, sem esperar. Juntando as duas, você vai entender a ordem exata em que as linhas aparecem na tela.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que o <code>runBlocking</code> faz e por que o <code>main</code> fica <code>fun main() = runBlocking { … }</code>.</li>
+  <li>Que o <code>runBlocking</code> espera <strong>todas</strong> as coroutines de dentro antes de terminar.</li>
+  <li>O que o <code>launch</code> faz: lança uma coroutine e não espera por ela.</li>
+  <li>A ordem real das linhas numa thread só: sem <code>delay</code> e com <code>delay</code>.</li>
+  <li>O <code>Job</code> que o <code>launch</code> devolve e o <code>join()</code>, que espera uma tarefa.</li>
+  <li>Os erros reais: <code>launch</code> fora de um escopo e o <code>main</code> que devolve um <code>Job</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>, na máquina da Ana, compilados na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, basta a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code> e o <code>./gradlew run</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
+</pre>
+
+<hr>
+
+<h2>A ideia: a porta da padaria e o quadro de pedidos</h2>
+<p>Pense na padaria da Ana num dia de trabalho:</p>
+<ul>
+  <li><strong><code>runBlocking</code> é o expediente.</strong> A Ana abre a porta e só vai embora depois que o último pedido sair. Quem está do lado de fora (o resto do programa) espera ela fechar.</li>
+  <li><strong><code>launch</code> é anotar um pedido no quadro.</strong> A Ana escreve "bolo da Bia" no quadro e continua o que estava fazendo. O pedido vai ser preparado assim que ela tiver uma brecha. Anotar é rápido; preparar vem depois.</li>
+</ul>
+<p>Como a Ana está sozinha (uma thread só), ela nunca faz duas coisas no mesmo instante: ela <strong>reveza</strong>. Termina o que está fazendo, ou para numa espera (<code>delay</code>), e só então passa para o próximo pedido do quadro.</p>
+
+<hr>
+
+<h2>1. <code>launch</code>: anotar e seguir em frente</h2>
+
+<pre class="file" data-file="ordem.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    println("1. Abriu a padaria")
+    launch {
+        println("3. Preparando o pedido da Bia")
+    }
+    println("2. Anotou o pedido")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar ordem.kt -include-runtime -d ordem.jar
+$ java -cp ordem.jar:kotlinx-coroutines-core-jvm-1.11.0.jar OrdemKt
+1. Abriu a padaria
+2. Anotou o pedido
+3. Preparando o pedido da Bia
+</pre>
+
+<dl class="anatomy">
+  <dt>fun main() = runBlocking { … }</dt><dd>O <code>main</code> é uma <a href="funcao-expressao.html">função de uma expressão</a>: o corpo inteiro é o <code>runBlocking</code>. Tudo entre as chaves roda dentro de uma coroutine, a coroutine principal.</dd>
+  <dt>launch { … }</dt><dd>"Lançar". Cria uma coroutine nova com o que está entre as chaves e a põe na fila. O <code>launch</code> <strong>não espera</strong> ela rodar: volta na hora.</dd>
+  <dt>1, 2, 3</dt><dd>Por isso o "2" saiu antes do "3", mesmo estando escrito depois. A coroutine principal continuou até o fim do bloco (escreveu o "2"); só aí a thread ficou livre, e o pedido da Bia rodou.</dd>
+</dl>
+
+<p>As chaves do <code>launch</code> são uma <a href="lambdas.html">lambda</a>, escrita fora dos parênteses, como no <code>repeat(3) { … }</code>.</p>
+
+<hr>
+
+<h2>2. <code>runBlocking</code>: só fecha depois do último pedido</h2>
+<p>O <code>runBlocking</code> também pode ficar no meio de um <code>main</code> comum. Assim dá para ver o que acontece antes e depois dele:</p>
+
+<pre class="file" data-file="abrir.kt">import kotlinx.coroutines.*
+
+fun main() {
+    println("Antes de abrir")
+    runBlocking {
+        launch {
+            delay(500)
+            println("Pedido da Bia pronto")
+        }
+        launch {
+            delay(200)
+            println("Pedido do Caio pronto")
+        }
+        println("Pedidos anotados")
+    }
+    println("Padaria fechada")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar abrir.kt -include-runtime -d abrir.jar
+$ java -cp abrir.jar:kotlinx-coroutines-core-jvm-1.11.0.jar AbrirKt
+Antes de abrir
+Pedidos anotados
+Pedido do Caio pronto
+Pedido da Bia pronto
+Padaria fechada
+</pre>
+
+<dl class="anatomy">
+  <dt>runBlocking { … }</dt><dd>"Rodar bloqueando". Ele <strong>bloqueia</strong> (prende) a thread que o chamou, a <code>main</code>, até tudo o que foi lançado dentro dele terminar. É a ponte entre o código comum, que não sabe esperar coroutines, e o mundo das coroutines.</dd>
+  <dt>Pedidos anotados</dt><dd>Os dois <code>launch</code> só anotaram os pedidos; a coroutine principal chegou ao fim do bloco logo.</dd>
+  <dt>Caio antes da Bia</dt><dd>O pedido do Caio espera 200 ms, e o da Bia, 500 ms: quem espera menos fica pronto primeiro, mesmo tendo sido anotado depois.</dd>
+  <dt>Padaria fechada</dt><dd>Saiu por último. O bloco do <code>runBlocking</code> já tinha chegado ao fim, mas o <code>runBlocking</code> só devolveu o controle quando os dois pedidos ficaram prontos. É por isso que, na aula anterior, o <code>println</code> depois do <code>runBlocking</code> viu as 100 mil encomendas prontas.</dd>
+</dl>
+
+<div class="warning">
+<strong>Use o <code>runBlocking</code> só na porta de entrada</strong>
+<p>O <code>runBlocking</code> prende a thread inteira enquanto espera, que é justamente o que as coroutines evitam. Ele existe para o <code>main</code> (e para testes): é a porta de entrada do programa. Dentro das coroutines, quem espera são as funções <code>suspend</code>, como o <code>delay</code> (próxima aula), e o <code>coroutineScope</code> (aula <a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>).</p>
+</div>
+
+<h3><code>runBlocking</code> também devolve um valor</h3>
+<p>A última linha do bloco é o valor do <code>runBlocking</code>, como numa lambda:</p>
+
+<pre class="file" data-file="valor.kt">import kotlinx.coroutines.*
+
+fun main() {
+    val total = runBlocking {
+        delay(100)
+        3 * 7
+    }
+    println("Total: $total pães")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar valor.kt -include-runtime -d valor.jar
+$ java -cp valor.jar:kotlinx-coroutines-core-jvm-1.11.0.jar ValorKt
+Total: 21 pães
+</pre>
+
+<p>Esse detalhe explica um dos erros de <a href="#errado">Quando dá errado</a>: com <code>fun main() = runBlocking { … }</code>, a última linha do bloco vira o retorno do <code>main</code>.</p>
+
+<div class="trykotlin" data-goal="outre:Pedido da Bia pronto\nPadaria fechada">
+<p class="try-task"><strong>Missão:</strong> a Ana escreveu "Padaria fechada" dentro do <code>runBlocking</code>, e ele sai antes do pedido. Rode e veja. Depois, mova o <code>println("Padaria fechada")</code> para <strong>depois</strong> da chave que fecha o <code>runBlocking</code>, para ele sair por último.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() {
+    runBlocking {
+        launch {
+            delay(300)
+            println("Pedido da Bia pronto")
+        }
+        println("Padaria fechada")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() {
+    runBlocking {
+        launch {
+            delay(300)
+            println("Pedido da Bia pronto")
+        }
+    }
+    println("Padaria fechada")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. O revezamento, passo a passo</h2>
+
+<h3>Sem <code>delay</code>: cada tarefa vai até o fim</h3>
+<p>Duas coroutines, cada uma escrevendo três linhas, sem nenhuma espera:</p>
+
+<pre class="file" data-file="semdelay.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(3) { i -&gt; println("Forno: bandeja ${i + 1}") }
+    }
+    launch {
+        repeat(3) { i -&gt; println("Caixa: cliente ${i + 1}") }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar semdelay.kt -include-runtime -d semdelay.jar
+$ java -cp semdelay.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SemdelayKt
+Tarefas lançadas
+Forno: bandeja 1
+Forno: bandeja 2
+Forno: bandeja 3
+Caixa: cliente 1
+Caixa: cliente 2
+Caixa: cliente 3
+</pre>
+
+<p>Nada de mistura. Uma coroutine só cede a vez quando chega ao fim ou quando para numa espera. O forno não esperou nada, então foi até a bandeja 3 antes de o caixa começar. As coroutines começaram na ordem em que foram lançadas.</p>
+
+<h3>Com <code>delay</code>: as tarefas se intercalam</h3>
+<p>Agora cada bandeja leva 200 ms no forno, e cada cliente leva 150 ms no caixa:</p>
+
+<pre class="file" data-file="revezar.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(3) { i -&gt;
+            println("Forno: bandeja ${i + 1}")
+            delay(200)
+        }
+    }
+    launch {
+        repeat(3) { i -&gt;
+            println("Caixa: cliente ${i + 1}")
+            delay(150)
+        }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar revezar.kt -include-runtime -d revezar.jar
+$ java -cp revezar.jar:kotlinx-coroutines-core-jvm-1.11.0.jar RevezarKt
+Tarefas lançadas
+Forno: bandeja 1
+Caixa: cliente 1
+Caixa: cliente 2
+Forno: bandeja 2
+Caixa: cliente 3
+Forno: bandeja 3
+</pre>
+
+<p>A Ana rodou duas vezes, e a saída foi idêntica. Com o relógio na mão, dá para prever cada linha:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tempo</th><th>O que aconteceu</th><th>Linha na tela</th></tr>
+<tr><td>0 ms</td><td>A coroutine principal termina o bloco</td><td>Tarefas lançadas</td></tr>
+<tr><td>0 ms</td><td>O forno começa e para no <code>delay(200)</code></td><td>Forno: bandeja 1</td></tr>
+<tr><td>0 ms</td><td>O caixa começa e para no <code>delay(150)</code></td><td>Caixa: cliente 1</td></tr>
+<tr><td>150 ms</td><td>O caixa acorda primeiro (150 &lt; 200)</td><td>Caixa: cliente 2</td></tr>
+<tr><td>200 ms</td><td>O forno acorda</td><td>Forno: bandeja 2</td></tr>
+<tr><td>300 ms</td><td>O caixa acorda (150 + 150)</td><td>Caixa: cliente 3</td></tr>
+<tr><td>400 ms</td><td>O forno acorda (200 + 200)</td><td>Forno: bandeja 3</td></tr>
+</table>
+</div>
+
+<p>É sempre a mesma thread fazendo tudo: cada <code>delay</code> é a Ana ligando um timer e indo cuidar do próximo pedido. Por isso a ordem é fixa: ela depende só dos tempos de espera, que você escolheu.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> troque os tempos do <code>delay</code> (por exemplo, 100 no forno e 250 no caixa) e preveja a ordem antes de clicar em Rodar.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(3) { i -&gt;
+            println("Forno: bandeja ${i + 1}")
+            delay(200)
+        }
+    }
+    launch {
+        repeat(3) { i -&gt;
+            println("Caixa: cliente ${i + 1}")
+            delay(150)
+        }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+</div>
+
+<div class="tip">
+<strong>Evite tempos iguais</strong>
+<p>Se duas coroutines acordam no mesmo milissegundo, quem vai primeiro depende de detalhes internos da biblioteca. Para uma ordem que você consegue explicar, use tempos diferentes.</p>
+</div>
+
+<hr>
+
+<h2>4. O <code>Job</code> e o <code>join</code>: esperar uma tarefa</h2>
+<p>O <code>launch</code> devolve um <strong><code>Job</code></strong> ("trabalho", "tarefa"): um objeto que representa a coroutine lançada. Com ele, dá para esperar aquela tarefa terminar, com <code>join()</code>, no meio do bloco:</p>
+
+<pre class="file" data-file="join.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val pedido = launch {
+        delay(300)
+        println("Bolo embalado")
+    }
+    println("Esperando o bolo...")
+    pedido.join()
+    println("Entregue para a Bia")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar join.kt -include-runtime -d join.jar
+$ java -cp join.jar:kotlinx-coroutines-core-jvm-1.11.0.jar JoinKt
+Esperando o bolo...
+Bolo embalado
+Entregue para a Bia
+</pre>
+
+<dl class="anatomy">
+  <dt>val pedido = launch { … }</dt><dd>Guarda o <code>Job</code> do pedido na variável <code>pedido</code>. O tipo é <code>Job</code>, inferido.</dd>
+  <dt>pedido.join()</dt><dd>"Junte-se ao pedido": a coroutine principal <strong>suspende</strong> ali até o pedido terminar. É o mesmo <code>join</code> das threads, mas sem prender a thread: enquanto a principal espera, a thread fica livre para o pedido rodar.</dd>
+</dl>
+
+<p>Sem o <code>join</code>, a entrega sai antes do bolo:</p>
+
+<pre class="term">$ java -cp semjoin.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SemjoinKt
+Esperando o bolo...
+Entregue para a Bia
+Bolo embalado
+</pre>
+
+<p>O <code>Job</code> também serve para <strong>cancelar</strong> a tarefa e para perguntar se ela ainda está rodando. Isso é o assunto de <a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de começar</h2>
+<p>Os dois jeitos de escrever o <code>main</code> abaixo rodam igual quando o bloco termina com um <code>println</code>:</p>
+
+<pre class="file" data-file="formas.kt">// jeito 1: o main inteiro é o runBlocking
+fun main() = runBlocking {
+    launch { println("Pedido da Bia") }
+    println("Abrindo a padaria")
+}
+
+// jeito 2: o runBlocking no meio do main
+fun main() {
+    runBlocking {
+        launch { println("Pedido da Bia") }
+        println("Abrindo a padaria")
+    }
+}
+</pre>
+<p>(São dois trechos para ler, não um programa: um arquivo só pode ter um <code>main</code>.)</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>O programa inteiro usa coroutines</td><td><code>fun main() = runBlocking { … }</code> (o jeito da documentação oficial)</td></tr>
+<tr><td>Fazer algo antes ou depois de todas as coroutines</td><td><code>runBlocking { … }</code> no meio do <code>main</code></td></tr>
+<tr><td>Lançar uma tarefa e seguir em frente</td><td><code>launch { … }</code></td></tr>
+<tr><td>Esperar uma tarefa específica no meio do caminho</td><td><code>val job = launch { … }</code> e depois <code>job.join()</code></td></tr>
+<tr><td>A tarefa precisa devolver um resultado</td><td><code>async</code> (aula <a href="async-await.html">async e await</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>launch</code> fora de um escopo</strong>
+<pre class="file" data-file="fora.kt">import kotlinx.coroutines.*
+
+fun main() {
+    launch {
+        println("Pedido da Bia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar fora.kt -include-runtime -d fora.jar
+fora.kt:4:5: error: 'fun launch(context: CoroutineContext = ..., start: CoroutineStart = ..., block: suspend CoroutineScope.() -&gt; Unit): Job' is deprecated. 'launch' can not be called without the corresponding coroutine scope. Consider wrapping 'launch' in 'coroutineScope { }', using 'runBlocking { }', or using some other 'CoroutineScope'.
+    launch {
+    ^^^^^^
+</pre>
+<p>A mensagem é comprida; o importante está no meio: <em>"'launch' can not be called without the corresponding coroutine scope"</em>, "o <code>launch</code> não pode ser chamado sem um escopo de coroutines". O <code>launch</code> precisa de um <strong>escopo</strong> (<code>CoroutineScope</code>), o "expediente" onde a tarefa vai rodar. Dentro do <code>runBlocking { … }</code> existe um; num <code>main</code> comum, não. A mensagem até sugere a saída: <em>"Consider … using 'runBlocking { }'"</em>, "considere usar o <code>runBlocking</code>". O começo (<code>'fun launch(…)' is deprecated</code>) é um truque da biblioteca para dar uma mensagem clara: ela tem uma versão "proibida" do <code>launch</code> só para cair nesse erro. <strong>Como consertar:</strong> <code>fun main() = runBlocking { launch { … } }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>main</code> que terminou com <code>launch</code> (compila, mas não roda)</strong>
+<pre class="file" data-file="ultimo.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    println("Abrindo a padaria")
+    launch {
+        println("Pedido da Bia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar ultimo.kt -include-runtime -d ultimo.jar
+$ echo $?
+0
+$ java -cp ultimo.jar:kotlinx-coroutines-core-jvm-1.11.0.jar UltimoKt
+Erro: o método main não é UltimoKt na classe javafx.application.Application; defina o método main como:
+   public static void main(String[] args)
+$ echo $?
+1
+</pre>
+<p>Este é traiçoeiro: o <code>kotlinc</code> compilou sem reclamar (código 0), e o <code>java</code> não achou o <code>main</code>.</p>
+<dl class="anatomy">
+  <dt>por que aconteceu</dt><dd>A última linha do bloco é o <code>launch</code>, e o <code>launch</code> devolve um <code>Job</code>. Com o <code>=</code>, o valor do <code>runBlocking</code> vira o retorno do <code>main</code>: o <code>main</code> passou a devolver <code>Job</code>. Para a JVM, o ponto de partida do programa tem de ser um <code>main</code> que não devolve nada (<code>Unit</code>, o <code>void</code> do Java), e esse não serve.</dd>
+  <dt>Erro: o método main não é UltimoKt na classe javafx…</dt><dd>A frase do <code>java</code> em português ficou estranha: é a tradução do Java para "não achei o método main na classe <code>UltimoKt</code>". A menção ao <code>javafx</code> (uma biblioteca de janelas) não tem nada a ver com o seu programa. A parte útil é a segunda linha: o <code>java</code> queria um <code>main</code> do jeito do Java, <code>public static void main(String[] args)</code>, que é como um <code>fun main()</code> do Kotlin aparece para a JVM.</dd>
+</dl>
+<p><strong>Como consertar:</strong> diga que o <code>runBlocking</code> não devolve nada, com <code>&lt;Unit&gt;</code>:</p>
+<pre class="file" data-file="unit.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking&lt;Unit&gt; {
+    println("Abrindo a padaria")
+    launch {
+        println("Pedido da Bia")
+    }
+}
+</pre>
+<pre class="term">$ java -cp unit.jar:kotlinx-coroutines-core-jvm-1.11.0.jar UnitKt
+Abrindo a padaria
+Pedido da Bia
+</pre>
+<p>Outra saída é usar o jeito 2 (<code>fun main() { runBlocking { … } }</code>), em que o <code>main</code> tem chaves e não devolve o valor do bloco.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>fun main() = runBlocking { … }</code></td><td>O programa inteiro roda dentro de uma coroutine; termina quando todas as coroutines de dentro terminam</td></tr>
+<tr><td><code>fun main() = runBlocking&lt;Unit&gt; { … }</code></td><td>O mesmo, quando a última linha do bloco devolve alguma coisa (como um <code>launch</code>)</td></tr>
+<tr><td><code>val x = runBlocking { …; valor }</code></td><td>Espera tudo e devolve o valor da última linha</td></tr>
+<tr><td><code>launch { … }</code></td><td>Lança uma coroutine e segue em frente; devolve um <code>Job</code></td></tr>
+<tr><td><code>job.join()</code></td><td>Suspende até aquela coroutine terminar</td></tr>
+<tr><td>A ordem numa thread só</td><td>A principal vai até o fim ou até uma espera; depois as lançadas, na ordem do <code>launch</code>; com <code>delay</code>, acorda primeiro quem espera menos</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O que o <code>launch</code> devolve?</h3>
+<p>Escreva o nome do tipo:</p>
+<div class="ex-code">val pedido: <input data-answer="Job" aria-label="tipo devolvido pelo launch"> = launch { delay(100) }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Esperar uma tarefa</h3>
+<p>Complete para a coroutine principal esperar o pedido terminar:</p>
+<div class="ex-code">pedido.<input data-answer="join()" aria-label="função que espera o Job"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual linha sai primeiro?</h3>
+<pre class="file" data-file="ex3.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch { println("A") }
+    println("B")
+}
+</pre>
+<div class="ex-code">A primeira linha da saída é <input data-answer="B" aria-label="primeira linha"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Num <code>main</code> comum, a Ana escreveu <code>runBlocking { launch { delay(500); println("Pronto") } }</code> e, na linha de baixo, <code>println("Fim")</code>. O que aparece?</p>
+<label><input type="radio" name="q4"> Só <code>Fim</code></label>
+<label><input type="radio" name="q4"> <code>Fim</code> e depois <code>Pronto</code></label>
+<label><input type="radio" name="q4"> <code>Pronto</code> e depois <code>Fim</code></label>
+<label><input type="radio" name="q4"> Um erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Duas coroutines sem nenhum <code>delay</code>, cada uma escrevendo três linhas, num <code>runBlocking</code>. Como as linhas saem?</p>
+<label><input type="radio" name="q5"> Misturadas, uma de cada</label>
+<label><input type="radio" name="q5"> As três da primeira coroutine, depois as três da segunda</label>
+<label><input type="radio" name="q5"> Em ordem diferente a cada vez</label>
+<label><input type="radio" name="q5"> As três da segunda, depois as três da primeira</label>
+</div>
+
+<h3>Missão final: esperar o bolo</h3>
+
+<div class="trykotlin" data-goal="outre:Bolo embalado\nEntregue para a Bia;;src:\.join\(\)">
+<p class="try-task"><strong>Missão:</strong> o "Entregue para a Bia" está saindo antes do bolo ficar pronto. Use o <code>Job</code> do pedido: guarde o <code>launch</code> numa variável (<code>val pedido = launch { … }</code>) e chame <code>pedido.join()</code> antes da entrega.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        delay(300)
+        println("Bolo embalado")
+    }
+    println("Esperando o bolo...")
+    println("Entregue para a Bia")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val pedido = launch {
+        delay(300)
+        println("Bolo embalado")
+    }
+    println("Esperando o bolo...")
+    pedido.join()
+    println("Entregue para a Bia")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>runBlocking { … }</code> abre o mundo das coroutines e prende a thread até <strong>todas</strong> as coroutines de dentro terminarem. Use na porta de entrada: <code>fun main() = runBlocking { … }</code>.</li>
+  <li>O valor da última linha do bloco é o valor do <code>runBlocking</code>. Se o <code>main</code> com <code>=</code> terminar num <code>launch</code>, ele devolve <code>Job</code> e o <code>java</code> não o aceita: use <code>runBlocking&lt;Unit&gt;</code>.</li>
+  <li><code>launch { … }</code> lança uma coroutine e segue em frente, sem esperar; devolve um <code>Job</code>.</li>
+  <li>Numa thread só, a ordem é fixa: a coroutine atual vai até o fim ou até uma espera; as lançadas começam na ordem do <code>launch</code>; com <code>delay</code>, quem espera menos acorda primeiro.</li>
+  <li><code>job.join()</code> espera uma tarefa no meio do caminho.</li>
+  <li><code>launch</code> fora de um escopo é erro: <code>'launch' can not be called without the corresponding coroutine scope</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
