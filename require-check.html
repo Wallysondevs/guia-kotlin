@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin require, check e error — conferir antes de continuar | Guia Kotlin</title>
+<meta name="description" content="require, check e error do Kotlin para quem nunca programou: as mensagens reais Failed requirement. e Check failed., a mensagem em lambda que só é montada se falhar, requireNotNull e checkNotNull (Required value was null.), o smart cast depois do require, require no init de uma classe, o assert desligado da JVM e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">require, check e error</span></h1>
+
+<p class="intro">Em <a href="throw.html">Lançando Exceções</a>, a Ana escreveu várias vezes a mesma forma: "se a quantidade não for positiva, lance uma <code>IllegalArgumentException</code>". É tão comum que o Kotlin tem atalhos prontos: <code>require</code> ("exigir") confere os <strong>argumentos</strong> que a função recebeu, <code>check</code> ("verificar") confere o <strong>estado</strong> do programa, e <code>error</code> ("erro") lança direto. Cada um é uma linha só, e já escolhe o tipo certo de exceção.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>require(condição)</code> e a mensagem real <code>Failed requirement.</code></li>
+  <li><code>require(condição) { "mensagem" }</code>: a mensagem num lambda, montada só quando falha.</li>
+  <li><code>check(condição)</code> para o estado (<code>Check failed.</code>) e <code>error("…")</code>.</li>
+  <li><code>requireNotNull</code> e <code>checkNotNull</code>: tirar o <code>?</code> de um valor ou parar (<code>Required value was null.</code>).</li>
+  <li>O smart cast depois do <code>require</code>, e o <code>require</code> no <code>init</code> de uma classe.</li>
+  <li>Por que o <code>assert</code> não é a mesma coisa (ele vem desligado na JVM).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a lista de conferência do padeiro</h2>
+<p>Antes de ligar o forno, o padeiro confere uma lista: "a massa tem fermento? o forno está limpo?". Se um item falha, ele <strong>não começa</strong>: resolver o problema antes é melhor do que estragar uma fornada inteira. E repare que a lista tem dois tipos de item:</p>
+<ul>
+  <li>os <strong>ingredientes que chegaram</strong> estão certos? (são os <em>argumentos</em> da função: <code>require</code>);</li>
+  <li>a <strong>padaria</strong> está pronta? (é o <em>estado</em> do programa: <code>check</code>).</li>
+</ul>
+<p>Essas conferências ficam no começo da função, uma por linha, antes do trabalho de verdade.</p>
+
+<hr>
+
+<h2>1. <code>require</code>: exigir um argumento bom</h2>
+
+<pre class="file" data-file="req1.kt">fun vender(estoque: Int, quantidade: Int): Int {
+    require(quantidade &gt; 0)
+    return estoque - quantidade
+}
+
+fun main() {
+    println(vender(10, 3))
+    println(vender(10, -2))
+}
+</pre>
+
+<pre class="term">$ kotlinc req1.kt -include-runtime -d req1.jar
+$ java -jar req1.jar
+7
+Exception in thread "main" java.lang.IllegalArgumentException: Failed requirement.
+	at Req1Kt.vender(req1.kt:2)
+	at Req1Kt.main(req1.kt:8)
+	at Req1Kt.main(req1.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>require(quantidade &gt; 0)</dt><dd>"Exijo que a quantidade seja maior que zero." Se a condição for <code>true</code>, nada acontece e a função continua. Se for <code>false</code>, ele lança uma exceção ali mesmo.</dd>
+  <dt>IllegalArgumentException</dt><dd>O <code>require</code> lança sempre esta, a de "argumento que não serve" (a mesma que você lançava com <code>throw</code>).</dd>
+  <dt>Failed requirement.</dt><dd>A mensagem padrão: "requisito não cumprido". Diz <strong>que</strong> falhou, mas não <strong>o quê</strong>.</dd>
+  <dt>at Req1Kt.vender(req1.kt:2)</dt><dd>A linha do <code>require</code> que falhou. Com várias conferências na função, é por ela que você descobre qual foi.</dd>
+</dl>
+
+<p>Esta linha faz o mesmo que as três da aula anterior:</p>
+<pre class="file" data-file="comparacao.kt">if (quantidade &lt;= 0) {
+    throw IllegalArgumentException("Failed requirement.")
+}
+</pre>
+<p>(É só um trecho, para ler.) Repare que a condição fica <strong>ao contrário</strong>: no <code>if</code>, você escreve o caso ruim (<code>&lt;= 0</code>); no <code>require</code>, o caso bom (<code>&gt; 0</code>), o que você exige.</p>
+
+<hr>
+
+<h2>2. A mensagem, num lambda</h2>
+<p>"Failed requirement." não ajuda quem lê. Depois do <code>require</code>, entre chaves, vai a mensagem: é um <a href="lambdas.html">lambda</a> que devolve o texto:</p>
+
+<pre class="file" data-file="req2.kt">fun vender(estoque: Int, quantidade: Int): Int {
+    require(quantidade &gt; 0) { "Quantidade inválida: $quantidade" }
+    require(quantidade &lt;= estoque) { "Só temos $estoque, pediram $quantidade" }
+    return estoque - quantidade
+}
+
+fun main() {
+    println(vender(10, 3))
+    try {
+        vender(10, 15)
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+    println(vender(10, 0))
+}
+</pre>
+
+<pre class="term">$ kotlinc req2.kt -include-runtime -d req2.jar
+$ java -jar req2.jar
+7
+Recusado: Só temos 10, pediram 15
+Exception in thread "main" java.lang.IllegalArgumentException: Quantidade inválida: 0
+	at Req2Kt.vender(req2.kt:2)
+	at Req2Kt.main(req2.kt:14)
+	at Req2Kt.main(req2.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>{ "Quantidade inválida: $quantidade" }</dt><dd>O lambda da mensagem, depois dos parênteses (como no <code>repeat(3) { … }</code>). O texto que ele devolve vira a mensagem da exceção.</dd>
+  <dt>duas linhas de require</dt><dd>Uma conferência por linha, cada uma com a sua mensagem. Pedir 15 com 10 no estoque passou pela primeira e falhou na segunda.</dd>
+  <dt>catch (e: IllegalArgumentException)</dt><dd>Como é uma exceção comum, quem chama pode pegar, como em <a href="excecoes.html">Exceções</a>. O pedido de 0 não foi pego e parou o programa.</dd>
+</dl>
+
+<h3>Por que um lambda, e não um texto?</h3>
+<p>Porque o lambda só roda <strong>se a conferência falhar</strong>. Quando tudo está certo (o caso normal), a mensagem nem é montada. Para ver, a mensagem aqui vem de uma função que escreve uma linha quando é chamada:</p>
+
+<pre class="file" data-file="preguica.kt">fun mensagem(q: Int): String {
+    println("(montando a mensagem...)")
+    return "Quantidade inválida: $q"
+}
+
+fun main() {
+    val q = 5
+    require(q &gt; 0) { mensagem(q) }
+    println("Passou com $q")
+    val r = -1
+    require(r &gt; 0) { mensagem(r) }
+}
+</pre>
+
+<pre class="term">$ kotlinc preguica.kt -include-runtime -d preguica.jar
+$ java -jar preguica.jar
+Passou com 5
+(montando a mensagem...)
+Exception in thread "main" java.lang.IllegalArgumentException: Quantidade inválida: -1
+	at PreguicaKt.main(preguica.kt:11)
+	at PreguicaKt.main(preguica.kt)
+</pre>
+
+<p>Com 5, nenhum "montando": a mensagem não foi feita. Com −1, foi. Num programa que confere milhares de pedidos, isso economiza trabalho à toa.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Recusado: Desconto inválido: 150%">
+<p class="try-task"><strong>Missão:</strong> um desconto de 150% deixa o bolo com preço negativo (rode e veja o <code>-50.0</code>). Na primeira linha da função, exija um desconto de 0 a 100: <code>require(porcento in 0..100) { "Desconto inválido: $porcento%" }</code>. O <code>catch</code> já está pronto.</p>
+<pre class="script" data-file="main.kt">fun aplicarDesconto(preco: Double, porcento: Int): Double {
+    return preco * (100 - porcento) / 100
+}
+
+fun main() {
+    println(aplicarDesconto(40.0, 25))
+    try {
+        println(aplicarDesconto(100.0, 150))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun aplicarDesconto(preco: Double, porcento: Int): Double {
+    require(porcento in 0..100) { "Desconto inválido: $porcento%" }
+    return preco * (100 - porcento) / 100
+}
+
+fun main() {
+    println(aplicarDesconto(40.0, 25))
+    try {
+        println(aplicarDesconto(100.0, 150))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>check</code>: a padaria está pronta?</h2>
+<p>O <code>check</code> funciona igual ao <code>require</code>, mas é para o <strong>estado</strong>: o valor que chegou pode estar certo, e mesmo assim não ser hora. Ele lança <code>IllegalStateException</code> ("estado ilegal"):</p>
+
+<pre class="file" data-file="chk1.kt">var caixaAberto = false
+
+fun registrarVenda(valor: Double) {
+    require(valor &gt; 0) { "Valor inválido: $valor" }
+    check(caixaAberto) { "O caixa está fechado" }
+    println("Venda de R$ $valor registrada")
+}
+
+fun main() {
+    caixaAberto = true
+    registrarVenda(12.5)
+    caixaAberto = false
+    try {
+        registrarVenda(8.0)
+    } catch (e: IllegalStateException) {
+        println("Não deu: ${e.message}")
+    }
+    check(caixaAberto)
+}
+</pre>
+
+<pre class="term">$ kotlinc chk1.kt -include-runtime -d chk1.jar
+$ java -jar chk1.jar
+Venda de R$ 12.5 registrada
+Não deu: O caixa está fechado
+Exception in thread "main" java.lang.IllegalStateException: Check failed.
+	at Chk1Kt.main(chk1.kt:18)
+	at Chk1Kt.main(chk1.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>require(valor &gt; 0) { … }</dt><dd>Confere o argumento: o valor da venda.</dd>
+  <dt>check(caixaAberto) { … }</dt><dd>Confere o estado: o caixa. A venda de R$ 8,00 era boa, mas o caixa estava fechado.</dd>
+  <dt>catch (e: IllegalStateException)</dt><dd>Pegou o <code>check</code>. Um <code>catch (e: IllegalArgumentException)</code> <strong>não</strong> pegaria: são tipos diferentes, e isso ajuda quem trata a saber o que fazer (abrir o caixa, e não corrigir o valor).</dd>
+  <dt>Check failed.</dt><dd>A mensagem padrão do <code>check</code> sem lambda: "verificação falhou". A última linha do <code>main</code> não tinha mensagem.</dd>
+</dl>
+
+<h3><code>error</code>: lançar direto</h3>
+<p>Quando não há condição para conferir, só um caminho que nunca deveria acontecer, <code>error("mensagem")</code> lança uma <code>IllegalStateException</code> com a mensagem. Ela é do tipo <code>Nothing</code> (veja <a href="throw.html">Lançando Exceções</a>), então cabe no <code>else</code> de um <code>when</code> e depois de um <code>?:</code>:</p>
+
+<pre class="file" data-file="erro1.kt">fun precoDo(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; error("Produto desconhecido: $produto")
+    }
+}
+
+fun main() {
+    println(precoDo("pão"))
+    println(precoDo("bolo"))
+}
+</pre>
+
+<pre class="term">$ kotlinc erro1.kt -include-runtime -d erro1.jar
+$ java -jar erro1.jar
+0.75
+Exception in thread "main" java.lang.IllegalStateException: Produto desconhecido: bolo
+	at Erro1Kt.precoDo(erro1.kt:5)
+	at Erro1Kt.main(erro1.kt:11)
+	at Erro1Kt.main(erro1.kt)
+</pre>
+
+<p><code>error("…")</code> é o mesmo que <code>throw IllegalStateException("…")</code>, mais curto. Se o produto desconhecido for culpa de quem chamou (um argumento ruim), prefira o <code>throw IllegalArgumentException</code>.</p>
+
+<hr>
+
+<h2>4. <code>requireNotNull</code> e <code>checkNotNull</code>: sem <code>null</code>, por favor</h2>
+<p>Uma conferência muito comum é "este valor não pode ser <code>null</code>". Os dois atalhos fazem isso e ainda <strong>devolvem o valor sem o <code>?</code></strong>:</p>
+
+<pre class="file" data-file="notnull.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val cafe: Double = requireNotNull(precos["café"]) { "Sem preço para café" }
+    println(cafe * 2)
+    val apelido: String? = "Bibi"
+    checkNotNull(apelido)
+    println(apelido.length)
+    val bolo = requireNotNull(precos["bolo"])
+    println(bolo)
+}
+</pre>
+
+<pre class="term">$ kotlinc notnull.kt -include-runtime -d notnull.jar
+$ java -jar notnull.jar
+9.0
+4
+Exception in thread "main" java.lang.IllegalArgumentException: Required value was null.
+	at NotnullKt.main(notnull.kt:8)
+	at NotnullKt.main(notnull.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>val cafe: Double = requireNotNull(precos["café"]) { … }</dt><dd><code>precos["café"]</code> é um <code>Double?</code> (a chave pode não existir, veja <a href="maps.html">Mapas</a>). O <code>requireNotNull</code> devolve o valor como <code>Double</code>, sem <code>?</code>: a conta <code>cafe * 2</code> compila.</dd>
+  <dt>checkNotNull(apelido)</dt><dd>Mesmo sem guardar o resultado, depois desta linha o Kotlin sabe que <code>apelido</code> não é nulo (um <a href="is-as.html">smart cast</a>): <code>apelido.length</code> compila sem <code>?.</code>.</dd>
+  <dt>Required value was null.</dt><dd>A mensagem padrão: "o valor exigido era nulo". O bolo não está na tabela, e o <code>requireNotNull</code> sem lambda lançou uma <code>IllegalArgumentException</code> com ela.</dd>
+</dl>
+
+<p>As mensagens e os tipos de cada um, colhidos no lab:</p>
+
+<pre class="file" data-file="notnull2.kt">fun main() {
+    val precos = mapOf("pão" to 0.75)
+    try {
+        requireNotNull(precos["bolo"]) { "Sem preço para bolo" }
+    } catch (e: IllegalArgumentException) {
+        println("1: ${e.message}")
+    }
+    try {
+        checkNotNull(precos["bolo"])
+    } catch (e: IllegalStateException) {
+        println("2: ${e.message}")
+    }
+    try {
+        checkNotNull(precos["bolo"]) { "Tabela sem bolo" }
+    } catch (e: IllegalStateException) {
+        println("3: ${e.message}")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc notnull2.kt -include-runtime -d notnull2.jar
+$ java -jar notnull2.jar
+1: Sem preço para bolo
+2: Required value was null.
+3: Tabela sem bolo
+</pre>
+
+<p>Compare com o <a href="nao-nulo.html">operador !!</a>: <code>precos["bolo"]!!</code> também para o programa, mas com uma <code>NullPointerException</code> <strong>sem mensagem</strong>. O <code>requireNotNull</code> diz o que faltou.</p>
+
+<h3>O smart cast depois do <code>require</code></h3>
+<p>O <code>require</code> comum também ensina o Kotlin. Depois de <code>require(apelido != null)</code>, o <code>apelido</code> é tratado como <code>String</code>:</p>
+
+<pre class="file" data-file="smart.kt">fun cumprimentar(apelido: String?) {
+    require(apelido != null) { "Faltou o apelido" }
+    println("Oi, $apelido! ${apelido.length} letras.")
+}
+
+fun main() {
+    cumprimentar("Bibi")
+    cumprimentar(null)
+}
+</pre>
+
+<pre class="term">$ kotlinc smart.kt -include-runtime -d smart.jar
+$ java -jar smart.jar
+Oi, Bibi! 4 letras.
+Exception in thread "main" java.lang.IllegalArgumentException: Faltou o apelido
+	at SmartKt.cumprimentar(smart.kt:2)
+	at SmartKt.main(smart.kt:8)
+	at SmartKt.main(smart.kt)
+</pre>
+
+<p>O <code>apelido.length</code> compilou sem <code>?.</code>: se a linha de baixo do <code>require</code> está rodando, o apelido existe. Vale para <code>check</code> também, e para outras condições, como <code>require(x is String)</code>.</p>
+
+<hr>
+
+<h2>5. <code>require</code> no <code>init</code> de uma classe</h2>
+<p>O lugar mais natural para conferir os dados de um objeto é na hora de criá-lo, no bloco <code>init</code> (<a href="construtores.html">Construtor Primário e init</a>). Um produto com preço negativo nem chega a existir:</p>
+
+<pre class="file" data-file="classe.kt">class Produto(val nome: String, val preco: Double) {
+    init {
+        require(nome.isNotBlank()) { "Produto sem nome" }
+        require(preco &gt;= 0) { "Preço negativo para $nome: $preco" }
+    }
+}
+
+fun main() {
+    val cafe = Produto("café", 4.5)
+    println("${cafe.nome}: ${cafe.preco}")
+    val bolo = Produto("bolo", -10.0)
+    println(bolo.nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc classe.kt -include-runtime -d classe.jar
+$ java -jar classe.jar
+café: 4.5
+Exception in thread "main" java.lang.IllegalArgumentException: Preço negativo para bolo: -10.0
+	at Produto.&lt;init&gt;(classe.kt:4)
+	at ClasseKt.main(classe.kt:11)
+	at ClasseKt.main(classe.kt)
+</pre>
+
+<p>No stack trace, <code>Produto.&lt;init&gt;</code> é o construtor da classe <code>Produto</code> (na JVM, os construtores se chamam <code>&lt;init&gt;</code>). Assim, todo <code>Produto</code> que existe no programa tem nome e preço válidos, e as outras funções não precisam conferir de novo.</p>
+
+<hr>
+
+<h2 id="formas">Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Use</th><th>Lança</th></tr>
+<tr><td>O argumento que a função recebeu não serve</td><td><code>require(cond) { "…" }</code></td><td><code>IllegalArgumentException</code></td></tr>
+<tr><td>O argumento não pode ser <code>null</code></td><td><code>requireNotNull(x) { "…" }</code></td><td><code>IllegalArgumentException</code></td></tr>
+<tr><td>O programa não está pronto para isso agora</td><td><code>check(cond) { "…" }</code></td><td><code>IllegalStateException</code></td></tr>
+<tr><td>Um valor interno não pode ser <code>null</code></td><td><code>checkNotNull(x) { "…" }</code></td><td><code>IllegalStateException</code></td></tr>
+<tr><td>Um caminho que nunca deveria acontecer</td><td><code>error("…")</code></td><td><code>IllegalStateException</code></td></tr>
+<tr><td>Um problema do seu assunto, com nome</td><td><code>throw SaldoInsuficienteException(…)</code> (<a href="excecoes-proprias.html">Exceções Próprias</a>)</td><td>a sua</td></tr>
+</table>
+</div>
+
+<div class="warning">
+<strong>E o <code>assert</code>?</strong>
+<p>O Kotlin também tem <code>assert(cond) { "…" }</code>, mas ele vem <strong>desligado</strong> na JVM. O mesmo programa, rodado duas vezes:</p>
+<pre class="file" data-file="assert.kt">fun main() {
+    val quantidade = -2
+    assert(quantidade &gt; 0) { "Quantidade inválida" }
+    println("Passou: $quantidade")
+}
+</pre>
+<pre class="term">$ kotlinc assert.kt -include-runtime -d assert.jar
+$ java -jar assert.jar
+Passou: -2
+$ java -ea -jar assert.jar
+Exception in thread "main" java.lang.AssertionError: Quantidade inválida
+	at AssertKt.main(assert.kt:3)
+	at AssertKt.main(assert.kt)
+</pre>
+<p>Sem a opção <code>-ea</code> ("enable assertions", "ligar as afirmações") do <code>java</code>, a conferência nem roda, e a quantidade −2 passou. Para conferir dados de verdade, use <code>require</code> e <code>check</code>, que funcionam sempre.</p>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>A mensagem como segundo argumento</strong>
+<pre class="file" data-file="reqstring.kt">fun main() {
+    val quantidade = -2
+    require(quantidade &gt; 0, "Quantidade inválida")
+}
+</pre>
+<pre class="term">$ kotlinc reqstring.kt -include-runtime -d reqstring.jar
+reqstring.kt:3:29: error: argument type mismatch: actual type is 'String', but '() -&gt; Any' was expected.
+    require(quantidade &gt; 0, "Quantidade inválida")
+                            ^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"O tipo do argumento não combina: veio <code>'String'</code>, esperava <code>'() -&gt; Any'</code>." O <code>() -&gt; Any</code> é "uma função sem parâmetros que devolve alguma coisa": um lambda. Em outras linguagens a mensagem vai depois de uma vírgula; no Kotlin, vai entre chaves. <strong>Como consertar:</strong> <code>require(quantidade &gt; 0) { "Quantidade inválida" }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um valor no lugar da condição</strong>
+<pre class="file" data-file="reqint.kt">fun main() {
+    val quantidade = -2
+    require(quantidade) { "Quantidade inválida" }
+}
+</pre>
+<pre class="term">$ kotlinc reqint.kt -include-runtime -d reqint.jar
+reqint.kt:3:13: error: argument type mismatch: actual type is 'Int', but 'Boolean' was expected.
+    require(quantidade) { "Quantidade inválida" }
+            ^^^^^^^^^^
+</pre>
+<p>"Veio <code>'Int'</code>, esperava <code>'Boolean'</code>." O <code>require</code> recebe uma pergunta de sim ou não (<a href="boolean.html">Boolean</a>), e não o valor em si. <strong>Como consertar:</strong> escreva a condição inteira, <code>require(quantidade &gt; 0) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A condição ao contrário (sem erro nenhum)</strong>
+<p>Quem vem do <code>if (…) throw</code> costuma escrever o caso ruim dentro do <code>require</code>:</p>
+<pre class="file" data-file="contra.kt">fun vender(estoque: Int, quantidade: Int): Int {
+    require(quantidade &lt;= 0)
+    return estoque - quantidade
+}
+
+fun main() {
+    println(vender(10, -2))
+    println(vender(10, 3))
+}
+</pre>
+<pre class="term">$ kotlinc contra.kt -include-runtime -d contra.jar
+$ java -jar contra.jar
+12
+Exception in thread "main" java.lang.IllegalArgumentException: Failed requirement.
+	at ContraKt.vender(contra.kt:2)
+	at ContraKt.main(contra.kt:8)
+	at ContraKt.main(contra.kt)
+</pre>
+<p>Compila e roda, mas ao contrário: a venda de −2 passou (e o estoque "subiu" para 12), e a venda boa de 3 foi recusada. <strong>Como consertar:</strong> leia em voz alta, "exijo que…", e escreva o caso <strong>bom</strong>: <code>require(quantidade &gt; 0)</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Se falhar, lança</th><th>Mensagem sem lambda</th></tr>
+<tr><td><code>require(cond)</code></td><td><code>IllegalArgumentException</code></td><td><code>Failed requirement.</code></td></tr>
+<tr><td><code>require(cond) { "…" }</code></td><td><code>IllegalArgumentException</code></td><td>a sua</td></tr>
+<tr><td><code>check(cond)</code></td><td><code>IllegalStateException</code></td><td><code>Check failed.</code></td></tr>
+<tr><td><code>check(cond) { "…" }</code></td><td><code>IllegalStateException</code></td><td>a sua</td></tr>
+<tr><td><code>requireNotNull(x)</code></td><td><code>IllegalArgumentException</code></td><td><code>Required value was null.</code></td></tr>
+<tr><td><code>checkNotNull(x)</code></td><td><code>IllegalStateException</code></td><td><code>Required value was null.</code></td></tr>
+<tr><td><code>error("…")</code></td><td><code>IllegalStateException</code></td><td>(a mensagem é obrigatória)</td></tr>
+<tr><td><code>assert(cond) { "…" }</code></td><td><code>AssertionError</code>, só com <code>java -ea</code></td><td><code>Assertion failed</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Exija</h3>
+<p>Complete para exigir um preço maior que zero:</p>
+<div class="ex-code"><input data-answer="require" aria-label="função"> (preco &gt; 0) { "Preço inválido: $preco" }</div>
+</div>
+
+<div class="exercise">
+<h3>2. A mensagem padrão</h3>
+<p>Que mensagem aparece quando <code>check(caixaAberto)</code> falha? (Copie exatamente, com o ponto.)</p>
+<div class="ex-code"><input data-answer="Check failed." aria-label="mensagem"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual exceção?</h3>
+<p>Qual exceção <code>requireNotNull(null)</code> lança? (Só o nome, sem <code>java.lang.</code>.)</p>
+<div class="ex-code"><input data-answer="IllegalArgumentException" aria-label="nome da exceção"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Uma função recebe a quantidade de pães, e o forno precisa estar ligado. Qual par de conferências é o certo?</p>
+<label><input type="radio" name="q4"> <code>check(quantidade &gt; 0)</code> e <code>require(fornoLigado)</code></label>
+<label><input type="radio" name="q4"> <code>require(quantidade &gt; 0)</code> e <code>check(fornoLigado)</code></label>
+<label><input type="radio" name="q4"> <code>assert(quantidade &gt; 0)</code> e <code>assert(fornoLigado)</code></label>
+<label><input type="radio" name="q4"> <code>require(quantidade &lt;= 0)</code> e <code>check(!fornoLigado)</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Quando o lambda de mensagem de <code>require(q &gt; 0) { "…" }</code> roda?</p>
+<label><input type="radio" name="q5"> Sempre, antes da conferência</label>
+<label><input type="radio" name="q5"> Sempre, depois da conferência</label>
+<label><input type="radio" name="q5"> Só quando a condição é falsa</label>
+<label><input type="radio" name="q5"> Nunca: é só um comentário</label>
+</div>
+
+<h3>Missão final: o caixa da padaria</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Argumento: Valor inválido: -3.0;;out:Estado: O caixa está fechado">
+<p class="try-task"><strong>Missão:</strong> a função <code>registrarVenda</code> aceita tudo. Acrescente duas conferências no começo dela: <code>require(valor &gt; 0) { "Valor inválido: $valor" }</code> e <code>check(caixaAberto) { "O caixa está fechado" }</code>. Os dois <code>catch</code> do <code>main</code> já estão prontos e devem mostrar <code>Argumento: Valor inválido: -3.0</code> e <code>Estado: O caixa está fechado</code>.</p>
+<pre class="script" data-file="main.kt">var caixaAberto = false
+
+fun registrarVenda(valor: Double) {
+    println("Venda de R$ $valor registrada")
+}
+
+fun main() {
+    try {
+        registrarVenda(-3.0)
+    } catch (e: IllegalArgumentException) {
+        println("Argumento: ${e.message}")
+    }
+    try {
+        registrarVenda(8.0)
+    } catch (e: IllegalStateException) {
+        println("Estado: ${e.message}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">var caixaAberto = false
+
+fun registrarVenda(valor: Double) {
+    require(valor &gt; 0) { "Valor inválido: $valor" }
+    check(caixaAberto) { "O caixa está fechado" }
+    println("Venda de R$ $valor registrada")
+}
+
+fun main() {
+    try {
+        registrarVenda(-3.0)
+    } catch (e: IllegalArgumentException) {
+        println("Argumento: ${e.message}")
+    }
+    try {
+        registrarVenda(8.0)
+    } catch (e: IllegalStateException) {
+        println("Estado: ${e.message}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>require(cond) { "…" }</code> confere um argumento e lança <code>IllegalArgumentException</code>; sem mensagem, sai <code>Failed requirement.</code></li>
+  <li><code>check(cond) { "…" }</code> confere o estado e lança <code>IllegalStateException</code>; sem mensagem, <code>Check failed.</code></li>
+  <li><code>error("…")</code> lança <code>IllegalStateException</code> direto e é do tipo <code>Nothing</code>.</li>
+  <li><code>requireNotNull</code> e <code>checkNotNull</code> devolvem o valor sem <code>?</code>, ou param com <code>Required value was null.</code></li>
+  <li>A condição é o caso <strong>bom</strong>; a mensagem vai entre chaves e só é montada se falhar. Depois do <code>require</code>, o Kotlin faz smart cast.</li>
+  <li>O <code>assert</code> vem desligado na JVM: para dados de verdade, use <code>require</code> e <code>check</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
