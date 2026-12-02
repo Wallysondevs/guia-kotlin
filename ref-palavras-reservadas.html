@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Palavras Reservadas — referência das palavras-chave | Guia Kotlin</title>
+<meta name="description" content="Referência das palavras reservadas do Kotlin 2.5, pela lista oficial de kotlinlang.org: as palavras-chave fortes (class, fun, val, when…), as leves (by, init, value, where…), as modificadoras (data, open, private, suspend…) e os identificadores especiais (it, field), com o erro real de usar uma palavra forte como nome e o uso de crases (`class`, System.`in`).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Palavras Reservadas</span></h1>
+
+<p class="intro">Algumas palavras têm um sentido fixo no Kotlin: <code>val</code> cria um valor, <code>fun</code> cria uma função, <code>when</code> começa uma escolha. São as <strong>palavras-chave</strong> (<em>keywords</em>). Nem todas são proibidas como nome: o Kotlin divide as palavras-chave em quatro grupos, e só o primeiro é reservado de verdade. Esta página é uma referência, com as listas da página oficial "Keywords and operators" (<code>kotlinlang.org/docs/keyword-reference.html</code>), o erro real de usar uma palavra proibida como nome e o jeito de escapar dele com crases.</p>
+
+<div class="note">
+<strong>Nesta página</strong>
+<ul>
+  <li><a href="#fortes">Palavras-chave fortes</a>: nunca podem ser nome.</li>
+  <li><a href="#leves">Palavras-chave leves</a>: são palavra-chave só num lugar certo.</li>
+  <li><a href="#modificadoras">Palavras modificadoras</a>: são palavra-chave só antes de uma declaração.</li>
+  <li><a href="#especiais">Identificadores especiais</a>: <code>it</code> e <code>field</code>.</li>
+  <li><a href="#crases">Crases</a>: usar uma palavra forte como nome, e os nomes do Java.</li>
+  <li><a href="#errado">Quando dá errado</a>, com as mensagens reais do <code>kotlinc</code> 2.5.0.</li>
+</ul>
+</div>
+
+<p>Os exemplos rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>).</p>
+
+<hr>
+
+<h2 id="fortes">Palavras-chave fortes (<em>hard keywords</em>)</h2>
+<p>A documentação diz que estas palavras "são sempre interpretadas como palavras-chave e não podem ser usadas como identificadores", ou seja, como nome de variável, função ou classe. São as palavras reservadas de verdade.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Palavra</th><th>Para que serve</th><th>Aula</th></tr>
+<tr><td><code>as</code></td><td>conversão de tipo (<code>x as String</code>); também dá um apelido num <code>import</code></td><td><a href="is-as.html">is e as</a></td></tr>
+<tr><td><code>as?</code></td><td>conversão segura: dá <code>null</code> se não der</td><td><a href="is-as.html">is e as</a></td></tr>
+<tr><td><code>break</code></td><td>sai do laço</td><td><a href="break-continue.html">break e continue</a></td></tr>
+<tr><td><code>class</code></td><td>declara uma classe</td><td><a href="classes.html">Classes</a></td></tr>
+<tr><td><code>continue</code></td><td>pula para a próxima volta do laço</td><td><a href="break-continue.html">break e continue</a></td></tr>
+<tr><td><code>do</code></td><td>começa um <code>do { } while (…)</code> (o teste fica no fim)</td><td><a href="while.html">while</a></td></tr>
+<tr><td><code>else</code></td><td>o "senão" do <code>if</code> e do <code>when</code></td><td><a href="if-else.html">if e else</a></td></tr>
+<tr><td><code>false</code></td><td>o valor falso do <code>Boolean</code></td><td><a href="boolean.html">Boolean</a></td></tr>
+<tr><td><code>for</code></td><td>começa um laço <code>for</code></td><td><a href="for.html">for</a></td></tr>
+<tr><td><code>fun</code></td><td>declara uma função</td><td><a href="funcoes.html">Funções</a></td></tr>
+<tr><td><code>if</code></td><td>começa um <code>if</code></td><td><a href="if-else.html">if e else</a></td></tr>
+<tr><td><code>in</code></td><td>o "em" do <code>for (x in lista)</code>; "está dentro?" (<code>x in 1..10</code>); e o <code>in</code> da variância</td><td><a href="intervalos.html">Intervalos</a>, <a href="variancia.html">Variância</a></td></tr>
+<tr><td><code>!in</code></td><td>"não está dentro?"</td><td><a href="intervalos.html">Intervalos</a></td></tr>
+<tr><td><code>interface</code></td><td>declara uma interface</td><td><a href="interfaces.html">Interfaces</a></td></tr>
+<tr><td><code>is</code></td><td>"é deste tipo?"</td><td><a href="is-as.html">is e as</a></td></tr>
+<tr><td><code>!is</code></td><td>"não é deste tipo?"</td><td><a href="is-as.html">is e as</a></td></tr>
+<tr><td><code>null</code></td><td>"nenhum objeto"</td><td><a href="null-safety.html">Null Safety</a></td></tr>
+<tr><td><code>object</code></td><td>declara uma classe e o seu único objeto, de uma vez</td><td><a href="object.html">object</a></td></tr>
+<tr><td><code>package</code></td><td>diz o pacote do arquivo</td><td><a href="pacotes.html">Pacotes</a></td></tr>
+<tr><td><code>return</code></td><td>sai da função (devolvendo um valor, ou não)</td><td><a href="parametros.html">Parâmetros e Retorno</a></td></tr>
+<tr><td><code>super</code></td><td>a versão da classe mãe de um método ou propriedade</td><td><a href="override.html">override</a></td></tr>
+<tr><td><code>this</code></td><td>o objeto atual</td><td><a href="classes.html">Classes</a></td></tr>
+<tr><td><code>throw</code></td><td>lança uma exceção</td><td><a href="throw.html">Lançando Exceções</a></td></tr>
+<tr><td><code>true</code></td><td>o valor verdadeiro do <code>Boolean</code></td><td><a href="boolean.html">Boolean</a></td></tr>
+<tr><td><code>try</code></td><td>começa um bloco que trata exceções</td><td><a href="excecoes.html">Exceções</a></td></tr>
+<tr><td><code>typealias</code></td><td>dá outro nome a um tipo (<code>typealias Precos = List&lt;Double&gt;</code>)</td><td></td></tr>
+<tr><td><code>typeof</code></td><td>reservada para uso futuro (hoje não faz nada, mas já é proibida como nome)</td><td></td></tr>
+<tr><td><code>val</code></td><td>declara um valor que não muda</td><td><a href="val-var.html">val e var</a></td></tr>
+<tr><td><code>var</code></td><td>declara uma variável que muda</td><td><a href="val-var.html">val e var</a></td></tr>
+<tr><td><code>when</code></td><td>começa um <code>when</code></td><td><a href="when.html">when</a></td></tr>
+<tr><td><code>while</code></td><td>começa um laço <code>while</code></td><td><a href="while.html">while</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="leves">Palavras-chave leves (<em>soft keywords</em>)</h2>
+<p>Estas são palavra-chave <strong>só no lugar onde fazem sentido</strong>; em qualquer outro lugar, podem ser nome. O <code>value</code> só é palavra-chave em <code>value class</code>; numa variável, <code>val value = 12.5</code> é um nome comum.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Palavra</th><th>Onde é palavra-chave</th><th>Aula</th></tr>
+<tr><td><code>by</code></td><td>delegação de uma interface ou de uma propriedade (<code>by lazy { }</code>)</td><td><a href="delegacao.html">Delegação</a>, <a href="lateinit-lazy.html">lateinit e lazy</a></td></tr>
+<tr><td><code>catch</code></td><td>o bloco que trata um tipo de exceção</td><td><a href="excecoes.html">Exceções</a></td></tr>
+<tr><td><code>constructor</code></td><td>declara um construtor primário ou secundário</td><td><a href="construtores-secundarios.html">Construtores Secundários</a></td></tr>
+<tr><td><code>context</code></td><td>declara parâmetros de contexto</td><td><a href="novidades.html">Novidades do Kotlin 2</a></td></tr>
+<tr><td><code>delegate</code></td><td>alvo de anotação (<code>@delegate:…</code>)</td><td></td></tr>
+<tr><td><code>dynamic</code></td><td>o tipo dinâmico do Kotlin/JS</td><td></td></tr>
+<tr><td><code>field</code></td><td>declara um campo de apoio explícito; alvo de anotação</td><td><a href="propriedades.html">Propriedades</a></td></tr>
+<tr><td><code>file</code></td><td>alvo de anotação (<code>@file:…</code>)</td><td></td></tr>
+<tr><td><code>finally</code></td><td>o bloco que sempre roda no fim de um <code>try</code></td><td><a href="excecoes.html">Exceções</a></td></tr>
+<tr><td><code>get</code></td><td>declara o <em>getter</em> de uma propriedade; alvo de anotação</td><td><a href="propriedades.html">Propriedades</a></td></tr>
+<tr><td><code>import</code></td><td>traz uma declaração de outro pacote</td><td><a href="pacotes.html">Pacotes</a></td></tr>
+<tr><td><code>init</code></td><td>começa um bloco de inicialização da classe</td><td><a href="construtores.html">Construtores</a></td></tr>
+<tr><td><code>param</code></td><td>alvo de anotação</td><td></td></tr>
+<tr><td><code>property</code></td><td>alvo de anotação</td><td></td></tr>
+<tr><td><code>receiver</code></td><td>alvo de anotação</td><td></td></tr>
+<tr><td><code>set</code></td><td>declara o <em>setter</em> de uma propriedade; alvo de anotação</td><td><a href="propriedades.html">Propriedades</a></td></tr>
+<tr><td><code>setparam</code></td><td>alvo de anotação</td><td></td></tr>
+<tr><td><code>value</code></td><td>com <code>class</code>, declara uma classe de valor (<code>value class</code>)</td><td><a href="value-class.html">value class</a></td></tr>
+<tr><td><code>where</code></td><td>as restrições de um tipo genérico</td><td><a href="genericos.html">Genéricos</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="modificadoras">Palavras modificadoras (<em>modifier keywords</em>)</h2>
+<p>Estas são palavra-chave <strong>na lista de modificadores</strong> de uma declaração (antes de <code>class</code>, <code>fun</code>, <code>val</code>…). Fora dali, podem ser nome: <code>val data = "02/12/2026"</code> e <code>val open = true</code> compilam.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Palavra</th><th>O que faz</th><th>Aula</th></tr>
+<tr><td><code>abstract</code></td><td>classe ou membro abstrato (sem corpo, para as filhas completarem)</td><td><a href="abstract.html">Classes Abstratas</a></td></tr>
+<tr><td><code>actual</code></td><td>a versão de uma plataforma, no multiplataforma</td><td><a href="multiplataforma.html">Kotlin Multiplatform</a></td></tr>
+<tr><td><code>annotation</code></td><td>declara uma classe de anotação</td><td></td></tr>
+<tr><td><code>companion</code></td><td>declara um <code>companion object</code></td><td><a href="companion.html">companion object</a></td></tr>
+<tr><td><code>const</code></td><td>constante de tempo de compilação</td><td><a href="const-val.html">const val</a></td></tr>
+<tr><td><code>crossinline</code></td><td>proíbe <code>return</code> não local numa lambda passada a uma função <code>inline</code></td><td><a href="inline-reified.html">inline e reified</a></td></tr>
+<tr><td><code>data</code></td><td>o compilador gera <code>toString</code>, <code>equals</code>, <code>copy</code>…</td><td><a href="data-class.html">data class</a></td></tr>
+<tr><td><code>enum</code></td><td>declara uma enumeração</td><td><a href="enum.html">enum class</a></td></tr>
+<tr><td><code>expect</code></td><td>a declaração comum que cada plataforma tem de cumprir</td><td><a href="multiplataforma.html">Kotlin Multiplatform</a></td></tr>
+<tr><td><code>external</code></td><td>declaração feita fora do Kotlin (JNI, JavaScript)</td><td></td></tr>
+<tr><td><code>final</code></td><td>proíbe sobrescrever</td><td><a href="heranca.html">Herança</a></td></tr>
+<tr><td><code>infix</code></td><td>permite chamar a função sem ponto e parênteses (<code>"pão" to 0.75</code>)</td><td></td></tr>
+<tr><td><code>inline</code></td><td>o compilador copia a função (e as lambdas) no lugar da chamada</td><td><a href="inline-reified.html">inline e reified</a></td></tr>
+<tr><td><code>inner</code></td><td>classe aninhada que enxerga o objeto da classe de fora</td><td></td></tr>
+<tr><td><code>internal</code></td><td>visível só no mesmo módulo</td><td><a href="visibilidade.html">Visibilidade</a></td></tr>
+<tr><td><code>lateinit</code></td><td>propriedade não nula que recebe o valor depois do construtor</td><td><a href="lateinit-lazy.html">lateinit e lazy</a></td></tr>
+<tr><td><code>noinline</code></td><td>desliga o <code>inline</code> de uma lambda</td><td><a href="inline-reified.html">inline e reified</a></td></tr>
+<tr><td><code>open</code></td><td>permite herdar da classe ou sobrescrever o membro</td><td><a href="heranca.html">Herança</a></td></tr>
+<tr><td><code>operator</code></td><td>a função sobrecarrega um operador</td><td><a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a></td></tr>
+<tr><td><code>out</code></td><td>parâmetro de tipo covariante</td><td><a href="variancia.html">Variância</a></td></tr>
+<tr><td><code>override</code></td><td>o membro sobrescreve um da classe mãe</td><td><a href="override.html">override</a></td></tr>
+<tr><td><code>private</code></td><td>visível só na classe ou no arquivo</td><td><a href="visibilidade.html">Visibilidade</a></td></tr>
+<tr><td><code>protected</code></td><td>visível na classe e nas filhas</td><td><a href="visibilidade.html">Visibilidade</a></td></tr>
+<tr><td><code>public</code></td><td>visível em todo lugar (o padrão)</td><td><a href="visibilidade.html">Visibilidade</a></td></tr>
+<tr><td><code>reified</code></td><td>o tipo genérico de uma função <code>inline</code> fica disponível ao rodar</td><td><a href="inline-reified.html">inline e reified</a></td></tr>
+<tr><td><code>sealed</code></td><td>classe selada (as filhas são conhecidas)</td><td><a href="sealed.html">sealed</a></td></tr>
+<tr><td><code>suspend</code></td><td>função que pode suspender (coroutines)</td><td><a href="suspend.html">suspend</a></td></tr>
+<tr><td><code>tailrec</code></td><td>recursão de cauda: o compilador troca por um laço</td><td><a href="recursao.html">Recursão</a></td></tr>
+<tr><td><code>vararg</code></td><td>parâmetro que aceita vários argumentos</td><td><a href="vararg.html">vararg</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="especiais">Identificadores especiais</h2>
+<p>Dois nomes que o compilador cria sozinho em certos lugares, e que fora dali são nomes comuns:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Nome</th><th>Onde o compilador cria</th><th>Aula</th></tr>
+<tr><td><code>it</code></td><td>dentro de uma lambda de um parâmetro só: é esse parâmetro (<code>{ it * 2 }</code>)</td><td><a href="lambdas.html">Lambdas</a></td></tr>
+<tr><td><code>field</code></td><td>dentro de um <code>get</code> ou <code>set</code>: o campo onde a propriedade guarda o valor</td><td><a href="propriedades.html">Propriedades</a></td></tr>
+</table>
+</div>
+
+<h3>Leves, modificadoras e especiais como nomes</h3>
+<p>No terminal da Ana, palavras dos três grupos usadas como nomes de variáveis comuns:</p>
+
+<pre class="file" data-file="leves.kt">fun main() {
+    val value = 12.5
+    val data = "02/12/2026"
+    val open = true
+    val file = "estoque.txt"
+    val init = 0
+    val where = "padaria"
+    val by = "Ana"
+    val out = 3
+    val context = "caixa"
+    val it = "pão"
+    val field = "farinha"
+    println("$value $data $open $file $init $where $by $out $context $it $field")
+}
+</pre>
+
+<pre class="term">$ kotlinc leves.kt -include-runtime -d leves.jar
+$ java -jar leves.jar
+12.5 02/12/2026 true estoque.txt 0 padaria Ana 3 caixa pão farinha
+</pre>
+
+<p>Compilou sem erro e sem aviso. Mesmo assim, as <a href="estilo.html">convenções</a> pedem nomes que digam o que a coisa é: <code>dataDoPedido</code> é melhor que <code>data</code>, e um <code>it</code> criado à mão confunde quem lê uma lambda por perto.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode. Depois troque o nome <code>open</code> por <code>class</code> (uma palavra forte) nas duas linhas e veja o <code>kotlinc</code> recusar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val data = "02/12/2026"
+    val open = true
+    println("Pedido de $data, loja aberta: $open")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="crases">Crases: uma palavra forte como nome</h2>
+<p>Se você <strong>precisa</strong> de uma palavra forte como nome, escreva-a entre crases (<code>`</code>, o acento grave sozinho). Entre crases, o Kotlin trata a palavra como um nome qualquer:</p>
+
+<pre class="file" data-file="crase.kt">fun main() {
+    val `class` = "3º ano A"
+    println("Turma: ${`class`}")
+    val `when` = "amanhã"
+    println("Entrega: ${`when`}")
+}
+</pre>
+
+<pre class="term">$ kotlinc crase.kt -include-runtime -d crase.jar
+$ java -jar crase.jar
+Turma: 3º ano A
+Entrega: amanhã
+</pre>
+
+<p>Repare que as crases vão em todo lugar onde o nome aparece, inclusive no template (<code>${`class`}</code>). Em código seu, é melhor escolher outro nome (<code>turma</code>, <code>dataDeEntrega</code>). As crases existem para dois casos:</p>
+
+<h3>1. Nomes que vêm do Java</h3>
+<p>No Java, <code>in</code>, <code>is</code>, <code>object</code> e <code>when</code> não são palavras reservadas, e as bibliotecas usam esses nomes. O exemplo mais conhecido é a entrada do teclado do Java, <code>System.in</code> (veja <a href="java-interop.html">Kotlin e Java</a>). No Kotlin, ela se escreve com crases:</p>
+
+<pre class="file" data-file="sysin.kt">fun main() {
+    val entrada = System.`in`
+    println(entrada.javaClass.name)
+}
+</pre>
+
+<pre class="term">$ kotlinc sysin.kt -include-runtime -d sysin.jar
+$ java -jar sysin.jar
+java.io.BufferedInputStream
+</pre>
+
+<h3>2. Nomes de teste com espaços</h3>
+<p>Entre crases, um nome de função pode ter espaços. As <a href="estilo.html">convenções</a> só permitem isso em <a href="testes.html">testes</a> (por exemplo, <code>fun `soma os precos do pedido`()</code>), mas o <code>kotlinc</code> aceita em qualquer lugar na JVM:</p>
+
+<pre class="file" data-file="espaco.kt">fun `calcular total`(precos: List&lt;Double&gt;): Double = precos.sum()
+
+fun main() {
+    println(`calcular total`(listOf(0.75, 12.0)))
+}
+</pre>
+
+<pre class="term">$ kotlinc espaco.kt -include-runtime -d espaco.jar
+$ java -jar espaco.jar
+12.75
+</pre>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Uma palavra forte como nome de variável</strong>
+<pre class="file" data-file="dura.kt">fun main() {
+    val class = "3º ano A"
+    println("Turma: $class")
+}
+</pre>
+<pre class="term">$ kotlinc dura.kt -include-runtime -d dura.jar
+dura.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    val class = "3º ano A"
+    ^^^
+dura.kt:2:8: error: syntax error: Expecting property name or receiver type.
+    val class = "3º ano A"
+       ^
+dura.kt:2:15: error: syntax error: Name expected.
+    val class = "3º ano A"
+              ^
+dura.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val class = "3º ano A"
+                ^^^^^^^^^^
+dura.kt:3:22: error: syntax error: Keyword cannot be used as a reference.
+    println("Turma: $class")
+                     ^^^^^
+$ echo $?
+1
+</pre>
+<p>Cinco erros para uma palavra só. Linha por linha:</p>
+<ul>
+  <li><code>dura.kt:2:8: … Expecting property name or receiver type</code>: "esperava o nome da propriedade". Depois do <code>val</code> vinha um nome, e veio a palavra <code>class</code>. Este é o erro que importa.</li>
+  <li><code>dura.kt:2:5: this variable must either have an explicit type or be initialized</code>: "esta variável precisa de um tipo ou de um valor". Para o compilador, o <code>val</code> ficou sozinho, sem nome e sem valor.</li>
+  <li><code>2:15 Name expected</code> e <code>2:17 Unexpected tokens</code>: a cascata. O compilador achou que <code>class</code> começava a declaração de uma classe, esperou o nome dela no lugar do <code>=</code>, e o texto sobrou.</li>
+  <li><code>3:22 Keyword cannot be used as a reference</code>: "uma palavra-chave não pode ser usada como referência" (o <code>$class</code> do template).</li>
+</ul>
+<p>O <code>kotlinc</code> termina com código 1 e não gera o jar. <strong>Como consertar:</strong> outro nome (<code>val turma = "3º ano A"</code>), ou crases (<code>val `class`</code>), se o nome for mesmo necessário.</p>
+</div>
+
+<div class="cenario">
+<strong><code>when</code> e <code>is</code> como nomes</strong>
+<pre class="file" data-file="dura2.kt">fun main() {
+    val when = "amanhã"
+    val is = true
+    println(when)
+}
+</pre>
+<pre class="term">$ kotlinc dura2.kt -include-runtime -d dura2.jar
+dura2.kt:2:9: error: syntax error: Expecting property name or receiver type.
+    val when = "amanhã"
+        ^^^^
+dura2.kt:3:9: error: syntax error: Expecting property name or receiver type.
+    val is = true
+        ^^
+dura2.kt:4:13: error: 'when' expression must be exhaustive. Add an 'else' branch.
+    println(when)
+            ^^^^
+dura2.kt:4:17: error: syntax error: Expecting '{'.
+    println(when)
+                ^
+</pre>
+<p>O mesmo <code>Expecting property name</code> para cada <code>val</code>. Na linha 4, o compilador leu <code>when</code> como o começo de um <code>when</code> de verdade: reclamou que ele não tem ramos (<code>must be exhaustive</code>, "precisa cobrir todos os casos") e que faltou a chave <code>{</code>. Mensagens estranhas assim, num lugar sem nada de errado aparente, costumam ser uma palavra forte usada como nome.</p>
+</div>
+
+<div class="cenario">
+<strong><code>typeof</code>: reservada, mesmo sem uso</strong>
+<pre class="term">$ kotlinc typeof.kt -include-runtime -d typeof.jar
+typeof.kt:2:9: error: syntax error: Expecting property name or receiver type.
+    val typeof = "Int"
+        ^^^^^^
+typeof.kt:3:13: error: syntax error: Expecting an argument.
+    println(typeof)
+            ^
+typeof.kt:3:13: error: syntax error: Expecting ')'.
+    println(typeof)
+            ^^^^^^
+typeof.kt:3:19: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(typeof)
+                  ^
+</pre>
+<p>O <code>typeof</code> não faz nada no Kotlin de hoje (está "reservado para uso futuro"), mas já é uma palavra forte: <code>val typeof = "Int"</code> dá o mesmo erro do <code>class</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>System.in</code> do Java sem crases</strong>
+<pre class="file" data-file="sysin2.kt">fun main() {
+    val entrada = System.in
+    println(entrada)
+}
+</pre>
+<pre class="term">$ kotlinc sysin2.kt -include-runtime -d sysin2.jar
+sysin2.kt:2:19: error: classifier 'class System : Any' does not have a companion object, so it cannot be used as an expression.
+    val entrada = System.in
+                  ^^^^^^
+sysin2.kt:2:26: error: syntax error: Expecting an element.
+    val entrada = System.in
+                         ^^
+</pre>
+<p>O <code>in</code> depois do ponto não é lido como nome. Sem ele, sobrou <code>System</code> sozinho, que é uma classe e não um valor ("a classe <code>System</code> não tem um companion object, então não pode ser usada como expressão"). <strong>Como consertar:</strong> <code>System.`in`</code>. (Para ler o teclado, o Kotlin já tem o <a href="readln.html"><code>readln()</code></a>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Crases não aceitam qualquer coisa</strong>
+<pre class="file" data-file="ponto.kt">fun main() {
+    val `preco.pao` = 0.75
+    println(`preco.pao`)
+}
+</pre>
+<pre class="term">$ kotlinc ponto.kt -include-runtime -d ponto.jar
+ponto.kt:2:9: error: name contains illegal characters: ..
+    val `preco.pao` = 0.75
+        ^^^^^^^^^^^
+</pre>
+<p>"O nome tem caracteres proibidos: <code>.</code>" (o segundo ponto da mensagem é o fim da frase). Nem entre crases a JVM aceita alguns caracteres num nome, como o ponto. <strong>Como consertar:</strong> <code>precoPao</code>.</p>
+</div>
+
+<hr>
+
+<h2>Resumo dos quatro grupos</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Grupo</th><th>Pode ser nome?</th><th>Exemplos</th></tr>
+<tr><td>Fortes</td><td>Não (só entre crases)</td><td><code>class</code>, <code>fun</code>, <code>val</code>, <code>when</code>, <code>in</code>, <code>is</code>, <code>typeof</code></td></tr>
+<tr><td>Leves</td><td>Sim, fora do lugar delas</td><td><code>by</code>, <code>init</code>, <code>value</code>, <code>where</code>, <code>context</code></td></tr>
+<tr><td>Modificadoras</td><td>Sim, fora da lista de modificadores</td><td><code>data</code>, <code>open</code>, <code>private</code>, <code>suspend</code>, <code>out</code></td></tr>
+<tr><td>Especiais</td><td>Sim, mas confunde</td><td><code>it</code>, <code>field</code></td></tr>
+</table>
+</div>
+
+<h3>Missão: o nome da turma</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Turma: 3º ano A">
+<p class="try-task"><strong>Missão:</strong> o programa não compila, porque <code>class</code> é uma palavra forte. Troque o nome da variável por <code>turma</code> nas duas linhas (ou, se preferir, use crases: <code>`class`</code>). A saída deve ser <code>Turma: 3º ano A</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val class = "3º ano A"
+    println("Turma: $class")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val turma = "3º ano A"
+    println("Turma: $turma")
+}
+</pre>
+</div>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
