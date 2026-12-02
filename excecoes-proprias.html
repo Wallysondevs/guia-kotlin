@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Exceções Próprias — dando nome aos problemas do seu programa | Guia Kotlin</title>
+<meta name="description" content="Exceções próprias no Kotlin para quem nunca programou: class SaldoInsuficienteException(mensagem: String) : Exception(mensagem), o stack trace real, exceções com dados, uma família de exceções com open class, herdar de IllegalArgumentException, a causa (Caused by) e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Exceções Próprias</span></h1>
+
+<p class="intro">Em <a href="throw.html">Lançando Exceções</a>, a Ana usou as exceções que já vêm prontas: <code>IllegalArgumentException</code>, <code>IllegalStateException</code>. Elas servem para quase tudo, mas têm nomes genéricos. No programa da conta bancária, "saldo insuficiente" é um problema tão importante que merece um <strong>nome próprio</strong>: <code>SaldoInsuficienteException</code>. Com um nome só dele, o problema aparece claro no stack trace e pode ser pego sozinho, sem misturar com os outros. Nesta aula você vai criar as suas exceções, com dados dentro, em família, e com a causa original guardada.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar uma exceção com uma linha: <code>class SaldoInsuficienteException(mensagem: String) : Exception(mensagem)</code>.</li>
+  <li>Lançar, pegar pelo nome e ler o stack trace real da sua exceção.</li>
+  <li>Guardar dados na exceção (o saldo, o valor, quanto falta).</li>
+  <li>Montar uma família de exceções com <code>open class</code> e pegar a família inteira de uma vez.</li>
+  <li>Herdar de uma exceção pronta, como <code>IllegalArgumentException</code>.</li>
+  <li>Guardar a exceção original como <strong>causa</strong> (o <code>Caused by:</code> do stack trace).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. Esta aula usa classes e herança: se precisar, reveja <a href="classes.html">Classes</a> e <a href="heranca.html">Herança</a>.</p>
+
+<hr>
+
+<h2>A ideia: o aviso com nome na porta da padaria</h2>
+<p>Um cartaz que diz "PROBLEMA" na porta da padaria não ajuda ninguém: é falta de luz? Acabou o pão? Está fechado para balanço? Um cartaz que diz "ACABOU O PÃO FRANCÊS" já diz tudo: o cliente sabe o que aconteceu e o que fazer (voltar mais tarde, levar outro pão).</p>
+<p>Exceções próprias são cartazes com nome. Em vez de uma <code>Exception</code> genérica, o programa lança uma <code>ProdutoEsgotadoException</code>, e quem pega sabe exatamente qual é o problema.</p>
+
+<hr>
+
+<h2>1. A primeira exceção própria</h2>
+
+<pre class="file" data-file="basica.kt">class SaldoInsuficienteException(mensagem: String) : Exception(mensagem)
+
+fun sacar(saldo: Double, valor: Double): Double {
+    if (valor &gt; saldo) {
+        throw SaldoInsuficienteException("Saldo de R$ $saldo não cobre R$ $valor")
+    }
+    return saldo - valor
+}
+
+fun main() {
+    println(sacar(100.0, 30.0))
+    println(sacar(100.0, 250.0))
+}
+</pre>
+
+<pre class="term">$ kotlinc basica.kt -include-runtime -d basica.jar
+$ java -jar basica.jar
+70.0
+Exception in thread "main" SaldoInsuficienteException: Saldo de R$ 100.0 não cobre R$ 250.0
+	at BasicaKt.sacar(basica.kt:5)
+	at BasicaKt.main(basica.kt:12)
+	at BasicaKt.main(basica.kt)
+$ echo $?
+1
+</pre>
+
+<p>A primeira linha do programa é a exceção inteira. Parte por parte:</p>
+
+<dl class="anatomy">
+  <dt>class SaldoInsuficienteException</dt><dd>Uma <a href="classes.html">classe</a> nova. Por costume (as convenções do Kotlin e do Java), o nome de uma exceção termina em <code>Exception</code>: quem lê sabe na hora o que ela é.</dd>
+  <dt>(mensagem: String)</dt><dd>O construtor recebe a mensagem, como as exceções prontas recebem.</dd>
+  <dt>: Exception(mensagem)</dt><dd>A parte que faz dela uma exceção: ela <strong>herda</strong> de <code>Exception</code> e entrega a mensagem para o construtor da mãe. É a <code>Exception</code> que guarda a mensagem e monta o stack trace; a sua classe ganha tudo isso de graça.</dd>
+  <dt>sem chaves { }</dt><dd>A classe não precisa de corpo: tudo o que ela faz vem da <code>Exception</code>. Uma linha basta.</dd>
+  <dt>Exception in thread "main" SaldoInsuficienteException</dt><dd>No stack trace, o <strong>seu</strong> nome no lugar de <code>java.lang.IllegalArgumentException</code>. Não aparece pacote antes do nome porque o arquivo não declara nenhum (com <code>package padaria</code> no topo, sairia <code>padaria.SaldoInsuficienteException</code>; veja <a href="pacotes.html">Pacotes e import</a>).</dd>
+  <dt>at BasicaKt.sacar(basica.kt:5)</dt><dd>Onde ela foi lançada: a linha do <code>throw</code>, dentro de <code>sacar</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Pegando pelo nome</h2>
+<p>O <code>catch</code> usa o nome da sua exceção, como usava o das prontas:</p>
+
+<pre class="file" data-file="pegando.kt">class SaldoInsuficienteException(mensagem: String) : Exception(mensagem)
+
+fun sacar(saldo: Double, valor: Double): Double {
+    if (valor &gt; saldo) {
+        throw SaldoInsuficienteException("Saldo de R$ $saldo não cobre R$ $valor")
+    }
+    return saldo - valor
+}
+
+fun main() {
+    try {
+        println(sacar(100.0, 30.0))
+        println(sacar(100.0, 250.0))
+    } catch (e: SaldoInsuficienteException) {
+        println("Saque recusado. ${e.message}")
+    }
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc pegando.kt -include-runtime -d pegando.jar
+$ java -jar pegando.jar
+70.0
+Saque recusado. Saldo de R$ 100.0 não cobre R$ 250.0
+Fim.
+</pre>
+
+<p>Esse <code>catch</code> pega <strong>só</strong> o saldo insuficiente. Se outro problema acontecer no mesmo <code>try</code> (um <code>NumberFormatException</code>, por exemplo), ele passa direto, como você viu em <a href="excecoes.html">Exceções</a>. Essa é a vantagem do nome próprio: tratar exatamente o caso que você sabe tratar.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Esgotado: Acabou o sonho">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a classe <code>ProdutoEsgotadoException</code> ainda não é uma exceção, e o <code>throw</code> recusa. Faça ela herdar de <code>Exception</code>, entregando a mensagem: acrescente <code>: Exception(mensagem)</code> no fim da primeira linha. A saída deve ter <code>Esgotado: Acabou o sonho</code>.</p>
+<pre class="script" data-file="main.kt">class ProdutoEsgotadoException(mensagem: String)
+
+fun vender(produto: String) {
+    if (produto == "sonho") {
+        throw ProdutoEsgotadoException("Acabou o $produto")
+    }
+    println("Vendido: $produto")
+}
+
+fun main() {
+    try {
+        vender("pão")
+        vender("sonho")
+    } catch (e: ProdutoEsgotadoException) {
+        println("Esgotado: ${e.message}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class ProdutoEsgotadoException(mensagem: String) : Exception(mensagem)
+
+fun vender(produto: String) {
+    if (produto == "sonho") {
+        throw ProdutoEsgotadoException("Acabou o $produto")
+    }
+    println("Vendido: $produto")
+}
+
+fun main() {
+    try {
+        vender("pão")
+        vender("sonho")
+    } catch (e: ProdutoEsgotadoException) {
+        println("Esgotado: ${e.message}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Uma exceção que carrega dados</h2>
+<p>Uma exceção é uma classe, então pode ter <a href="propriedades.html">propriedades</a>. Quem pega o "saldo insuficiente" quer saber <strong>quanto</strong> falta, sem ter de recortar a mensagem. A exceção guarda o saldo e o valor, e monta a mensagem sozinha:</p>
+
+<pre class="file" data-file="dados.kt">class SaldoInsuficienteException(val saldo: Double, val valor: Double) :
+    Exception("Saldo de R$ $saldo não cobre R$ $valor") {
+    val falta: Double
+        get() = valor - saldo
+}
+
+fun sacar(saldo: Double, valor: Double): Double {
+    if (valor &gt; saldo) {
+        throw SaldoInsuficienteException(saldo, valor)
+    }
+    return saldo - valor
+}
+
+fun main() {
+    try {
+        sacar(100.0, 250.0)
+    } catch (e: SaldoInsuficienteException) {
+        println(e.message)
+        println("Faltam R$ ${e.falta}")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc dados.kt -include-runtime -d dados.jar
+$ java -jar dados.jar
+Saldo de R$ 100.0 não cobre R$ 250.0
+Faltam R$ 150.0
+</pre>
+
+<dl class="anatomy">
+  <dt>(val saldo: Double, val valor: Double)</dt><dd>Com <code>val</code>, os parâmetros viram propriedades (<a href="construtores.html">construtor primário</a>): <code>e.saldo</code> e <code>e.valor</code> ficam disponíveis no <code>catch</code>.</dd>
+  <dt>: Exception("Saldo de R$ $saldo …")</dt><dd>A mensagem é montada aqui, com os dados. Quem lança só passa os números: <code>throw SaldoInsuficienteException(saldo, valor)</code>.</dd>
+  <dt>val falta … get() = valor - saldo</dt><dd>Uma propriedade calculada, como em <a href="propriedades.html">Propriedades, get e set</a>. A conta fica num lugar só.</dd>
+  <dt>e.falta</dt><dd>No <code>catch</code>, o tipo do <code>e</code> é <code>SaldoInsuficienteException</code>, então o Kotlin conhece o <code>falta</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Uma família de exceções</h2>
+<p>A padaria recebe pedidos, e um pedido pode dar errado de vários jeitos: o produto esgotou, a quantidade é inválida. Todos são "problemas no pedido". Uma classe mãe <code>PedidoException</code> junta a família, e cada filha diz qual foi o problema:</p>
+
+<pre class="file" data-file="familia.kt">open class PedidoException(mensagem: String) : Exception(mensagem)
+
+class ProdutoEsgotadoException(produto: String) : PedidoException("Acabou o $produto")
+
+class QuantidadeInvalidaException(quantidade: Int) : PedidoException("Quantidade inválida: $quantidade")
+
+fun pedir(produto: String, quantidade: Int) {
+    if (quantidade &lt;= 0) throw QuantidadeInvalidaException(quantidade)
+    if (produto == "sonho") throw ProdutoEsgotadoException(produto)
+    println("Pedido anotado: $quantidade $produto")
+}
+
+fun atender(produto: String, quantidade: Int) {
+    try {
+        pedir(produto, quantidade)
+    } catch (e: ProdutoEsgotadoException) {
+        println("Esgotado! ${e.message}")
+    } catch (e: PedidoException) {
+        println("Problema no pedido: ${e.message}")
+    }
+}
+
+fun main() {
+    atender("pão", 6)
+    atender("sonho", 2)
+    atender("bolo", 0)
+}
+</pre>
+
+<pre class="term">$ kotlinc familia.kt -include-runtime -d familia.jar
+$ java -jar familia.jar
+Pedido anotado: 6 pão
+Esgotado! Acabou o sonho
+Problema no pedido: Quantidade inválida: 0
+</pre>
+
+<dl class="anatomy">
+  <dt>open class PedidoException</dt><dd>A mãe precisa de <code>open</code> ("aberta"): no Kotlin, toda classe é fechada para herança até você dizer o contrário (veja <a href="heranca.html">Herança</a>). Sem o <code>open</code>, dá erro (em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>: PedidoException("Acabou o $produto")</dt><dd>As filhas herdam da mãe, e não direto de <code>Exception</code>. Cada uma monta a sua mensagem com o dado que recebe.</dd>
+  <dt>catch (e: ProdutoEsgotadoException)</dt><dd>O esgotado tem um tratamento especial ("Esgotado!").</dd>
+  <dt>catch (e: PedidoException)</dt><dd>Pega <strong>qualquer</strong> filha da família que não foi pega antes: a quantidade inválida caiu aqui. Se amanhã aparecer uma <code>BairroSemEntregaException</code> na família, este <code>catch</code> já pega, sem mudar nada.</dd>
+</dl>
+
+<p>Repare na ordem dos <code>catch</code>: a filha em cima, a mãe embaixo. Como você viu em <a href="excecoes.html">Exceções</a>, o primeiro que combina é o que roda; com a mãe em cima, o "Esgotado!" nunca apareceria.</p>
+
+<p>A árvore completa, das prontas até as da Ana:</p>
+<pre class="file" data-file="arvore.txt">Throwable                      (tudo que pode ser lançado)
+├── Error                      (problemas graves da JVM: não pegue)
+│   └── StackOverflowError, OutOfMemoryError…
+└── Exception                  (os problemas comuns: herde daqui)
+    ├── RuntimeException
+    │   ├── IllegalArgumentException
+    │   │   └── NumberFormatException
+    │   ├── IllegalStateException
+    │   └── ArithmeticException
+    └── PedidoException        (da Ana)
+        ├── ProdutoEsgotadoException
+        └── QuantidadeInvalidaException
+</pre>
+<p>(É um desenho, para ler.) <code>NumberFormatException</code> é neta de <code>IllegalArgumentException</code>: um <code>catch (e: IllegalArgumentException)</code> também pega o <code>"12a".toInt()</code>. E as suas exceções devem herdar de <code>Exception</code> (ou de uma filha dela), nunca de <code>Error</code>: um <code>Error</code> avisa que a própria JVM está em apuros, como a falta de memória.</p>
+
+<hr>
+
+<h2>5. Herdando de uma exceção pronta</h2>
+<p>Às vezes, o seu problema é um caso especial de um problema conhecido. Um preço negativo é um "argumento ilegal". Herdando de <code>IllegalArgumentException</code>, a sua exceção é pega tanto pelo seu nome quanto pelo nome da mãe:</p>
+
+<pre class="file" data-file="filhaiae.kt">class PrecoNegativoException(preco: Double) : IllegalArgumentException("Preço negativo: $preco")
+
+fun cadastrar(produto: String, preco: Double) {
+    if (preco &lt; 0) throw PrecoNegativoException(preco)
+    println("$produto: R$ $preco")
+}
+
+fun main() {
+    try {
+        cadastrar("café", 4.5)
+        cadastrar("bolo", -10.0)
+    } catch (e: IllegalArgumentException) {
+        println("Cadastro recusado: $e")
+    }
+    val e = PrecoNegativoException(-1.0)
+    println(e is IllegalArgumentException)
+    println(e is Exception)
+    println(e is Throwable)
+}
+</pre>
+
+<pre class="term">$ kotlinc filhaiae.kt -include-runtime -d filhaiae.jar
+filhaiae.kt:16:13: warning: check for instance is always 'true'.
+    println(e is IllegalArgumentException)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+filhaiae.kt:17:13: warning: check for instance is always 'true'.
+    println(e is Exception)
+            ^^^^^^^^^^^^^^
+filhaiae.kt:18:13: warning: check for instance is always 'true'.
+    println(e is Throwable)
+            ^^^^^^^^^^^^^^
+$ java -jar filhaiae.jar
+café: R$ 4.5
+Cadastro recusado: PrecoNegativoException: Preço negativo: -10.0
+true
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>catch (e: IllegalArgumentException)</dt><dd>Pegou a <code>PrecoNegativoException</code>, porque ela é uma <code>IllegalArgumentException</code>. O <code>$e</code> mostra o nome verdadeiro, <code>PrecoNegativoException</code>.</dd>
+  <dt>e is …  → true</dt><dd>O <a href="is-as.html">is</a> confirma a família: a exceção é uma <code>IllegalArgumentException</code>, uma <code>Exception</code> e um <code>Throwable</code>, tudo ao mesmo tempo.</dd>
+  <dt>warning: check for instance is always 'true'</dt><dd>Três <strong>avisos</strong> (o programa compilou e rodou): "o teste de tipo é sempre verdadeiro". O <code>kotlinc</code> já sabe a resposta, porque <code>e</code> foi criado como <code>PrecoNegativoException</code>. Aqui o teste foi de propósito, para mostrar a família; num programa de verdade, um <code>is</code> sempre verdadeiro é sinal de código que sobra.</dd>
+</dl>
+
+<hr>
+
+<h2>6. A causa: guardar a exceção original</h2>
+<p>Quando a sua função pega uma exceção pronta e lança uma sua no lugar, a original não precisa se perder. A <code>Exception</code> aceita um segundo argumento, a <strong>causa</strong> ("cause"), e guarda a exceção original dentro da nova:</p>
+
+<pre class="file" data-file="causa.kt">class PedidoException(mensagem: String, causa: Throwable? = null) : Exception(mensagem, causa)
+
+fun lerQuantidade(texto: String): Int {
+    try {
+        return texto.toInt()
+    } catch (e: NumberFormatException) {
+        throw PedidoException("Quantidade ilegível no pedido: '$texto'", e)
+    }
+}
+
+fun main() {
+    println(lerQuantidade("3"))
+    println(lerQuantidade("3 unid"))
+}
+</pre>
+
+<pre class="term">$ kotlinc causa.kt -include-runtime -d causa.jar
+$ java -jar causa.jar
+3
+Exception in thread "main" PedidoException: Quantidade ilegível no pedido: '3 unid'
+	at CausaKt.lerQuantidade(causa.kt:7)
+	at CausaKt.main(causa.kt:13)
+	at CausaKt.main(causa.kt)
+Caused by: java.lang.NumberFormatException: For input string: "3 unid"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at CausaKt.lerQuantidade(causa.kt:5)
+	... 2 more
+</pre>
+
+<dl class="anatomy">
+  <dt>causa: Throwable? = null</dt><dd>Um segundo parâmetro, opcional (<a href="argumentos-nomeados.html">valor padrão</a> <code>null</code>): quem não tem causa nenhuma pode criar a exceção só com a mensagem.</dd>
+  <dt>: Exception(mensagem, causa)</dt><dd>A <code>Exception</code> tem um construtor que recebe a mensagem e a causa, e guarda as duas.</dd>
+  <dt>Exception in thread "main" PedidoException: …</dt><dd>O problema "do jeito da padaria", lançado na linha 7.</dd>
+  <dt>Caused by: java.lang.NumberFormatException</dt><dd>"Causado por": a exceção original, com a mensagem e o caminho dela. Ela nasceu na linha 5 (o <code>toInt()</code>).</dd>
+  <dt>... 2 more</dt><dd>"Mais 2": as linhas de baixo da causa são iguais às da exceção de cima (o <code>main</code>), e o Java não as repete.</dd>
+</dl>
+
+<p>No <code>catch</code>, a causa fica na propriedade <code>cause</code>:</p>
+
+<pre class="file" data-file="causa3.kt">class PedidoException(mensagem: String, causa: Throwable? = null) : Exception(mensagem, causa)
+
+fun lerQuantidade(texto: String): Int {
+    try {
+        return texto.toInt()
+    } catch (e: NumberFormatException) {
+        throw PedidoException("Quantidade ilegível no pedido: '$texto'", e)
+    }
+}
+
+fun main() {
+    try {
+        lerQuantidade("3 unid")
+    } catch (e: PedidoException) {
+        println(e.message)
+        println("Causa: ${e.cause}")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc causa3.kt -include-runtime -d causa3.jar
+$ java -jar causa3.jar
+Quantidade ilegível no pedido: '3 unid'
+Causa: java.lang.NumberFormatException: For input string: "3 unid"
+</pre>
+
+<p>Assim, quem trata vê a frase da padaria, e quem for consertar o programa ainda encontra o problema original.</p>
+
+<hr>
+
+<h2 id="formas">Exceção própria ou exceção pronta?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>O que usar</th></tr>
+<tr><td>Um valor ruim qualquer, sem tratamento especial</td><td>A pronta: <code>IllegalArgumentException</code> (ou <code>require</code>, em <a href="require-check.html">require, check e error</a>)</td></tr>
+<tr><td>Hora errada, estado errado</td><td>A pronta: <code>IllegalStateException</code> (ou <code>check</code>)</td></tr>
+<tr><td>Um problema do seu assunto que alguém vai querer pegar sozinho</td><td>Própria: <code>class SaldoInsuficienteException(…) : Exception(…)</code></td></tr>
+<tr><td>Quem pega precisa de dados (quanto falta, qual produto)</td><td>Própria, com <code>val</code> no construtor</td></tr>
+<tr><td>Vários problemas parecidos, às vezes tratados juntos</td><td>Uma família: <code>open class</code> mãe + filhas</td></tr>
+<tr><td>Um caso especial de um problema conhecido</td><td>Própria herdando da pronta: <code>: IllegalArgumentException(…)</code></td></tr>
+<tr><td>Trocar uma exceção pronta por uma sua</td><td>Passe a original como causa: <code>Exception(mensagem, causa)</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>A classe não herda de <code>Exception</code></strong>
+<pre class="file" data-file="semheranca.kt">class EstoqueVazioException(val produto: String)
+
+fun main() {
+    throw EstoqueVazioException("sonho")
+}
+</pre>
+<pre class="term">$ kotlinc semheranca.kt -include-runtime -d semheranca.jar
+semheranca.kt:4:11: error: type mismatch: inferred type is 'EstoqueVazioException', but 'Throwable' was expected.
+    throw EstoqueVazioException("sonho")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Tipo não combina: veio <code>'EstoqueVazioException'</code>, esperava <code>'Throwable'</code>." Terminar o nome em <code>Exception</code> não basta: é só um nome. O que faz da classe uma exceção é a herança. <strong>Como consertar:</strong> <code>class EstoqueVazioException(val produto: String) : Exception("Acabou o $produto")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses da mãe</strong>
+<pre class="file" data-file="semparen.kt">class EstoqueVazioException(mensagem: String) : Exception
+
+fun main() {
+    throw EstoqueVazioException("sonho")
+}
+</pre>
+<pre class="term">$ kotlinc semparen.kt -include-runtime -d semparen.jar
+semparen.kt:1:49: error: this type has a constructor, so it must be initialized here.
+class EstoqueVazioException(mensagem: String) : Exception
+                                                ^^^^^^^^^
+</pre>
+<p>"Este tipo tem construtor, então precisa ser inicializado aqui." Ao herdar de uma classe, o Kotlin exige chamar o construtor dela, com parênteses. <strong>Como consertar:</strong> <code>: Exception(mensagem)</code>, que ainda entrega a mensagem.</p>
+</div>
+
+<div class="cenario">
+<strong>Recebeu a mensagem e não entregou (sem erro nenhum)</strong>
+<pre class="file" data-file="semmensagem.kt">class EstoqueVazioException(produto: String) : Exception()
+
+fun main() {
+    throw EstoqueVazioException("sonho")
+}
+</pre>
+<pre class="term">$ kotlinc semmensagem.kt -include-runtime -d semmensagem.jar
+$ java -jar semmensagem.jar
+Exception in thread "main" EstoqueVazioException
+	at SemmensagemKt.main(semmensagem.kt:4)
+	at SemmensagemKt.main(semmensagem.kt)
+</pre>
+<p>Compila e roda, mas o "sonho" sumiu: o construtor recebeu o <code>produto</code> e chamou <code>Exception()</code> vazio. O stack trace só mostra o nome, e o <code>e.message</code> seria <code>null</code>. <strong>Como consertar:</strong> entregue uma mensagem à mãe, <code>: Exception("Acabou o $produto")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A mãe sem <code>open</code></strong>
+<pre class="file" data-file="final.kt">class PedidoException(mensagem: String) : Exception(mensagem)
+
+class ProdutoEsgotadoException(produto: String) : PedidoException("Acabou o $produto")
+
+fun main() {
+    throw ProdutoEsgotadoException("sonho")
+}
+</pre>
+<pre class="term">$ kotlinc final.kt -include-runtime -d final.jar
+final.kt:3:51: error: this type is final, so it cannot be extended.
+class ProdutoEsgotadoException(produto: String) : PedidoException("Acabou o $produto")
+                                                  ^^^^^^^^^^^^^^^
+</pre>
+<p>"Este tipo é final, então não pode ser estendido." No Kotlin, as classes nascem fechadas (<code>final</code>). A <code>Exception</code> do Java é aberta, por isso a <code>PedidoException</code> pôde herdar dela; mas a <code>PedidoException</code> em si ficou fechada. <strong>Como consertar:</strong> <code>open class PedidoException(…)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O nome errado no <code>catch</code></strong>
+<pre class="file" data-file="catchtipo.kt">class EstoqueVazioException(mensagem: String) : Exception(mensagem)
+
+fun main() {
+    try {
+        throw EstoqueVazioException("Acabou o sonho")
+    } catch (e: EstoqueVazio) {
+        println(e.message)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc catchtipo.kt -include-runtime -d catchtipo.jar
+catchtipo.kt:6:17: error: unresolved reference 'EstoqueVazio'.
+    } catch (e: EstoqueVazio) {
+                ^^^^^^^^^^^^
+catchtipo.kt:7:19: error: unresolved reference 'message'.
+        println(e.message)
+                  ^^^^^^^
+</pre>
+<p>"Referência não resolvida": o tipo <code>EstoqueVazio</code> não existe (faltou o <code>Exception</code> do nome). O segundo erro é cascata: sem saber o tipo do <code>e</code>, o Kotlin também não acha o <code>message</code>. <strong>Como consertar:</strong> o nome completo, <code>catch (e: EstoqueVazioException)</code>; o segundo erro some junto.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class XException(mensagem: String) : Exception(mensagem)</code></td><td>Uma exceção própria, com mensagem</td></tr>
+<tr><td><code>class XException(val dado: Int) : Exception("… $dado")</code></td><td>Uma exceção com dados (<code>e.dado</code> no <code>catch</code>)</td></tr>
+<tr><td><code>open class MaeException(m: String) : Exception(m)</code></td><td>A mãe de uma família (precisa de <code>open</code>)</td></tr>
+<tr><td><code>class FilhaException(…) : MaeException("…")</code></td><td>Uma filha; <code>catch (e: MaeException)</code> pega todas</td></tr>
+<tr><td><code>class X(…) : IllegalArgumentException("…")</code></td><td>Herda de uma pronta e é pega pelo nome dela também</td></tr>
+<tr><td><code>Exception(mensagem, causa)</code></td><td>Guarda a exceção original; aparece como <code>Caused by:</code></td></tr>
+<tr><td><code>e.message</code>, <code>e.cause</code></td><td>A mensagem e a causa (as duas podem ser <code>null</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a herança</h3>
+<div class="ex-code">class PixRecusadoException(mensagem: String) : <input data-answer="Exception(mensagem)" aria-label="classe mãe com a mensagem"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A palavra que abre a família</h3>
+<p>Que palavra falta para que outras exceções possam herdar de <code>PedidoException</code>?</p>
+<div class="ex-code"><input data-answer="open" aria-label="palavra-chave"> class PedidoException(m: String) : Exception(m)</div>
+</div>
+
+<div class="exercise">
+<h3>3. Quem pega?</h3>
+<p>Com a família da seção 4, um <code>try</code> lança <code>QuantidadeInvalidaException(0)</code> e tem só um <code>catch (e: PedidoException)</code>. O <code>catch</code> pega a exceção? (Responda <code>sim</code> ou <code>não</code>.)</p>
+<div class="ex-code"><input data-answer="sim|Sim" aria-label="sim ou não"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que aparece no stack trace como "Caused by:"?</p>
+<label><input type="radio" name="q4"> A linha do <code>catch</code></label>
+<label><input type="radio" name="q4"> A exceção original, passada como causa para a nova</label>
+<label><input type="radio" name="q4"> A mensagem do <code>kotlinc</code></label>
+<label><input type="radio" name="q4"> O nome do arquivo</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. De onde as suas exceções devem herdar?</p>
+<label><input type="radio" name="q5"> De <code>Error</code></label>
+<label><input type="radio" name="q5"> De <code>Any</code></label>
+<label><input type="radio" name="q5"> De <code>Exception</code> (ou de uma filha dela)</label>
+<label><input type="radio" name="q5"> De nenhuma: basta o nome terminar em <code>Exception</code></label>
+</div>
+
+<h3>Missão final: a quantidade com nome próprio</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Recusado: QuantidadeInvalidaException: Quantidade inválida: 0">
+<p class="try-task"><strong>Missão:</strong> rode e veja <code>Recusado: java.lang.IllegalArgumentException: …</code>. Crie a exceção <code>class QuantidadeInvalidaException(quantidade: Int) : Exception("Quantidade inválida: $quantidade")</code> e lance-a no lugar da <code>IllegalArgumentException</code> (<code>throw QuantidadeInvalidaException(quantidade)</code>). A saída deve terminar com <code>Recusado: QuantidadeInvalidaException: Quantidade inválida: 0</code>.</p>
+<pre class="script" data-file="main.kt">fun pedir(produto: String, quantidade: Int) {
+    if (quantidade &lt;= 0) throw IllegalArgumentException("Quantidade inválida: $quantidade")
+    println("Pedido anotado: $quantidade $produto")
+}
+
+fun main() {
+    try {
+        pedir("pão", 6)
+        pedir("bolo", 0)
+    } catch (e: Exception) {
+        println("Recusado: $e")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class QuantidadeInvalidaException(quantidade: Int) : Exception("Quantidade inválida: $quantidade")
+
+fun pedir(produto: String, quantidade: Int) {
+    if (quantidade &lt;= 0) throw QuantidadeInvalidaException(quantidade)
+    println("Pedido anotado: $quantidade $produto")
+}
+
+fun main() {
+    try {
+        pedir("pão", 6)
+        pedir("bolo", 0)
+    } catch (e: Exception) {
+        println("Recusado: $e")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma exceção própria é uma classe que herda de <code>Exception</code>: <code>class XException(mensagem: String) : Exception(mensagem)</code>. O nome termina em <code>Exception</code> por costume.</li>
+  <li>No stack trace e no <code>catch</code>, ela aparece com o seu nome, e um <code>catch</code> com esse nome pega só ela.</li>
+  <li>Com <code>val</code> no construtor, a exceção carrega dados para quem pega.</li>
+  <li>Uma <code>open class</code> mãe junta uma família; <code>catch</code> da mãe pega todas as filhas (filhas em cima, mãe embaixo).</li>
+  <li>Herdar de uma pronta (<code>IllegalArgumentException</code>) deixa a sua ser pega pelos dois nomes.</li>
+  <li><code>Exception(mensagem, causa)</code> guarda a original: no trace, ela aparece em <code>Caused by:</code>; no código, em <code>e.cause</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
