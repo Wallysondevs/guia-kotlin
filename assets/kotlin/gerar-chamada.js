@@ -489,6 +489,15 @@
     var out;
     var info2 = t && t.n && this.classes[t.n];
     var mm = info2 ? this.membro(info2, nome) : null;
+    // app.bloco() com  bloco: Application.() -> Unit  (função com receptor guardada numa variável)
+    var vf = !mm ? esc.busca(nome) : null;
+    if (vf && vf.k === "var" && vf.t && vf.t.fn && vf.t.fn.recv) {
+      var argsF = this.argsSimples(e, esc, vf.t.fn.params);
+      var jf = "(" + vf.js + ")(" + [recvJ].concat(argsF).join(", ") + ")";
+      if (vf.t.fn.susp && esc.fn && esc.fn.susp) jf = "(yield* $R.esperarSusp(" + jf + "))";
+      if (f.seguro) return R("((" + tmp + " = " + r.j + ") == null ? null : " + jf + ")", null);
+      return R(jf, vf.t.fn.ret || null);
+    }
     if (mm && mm.k === "metodo") {
       var privado = mm.d.every(function (d) { return d.mods.private; });
       if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + nome + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);

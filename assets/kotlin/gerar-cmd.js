@@ -589,10 +589,11 @@
   };
   G.cmdWhile = function (s, esc, out) {
     var laco = this.novoLaco(s, esc);
-    var c = this.cond(s.cond, esc);
-    var corpo = this.corpoLaco(s, esc, laco);
-    if (s.k === "while") out.push(laco.js + ": while (" + c.j + ") {\n$R.passo();\n" + corpo + "\n$f.l = " + this.linha(s.p) + ";\n}");
-    else {
+    if (s.k === "while") {
+      var c = this.cond(s.cond, esc);
+      var corpo = this.corpoLaco(s, esc, laco);
+      out.push(laco.js + ": while (" + c.j + ") {\n$R.passo();\n" + corpo + "\n$f.l = " + this.linha(s.p) + ";\n}");
+    } else {
       // do { } while (cond): a condição enxerga as variáveis do corpo
       var escL = new Escopo(esc); escL.laco = laco;
       var linhas = [];

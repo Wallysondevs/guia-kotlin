@@ -976,8 +976,8 @@
     R.formatar = formatar;
 
     /* ---------- tempo e relógio ---------- */
-    R.relogioVirtual = 0;
-    R.agoraMs = function () { return (ctx.agora ? ctx.agora() : Date.now()) + R.relogioVirtual; };
+    R.relogioVirtual = 0; R.relogioDormido = 0;
+    R.agoraMs = function () { return (ctx.agora ? ctx.agora() : Date.now()) + R.relogioVirtual - R.relogioDormido; };
 
     // os outros arquivos do runtime
     K.instaladores.forEach(function (f) { f(R, ctx, { D: D, F: F, Ch: Ch, ch: ch, str: str, eq: eq, hash: hash, cmp: cmp, num: num, big: big, novaExc: novaExc, KObj: KObj, tab: tab, Sinal: Sinal, formatar: formatar, fixo: fixo, doubleStr: doubleStr, floatStr: floatStr, hashStr: hashStr, w64: w64, nomeJavaV: nomeJavaV, Unit: Unit }); });

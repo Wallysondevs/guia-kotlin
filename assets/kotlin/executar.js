@@ -84,6 +84,7 @@
           // o programa ficou parado para sempre (corrotina esperando algo que não vem, ou o tempo
           // virtual passou do limite): como no Kotlin real, o editor o para pelo limite de tempo
           limite: function () { if (!acabou && io.tempo) { acabou = true; io.tempo(); } },
+          despejar: function () { if (io.despejar) io.despejar(); },
         };
         R = K.criarRuntime(ctx);
         var prog;
@@ -189,6 +190,7 @@
           pedirLinha: function () { despejar(); enviar({ ev: "espera", id: id }); return new Promise(function (ok) { esperaLinha = ok; }); },
           limite: function () { despejar(); enviar({ ev: "limite", id: id }); },
           tempo: function () { despejar(); enviar({ ev: "tempo", id: id }); },
+          despejar: despejar,
         };
         var r;
         try { r = executar(m.req, io); }

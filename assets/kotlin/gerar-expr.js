@@ -31,7 +31,7 @@
     if (esperado && e.k === "chamada" && e.cal.k === "id" && /^(emptyList|emptyMap|emptySet|mutableListOf|mutableMapOf|mutableSetOf|listOf|arrayListOf|hashMapOf|setOf|mapOf)$/.test(e.cal.nome) && !e.args.length) {
       var r = this.expr(e, esc); r.t = esperado; return r;
     }
-    if (esperado && e.k === "null") return R("null", esperado);
+    if (esperado && e.k === "null") return R("null", esperado.nul || !(K.PRIMITIVOS[esperado.n] || this.classes[esperado.n]) ? esperado : T("Null", [], true));
     if (esperado && esperado.n === "Long" && (e.k === "if" || e.k === "when" || e.k === "elvis" || e.k === "try")) {
       // if/when com literais Int num lugar Long: os literais viram Long
       var rl = this.expr(e, esc);
@@ -58,6 +58,7 @@
   };
   // tipo de uma expressão sem gerar código duas vezes (gera e descarta)
   G.tipoExpr = function (e, esc, esperado) {
+    if (e && e.k === "null") return T("Null", [], true);
     var salvaE = this.erros.length, salvaS = this.seq;
     var t = null;
     try {

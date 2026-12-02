@@ -12,7 +12,7 @@
 (function (raiz) {
   "use strict";
   var K = raiz.KotlinGuia || (raiz.KotlinGuia = {});
-  K.globais("runBlocking launch async delay coroutineScope supervisorScope withContext withTimeout withTimeoutOrNull awaitAll joinAll yield flow flowOf emptyFlow channelFlow Channel CoroutineScope Job SupervisorJob CompletableDeferred CoroutineName CoroutineExceptionHandler MutableStateFlow MutableSharedFlow currentCoroutineContext ensureActive produce Mutex runCatching");
+  K.globais("thread runBlocking launch async delay coroutineScope supervisorScope withContext withTimeout withTimeoutOrNull awaitAll joinAll yield flow flowOf emptyFlow channelFlow Channel CoroutineScope Job SupervisorJob CompletableDeferred CoroutineName CoroutineExceptionHandler MutableStateFlow MutableSharedFlow currentCoroutineContext ensureActive produce Mutex runCatching");
   ["Dispatchers", "GlobalScope", "CoroutineStart", "NonCancellable", "Result"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
   K.IMPORTS = K.IMPORTS || {};
   [["CoroutineName", "kotlinx.coroutines"], ["currentCoroutineContext", "kotlinx.coroutines"], ["produce", "kotlinx.coroutines.channels"], ["CoroutineStart", "kotlinx.coroutines"], ["NonCancellable", "kotlinx.coroutines"],
@@ -500,9 +500,17 @@
     Object.defineProperty(R, "coIsActive", { get: function () { return atual ? !atual.jobAtual().cancelando : true; } });
 
     /* ---------- Thread.sleep e nome da thread ---------- */
+    // espera de verdade (o leitor vê a pausa: uma linha por segundo…); o limite de 10 s do editor vale
+    function esperaReal(n) {
+      if (R.$emThread || !(n > 0)) return;
+      if (ctx.despejar) ctx.despejar();
+      var fim = Date.now() + Math.min(n, 11000);
+      while (Date.now() < fim) R.passo();
+      R.relogioDormido += n;
+    }
     R.coDormir = function (t) {
       var n = ms(t);
-      if (atual) { R.relogioVirtual += n; return; }   // bloqueia a thread (as outras corrotinas desta thread não rodam)
+      if (atual || R.$emThread) { R.relogioVirtual += n; esperaReal(n); return; }   // bloqueia a thread (as outras corrotinas desta thread não rodam)
       var alvo = R.relogioVirtual + n;
       // fora de corrotina (main): corrotinas de outras threads (GlobalScope) rodam enquanto main dorme
       while (true) {
@@ -515,8 +523,33 @@
         tm.fn();
       }
       if (alvo > R.relogioVirtual) R.relogioVirtual = alvo;
+      esperaReal(n);
     };
-    R.coThread = function () { return atual ? atual.thread : "main"; };
+    /* ---------- thread { } (kotlin.concurrent): roda o bloco no join ou quando o main acaba ---------- */
+    var threads = [], nThread = 0;
+    function Fio2() {}
+    R.classe(Fio2, null, "Thread", ["Thread", "Runnable"], [], {});
+    Fio2.prototype.$nomeJava = "java.lang.Thread";
+    Fio2.prototype.rodar = function () {
+      if (this.feito || !this.bloco) return; this.feito = true;
+      var antes = R.$emThread; R.$emThread = this;
+      try { this.bloco(); } finally { R.$emThread = antes; }
+    };
+    Fio2.prototype.m_start = function () { if (this.comecou) return Unit; this.comecou = true; threads.push(this); return Unit; };
+    Fio2.prototype.m_join = function () { this.rodar(); return Unit; };
+    Fio2.prototype.m_run = function () { this.rodar(); return Unit; };
+    Object.defineProperty(Fio2.prototype, "p_name", { get: function () { return this.nome; } });
+    Object.defineProperty(Fio2.prototype, "p_isAlive", { get: function () { return this.comecou && !this.feito; } });
+    Fio2.prototype.m_toString = function () { return "Thread[#" + this.id + "," + this.nome + ",5,main]"; };
+    B.thread = function (start, isDaemon, contextClassLoader, name, priority, block) {
+      var f = arguments[arguments.length - 1];
+      var t = new Fio2(); t.bloco = f; t.id = 30 + nThread; t.nome = (typeof name === "string" ? name : "Thread-" + nThread++); t.daemon = isDaemon === true;
+      if (start !== false) t.m_start();
+      return t;
+    };
+    B.thread.$p = ["start", "isDaemon", "contextClassLoader", "name", "priority", "block"];
+    R.esperarCorrotinas = function () { for (var i = 0; i < threads.length; i++) if (!threads[i].daemon) threads[i].rodar(); };
+    R.coThread = function () { return R.$emThread ? R.$emThread.nome : atual ? atual.thread : "main"; };
 
     /* ---------- funções inline com lambda que suspende ---------- */
     // o gerador troca  repeat(3) { delay(10) }  por  yield* $R.coInl("repeat", null, [3, function*…])
