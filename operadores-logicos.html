@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Operadores Lógicos (&amp;&amp;, || e !) — juntar perguntas de sim ou não | Guia Kotlin</title>
+<meta name="description" content="Os operadores lógicos do Kotlin para quem nunca programou: &amp;&amp; (e), || (ou) e ! (não), as tabelas da verdade, a ordem em que são calculados e os parênteses, o curto-circuito (o lado direito que nem roda, a conferência de null e a divisão por zero), as funções and, or, xor e not() e os erros reais do Kotlin 2.5 (produto == &quot;pão&quot; || &quot;bolo&quot;, o &amp; sozinho, o and sem parênteses, o not do Python).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Operadores Lógicos (&amp;&amp;, || e !)</span></h1>
+
+<p class="intro">Na <a href="operadores-comparacao.html">aula anterior</a>, cada comparação fez <strong>uma</strong> pergunta: "a nota é 7 ou mais?". Mas as regras da vida quase sempre juntam perguntas. Na escola da Ana, para passar de ano, a aluna precisa de nota 7 ou mais <strong>e</strong> de 75% de presença. Na lojinha, o desconto vale para cliente VIP <strong>ou</strong> para compra acima de 100 reais. Os <strong>operadores lógicos</strong> juntam (ou invertem) respostas <code>true</code>/<code>false</code>: <code>&amp;&amp;</code> é o "e", <code>||</code> é o "ou" e <code>!</code> é o "não".</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>&amp;&amp;</code> (e), <code>||</code> (ou) e <code>!</code> (não), com as tabelas que mostram o resultado de cada combinação.</li>
+  <li>A ordem em que o Kotlin calcula (<code>!</code>, depois <code>&amp;&amp;</code>, depois <code>||</code>) e quando pôr parênteses.</li>
+  <li>O <strong>curto-circuito</strong>: o lado direito que nem chega a rodar, e como ele protege do <code>null</code> e da divisão por zero.</li>
+  <li>As funções <code>and</code>, <code>or</code>, <code>xor</code> e <code>not()</code>, e por que elas são diferentes de <code>&amp;&amp;</code> e <code>||</code>.</li>
+  <li>Os erros reais: <code>produto == "pão" || "bolo"</code>, o <code>&amp;</code> sozinho, o <code>and</code> sem parênteses e o <code>not</code> escrito como no Python.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as regras da escola e da lojinha</h2>
+<p>Pense em duas frases do dia a dia:</p>
+<ul>
+  <li><em>"Passa de ano quem tem nota boa <strong>e</strong> frequência boa."</em> Basta uma das duas falhar para a aluna não passar. O "e" é exigente: quer as duas coisas.</li>
+  <li><em>"Ganha desconto quem é VIP <strong>ou</strong> comprou mais de 100 reais."</em> Basta uma das duas para ganhar. O "ou" é generoso: uma já serve.</li>
+</ul>
+<p>E há o "não": <em>"se a padaria <strong>não</strong> está aberta, volte amanhã"</em>. Ele vira a resposta do avesso. No Kotlin, cada uma dessas palavras tem um símbolo, e todos trabalham com o tipo <code>Boolean</code> (veja <a href="boolean.html">Booleanos</a>): recebem <code>true</code>/<code>false</code> e devolvem <code>true</code>/<code>false</code>.</p>
+
+<hr>
+
+<h2>1. <code>&amp;&amp;</code>: "e"</h2>
+<p>A Ana tirou 8,5, mas foi só a 60% das aulas:</p>
+
+<pre class="file" data-file="e.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 60
+    val notaBoa = nota &gt;= 7
+    val frequenciaBoa = frequencia &gt;= 75
+    println("Nota boa: $notaBoa")
+    println("Frequência boa: $frequenciaBoa")
+    println("Aprovada: ${notaBoa &amp;&amp; frequenciaBoa}")
+    println(nota &gt;= 7 &amp;&amp; frequencia &gt;= 75)
+}
+</pre>
+
+<pre class="term">$ kotlinc e.kt -include-runtime -d e.jar
+$ java -jar e.jar
+Nota boa: true
+Frequência boa: false
+Aprovada: false
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>val notaBoa = nota &gt;= 7</dt><dd>Uma comparação guardada numa variável: <code>true</code>.</dd>
+  <dt>val frequenciaBoa = frequencia &gt;= 75</dt><dd>Outra: <code>false</code> (60 é menos que 75).</dd>
+  <dt>notaBoa &amp;&amp; frequenciaBoa → false</dt><dd>O <code>&amp;&amp;</code> (dois "e comercial" colados; em inglês, <em>and</em>) só dá <code>true</code> quando os <strong>dois</strong> lados são <code>true</code>. Aqui um deles é <code>false</code>, e a Ana não passa.</dd>
+  <dt>nota &gt;= 7 &amp;&amp; frequencia &gt;= 75</dt><dd>A mesma pergunta numa linha só, sem variáveis no meio. As comparações são calculadas antes do <code>&amp;&amp;</code>, então não precisa de parênteses. Com variáveis de nome claro, o código fica mais fácil de ler; numa linha só, mais curto. Os dois jeitos estão certos.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Aprovada: false;;src:&amp;&amp;">
+<p class="try-task"><strong>Missão:</strong> a regra da escola é "nota 7 ou mais <strong>e</strong> frequência de 75 ou mais", mas o programa usa o "ou" e aprova a Ana, que teve só 60% de frequência. Troque o operador para aparecer <code>Aprovada: false</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 60
+    val aprovada = nota &gt;= 7 || frequencia &gt;= 75
+    println("Aprovada: $aprovada")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 60
+    val aprovada = nota &gt;= 7 &amp;&amp; frequencia &gt;= 75
+    println("Aprovada: $aprovada")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>Aprovada: true</code>, e a solução, <code>Aprovada: false</code>.</p>
+
+<hr>
+
+<h2>2. <code>||</code>: "ou"</h2>
+<p>Na lojinha, o desconto vale para VIP ou para compra de 100 reais ou mais:</p>
+
+<pre class="file" data-file="ou.kt">fun main() {
+    val vip = false
+    val compra = 120.0
+    val temDesconto = vip || compra &gt;= 100
+    println("Desconto: $temDesconto")
+    val compraPequena = 35.0
+    println(vip || compraPequena &gt;= 100)
+}
+</pre>
+
+<pre class="term">$ kotlinc ou.kt -include-runtime -d ou.jar
+$ java -jar ou.jar
+Desconto: true
+false
+</pre>
+
+<p>O <code>||</code> (duas barras verticais coladas; em inglês, <em>or</em>) dá <code>true</code> quando <strong>pelo menos um</strong> dos lados é <code>true</code>. A cliente não é VIP, mas comprou 120 reais: ganha o desconto. Com a compra de 35 reais, nenhum dos dois lados é verdade, e o resultado é <code>false</code>. A barra vertical fica, no teclado brasileiro, na tecla à esquerda do <kbd>Z</kbd> (com <kbd>Shift</kbd>).</p>
+
+<div class="tip">
+<strong>Juntando com a aula anterior</strong>
+<p>"A nota está entre 0 e 10" é "a nota é pelo menos 0 <strong>e</strong> no máximo 10": <code>nota &gt;= 0 &amp;&amp; nota &lt;= 10</code>. "Criança ou idosa" é <code>idade &lt; 12 || idade &gt;= 60</code>. Os dois deram no lab o que se espera (<code>true</code> com nota 8, <code>false</code> com idade 15). Para o "entre", o Kotlin tem ainda um jeito mais curto, <code>nota in 0..10</code>, da aula <a href="intervalos.html">Intervalos</a>.</p>
+</div>
+
+<hr>
+
+<h2>3. <code>!</code>: "não"</h2>
+<p>O <code>!</code> (exclamação; em inglês, <em>not</em>) fica <strong>antes</strong> do valor e inverte a resposta: <code>!true</code> é <code>false</code>, e <code>!false</code> é <code>true</code>.</p>
+
+<pre class="file" data-file="nao.kt">fun main() {
+    val aberta = false
+    println(!aberta)
+    println(aberta.not())
+    val temPao = true
+    println(!(aberta &amp;&amp; temPao))
+    println(!aberta || !temPao)
+    println(!!aberta)
+}
+</pre>
+
+<pre class="term">$ kotlinc nao.kt -include-runtime -d nao.jar
+$ java -jar nao.jar
+true
+true
+true
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>!aberta → true</dt><dd>"Não está aberta": verdade, a padaria está fechada.</dd>
+  <dt>aberta.not() → true</dt><dd>O mesmo, escrito como função. O <code>!</code> é um atalho para <code>.not()</code>; no dia a dia, use o <code>!</code>.</dd>
+  <dt>!(aberta &amp;&amp; temPao) → true</dt><dd>Os parênteses fazem o <code>&amp;&amp;</code> primeiro (<code>false</code>) e depois o <code>!</code> inverte. "Não é verdade que está aberta e tem pão."</dd>
+  <dt>!aberta || !temPao → true</dt><dd>A mesma pergunta dita de outro jeito: "está fechada <strong>ou</strong> não tem pão". Negar um "e" dá um "ou" com as duas partes negadas (a <em>lei de De Morgan</em>, da lógica). Escolha a forma que fica mais fácil de ler.</dd>
+  <dt>!!aberta → false</dt><dd>Dois "não" seguidos se anulam: "não é verdade que não está aberta" = "está aberta" = <code>false</code>. Ninguém escreve assim de propósito; e não confunda com o <code>!!</code> <strong>depois</strong> do valor, que é o <a href="nao-nulo.html">operador não nulo</a>.</dd>
+</dl>
+
+<p>O <code>!=</code> da aula anterior também tem o <code>!</code> de "não": <code>nota != 7</code> é o mesmo que <code>!(nota == 7)</code>. Prefira o <code>!=</code>, mais curto.</p>
+
+<hr>
+
+<h2>4. As tabelas da verdade</h2>
+<p>Com dois valores <code>true</code>/<code>false</code>, só existem quatro combinações. Este programa mostra todas, e mais o <code>xor</code> da seção 7:</p>
+
+<pre class="file" data-file="tabela.kt">fun main() {
+    println("true &amp;&amp; true = ${true &amp;&amp; true}")
+    println("true &amp;&amp; false = ${true &amp;&amp; false}")
+    println("false &amp;&amp; true = ${false &amp;&amp; true}")
+    println("false &amp;&amp; false = ${false &amp;&amp; false}")
+    println("true || true = ${true || true}")
+    println("true || false = ${true || false}")
+    println("false || true = ${false || true}")
+    println("false || false = ${false || false}")
+    println("true xor true = ${true xor true}")
+    println("true xor false = ${true xor false}")
+    println("false xor false = ${false xor false}")
+}
+</pre>
+
+<pre class="term">$ kotlinc tabela.kt -include-runtime -d tabela.jar
+$ java -jar tabela.jar
+true &amp;&amp; true = true
+true &amp;&amp; false = false
+false &amp;&amp; true = false
+false &amp;&amp; false = false
+true || true = true
+true || false = true
+false || true = true
+false || false = false
+true xor true = false
+true xor false = true
+false xor false = false
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th><code>a</code></th><th><code>b</code></th><th><code>a &amp;&amp; b</code> (e)</th><th><code>a || b</code> (ou)</th><th><code>a xor b</code> (ou exclusivo)</th><th><code>!a</code> (não)</th></tr>
+<tr><td><code>true</code></td><td><code>true</code></td><td><code>true</code></td><td><code>true</code></td><td><code>false</code></td><td><code>false</code></td></tr>
+<tr><td><code>true</code></td><td><code>false</code></td><td><code>false</code></td><td><code>true</code></td><td><code>true</code></td><td><code>false</code></td></tr>
+<tr><td><code>false</code></td><td><code>true</code></td><td><code>false</code></td><td><code>true</code></td><td><code>true</code></td><td><code>true</code></td></tr>
+<tr><td><code>false</code></td><td><code>false</code></td><td><code>false</code></td><td><code>false</code></td><td><code>false</code></td><td><code>true</code></td></tr>
+</table>
+</div>
+
+<p>Um jeito de decorar: o <code>&amp;&amp;</code> só dá <code>true</code> numa linha (todos <code>true</code>); o <code>||</code> só dá <code>false</code> numa linha (todos <code>false</code>).</p>
+
+<hr>
+
+<h2>5. Quem vem primeiro: <code>!</code>, depois <code>&amp;&amp;</code>, depois <code>||</code></h2>
+<p>Como na matemática, em que a multiplicação vem antes da soma, o Kotlin tem uma ordem para os operadores lógicos: primeiro o <code>!</code>, depois o <code>&amp;&amp;</code> e por último o <code>||</code>. As contas e comparações vêm antes de todos eles. A regra do frete da lojinha é: <em>"frete grátis para VIP ou para compra de 100 reais ou mais, mas só dentro da cidade"</em>.</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    val vip = true
+    val compra = 40.0
+    val dentroDaCidade = false
+    println(vip || compra &gt;= 100 &amp;&amp; dentroDaCidade)
+    println(vip || (compra &gt;= 100 &amp;&amp; dentroDaCidade))
+    println((vip || compra &gt;= 100) &amp;&amp; dentroDaCidade)
+    println(!vip || dentroDaCidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+true
+true
+false
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>vip || compra &gt;= 100 &amp;&amp; dentroDaCidade → true</dt><dd>Sem parênteses, o <code>&amp;&amp;</code> é feito primeiro: <code>compra &gt;= 100 &amp;&amp; dentroDaCidade</code> dá <code>false</code>, e sobra <code>vip || false</code>, que é <code>true</code>. A cliente VIP de fora da cidade ganhou frete grátis, e não devia.</dd>
+  <dt>vip || (compra &gt;= 100 &amp;&amp; dentroDaCidade) → true</dt><dd>A mesma coisa, com os parênteses que o Kotlin "põe sozinho". A segunda linha deixa claro o que a primeira fazia.</dd>
+  <dt>(vip || compra &gt;= 100) &amp;&amp; dentroDaCidade → false</dt><dd>A regra certa: primeiro "VIP ou compra grande", depois "e dentro da cidade". Os parênteses mudaram a ordem.</dd>
+  <dt>!vip || dentroDaCidade → false</dt><dd>O <code>!</code> pega só o <code>vip</code>, que está colado nele: <code>false || false</code>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Na dúvida, parênteses</strong>
+<p>Misturou <code>&amp;&amp;</code> com <code>||</code> na mesma linha? Ponha parênteses, mesmo quando a ordem já daria certo. Eles não mudam a velocidade do programa e evitam que alguém (você, daqui a um mês) leia errado.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Frete grátis: false;;src:\(\s*vip\s*\|\|">
+<p class="try-task"><strong>Missão:</strong> a cliente é VIP, mas mora fora da cidade, e o programa dá frete grátis para ela. Ponha parênteses em volta de <code>vip || compra &gt;= 100</code> para a regra "só dentro da cidade" valer para todos, até aparecer <code>Frete grátis: false</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val vip = true
+    val compra = 40.0
+    val dentroDaCidade = false
+    val freteGratis = vip || compra &gt;= 100 &amp;&amp; dentroDaCidade
+    println("Frete grátis: $freteGratis")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val vip = true
+    val compra = 40.0
+    val dentroDaCidade = false
+    val freteGratis = (vip || compra &gt;= 100) &amp;&amp; dentroDaCidade
+    println("Frete grátis: $freteGratis")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>Frete grátis: true</code>, e a solução, <code>Frete grátis: false</code>.</p>
+
+<hr>
+
+<h2>6. O curto-circuito: o lado direito pode nem rodar</h2>
+<p>Se o lado esquerdo de um <code>&amp;&amp;</code> é <code>false</code>, o resultado já é <code>false</code>, seja lá o que vier depois. O Kotlin sabe disso e <strong>nem olha</strong> o lado direito. Com o <code>||</code>, é o contrário: se a esquerda já é <code>true</code>, a direita é pulada. Isso se chama <strong>curto-circuito</strong> (em inglês, <em>short-circuit</em>). Para ver acontecer, estas duas funções escrevem uma linha toda vez que são chamadas (funções são assunto de <a href="funcoes.html">Funções</a>):</p>
+
+<pre class="file" data-file="atalho.kt">fun portaAberta(): Boolean {
+    println("(conferindo a porta...)")
+    return false
+}
+
+fun temPao(): Boolean {
+    println("(conferindo o pão...)")
+    return true
+}
+
+fun main() {
+    println("&amp;&amp;:")
+    println(portaAberta() &amp;&amp; temPao())
+    println("||:")
+    println(portaAberta() || temPao())
+    println("and:")
+    println(portaAberta() and temPao())
+}
+</pre>
+
+<pre class="term">$ kotlinc atalho.kt -include-runtime -d atalho.jar
+$ java -jar atalho.jar
+&amp;&amp;:
+(conferindo a porta...)
+false
+||:
+(conferindo a porta...)
+(conferindo o pão...)
+true
+and:
+(conferindo a porta...)
+(conferindo o pão...)
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>portaAberta() &amp;&amp; temPao()</dt><dd>A porta está fechada (<code>false</code>): o Kotlin não confere o pão. Só apareceu uma linha "conferindo". Se a padaria está fechada, não adianta saber se tem pão.</dd>
+  <dt>portaAberta() || temPao()</dt><dd>A esquerda deu <code>false</code>, então o <code>||</code> <strong>precisa</strong> olhar a direita: as duas linhas aparecem.</dd>
+  <dt>portaAberta() and temPao()</dt><dd>A função <code>and</code> (seção 7) dá o mesmo resultado do <code>&amp;&amp;</code>, mas <strong>sem</strong> curto-circuito: conferiu o pão mesmo com a porta fechada.</dd>
+</dl>
+
+<h3>O curto-circuito como guarda</h3>
+<p>O lado esquerdo pode proteger o direito. O exemplo mais comum é com o <code>null</code> (aula <a href="tipos-anulaveis.html">Tipos Anuláveis</a>): "o apelido existe <strong>e</strong> tem mais de 3 letras":</p>
+
+<pre class="file" data-file="guarda.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println(apelidoBia != null &amp;&amp; apelidoBia.length &gt; 3)
+    println(apelidoCaio != null &amp;&amp; apelidoCaio.length &gt; 3)
+}
+</pre>
+
+<pre class="term">$ kotlinc guarda.kt -include-runtime -d guarda.jar
+$ java -jar guarda.jar
+true
+false
+</pre>
+
+<p>Repare no <code>apelidoBia.length</code>, com ponto comum num <code>String?</code>. O <code>kotlinc</code> aceitou porque, à direita do <code>&amp;&amp;</code>, o apelido com certeza não é nulo: se fosse, o curto-circuito teria parado antes. (É o <em>smart cast</em>, de <a href="is-as.html">is, as e Smart Cast</a>.) Para o Caio, o lado direito nem rodou, e nada quebrou.</p>
+
+<p>Outro guarda clássico: não dividir por zero. A Ana divide a conta da pizza (90 reais) entre as pessoas, mas ainda não chegou ninguém:</p>
+
+<pre class="file" data-file="divisao.kt">fun main() {
+    val total = 90
+    val pessoas = 0
+    println(pessoas != 0 &amp;&amp; total / pessoas &gt; 20)
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc divisao.kt -include-runtime -d divisao.jar
+$ java -jar divisao.jar
+false
+Fim.
+</pre>
+
+<p>Como <code>pessoas != 0</code> deu <code>false</code>, a divisão nem foi feita. Com a função <code>and</code>, que sempre calcula os dois lados, a mesma linha quebra:</p>
+
+<pre class="file" data-file="divisao2.kt">fun main() {
+    val total = 90
+    val pessoas = 0
+    println((pessoas != 0) and (total / pessoas &gt; 20))
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc divisao2.kt -include-runtime -d divisao2.jar
+$ java -jar divisao2.jar
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at Divisao2Kt.main(divisao2.kt:4)
+	at Divisao2Kt.main(divisao2.kt)
+</pre>
+
+<p>A <code>ArithmeticException: / by zero</code> ("exceção de aritmética: divisão por zero") é a de <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>: o <code>and</code> fez a divisão mesmo assim, na linha 4. Com o <code>null</code>, o <code>and</code> nem compila: <code>(apelido != null) and (apelido.length &gt; 3)</code> deu no lab <code>error: unsafe call on receiver of nullable type 'String?'</code>, porque sem curto-circuito o Kotlin não pode garantir que o apelido existe.</p>
+
+<hr>
+
+<h2>7. <code>and</code>, <code>or</code>, <code>xor</code> e <code>not()</code></h2>
+<p>O <code>Boolean</code> também tem funções com nome em inglês, que se escrevem entre os dois valores, como palavras (são funções <em>infix</em>, assunto de <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>):</p>
+
+<pre class="file" data-file="infix2.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 80
+    println((nota &gt;= 7) and (frequencia &gt;= 75))
+    val entrega = true
+    val retirada = true
+    println(entrega xor retirada)
+    println(entrega.and(retirada))
+}
+</pre>
+
+<pre class="term">$ kotlinc infix2.kt -include-runtime -d infix2.jar
+$ java -jar infix2.jar
+true
+false
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>(nota &gt;= 7) and (frequencia &gt;= 75)</dt><dd>O "e" em forma de função. Os parênteses aqui são <strong>obrigatórios</strong>: sem eles dá erro (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>entrega xor retirada → false</dt><dd>O <code>xor</code> ("ou exclusivo") dá <code>true</code> só quando os dois lados são <strong>diferentes</strong>: "ou um, ou outro, mas não os dois". O pedido marcou entrega <strong>e</strong> retirada na loja, o que não faz sentido, e o <code>xor</code> acusa com <code>false</code>. Ele não tem símbolo no Kotlin.</dd>
+  <dt>entrega.and(retirada)</dt><dd>A mesma função <code>and</code>, chamada com ponto e parênteses. Funciona, mas ninguém escreve assim.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Símbolo</th><th>Função</th><th>Diferença</th></tr>
+<tr><td><code>a &amp;&amp; b</code></td><td><code>a and b</code></td><td>O <code>and</code> sempre calcula os dois lados (sem curto-circuito) e precisa de parênteses em volta das comparações</td></tr>
+<tr><td><code>a || b</code></td><td><code>a or b</code></td><td>Idem, com o <code>or</code></td></tr>
+<tr><td><code>!a</code></td><td><code>a.not()</code></td><td>Nenhuma: o <code>!</code> é o atalho da <code>not()</code></td></tr>
+<tr><td>(não tem)</td><td><code>a xor b</code></td><td>O "ou exclusivo" só existe como função</td></tr>
+</table>
+</div>
+
+<p>No dia a dia, use <code>&amp;&amp;</code>, <code>||</code> e <code>!</code>. O <code>and</code> e o <code>or</code> só fazem sentido quando você <strong>quer</strong> que os dois lados rodem, o que é raro.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer</th><th>Prefira</th><th>Também funciona</th></tr>
+<tr><td>Duas condições ao mesmo tempo</td><td><code>nota &gt;= 7 &amp;&amp; frequencia &gt;= 75</code></td><td>Um <a href="if-else.html">if</a> dentro do outro; <code>(nota &gt;= 7) and (frequencia &gt;= 75)</code></td></tr>
+<tr><td>Pelo menos uma de duas</td><td><code>vip || compra &gt;= 100</code></td><td><code>(vip) or (compra &gt;= 100)</code></td></tr>
+<tr><td>Um número entre dois limites</td><td><code>nota in 0..10</code> (<a href="intervalos.html">Intervalos</a>)</td><td><code>nota &gt;= 0 &amp;&amp; nota &lt;= 10</code></td></tr>
+<tr><td>Inverter</td><td><code>!aberta</code></td><td><code>aberta.not()</code>; <code>aberta == false</code> (funciona, mas é redundante)</td></tr>
+<tr><td>Negar um "e"</td><td>A forma mais fácil de ler: <code>!(aberta &amp;&amp; temPao)</code> ou <code>!aberta || !temPao</code></td><td>—</td></tr>
+<tr><td>Usar um <code>String?</code> só se existir</td><td><code>apelido != null &amp;&amp; apelido.length &gt; 3</code></td><td><code>(apelido?.length ?: 0) &gt; 3</code> (<a href="elvis.html">Elvis</a>)</td></tr>
+<tr><td>"Um ou outro, não os dois"</td><td><code>a xor b</code></td><td><code>a != b</code> (com dois <code>Boolean</code>, dá o mesmo)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>"É pão ou bolo": o <code>||</code> com um texto solto</strong>
+<pre class="file" data-file="ouerrado.kt">fun main() {
+    val produto = "bolo"
+    println(produto == "pão" || "bolo")
+}
+</pre>
+<pre class="term">$ kotlinc ouerrado.kt -include-runtime -d ouerrado.jar
+ouerrado.kt:3:33: error: condition type mismatch: inferred type is 'String' but 'Boolean' was expected.
+    println(produto == "pão" || "bolo")
+                                ^^^^^^
+</pre>
+<p>Em português, "o produto é pão ou bolo" soa completo. Para o Kotlin, cada lado do <code>||</code> tem de ser uma pergunta inteira de sim ou não. O lado esquerdo é (<code>produto == "pão"</code>), mas o direito é só o texto <code>"bolo"</code>. A mensagem diz: "tipo da condição não combina: o tipo é <code>'String'</code>, mas era esperado <code>'Boolean'</code>", e o <code>^^^^^^</code> aponta o <code>"bolo"</code>. <strong>Como consertar:</strong> repita a comparação: <code>produto == "pão" || produto == "bolo"</code> (no lab, deu <code>true</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>&amp;</code> só (ou uma <code>|</code> só)</strong>
+<pre class="file" data-file="um.kt">fun main() {
+    val aberta = true
+    val temPao = true
+    println(aberta &amp; temPao)
+}
+</pre>
+<pre class="term">$ kotlinc um.kt -include-runtime -d um.jar
+um.kt:4:20: error: syntax error: Expecting ')'.
+    println(aberta &amp; temPao)
+                   ^
+um.kt:4:22: error: unresolved reference 'temPao' on receiver of type 'Unit'.
+    println(aberta &amp; temPao)
+                     ^^^^^^
+um.kt:4:28: error: syntax error: Expecting an element.
+    println(aberta &amp; temPao)
+                           ^
+um.kt:4:28: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(aberta &amp; temPao)
+                           ^
+</pre>
+<p>Em outras linguagens (Java, C), <code>&amp;</code> e <code>|</code> sozinhos existem. No Kotlin, não: o <code>kotlinc</code> não reconhece o <code>&amp;</code> e se perde a partir dele. O primeiro erro, "esperava <code>)</code>", aponta a coluna 20, a do <code>&amp;</code>; os outros são cascata. Com <code>vip | compra &gt;= 100</code> acontece o mesmo, apontando a <code>|</code>. <strong>Como consertar:</strong> dois símbolos colados, <code>&amp;&amp;</code> e <code>||</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>and</code> sem parênteses</strong>
+<pre class="file" data-file="infix.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 80
+    println(nota &gt;= 7 and frequencia &gt;= 75)
+}
+</pre>
+<pre class="term">$ kotlinc infix.kt -include-runtime -d infix.jar
+infix.kt:4:41: error: argument type mismatch: actual type is 'Int', but 'Boolean' was expected.
+    println(nota &gt;= 7 and frequencia &gt;= 75)
+                                        ^^
+</pre>
+<p>Este pega quem lê o <code>and</code> como o <code>&amp;&amp;</code>. As funções escritas como palavra (<code>and</code>, <code>or</code>, <code>xor</code>) são calculadas <strong>antes</strong> das comparações. O Kotlin leu <code>nota &gt;= (7 and frequencia) &gt;= 75</code>: juntou o <code>7</code> com a <code>frequencia</code> (com números, <code>and</code> é outra conta, com os bits, que este guia não usa), comparou a nota com isso e ficou com um <code>Boolean &gt;= 75</code>. A mensagem "o tipo é <code>'Int'</code>, mas era esperado <code>'Boolean'</code>" aponta o <code>75</code>. <strong>Como consertar:</strong> <code>nota &gt;= 7 &amp;&amp; frequencia &gt;= 75</code>, ou parênteses: <code>(nota &gt;= 7) and (frequencia &gt;= 75)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>not</code> do Python</strong>
+<pre class="file" data-file="notpy.kt">fun main() {
+    val aberta = false
+    println(not aberta)
+}
+</pre>
+<pre class="term">$ kotlinc notpy.kt -include-runtime -d notpy.jar
+notpy.kt:3:13: error: unresolved reference 'not'.
+    println(not aberta)
+            ^^^
+notpy.kt:3:23: error: syntax error: Expecting an element.
+    println(not aberta)
+                      ^
+</pre>
+<p>Em Python se escreve <code>not aberta</code>. No Kotlin, <code>not</code> é uma função do <code>Boolean</code>, que se chama com ponto: <code>aberta.not()</code>. Sozinha, a palavra <code>not</code> não quer dizer nada ("referência não resolvida"). <strong>Como consertar:</strong> <code>!aberta</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Número no lugar de <code>Boolean</code></strong>
+<pre class="file" data-file="naoint.kt">fun main() {
+    val estoque = 0
+    println(!estoque)
+}
+</pre>
+<pre class="term">$ kotlinc naoint.kt -include-runtime -d naoint.jar
+naoint.kt:3:13: error: unresolved reference 'not' for operator '!' on receiver of type 'Int'.
+    println(!estoque)
+            ^
+</pre>
+<p>Em algumas linguagens, o 0 vale como "falso". No Kotlin, não: o <code>!</code> só existe para <code>Boolean</code>. A mensagem mostra que o <code>!</code> é a função <code>not</code> por baixo: "não existe <code>not</code> para o operador <code>!</code> num <code>'Int'</code>". O mesmo vale para <code>nota &amp;&amp; 7</code>, que deu duas vezes <code>condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.</code> <strong>Como consertar:</strong> faça a pergunta inteira: <code>estoque == 0</code> ("está sem estoque?").</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Lê-se</th><th>Dá <code>true</code> quando…</th><th>Curto-circuito?</th></tr>
+<tr><td><code>a &amp;&amp; b</code></td><td>"a e b"</td><td>os dois são <code>true</code></td><td>sim: se <code>a</code> for <code>false</code>, <code>b</code> não roda</td></tr>
+<tr><td><code>a || b</code></td><td>"a ou b"</td><td>pelo menos um é <code>true</code></td><td>sim: se <code>a</code> for <code>true</code>, <code>b</code> não roda</td></tr>
+<tr><td><code>!a</code></td><td>"não a"</td><td><code>a</code> é <code>false</code></td><td>—</td></tr>
+<tr><td><code>a and b</code>, <code>a or b</code></td><td>"e", "ou" em forma de função</td><td>como <code>&amp;&amp;</code> e <code>||</code></td><td>não: os dois lados sempre rodam</td></tr>
+<tr><td><code>a xor b</code></td><td>"ou um ou outro"</td><td>os dois são diferentes</td><td>não</td></tr>
+<tr><td><code>a.not()</code></td><td>"não a"</td><td>como <code>!a</code></td><td>—</td></tr>
+</table>
+</div>
+<p>Ordem: contas → comparações → <code>!</code> (vem antes de tudo, colado no valor) → <code>&amp;&amp;</code> → <code>||</code>. As funções <code>and</code>/<code>or</code>/<code>xor</code> vêm <strong>antes</strong> das comparações: use parênteses com elas. A tabela completa fica na <a href="ref-operadores.html">Referência de Operadores</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete com o operador "ou":</p>
+<div class="ex-code">val temDesconto = vip <input data-answer="||" aria-label="operador ou"> compra &gt;= 100</div>
+</div>
+
+<div class="exercise">
+<h3>2. true ou false?</h3>
+<p>Com <code>val a = true</code> e <code>val b = false</code>, o que mostra <code>println(!a || b)</code>?</p>
+<div class="ex-code"><input data-answer="false" aria-label="resultado"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas linhas "conferindo"?</h3>
+<p>Com as funções <code>portaAberta()</code> (devolve <code>false</code>) e <code>temPao()</code> da seção 6, quantas linhas <code>(conferindo …)</code> aparecem em <code>println(portaAberta() &amp;&amp; temPao())</code>?</p>
+<div class="ex-code"><input data-answer="1|uma" aria-label="número de linhas"> linha(s)</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>vip = true</code>, <code>compra = 40.0</code> e <code>dentroDaCidade = false</code>, qual expressão dá <code>false</code>?</p>
+<label><input type="radio" name="q4"> <code>vip || compra &gt;= 100 &amp;&amp; dentroDaCidade</code></label>
+<label><input type="radio" name="q4"> <code>vip || (compra &gt;= 100 &amp;&amp; dentroDaCidade)</code></label>
+<label><input type="radio" name="q4"> <code>(vip || compra &gt;= 100) &amp;&amp; dentroDaCidade</code></label>
+<label><input type="radio" name="q4"> <code>vip &amp;&amp; !dentroDaCidade</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual destas linhas compila e mostra <code>true</code> quando o produto é <code>"bolo"</code>?</p>
+<label><input type="radio" name="q5"> <code>println(produto == "pão" || "bolo")</code></label>
+<label><input type="radio" name="q5"> <code>println(produto == "pão" || produto == "bolo")</code></label>
+<label><input type="radio" name="q5"> <code>println(produto == "pão" | produto == "bolo")</code></label>
+<label><input type="radio" name="q5"> <code>println(produto == "pão" &amp;&amp; produto == "bolo")</code></label>
+</div>
+
+<h3>Missão final: o apelido existe e é longo?</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bia: true;;out:Caio: false;;src:&amp;&amp;">
+<p class="try-task"><strong>Missão:</strong> a Ana quer saber se cada apelido tem mais de 3 letras, mas o Caio não tem apelido (<code>null</code>) e o programa nem compila (<code>unsafe call</code>). Use o curto-circuito do <code>&amp;&amp;</code> nas duas linhas: primeiro confira <code>apelidoBia != null</code>, depois o tamanho (e o mesmo para o Caio). A saída deve ser <code>Bia: true</code> e <code>Caio: false</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println("Bia: ${apelidoBia.length &gt; 3}")
+    println("Caio: ${apelidoCaio.length &gt; 3}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println("Bia: ${apelidoBia != null &amp;&amp; apelidoBia.length &gt; 3}")
+    println("Caio: ${apelidoCaio != null &amp;&amp; apelidoCaio.length &gt; 3}")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial deu dois erros <code>unsafe call on receiver of nullable type 'String?'</code> (linhas 4 e 5), e a solução mostrou <code>Bia: true</code> e <code>Caio: false</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>&amp;&amp;</code> ("e") dá <code>true</code> só se os dois lados forem <code>true</code>; <code>||</code> ("ou") dá <code>true</code> se pelo menos um for; <code>!</code> ("não") inverte.</li>
+  <li>Cada lado tem de ser uma pergunta completa: <code>produto == "pão" || produto == "bolo"</code>, nunca <code>|| "bolo"</code>.</li>
+  <li>Ordem: <code>!</code>, depois <code>&amp;&amp;</code>, depois <code>||</code>. Misturou <code>&amp;&amp;</code> com <code>||</code>? Parênteses.</li>
+  <li>Curto-circuito: o <code>&amp;&amp;</code> para no primeiro <code>false</code> e o <code>||</code> no primeiro <code>true</code>. Isso protege: <code>apelido != null &amp;&amp; apelido.length &gt; 3</code>, <code>pessoas != 0 &amp;&amp; total / pessoas &gt; 20</code>.</li>
+  <li><code>and</code>, <code>or</code> e <code>xor</code> são funções: calculam sempre os dois lados e vêm antes das comparações (use parênteses). <code>xor</code> é o "ou um ou outro".</li>
+  <li>No Kotlin não existe <code>&amp;</code> nem <code>|</code> sozinhos, nem <code>not x</code>: é <code>&amp;&amp;</code>, <code>||</code> e <code>!x</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
