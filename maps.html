@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Mapas — mapOf, to, [chave], getValue e mutableMapOf | Guia Kotlin</title>
+<meta name="description" content="Mapas (Map) do Kotlin para quem nunca programou: chave e valor com mapOf e to, o [chave] que devolve um valor anulável, getOrDefault, getValue e a NoSuchElementException real, mutableMapOf, o toString {a=1, b=2} e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Mapas (Map)</span></h1>
+
+<p class="intro">Na parede da padaria da Ana há um quadro com os preços: pão, 0,75; café, 4,50; bolo, 12,00. Cada produto tem o seu preço, e para achar o preço basta procurar o nome do produto. No Kotlin, isso é um <strong>mapa</strong> (<code>Map</code>, "mapa" em inglês): uma coleção de pares <strong>chave → valor</strong>. Você procura pela chave (o nome do produto) e recebe o valor (o preço).</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar um mapa com <code>mapOf</code> e o <code>to</code>.</li>
+  <li>Ler um valor com <code>mapa[chave]</code>, e por que ele pode vir <code>null</code>.</li>
+  <li>Os jeitos seguros de ler: <code>?:</code>, <code>getOrDefault</code> e <code>getValue</code>.</li>
+  <li>O que acontece com uma chave repetida.</li>
+  <li>O mapa que muda, <code>mutableMapOf</code>, com <code>mapa[chave] = valor</code>.</li>
+  <li>Como o <code>println</code> mostra um mapa: <code>{pão=0.75, café=4.5}</code>.</li>
+  <li>Os erros reais: o tipo <code>Double?</code>, a <code>NoSuchElementException</code>, mudar um <code>mapOf</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: o quadro de preços</h2>
+<p>Numa <a href="listas.html">lista</a>, você acha um item pela <strong>posição</strong>: o primeiro, o segundo. No quadro de preços, ninguém pergunta "qual é o preço número 2?": pergunta "quanto custa o café?". O mapa funciona assim:</p>
+<ul>
+  <li>a <strong>chave</strong> (<em>key</em>) é o que você procura: o nome do produto. Num mapa, cada chave aparece <strong>uma vez só</strong>, como cada produto tem uma linha só no quadro;</li>
+  <li>o <strong>valor</strong> (<em>value</em>) é o que vem junto: o preço. Valores podem se repetir (o pão e a rosca podem custar o mesmo).</li>
+</ul>
+
+<hr>
+
+<h2>1. Criando um mapa com <code>mapOf</code></h2>
+
+<pre class="file" data-file="precos.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "bolo" to 12.0)
+    println(precos)
+    println(precos.size)
+    println(precos["café"])
+    println(precos["sonho"])
+    println("bolo" in precos)
+}
+</pre>
+
+<pre class="term">$ kotlinc precos.kt -include-runtime -d precos.jar
+$ java -jar precos.jar
+{pão=0.75, café=4.5, bolo=12.0}
+3
+4.5
+null
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>mapOf(…)</dt><dd>"Mapa de": cria um mapa só de leitura com os pares entre os parênteses, separados por vírgula.</dd>
+  <dt>"pão" to 0.75</dt><dd>Um par: à esquerda do <code>to</code> ("para") vem a chave, à direita o valor. Leia "pão vale 0,75".</dd>
+  <dt>{pão=0.75, café=4.5, bolo=12.0}</dt><dd>O <code>println</code> mostra o mapa entre <strong>chaves</strong> <code>{ }</code>, cada par como <code>chave=valor</code>, na ordem em que os pares entraram (o <code>mapOf</code> guarda essa ordem). Os números saem com ponto (<code>4.5</code>): o <code>println</code> de um <code>Double</code> não usa a vírgula do Brasil.</dd>
+  <dt>size → 3</dt><dd>Três pares.</dd>
+  <dt>precos["café"] → 4.5</dt><dd>Entre colchetes vai a <strong>chave</strong>, e não uma posição. O resultado é o valor dessa chave.</dd>
+  <dt>precos["sonho"] → null</dt><dd>O sonho não está no quadro. O mapa não dá erro: responde <code>null</code> ("nada"). Esse detalhe muda tudo na seção 3.</dd>
+  <dt>"bolo" in precos → true</dt><dd>O <code>in</code> pergunta se a <strong>chave</strong> existe no mapa.</dd>
+</dl>
+
+<hr>
+
+<h2>2. O <code>to</code> faz um par, e o tipo do mapa</h2>
+
+<pre class="file" data-file="par.kt">fun main() {
+    val par = "pão" to 0.75
+    println(par)
+    println(par.first)
+    println(par.second)
+    val precos: Map&lt;String, Double&gt; = mapOf(par, "café" to 4.5)
+    println(precos)
+}
+</pre>
+
+<pre class="term">$ kotlinc par.kt -include-runtime -d par.jar
+$ java -jar par.jar
+(pão, 0.75)
+pão
+0.75
+{pão=0.75, café=4.5}
+</pre>
+
+<dl class="anatomy">
+  <dt>"pão" to 0.75</dt><dd>O <code>to</code> não é exclusivo dos mapas: ele cria um <code>Pair</code> ("par"), um pacotinho com dois valores. O <code>println</code> mostra o par entre parênteses: <code>(pão, 0.75)</code>.</dd>
+  <dt>par.first e par.second</dt><dd>O primeiro e o segundo valor do par. Você vai ver mais sobre pares em <a href="pair-desestruturacao.html">Pair, Triple e Desestruturação</a>.</dd>
+  <dt>Map&lt;String, Double&gt;</dt><dd>O tipo do mapa tem dois tipos entre <code>&lt;</code> e <code>&gt;</code>: primeiro o das chaves (<code>String</code>), depois o dos valores (<code>Double</code>). Normalmente o Kotlin descobre sozinho; escrever o tipo deixa claro para quem lê.</dd>
+  <dt>mapOf(par, "café" to 4.5)</dt><dd>O <code>mapOf</code> recebe pares. Tanto faz o par vir de uma variável ou ser escrito ali.</dd>
+</dl>
+
+<hr>
+
+<h2>3. O <code>[chave]</code> pode não achar nada</h2>
+<p>Como o <code>precos["sonho"]</code> pode dar <code>null</code>, o Kotlin diz que o resultado de <code>precos[chave]</code> é um <code>Double?</code> (um <code>Double</code> <strong>ou</strong> <code>null</code>, veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>). Você precisa decidir o que fazer quando a chave não existe:</p>
+
+<pre class="file" data-file="nulo.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "bolo" to 12.0)
+    val cafe: Double? = precos["café"]
+    val sonho = precos["sonho"] ?: 0.0
+    println(cafe)
+    println(sonho)
+    println(precos.getOrDefault("sonho", 0.0))
+    println(precos.getOrDefault("café", 0.0))
+    println(precos.getValue("bolo") * 2)
+    println("Café: R$ %.2f".format(precos.getValue("café")))
+}
+</pre>
+
+<pre class="term">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+$ java -jar nulo.jar
+4.5
+0.0
+0.0
+4.5
+24.0
+Café: R$ 4,50
+</pre>
+
+<dl class="anatomy">
+  <dt>val cafe: Double? = precos["café"]</dt><dd>O tipo certo para guardar o resultado do <code>[ ]</code> é <code>Double?</code>. Com <code>Double</code> sem o <code>?</code>, não compila (veja em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>precos["sonho"] ?: 0.0</dt><dd>O <a href="elvis.html">Elvis</a>: "o preço do sonho, ou 0.0 se não tiver". O resultado já é um <code>Double</code> sem <code>?</code>.</dd>
+  <dt>getOrDefault("sonho", 0.0)</dt><dd>"Pegue, ou use o padrão": o mesmo que o Elvis, escrito como uma função. Quando a chave existe (<code>"café"</code>), vem o valor dela, <code>4.5</code>.</dd>
+  <dt>getValue("bolo")</dt><dd>"Pegue o valor": devolve um <code>Double</code> sem <code>?</code>, e por isso dá para fazer conta direto (<code>* 2</code> → <code>24.0</code>). Se a chave não existir, o programa para com uma exceção. Use quando você <strong>tem certeza</strong> de que a chave está lá.</dd>
+  <dt>"Café: R$ %.2f".format(…) → Café: R$ 4,50</dt><dd>O <a href="format.html">format</a> segue o idioma do computador da Ana (pt_BR): duas casas e <strong>vírgula</strong>. O <code>println(4.5)</code>, logo acima, saiu com ponto.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Sonho: 0.0">
+<p class="try-task"><strong>Missão:</strong> o sonho ainda não tem preço no quadro, e o programa mostra <code>Sonho: null</code>. Faça o preço valer <code>0.0</code> quando o produto não estiver no mapa. Deve sair <code>Sonho: 0.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "bolo" to 12.0)
+    val sonho = precos["sonho"]
+    println("Sonho: $sonho")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "bolo" to 12.0)
+    val sonho = precos["sonho"] ?: 0.0
+    println("Sonho: $sonho")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Chave repetida, e chaves que não são texto</h2>
+
+<pre class="file" data-file="repetida.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "pão" to 0.8)
+    println(precos)
+    val turma = mapOf(1 to "Ana", 2 to "Bia", 10 to "Caio")
+    println(turma[10])
+    println(turma[3])
+    println(mapOf&lt;String, Int&gt;())
+}
+</pre>
+
+<pre class="term">$ kotlinc repetida.kt -include-runtime -d repetida.jar
+$ java -jar repetida.jar
+{pão=0.8, café=4.5}
+Caio
+null
+{}
+</pre>
+
+<dl class="anatomy">
+  <dt>"pão" duas vezes → {pão=0.8, café=4.5}</dt><dd>Uma chave não se repete. O segundo <code>"pão" to 0.8</code> <strong>substituiu</strong> o primeiro, sem erro e sem aviso. O pão ficou no lugar onde entrou da primeira vez.</dd>
+  <dt>mapOf(1 to "Ana", …)</dt><dd>A chave pode ser de outro tipo, como o número de chamada da turma (<code>Map&lt;Int, String&gt;</code>).</dd>
+  <dt>turma[10] → Caio</dt><dd>Aqui o <code>10</code> é uma <strong>chave</strong>, e não uma posição: o mapa só tem três pares, e mesmo assim o <code>turma[10]</code> funciona.</dd>
+  <dt>turma[3] → null</dt><dd>Ninguém tem o número 3. Num mapa, isso não é erro: é <code>null</code>.</dd>
+  <dt>mapOf&lt;String, Int&gt;() → {}</dt><dd>Um mapa vazio. Sem pares, o Kotlin não tem como adivinhar os tipos: escreva-os entre <code>&lt;</code> e <code>&gt;</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>5. O mapa que muda: <code>mutableMapOf</code></h2>
+<p>O <code>mapOf</code> é só de leitura. Para o estoque, que muda o dia inteiro, a Ana usa o <code>mutableMapOf</code>:</p>
+
+<pre class="file" data-file="estoque.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50, "bolo" to 3)
+    estoque["sonho"] = 12
+    println(estoque)
+    estoque["pão"] = 48
+    println(estoque)
+    estoque["bolo"] = (estoque["bolo"] ?: 0) + 5
+    println(estoque)
+    val vazio = mutableMapOf&lt;String, Int&gt;()
+    vazio["café"] = 1
+    println(vazio)
+}
+</pre>
+
+<pre class="term">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+{pão=50, bolo=3, sonho=12}
+{pão=48, bolo=3, sonho=12}
+{pão=48, bolo=8, sonho=12}
+{café=1}
+</pre>
+
+<dl class="anatomy">
+  <dt>estoque["sonho"] = 12</dt><dd>A chave <code>sonho</code> não existia: o par entra no fim do mapa.</dd>
+  <dt>estoque["pão"] = 48</dt><dd>A chave <code>pão</code> já existia: o valor é <strong>trocado</strong>, e o pão continua no primeiro lugar. O mesmo comando põe ou troca.</dd>
+  <dt>(estoque["bolo"] ?: 0) + 5</dt><dd>Chegaram 5 bolos. O <code>estoque["bolo"]</code> é um <code>Int?</code>, então o Elvis troca o <code>null</code> por 0 antes da soma. Os parênteses fazem o Elvis acontecer primeiro.</dd>
+  <dt>mutableMapOf&lt;String, Int&gt;()</dt><dd>Um mapa mutável vazio, com os tipos escritos.</dd>
+</dl>
+
+<div class="tip">O <code>val</code> do <code>estoque</code> não impede as mudanças: ele só garante que a variável <code>estoque</code> aponta sempre para o mesmo mapa. Quem permite mudar o conteúdo é o <code>mutableMapOf</code>. Em <a href="maps-metodos.html">Percorrendo e Alterando Mapas</a>, você vai ver <code>put</code>, <code>remove</code> e como percorrer o mapa com <code>for</code>.</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de ler um valor</h2>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    println(precos["sonho"] ?: 0.0)
+    println(precos.getOrDefault("sonho", 0.0))
+    println(precos.getOrElse("sonho") { 0.0 })
+    println(precos.getValue("pão"))
+}
+</pre>
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+0.0
+0.0
+0.0
+0.75
+</pre>
+<p>O <code>getOrElse</code> ("pegue, ou então") recebe uma <a href="lambdas.html">lambda</a> entre chaves, que só roda quando a chave não existe. Serve quando o valor padrão dá trabalho para calcular.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Tipo do resultado</th><th>Chave que não existe</th><th>Quando usar</th></tr>
+<tr><td><code>mapa[chave]</code></td><td><code>V?</code></td><td><code>null</code></td><td>Quando você vai tratar o <code>null</code> logo depois</td></tr>
+<tr><td><code>mapa[chave] ?: padrao</code></td><td><code>V</code></td><td>O padrão</td><td>O jeito mais comum</td></tr>
+<tr><td><code>getOrDefault(chave, padrao)</code></td><td><code>V</code></td><td>O padrão</td><td>O mesmo, escrito como função</td></tr>
+<tr><td><code>getOrElse(chave) { … }</code></td><td><code>V</code></td><td>O que a lambda devolver</td><td>Padrão que precisa de cálculo</td></tr>
+<tr><td><code>getValue(chave)</code></td><td><code>V</code></td><td><code>NoSuchElementException</code></td><td>Quando a chave <strong>tem</strong> de estar lá</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Guardar o <code>[chave]</code> num <code>Double</code> sem <code>?</code></strong>
+<pre class="file" data-file="e_tipo.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val cafe: Double = precos["café"]
+    println(cafe)
+}
+</pre>
+<pre class="term">$ kotlinc e_tipo.kt -include-runtime -d e_tipo.jar
+e_tipo.kt:3:22: error: initializer type mismatch: expected 'Double', actual 'Double?'.
+    val cafe: Double = precos["café"]
+                     ^
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>e_tipo.kt:3:22</dt><dd>Linha 3, coluna 22: o <code>=</code>, marcado pelo <code>^</code>.</dd>
+  <dt>initializer type mismatch</dt><dd>"O tipo do valor inicial não combina."</dd>
+  <dt>expected 'Double', actual 'Double?'</dt><dd>"Esperava <code>Double</code>, veio <code>Double?</code>." Mesmo que o café esteja no mapa, o <code>[ ]</code> sempre tem o tipo com <code>?</code>: o compilador não confere quais chaves existem.</dd>
+</dl>
+<p>O <code>kotlinc</code> termina com o código 1 e não gera o jar. <strong>Como consertar:</strong> <code>precos["café"] ?: 0.0</code>, <code>precos.getValue("café")</code> ou o tipo <code>Double?</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Fazer conta direto com o <code>[chave]</code></strong>
+<pre class="file" data-file="e_conta.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    println(precos["café"] * 2)
+}
+</pre>
+<pre class="term">$ kotlinc e_conta.kt -include-runtime -d e_conta.jar
+e_conta.kt:3:28: error: unsafe operator call on receiver of nullable type 'Double?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(precos["café"] * 2)
+                           ^
+</pre>
+<p>"Uso inseguro de operador num valor de tipo anulável <code>Double?</code>." O <code>^</code> aponta o <code>*</code>: multiplicar <code>null</code> por 2 não faz sentido, e o Kotlin não deixa nem tentar. A mensagem sugere <code>?.</code> e <code>!!</code>, mas o melhor aqui é <code>(precos["café"] ?: 0.0) * 2</code> ou <code>precos.getValue("café") * 2</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>getValue</code> com uma chave que não existe</strong>
+<pre class="file" data-file="e_getvalue.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    println(precos.getValue("pão"))
+    println(precos.getValue("sonho"))
+}
+</pre>
+<pre class="term">$ kotlinc e_getvalue.kt -include-runtime -d e_getvalue.jar
+$ java -jar e_getvalue.jar
+0.75
+Exception in thread "main" java.util.NoSuchElementException: Key sonho is missing in the map.
+	at kotlin.collections.MapsKt__MapWithDefaultKt.getOrImplicitDefaultNullable(MapWithDefault.kt:25)
+	at kotlin.collections.MapsKt__MapsKt.getValue(Maps.kt:439)
+	at E_getvalueKt.main(e_getvalue.kt:4)
+	at E_getvalueKt.main(e_getvalue.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>0.75</dt><dd>A linha 3 funcionou: o pão está no mapa.</dd>
+  <dt>NoSuchElementException</dt><dd>"Exceção de elemento que não existe", do pacote <code>java.util</code>.</dd>
+  <dt>Key sonho is missing in the map.</dt><dd>"A chave sonho não está no mapa." A mensagem diz qual chave faltou.</dd>
+  <dt>(e_getvalue.kt:4)</dt><dd>No fim da linha <code>at E_getvalueKt.main</code>: o erro aconteceu na linha 4 do programa. As duas linhas de cima são de dentro da biblioteca do Kotlin.</dd>
+</dl>
+<p>O programa parou na linha 4 e o <code>java</code> terminou com o código 1. <strong>Como consertar:</strong> se a chave pode faltar, use <code>getOrDefault</code> ou o <code>?:</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>!!</code> numa chave que não existe</strong>
+<pre class="file" data-file="e_nulo.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    println(precos["sonho"]!!)
+}
+</pre>
+<pre class="term">$ kotlinc e_nulo.kt -include-runtime -d e_nulo.jar
+$ java -jar e_nulo.jar
+Exception in thread "main" java.lang.NullPointerException
+	at E_nuloKt.main(e_nulo.kt:3)
+	at E_nuloKt.main(e_nulo.kt)
+$ echo $?
+1
+</pre>
+<p>O <a href="nao-nulo.html"><code>!!</code></a> promete "isto não é <code>null</code>", e a promessa falhou. A <code>NullPointerException</code> nem diz qual chave faltou. O <code>getValue</code> do cenário anterior faz o mesmo trabalho com uma mensagem melhor.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudar um mapa do <code>mapOf</code></strong>
+<pre class="file" data-file="e_mudar.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    precos["sonho"] = 3.0
+}
+</pre>
+<pre class="term">$ kotlinc e_mudar.kt -include-runtime -d e_mudar.jar
+e_mudar.kt:3:11: error: no 'set' operator method providing array access.
+    precos["sonho"] = 3.0
+          ^^^^^^^^^
+</pre>
+<p>"Nenhum método operador <code>set</code> que permita a escrita com colchetes." Um <code>Map</code> só sabe ler (<code>get</code>); escrever (<code>set</code>) é coisa do <code>MutableMap</code>. <strong>Como consertar:</strong> <code>mutableMapOf("pão" to 0.75, "café" to 4.5)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Mapa vazio sem os tipos</strong>
+<pre class="file" data-file="e_vazio.kt">fun main() {
+    val estoque = mutableMapOf()
+    estoque["pão"] = 50
+}
+</pre>
+<pre class="term">$ kotlinc e_vazio.kt -include-runtime -d e_vazio.jar
+e_vazio.kt:2:19: error: cannot infer type for type parameter 'K'. Specify it explicitly.
+    val estoque = mutableMapOf()
+                  ^^^^^^^^^^^^
+e_vazio.kt:2:19: error: cannot infer type for type parameter 'V'. Specify it explicitly.
+    val estoque = mutableMapOf()
+                  ^^^^^^^^^^^^
+</pre>
+<p>"Não consigo descobrir o tipo do parâmetro de tipo <code>K</code>. Escreva-o." São dois erros iguais: <code>K</code> (de <em>key</em>, o tipo das chaves) e <code>V</code> (de <em>value</em>, o tipo dos valores). O Kotlin decide o tipo de uma variável pela linha em que ela nasce, e um mapa vazio não dá pista nenhuma. <strong>Como consertar:</strong> <code>mutableMapOf&lt;String, Int&gt;()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>chave to valor</code></td><td>Um par (<code>Pair</code>)</td><td><code>"pão" to 0.75</code></td></tr>
+<tr><td><code>mapOf(a to 1, b to 2)</code></td><td>Mapa só de leitura, na ordem de inserção</td><td><code>mapOf("a" to 1)</code> → <code>{a=1}</code></td></tr>
+<tr><td><code>mutableMapOf(…)</code></td><td>Mapa que muda</td><td><code>mutableMapOf&lt;String, Int&gt;()</code></td></tr>
+<tr><td><code>mapa[chave]</code></td><td>O valor, ou <code>null</code> (tipo <code>V?</code>)</td><td><code>precos["café"]</code> → <code>4.5</code></td></tr>
+<tr><td><code>mapa[chave] = valor</code></td><td>Põe ou troca (só no mutável)</td><td><code>estoque["pão"] = 48</code></td></tr>
+<tr><td><code>getOrDefault(chave, padrao)</code></td><td>O valor, ou o padrão</td><td><code>precos.getOrDefault("x", 0.0)</code></td></tr>
+<tr><td><code>getOrElse(chave) { … }</code></td><td>O valor, ou o resultado da lambda</td><td><code>precos.getOrElse("x") { 0.0 }</code></td></tr>
+<tr><td><code>getValue(chave)</code></td><td>O valor, ou exceção</td><td><code>precos.getValue("pão")</code></td></tr>
+<tr><td><code>chave in mapa</code></td><td>A chave existe?</td><td><code>"bolo" in precos</code> → <code>true</code></td></tr>
+<tr><td><code>size</code></td><td>Quantos pares</td><td><code>precos.size</code> → <code>3</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>initializer type mismatch: expected 'Double', actual 'Double?'.</code></td><td>O <code>[chave]</code> pode dar <code>null</code>: use <code>?:</code> ou <code>getValue</code></td></tr>
+<tr><td><code>unsafe operator call on receiver of nullable type 'Double?'</code></td><td>Conta direto com o <code>[chave]</code></td></tr>
+<tr><td><code>NoSuchElementException: Key sonho is missing in the map.</code></td><td><code>getValue</code> com uma chave que não existe</td></tr>
+<tr><td><code>NullPointerException</code> numa linha com <code>mapa[chave]!!</code></td><td>A chave não existe</td></tr>
+<tr><td><code>no 'set' operator method providing array access.</code></td><td><code>mapa[chave] = valor</code> num <code>mapOf</code></td></tr>
+<tr><td><code>cannot infer type for type parameter 'K'</code></td><td>Mapa vazio sem <code>&lt;Chave, Valor&gt;</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para criar o par "pão vale 0,75":</p>
+<div class="ex-code">val precos = mapOf("pão" <input data-answer="to" aria-label="palavra que forma o par"> 0.75)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que mostra <code>println(mapOf("a" to 1, "b" to 2))</code>?</p>
+<div class="ex-code"><input data-answer="{a=1, b=2}" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<p>O que mostra <code>println(mapOf("pão" to 1)["bolo"])</code>?</p>
+<div class="ex-code"><input data-answer="null" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(mapOf("pão" to 1, "pão" to 2))</code>?</p>
+<label><input type="radio" name="q4"> <code>{pão=1, pão=2}</code></label>
+<label><input type="radio" name="q4"> <code>{pão=2}</code></label>
+<label><input type="radio" name="q4"> <code>{pão=1}</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>val precos = mapOf("pão" to 0.75)</code>, o que faz <code>precos.getValue("sonho")</code>?</p>
+<label><input type="radio" name="q5"> Devolve <code>null</code></label>
+<label><input type="radio" name="q5"> Devolve <code>0.0</code></label>
+<label><input type="radio" name="q5"> Lança <code>NoSuchElementException</code></label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. Num <code>mutableMapOf("pão" to 50)</code>, o que faz <code>estoque["pão"] = 48</code>?</p>
+<label><input type="radio" name="q6"> Troca o valor do pão para 48</label>
+<label><input type="radio" name="q6"> Põe um segundo pão, com 48</label>
+<label><input type="radio" name="q6"> Lança uma exceção, porque a chave já existe</label>
+<label><input type="radio" name="q6"> Não compila</label>
+</div>
+
+<h3>Missão final: o estoque da manhã</h3>
+
+<div class="trykotlin" data-goal="out:{pão=48, bolo=3, sonho=12}">
+<p class="try-task"><strong>Missão:</strong> de manhã, a Ana vendeu 2 pães (sobraram 48) e chegaram 12 sonhos. Faça o mapa poder mudar, troque o pão para <code>48</code> e ponha o <code>sonho</code> com <code>12</code>, antes do <code>println</code>. Deve sair <code>{pão=48, bolo=3, sonho=12}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3)
+    println(estoque)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50, "bolo" to 3)
+    estoque["pão"] = 48
+    estoque["sonho"] = 12
+    println(estoque)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um mapa (<code>Map</code>) guarda pares <strong>chave → valor</strong>, criados com <code>to</code>. Cada chave aparece uma vez; uma chave repetida troca o valor.</li>
+  <li>O <code>println</code> mostra o mapa como <code>{pão=0.75, café=4.5}</code>, na ordem de inserção.</li>
+  <li><code>mapa[chave]</code> procura pela chave e devolve um tipo com <code>?</code>: <code>null</code> quando a chave não existe.</li>
+  <li>Para ter um valor sem <code>?</code>: <code>?: padrao</code>, <code>getOrDefault</code>, <code>getOrElse</code>, ou <code>getValue</code> (que lança <code>NoSuchElementException</code> se a chave faltar).</li>
+  <li><code>mapOf</code> é só de leitura; <code>mutableMapOf</code> aceita <code>mapa[chave] = valor</code>, que põe ou troca.</li>
+  <li>Mapa vazio precisa dos tipos: <code>mutableMapOf&lt;String, Int&gt;()</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
