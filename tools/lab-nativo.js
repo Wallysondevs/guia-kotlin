@@ -49,7 +49,9 @@ const USA_COROUTINES = /\bkotlinx\.coroutines\b/;
 // "main.kt:2:13: error: …" / "warning: …" (cabeçalhos das mensagens do kotlinc)
 const RE_DIAG = /^(?:\S+\.kts?:\d+:\d+: )?(error|warning): .*$/gm;
 function diagnosticos(txt, tipo) { return (String(txt).match(RE_DIAG) || []).filter((l) => new RegExp("(^|: )" + tipo + ": ").test(l)); }
-const RE_EXC = /^Exception in thread "[^"]*" .*$/m;
+// sem "^": depois de um print("Seu palpite: ") sem Enter, a exceção sai na mesma linha do prompt
+// (Seu palpite: Exception in thread "main" kotlin.io.ReadAfterEOFException: …)
+const RE_EXC = /Exception in thread "[^"]*" .*$/m;
 
 function rodarLote(lista) {
   if (!lista.length) return [];

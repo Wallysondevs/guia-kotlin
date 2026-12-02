@@ -467,7 +467,7 @@ const curto = (s) => { s = String(s).replace(/\n/g, "↵"); return s.length > 90
 // a 1ª linha da mensagem de erro ("main.kt:3:9: error: …" ou a da exceção)
 const linhaErro = (r) => {
   const tb = String(r.traceback || "");
-  const l = tb.split("\n").find((x) => /: error: |^Exception in thread|^error: /.test(x)) || tb.split("\n")[0];
+  const l = tb.split("\n").find((x) => /: error: |Exception in thread|^error: /.test(x)) || tb.split("\n")[0];
   return curto(l.trim());
 };
 // heurísticas da §3: metas que não podem depender de coisas que mudam
