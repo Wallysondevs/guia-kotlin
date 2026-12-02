@@ -12,17 +12,21 @@
 
   // lambdas cujo receptor é o objeto (this): apply, run, with, buildString…
   var COM_RECEPTOR = { apply: 1, run: 1, with: 1, buildString: 1, buildList: 1, buildMap: 1, buildSet: 1, sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, channelFlow: 1, use: 0 };
+  COM_RECEPTOR = Object.assign(Object.create(null), COM_RECEPTOR);
   var SUSPENSAS = { sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, collect: 1, channelFlow: 1, transform: 1, onEach: 0, collectLatest: 1, onCompletion: 1, onStart: 1, catch: 1 };
+  SUSPENSAS = Object.assign(Object.create(null), SUSPENSAS);
   K.SUSPENSAS = SUSPENSAS;
   // receptor (this) das lambdas dos construtores de corrotina; só estes membros vêm dele
   var REC_TIPO = { runBlocking: "CoroutineScope", launch: "CoroutineScope", async: "CoroutineScope", coroutineScope: "CoroutineScope", supervisorScope: "CoroutineScope", withContext: "CoroutineScope", withTimeout: "CoroutineScope", withTimeoutOrNull: "CoroutineScope", flow: "FlowCollector", channelFlow: "ProducerScope", produce: "ProducerScope", sequence: "SequenceScope", iterator: "SequenceScope", transform: "FlowCollector", onStart: "FlowCollector", onCompletion: "FlowCollector", "catch": "FlowCollector" };
+  REC_TIPO = Object.assign(Object.create(null), REC_TIPO);
   var MEMBROS_CO = "launch async produce isActive coroutineContext cancel ensureActive";
   K.MEMBROS_ESCOPO = {
     CoroutineScope: MEMBROS_CO, FlowCollector: "emit emitAll", ProducerScope: MEMBROS_CO + " send channel close trySend", SequenceScope: "yield yieldAll"
   };
-  Object.keys(K.MEMBROS_ESCOPO).forEach(function (k) { var o = {}; K.MEMBROS_ESCOPO[k].split(" ").forEach(function (n) { o[n] = 1; }); K.MEMBROS_ESCOPO[k] = o; });
+  Object.keys(K.MEMBROS_ESCOPO).forEach(function (k) { var o = Object.create(null); K.MEMBROS_ESCOPO[k].split(" ").forEach(function (n) { o[n] = 1; }); K.MEMBROS_ESCOPO[k] = o; });
   // dica para a lambda de um construtor de corrotina (launch, flow, sequence…)
   var COM_QUADRO = { runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, flow: 1, produce: 1, channelFlow: 1 };
+  COM_QUADRO = Object.assign(Object.create(null), COM_QUADRO);
   G.dicaConstrutor = function (nome, dica, e) {
     if (SUSPENSAS[nome]) dica.susp = true;
     if (REC_TIPO[nome]) { dica.rec = T(REC_TIPO[nome]); dica.semIt = true; }
@@ -33,9 +37,11 @@
   };
   // funções suspend (chamá-las suspende a corrotina)
   var SUSP_NOMES = { delay: 1, "yield": 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, awaitAll: 1, joinAll: 1, join: 1, await: 1, emit: 1, emitAll: 1, collect: 1, collectLatest: 1, collectIndexed: 1, send: 1, receive: 1, receiveCatching: 1, cancelAndJoin: 1, consumeEach: 1, withLock: 1, lock: 1, currentCoroutineContext: 1, yieldAll: 0 };
+  SUSP_NOMES = Object.assign(Object.create(null), SUSP_NOMES);
   K.SUSP_NOMES = SUSP_NOMES;
   // lambdas que não são inline (não "herdam" a corrotina de fora)
   var NAO_INLINE = { runBlocking: 1, launch: 1, async: 1, flow: 1, channelFlow: 1, produce: 1, sequence: 1, iterator: 1, thread: 1, lazy: 1, Thread: 1, Runnable: 1, Comparator: 1, compareBy: 1, sortedWith: 1, observable: 1, vetoable: 1, generateSequence: 1, invokeOnCompletion: 1, CoroutineExceptionHandler: 1 };
+  NAO_INLINE = Object.assign(Object.create(null), NAO_INLINE);
   // o corpo (lista de comandos) chama uma função suspend? (sem contar lambdas que não são inline)
   G.suspende = function (nos) {
     var self = this;
@@ -221,6 +227,7 @@
     withTimeout: "suspend fun <T> withTimeout(timeMillis: Long, block: suspend CoroutineScope.() -> T): T", withTimeoutOrNull: "suspend fun <T> withTimeoutOrNull(timeMillis: Long, block: suspend CoroutineScope.() -> T): T?",
     awaitAll: "suspend fun <T> awaitAll(vararg deferreds: Deferred<T>): List<T>", joinAll: "suspend fun joinAll(vararg jobs: Job): Unit"
   };
+  ASSIN_SUSP = Object.assign(Object.create(null), ASSIN_SUSP);
   // há um CoroutineScope por perto (receptor de runBlocking/launch/coroutineScope…)?
   G.temEscopoCo = function (esc) {
     for (var x = esc; x; x = x.pai) if (x.rec && (x.rec.tipo && /^(CoroutineScope|ProducerScope)$/.test(x.rec.tipo.n) || !x.rec.tipo)) return true;
@@ -484,6 +491,7 @@
       while (pDot > 0 && this.arqAtual.src[pDot] !== ".") pDot--;
       this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pDot, pDot + 1);
     }
+    this.membroEmAny(f.e, t, nome, f.pn, f.pn + nome.length, esc, true);
     var recvJ = r.j, tmp = null;
     if (f.seguro) { tmp = this.temp(esc); recvJ = tmp; }
     var out;
@@ -535,6 +543,26 @@
     }
     return out;
   };
+  // membro que Any não tem: erro do kotlinc (ou smart cast impossível numa propriedade var)
+  var MEMBROS_ANY = { toString: 1, hashCode: 1, equals: 1, let: 1, also: 1, apply: 1, run: 1, takeIf: 1, takeUnless: 1, to: 1, javaClass: 1, runCatching: 1 };
+  G.membroEmAny = function (recv, t, nome, p, f, esc, chamada) {
+    if (!t || t.n !== "Any" || Object.prototype.hasOwnProperty.call(MEMBROS_ANY, nome)) return;
+    if (this.exts[nome] || (this.extsProp && this.extsProp[nome])) return;
+    if (recv.k === "membro") {
+      var txt = this.trecho(recv);
+      for (var x = esc; x; x = x.pai) {
+        var sm = (x.smartMembros || []).filter(function (s) { return s.texto === txt; })[0];
+        if (sm) {
+          var tr = null; try { tr = this.tipoExpr(recv.e, esc); } catch (z) {}
+          var ci = tr && this.classes[tr.n], mp = ci ? this.membro(ci, recv.nome) : null;
+          if (mp && mp.k === "prop" && mp.d.mut) this.erro("smart cast to '" + K.nomeT(sm.tipo) + "' is impossible, because '" + recv.nome + "' is a mutable property that could be mutated concurrently.", recv.p, recv.f);
+          return;
+        }
+      }
+    }
+    if (recv.k === "id") { var v = esc.busca(recv.nome); if (!v || v.k !== "var" || v.smart) return; }
+    this.erro("unresolved reference '" + nome + "' on receiver of type 'Any'.", p, f);
+  };
   G.extAceitaNulo = function (nome) {
     if (this.exts[nome] && this.exts[nome].some(function (d) { return d.recv && d.recv.nul; })) return true;
     return /^(toString|isNullOrEmpty|isNullOrBlank|orEmpty|let|also|run|apply|takeIf|equals|hashCode|ifEmpty|toIntOrNull|plus)$/.test(nome) && /^(toString|isNullOrEmpty|isNullOrBlank|orEmpty|equals|hashCode)$/.test(nome);
@@ -582,7 +610,7 @@
     var ds = this.membrosPorNome[nome];
     return !!(ds && ds.some(function (d) { return d.mods && d.mods.suspend; }));
   };
-  K.METODOS_SUSP = { join: 1, await: 1, emit: 1, collect: 1, send: 1, receive: 1, cancelAndJoin: 1, yield: 1, emitAll: 1, toList: 0, toSet: 0, first: 0, firstOrNull: 0, last: 0, collectLatest: 1, collectIndexed: 1, yieldAll: 1, delay: 1, single: 0, count: 0, reduce: 0, fold: 0, lock: 1, withLock: 1, awaitAll: 1, joinAll: 1, receiveCatching: 1, consumeEach: 1, currentCoroutineContext: 1 };
+  K.METODOS_SUSP = Object.create(null); Object.assign(K.METODOS_SUSP, { join: 1, await: 1, emit: 1, collect: 1, send: 1, receive: 1, cancelAndJoin: 1, yield: 1, emitAll: 1, toList: 0, toSet: 0, first: 0, firstOrNull: 0, last: 0, collectLatest: 1, collectIndexed: 1, yieldAll: 1, delay: 1, single: 0, count: 0, reduce: 0, fold: 0, lock: 1, withLock: 1, awaitAll: 1, joinAll: 1, receiveCatching: 1, consumeEach: 1, currentCoroutineContext: 1 });
   K.METODOS_ANY = { toString: 1, hashCode: 1, equals: 1, let: 1, also: 1, apply: 1, run: 1, takeIf: 1, takeUnless: 1 };
   // tipo de retorno de alguns métodos do runtime (para os for numéricos e as checagens)
   G.tipoMetodoRt = function (t, nome, e, esc) {

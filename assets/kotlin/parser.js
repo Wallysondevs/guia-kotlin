@@ -23,6 +23,7 @@
     // como o kotlinc: o erro aponta para onde o token esperado deveria estar
     throw new ErroK(msg, t.p, t.t === "fim" ? t.p : t.f);
   };
+  P.erroEm = function (msg, p, f) { throw new ErroK(msg, p, f); };
   P.espera = function (v) {
     if (this.eh(v)) return this.prox();
     var t = this.ver();
@@ -925,10 +926,18 @@
           conds.push({ k: "expr", e: e2, p: ct.p, f: e2.f });
         } while (this.aceita(","));
       }
+      // guarda (Kotlin 2.2+): is String if x.isBlank() ->
+      var guarda = null, guardaP = null;
+      if (this.eh("if") && !senao) {
+        var tg = this.prox(); guardaP = tg.p;
+        guarda = this.expressao();
+        if (!sujeito && !sujVar) this.erroEm("guard statements are only allowed in 'when' with subject.", tg.p, tg.f);
+        else if (conds.length > 1) this.erroEm("use of comma in 'when' condition with guard statement is not allowed.", tg.p, tg.f);
+      }
       if (!this.eh("->")) this.erro("syntax error: Expecting '->'.");
       this.prox();
       var corpo = this.corpoControle();
-      ramos.push({ conds: conds, senao: senao, corpo: corpo, p: ini.p });
+      ramos.push({ conds: conds, senao: senao, corpo: corpo, p: ini.p, guarda: guarda });
       this.fimStmtWhen();
     }
     var f = this.espera("}");

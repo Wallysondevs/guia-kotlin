@@ -427,6 +427,7 @@
     var info = t && this.classes[t.n];
     var nome = e.nome;
     var acesso;
+    if (!e.seguro) this.membroEmAny(e.e, t, nome, e.pn, e.pn + nome.length, esc, false);
     var tr = null;
     if (info) {
       var m = this.membro(info, nome);

@@ -75,9 +75,10 @@
     LocalDate: "java.time", LocalDateTime: "java.time", LocalTime: "java.time", Duration: "java.time", DateTimeFormatter: "java.time.format", ChronoUnit: "java.time.temporal",
     Locale: "java.util", Scanner: "java.util", BigDecimal: "java.math", BigInteger: "java.math", RoundingMode: "java.math", thread: "kotlin.concurrent", AtomicInteger: "java.util.concurrent.atomic",
   };
+  IMPORTS = Object.assign(Object.create(null), IMPORTS);
   K.IMPORTS = IMPORTS;
   function importado(nome, imports) {
-    var pac = IMPORTS[nome];
+    var pac = Object.prototype.hasOwnProperty.call(IMPORTS, nome) ? IMPORTS[nome] : null;
     if (!pac) return true;
     return imports.some(function (im) {
       var full = im.partes.join(".");

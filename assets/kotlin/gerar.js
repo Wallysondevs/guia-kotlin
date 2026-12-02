@@ -381,13 +381,14 @@
   };
 
   // termina sempre com return/throw? (para "missing return statement")
-  G.terminaSempre = function (stmts) {
+  G.terminaSempre = function (stmts, saltos) {
     if (!stmts.length) return false;
     var u = stmts[stmts.length - 1];
     var self = this;
     function expr(e) {
       if (!e) return false;
       if (e.k === "return" || e.k === "throw") return true;
+      if (saltos && (e.k === "break" || e.k === "continue")) return true;
       if (e.k === "if") return !!e.b && bloco(e.a) && bloco(e.b);
       if (e.k === "when") {
         var temElse = e.ramos.some(function (r) { return r.senao; });
@@ -398,7 +399,7 @@
       if (e.k === "elvis") return expr(e.b);
       return false;
     }
-    function bloco(b) { return b && b.stmts ? self.terminaSempre(b.stmts) : false; }
+    function bloco(b) { return b && b.stmts ? self.terminaSempre(b.stmts, saltos) : false; }
     if (u.k === "expr") return expr(u.e);
     if (u.k === "while" && u.cond.k === "bool" && u.cond.v === true) return true;
     if (u.k === "dowhile" && u.cond.k === "bool" && u.cond.v === true) return true;

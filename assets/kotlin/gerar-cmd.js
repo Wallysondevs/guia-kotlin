@@ -49,7 +49,7 @@
         out.push("}");
         if (dest.k !== "nada") poe("$U");
         // if (x == null) return  →  depois dele x não é nulo
-        if (this.terminaSempre(e.a.stmts)) this.smartDepois(esc, e.cond);
+        if (this.terminaSempre(e.a.stmts, true)) this.smartDepois(esc, e.cond);
       }
       return;
     }
@@ -124,7 +124,7 @@
   };
 
   // Kotlin 2.5: "unused return value of 'filter'." (funções da biblioteca cujo resultado foi jogado fora)
-  var USAR_RESULTADO = {};
+  var USAR_RESULTADO = Object.create(null);
   ("filter filterNot filterIndexed filterIsInstance filterNotNull map mapIndexed mapNotNull flatMap sorted sortedBy sortedDescending sortedByDescending sortedWith reversed distinct distinctBy take takeLast drop dropLast " +
    "plus minus uppercase lowercase trim trimStart trimEnd trimIndent trimMargin replace replaceFirst substring substringBefore substringAfter split lines toInt toIntOrNull toDouble toDoubleOrNull toLong toFloat toChar toString " +
    "toList toMutableList toSet toMutableSet toMap toTypedArray toIntArray joinToString count sum sumOf average first firstOrNull last lastOrNull isEmpty isNotEmpty isBlank isNotBlank isNullOrEmpty isNullOrBlank contains containsKey containsValue " +
@@ -368,6 +368,9 @@
         var x = esc.busca(c.a.nome);
         if (x && x.k === "var" && naoNulo) e.def(c.a.nome, Object.assign({}, x, { t: K.semNul(x.t), smart: true }));
       }
+      if (c.k === "is" && c.e.k === "membro" && (!c.neg) === v) {
+        e.smartMembros = (e.smartMembros || []).concat([{ texto: self.trecho(c.e), tipo: self.tipoDecl(c.tipo), no: c.e }]);
+      }
       if (c.k === "is" && c.e.k === "id" && (!c.neg) === v) {
         var x2 = esc.busca(c.e.nome);
         if (x2 && x2.k === "var") e.def(c.e.nome, Object.assign({}, x2, { t: self.tipoDecl(c.tipo), smart: true }));
@@ -422,9 +425,10 @@
           return "$R.eq(" + sj + ", " + v.j + ")";
         }).join(" || ");
       }
+      if (!e.sujeito && ramo.conds.length === 1 && !ramo.senao) escR = self.escopoSmart(esc2, ramo.conds[0].e, true);
+      if (ramo.guarda && cj !== null) cj = "(" + cj + ") && " + self.cond(ramo.guarda, escR).j;
       if (cj === null) out.push(primeiro ? "{" : "else {");
       else out.push((primeiro ? "if (" : "else if (") + cj + ") {");
-      if (!e.sujeito && ramo.conds.length === 1 && !ramo.senao) escR = self.escopoSmart(esc2, ramo.conds[0].e, true);
       self.comandos(ramo.corpo.stmts, escR, out, dest);
       out.push("}");
       primeiro = false;
@@ -447,7 +451,7 @@
     if (!t && e.sujeito.k === "id") { var v = null; }
     if (!t) return true; // não sei o tipo: não reclama
     var conds = [];
-    e.ramos.forEach(function (r) { r.conds.forEach(function (c) { conds.push(c); }); });
+    e.ramos.forEach(function (r) { if (!r.guarda) r.conds.forEach(function (c) { conds.push(c); }); });
     if (t.n === "Boolean") {
       var tem = { "true": false, "false": false };
       conds.forEach(function (c) { if (c.k === "expr" && c.e.k === "bool") tem[c.e.v] = true; });
