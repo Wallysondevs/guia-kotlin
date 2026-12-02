@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Comparação (==, === e &lt;) — perguntas que respondem true ou false | Guia Kotlin</title>
+<meta name="description" content="Os operadores de comparação do Kotlin para quem nunca programou: == e != (o mesmo conteúdo), &lt;, &gt;, &lt;= e &gt;=, comparar Strings (maiúsculas, acentos, ignoreCase, compareTo, por que &quot;10&quot; &lt; &quot;9&quot;), a igualdade estrutural (==) e a referencial (===), o == com null, os decimais e os erros reais do kotlinc 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Comparação (==, === e &lt;)</span></h1>
+
+<p class="intro">A nota da Ana é pelo menos 7? O pão do mercado é mais barato que o da padaria? O nome digitado é o do cadastro? Cada uma dessas perguntas tem resposta "sim" ou "não", e no Kotlin elas se fazem com os <strong>operadores de comparação</strong>: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> e <code>&gt;=</code>. A resposta é sempre um <code>Boolean</code>: <code>true</code> ou <code>false</code>. E há um sétimo, o <code>===</code>, que faz uma pergunta diferente: "é o <strong>mesmo</strong> objeto?".</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Os seis operadores de comparação e o que cada um pergunta.</li>
+  <li>A diferença entre <code>=</code> (guardar) e <code>==</code> (perguntar).</li>
+  <li>Como comparar <strong>textos</strong>: maiúsculas e minúsculas, <code>ignoreCase</code>, ordem alfabética, acentos e o <code>compareTo</code>.</li>
+  <li>A diferença entre <strong>igualdade estrutural</strong> (<code>==</code>, o mesmo conteúdo) e <strong>igualdade referencial</strong> (<code>===</code>, o mesmo objeto).</li>
+  <li>O <code>==</code> com <code>null</code> e com números decimais.</li>
+  <li>Os erros reais do <code>kotlinc</code>: <code>Int</code> com <code>Long</code>, número com texto, <code>0 &lt;= nota &lt;= 10</code> e o <code>=&gt;</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a balança de dois pratos</h2>
+<p>Uma balança de dois pratos não diz quanto pesa nada. Ela só responde uma pergunta: <strong>qual lado é mais pesado</strong>, ou se estão iguais. Um operador de comparação é essa balança: você põe um valor de cada lado e ele responde <code>true</code> ("verdadeiro") ou <code>false</code> ("falso").</p>
+<p>Esse <code>true</code>/<code>false</code> é um valor do tipo <code>Boolean</code> (veja <a href="boolean.html">Booleanos</a>). Dá para guardar numa variável, mostrar com <code>println</code> e, principalmente, usar para o programa <strong>decidir</strong> o que fazer, com o <a href="if-else.html">if</a>.</p>
+
+<hr>
+
+<h2>1. Os seis operadores</h2>
+<p>A turma da Ana passa de ano com nota 7 ou mais. A nota dela foi 7:</p>
+
+<pre class="file" data-file="notas.kt">fun main() {
+    val nota = 7
+    println(nota == 7)
+    println(nota != 7)
+    println(nota &gt; 7)
+    println(nota &lt; 7)
+    println(nota &gt;= 7)
+    println(nota &lt;= 7)
+}
+</pre>
+
+<pre class="term">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+true
+false
+false
+false
+true
+true
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Pergunta</th><th>Com <code>nota = 7</code></th></tr>
+<tr><td><code>==</code></td><td>é igual a?</td><td><code>nota == 7</code> → <code>true</code></td></tr>
+<tr><td><code>!=</code></td><td>é diferente de? (o <code>!</code> quer dizer "não")</td><td><code>nota != 7</code> → <code>false</code></td></tr>
+<tr><td><code>&gt;</code></td><td>é maior que?</td><td><code>nota &gt; 7</code> → <code>false</code> (7 não é maior que 7)</td></tr>
+<tr><td><code>&lt;</code></td><td>é menor que?</td><td><code>nota &lt; 7</code> → <code>false</code></td></tr>
+<tr><td><code>&gt;=</code></td><td>é maior <strong>ou igual</strong> a?</td><td><code>nota &gt;= 7</code> → <code>true</code></td></tr>
+<tr><td><code>&lt;=</code></td><td>é menor <strong>ou igual</strong> a?</td><td><code>nota &lt;= 7</code> → <code>true</code></td></tr>
+</table>
+</div>
+
+<p>Repare na diferença entre <code>&gt;</code> e <code>&gt;=</code>: "nota maior que 7" deixa a Ana de fora; "nota 7 ou mais" a aprova. É a fonte de erro mais comum em comparações: o caso do <strong>limite</strong> (o 7 exato). Os dois sinais de <code>&gt;=</code> e <code>&lt;=</code> se escrevem grudados e nesta ordem: primeiro o <code>&gt;</code> ou o <code>&lt;</code>, depois o <code>=</code>, como se lê ("maior ou igual").</p>
+
+<h3>O resultado é um valor</h3>
+<p>Uma comparação produz um <code>Boolean</code> como qualquer outro, e pode ser guardada numa variável com nome de pergunta:</p>
+
+<pre class="file" data-file="precos.kt">fun main() {
+    val precoPadaria = 12.50
+    val precoMercado = 11.90
+    val maisBarato = precoMercado &lt; precoPadaria
+    println("O mercado é mais barato? $maisBarato")
+    println(precoPadaria - precoMercado &gt; 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc precos.kt -include-runtime -d precos.jar
+$ java -jar precos.jar
+O mercado é mais barato? true
+false
+</pre>
+
+<p>Na última linha, a conta vem <strong>antes</strong> da comparação: o Kotlin calcula <code>12.50 - 11.90</code> (dá 0,6) e só depois pergunta se é maior que 1. Os operadores aritméticos (<a href="operadores-aritmeticos.html">Operadores Aritméticos</a>) sempre vêm antes dos de comparação.</p>
+
+<div class="warning">
+<strong><code>=</code> não é <code>==</code></strong>
+<p>Um igual só (<code>nota = 7</code>) <strong>guarda</strong> o 7 em <code>nota</code> (veja <a href="atribuicao.html">Atribuição</a>). Dois iguais (<code>nota == 7</code>) <strong>perguntam</strong> se a nota é 7. Trocar um pelo outro dá erro de compilação; veja <a href="#errado">Quando dá errado</a>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Aprovada: true;;src:&gt;=">
+<p class="try-task"><strong>Missão:</strong> a regra da escola é "nota 7 <strong>ou mais</strong>", mas o programa reprova a Ana, que tirou 7. Troque o operador para a resposta ficar certa.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 7
+    val aprovada = nota &gt; 7
+    println("Aprovada: $aprovada")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 7
+    val aprovada = nota &gt;= 7
+    println("Aprovada: $aprovada")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Aprovada: true</code>.</p>
+
+<hr>
+
+<h2>2. Comparando textos</h2>
+<p>No Kotlin, o <code>==</code> compara o <strong>conteúdo</strong> dos textos, letra por letra. (Quem vem do Java estranha: lá, <code>==</code> entre textos compara outra coisa, que no Kotlin é o <code>===</code> da seção 4.)</p>
+
+<pre class="file" data-file="textos.kt">fun main() {
+    val nome = "Ana"
+    println(nome == "Ana")
+    println(nome == "ana")
+    println(nome != "Bia")
+    println(nome.equals("ANA", ignoreCase = true))
+    println(nome.equals("Ana"))
+}
+</pre>
+
+<pre class="term">$ kotlinc textos.kt -include-runtime -d textos.jar
+$ java -jar textos.jar
+true
+false
+true
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>nome == "Ana" → true</dt><dd>As mesmas letras, na mesma ordem.</dd>
+  <dt>nome == "ana" → false</dt><dd>Para o computador, <code>A</code> maiúsculo e <code>a</code> minúsculo são letras <strong>diferentes</strong>. Um espaço a mais também faz a resposta ser <code>false</code>.</dd>
+  <dt>nome.equals("ANA", ignoreCase = true) → true</dt><dd>A função <code>equals</code> ("é igual a") com <code>ignoreCase = true</code> ("ignorar maiúsculas e minúsculas") compara sem ligar para isso. É o jeito certo de conferir um nome que o usuário digitou.</dd>
+  <dt>nome.equals("Ana") → true</dt><dd>Sem o <code>ignoreCase</code>, <code>equals</code> é exatamente o <code>==</code>. No Kotlin, <code>a == b</code> é um atalho para <code>a.equals(b)</code>; prefira o <code>==</code>, que é mais curto.</dd>
+</dl>
+
+<h3>Ordem alfabética: <code>&lt;</code>, <code>&gt;</code> e <code>compareTo</code></h3>
+<p>Com textos, <code>&lt;</code> quer dizer "vem antes" e <code>&gt;</code>, "vem depois". O Kotlin compara a primeira letra; se forem iguais, a segunda, e assim por diante. Mas a "ordem alfabética" dele é a dos <strong>códigos</strong> das letras (o Unicode, veja <a href="char.html">Caracteres</a>), e isso tem surpresas:</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    println("Ana" &lt; "Bia")
+    println("Ana" &lt; "Amanda")
+    println("Zé" &lt; "ana")
+    println("Ágata" &lt; "Bia")
+    println("10" &lt; "9")
+    println(10 &lt; 9)
+    println("Ana".compareTo("Bia"))
+    println("Bia".compareTo("Ana"))
+    println("Ana".compareTo("Ana"))
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+true
+false
+true
+false
+true
+false
+-1
+1
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>"Ana" &lt; "Bia" → true</dt><dd>A vem antes de B.</dd>
+  <dt>"Ana" &lt; "Amanda" → false</dt><dd>A primeira letra empata (A); na segunda, <code>n</code> vem <strong>depois</strong> de <code>m</code>. Então "Amanda" vem antes.</dd>
+  <dt>"Zé" &lt; "ana" → true</dt><dd>Surpresa 1: <strong>todas as maiúsculas vêm antes de todas as minúsculas</strong>. O código do <code>Z</code> (90) é menor que o do <code>a</code> (97).</dd>
+  <dt>"Ágata" &lt; "Bia" → false</dt><dd>Surpresa 2: as letras com acento têm códigos <strong>maiores</strong> que o de qualquer letra sem acento. O <code>Á</code> vem depois até do <code>z</code>.</dd>
+  <dt>"10" &lt; "9" → true</dt><dd>Surpresa 3: entre aspas, são <strong>textos</strong>, não números. O Kotlin compara o caractere <code>1</code> com o <code>9</code>, e o 1 vem antes. Sem aspas, <code>10 &lt; 9</code> é <code>false</code>, como esperado.</dd>
+  <dt>compareTo → -1, 1, 0</dt><dd><code>a.compareTo(b)</code> ("comparar com") responde com um número: <strong>negativo</strong> se <code>a</code> vem antes, <strong>positivo</strong> se vem depois e <strong>0</strong> se são iguais. É o que o <code>&lt;</code> usa por baixo. Não conte com o valor exato (−1, 1): só com o sinal.</dd>
+</dl>
+
+<p>Para ordenar nomes do jeito de um dicionário (sem ligar para maiúsculas e acentos), o Kotlin tem ferramentas próprias, na aula <a href="ordenar.html">Ordenando</a>. Para números guardados como texto, converta antes de comparar: <code>"10".toInt() &lt; "9".toInt()</code> (veja <a href="conversao.html">Conversão de Tipos</a>).</p>
+
+<hr>
+
+<h2>3. <code>==</code> com <code>null</code> e com decimais</h2>
+<p>O <code>==</code> funciona mesmo quando um dos lados é <code>null</code> (a "ausência de valor", veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>). Ele não quebra o programa: só responde <code>false</code> (ou <code>true</code>, se os dois lados forem <code>null</code>):</p>
+
+<pre class="file" data-file="nulo.kt">fun main() {
+    val apelido: String? = null
+    println(apelido == "Ana")
+    println(apelido == null)
+    println(apelido != null)
+}
+</pre>
+
+<pre class="term">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+$ java -jar nulo.jar
+false
+true
+false
+</pre>
+
+<p>Com números decimais, cuidado: as contas com <code>Double</code> podem ter um "erro de arredondamento" muito pequeno (a aula <a href="decimais.html">Números Decimais</a> explica por quê), e o <code>==</code> exige que sejam iguais até a última casa:</p>
+
+<pre class="file" data-file="decimais.kt">fun main() {
+    println(0.1 + 0.2 == 0.3)
+    println(0.1 + 0.2)
+    println(Math.abs(0.1 + 0.2 - 0.3) &lt; 0.000001)
+    println(5 == 5)
+    println(5.0 == 5.0)
+    println(2 &lt; 2.5)
+    println(3 &lt; 4L)
+}
+</pre>
+
+<pre class="term">$ kotlinc decimais.kt -include-runtime -d decimais.jar
+$ java -jar decimais.jar
+false
+0.30000000000000004
+true
+true
+true
+true
+true
+</pre>
+
+<ul>
+  <li><code>0.1 + 0.2 == 0.3</code> é <code>false</code>, porque a soma dá <code>0.30000000000000004</code>.</li>
+  <li>Para decimais, pergunte se a <strong>diferença</strong> é bem pequena: <code>Math.abs(a - b) &lt; 0.000001</code> (<code>Math.abs</code> é o valor absoluto, o número sem o sinal).</li>
+  <li><code>&lt;</code> e <code>&gt;</code> aceitam tipos de número diferentes: <code>2 &lt; 2.5</code> (<code>Int</code> com <code>Double</code>) e <code>3 &lt; 4L</code> (<code>Int</code> com <code>Long</code>) funcionam. O <code>==</code>, não: veja <a href="#errado">Quando dá errado</a>.</li>
+</ul>
+
+<hr>
+
+<h2>4. Igualdade estrutural (<code>==</code>) e referencial (<code>===</code>)</h2>
+<p>A Ana e a Bia escreveram a mesma lista de compras, cada uma no seu papel: pão, leite, café. As listas são <strong>iguais</strong>? Depende da pergunta:</p>
+<ul>
+  <li>"Têm o mesmo conteúdo?" Sim. Essa é a <strong>igualdade estrutural</strong>, a do <code>==</code>.</li>
+  <li>"São o mesmo papel?" Não: são dois papéis. Essa é a <strong>igualdade referencial</strong>, a do <code>===</code> (três iguais). Ela pergunta se as duas variáveis apontam para o <strong>mesmo objeto</strong> na memória.</li>
+</ul>
+
+<pre class="file" data-file="listas.kt">fun main() {
+    val listaDaAna = listOf("pão", "leite", "café")
+    val listaDaBia = listOf("pão", "leite", "café")
+    val mesmaLista = listaDaAna
+    println(listaDaAna == listaDaBia)
+    println(listaDaAna === listaDaBia)
+    println(listaDaAna === mesmaLista)
+}
+</pre>
+
+<pre class="term">$ kotlinc listas.kt -include-runtime -d listas.jar
+$ java -jar listas.jar
+true
+false
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>listOf("pão", "leite", "café")</dt><dd>Cria uma lista (o assunto de <a href="listas.html">Listas</a>). Cada <code>listOf</code> cria uma lista <strong>nova</strong>: um papel novo.</dd>
+  <dt>val mesmaLista = listaDaAna</dt><dd>Não cria lista nenhuma: <code>mesmaLista</code> é só um <strong>segundo nome</strong> para o papel da Ana.</dd>
+  <dt>listaDaAna == listaDaBia → true</dt><dd>Mesmo conteúdo, na mesma ordem.</dd>
+  <dt>listaDaAna === listaDaBia → false</dt><dd>Dois objetos diferentes, mesmo com o mesmo conteúdo.</dd>
+  <dt>listaDaAna === mesmaLista → true</dt><dd>Os dois nomes apontam para o mesmo objeto. O contrário do <code>===</code> é o <code>!==</code> ("não é o mesmo objeto").</dd>
+</dl>
+
+<h3>Com textos</h3>
+<p>O mesmo vale para <code>String</code>. Aqui o primeiro nome da Ana sai do nome completo com <code>substringBefore(" ")</code> ("o pedaço antes do espaço", veja <a href="strings-metodos.html">Métodos de String</a>), o que cria um texto novo durante a execução:</p>
+
+<pre class="file" data-file="mesma.kt">fun main() {
+    val cadastro = "Ana"
+    val primeiroNome = "Ana Souza".substringBefore(" ")
+    println(primeiroNome)
+    println(cadastro == primeiroNome)
+    println(cadastro === primeiroNome)
+    println(cadastro !== primeiroNome)
+}
+</pre>
+
+<pre class="term">$ kotlinc mesma.kt -include-runtime -d mesma.jar
+$ java -jar mesma.jar
+Ana
+true
+false
+true
+</pre>
+
+<p>O conteúdo é o mesmo (<code>==</code> dá <code>true</code>), mas são dois objetos (<code>===</code> dá <code>false</code>). Para saber se um nome "é" outro, a pergunta certa é sempre a do <code>==</code>.</p>
+
+<div class="warning">
+<strong>Não use <code>===</code> para comparar textos</strong>
+<p>Se você escrever <code>val a = "Ana"</code> e <code>val b = "Ana"</code>, o <code>a === b</code> dá <code>true</code> no lab: textos escritos iguais no código costumam virar um objeto só. Mas isso é um detalhe da máquina, que muda conforme o texto foi criado, como mostrou o <code>mesma.kt</code>. O <code>===</code> serve para objetos (aula <a href="tostring-equals.html">toString, equals e hashCode</a>), não para perguntar "é o mesmo nome?".</p>
+</div>
+
+<p>Com números (<code>Int</code>, <code>Double</code>…) o <code>===</code> nem faz sentido, e o <code>kotlinc</code> avisa:</p>
+
+<pre class="file" data-file="intident.kt">fun main() {
+    val x = 1000
+    val y = 1000
+    println(x == y)
+    println(x === y)
+}
+</pre>
+
+<pre class="term">$ kotlinc intident.kt -include-runtime -d intident.jar
+intident.kt:5:13: warning: identity equality for arguments of types 'Int' and 'Int' is deprecated.
+    println(x === y)
+            ^^^^^^^
+$ java -jar intident.jar
+true
+true
+</pre>
+
+<p>"A igualdade de identidade para argumentos do tipo <code>Int</code> e <code>Int</code> está obsoleta" (<em>deprecated</em>: ainda funciona, mas não deve ser usada e pode virar erro numa versão futura). É um aviso, não um erro: o programa compilou e rodou. Para números, use <code>==</code>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer saber</th><th>Use</th><th>Também existe</th></tr>
+<tr><td>Se dois valores têm o mesmo conteúdo</td><td><code>a == b</code></td><td><code>a.equals(b)</code> (o <code>==</code> é mais curto e aceita <code>null</code> dos dois lados)</td></tr>
+<tr><td>Se são diferentes</td><td><code>a != b</code></td><td><code>!(a == b)</code> (veja <a href="operadores-logicos.html">Operadores Lógicos</a>)</td></tr>
+<tr><td>Se dois textos são iguais sem ligar para maiúsculas</td><td><code>a.equals(b, ignoreCase = true)</code></td><td><code>a.lowercase() == b.lowercase()</code></td></tr>
+<tr><td>Qual vem antes</td><td><code>a &lt; b</code>, <code>a &gt; b</code></td><td><code>a.compareTo(b) &lt; 0</code></td></tr>
+<tr><td>Se um número está entre dois limites</td><td><code>nota in 0..10</code> (aula <a href="intervalos.html">Intervalos</a>)</td><td><code>nota &gt;= 0 &amp;&amp; nota &lt;= 10</code> (aula <a href="operadores-logicos.html">Operadores Lógicos</a>)</td></tr>
+<tr><td>Se dois decimais são "iguais"</td><td><code>Math.abs(a - b) &lt; 0.000001</code></td><td>—</td></tr>
+<tr><td>Se duas variáveis são o mesmo objeto</td><td><code>a === b</code>, <code>a !== b</code></td><td>— (raro em programas do dia a dia)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>Int</code> com <code>Long</code> no <code>==</code></strong>
+<pre class="file" data-file="errlong.kt">fun main() {
+    val estoque = 5
+    val pedido = 5L
+    println(estoque == pedido)
+}
+</pre>
+<pre class="term">$ kotlinc errlong.kt -include-runtime -d errlong.jar
+errlong.kt:4:13: error: operator '==' cannot be applied to 'Int' and 'Long'.
+    println(estoque == pedido)
+            ^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"O operador <code>==</code> não pode ser aplicado a <code>Int</code> e <code>Long</code>." Para o <code>==</code>, um <code>Int</code> e um <code>Long</code> são tipos diferentes, mesmo valendo 5 os dois (o <code>&lt;</code> aceitaria, como na seção 3). O <code>kotlinc</code> recusa em vez de responder <code>false</code> sem você perceber. <strong>Como consertar:</strong> converta um dos lados: <code>estoque.toLong() == pedido</code> (veja <a href="inteiros.html">Números Inteiros</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Número com texto</strong>
+<pre class="file" data-file="errtexto.kt">fun main() {
+    val idade = 30
+    println(idade == "30")
+}
+</pre>
+<pre class="term">$ kotlinc errtexto.kt -include-runtime -d errtexto.jar
+errtexto.kt:3:13: error: operator '==' cannot be applied to 'Int' and 'String'.
+    println(idade == "30")
+            ^^^^^^^^^^^^^
+</pre>
+<p>O <code>30</code> e o <code>"30"</code> parecem iguais, mas um é número e o outro é texto. <strong>Como consertar:</strong> compare número com número (<code>idade == 30</code>), ou converta o texto: <code>idade == "30".toInt()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O "entre" da matemática: <code>0 &lt;= nota &lt;= 10</code></strong>
+<pre class="file" data-file="errduplo.kt">fun main() {
+    val nota = 8
+    println(0 &lt;= nota &lt;= 10)
+}
+</pre>
+<pre class="term">$ kotlinc errduplo.kt -include-runtime -d errduplo.jar
+errduplo.kt:3:26: error: argument type mismatch: actual type is 'Int', but 'Boolean' was expected.
+    println(0 &lt;= nota &lt;= 10)
+                         ^^
+</pre>
+<p>Na matemática, 0 ≤ nota ≤ 10 é normal. No Kotlin, a conta vai da esquerda para a direita: <code>0 &lt;= nota</code> vira <code>true</code>, e sobra <code>true &lt;= 10</code>, um <code>Boolean</code> comparado com um <code>Int</code>. É isso que a mensagem diz, com o <code>^^</code> no 10: "o tipo que veio é <code>Int</code>, mas era esperado <code>Boolean</code>". <strong>Como consertar:</strong> <code>nota in 0..10</code> (aula <a href="intervalos.html">Intervalos</a>) ou <code>0 &lt;= nota &amp;&amp; nota &lt;= 10</code> (aula <a href="operadores-logicos.html">Operadores Lógicos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>A setinha <code>=&gt;</code> no lugar de <code>&gt;=</code></strong>
+<pre class="file" data-file="errseta.kt">fun main() {
+    val nota = 8
+    println(nota =&gt; 7)
+}
+</pre>
+<pre class="term">$ kotlinc errseta.kt -include-runtime -d errseta.jar
+errseta.kt:3:18: error: syntax error: Expecting ')'.
+    println(nota =&gt; 7)
+                 ^^
+errseta.kt:3:21: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(nota =&gt; 7)
+                    ^^
+</pre>
+<p>"Erro de sintaxe: esperava <code>)</code>." O <code>=&gt;</code> não existe no Kotlin, e o <code>kotlinc</code> se perde a partir dele (o segundo erro é cascata do primeiro). Com <code>=&lt;</code> no lugar de <code>&lt;=</code>, a lista de erros é ainda maior. <strong>Como consertar:</strong> o <code>=</code> vem sempre <strong>por último</strong>: <code>&gt;=</code> e <code>&lt;=</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>=</code> só, querendo perguntar</strong>
+<pre class="file" data-file="errigual.kt">fun main() {
+    val nota = 8
+    val passou = (nota = 7)
+    println(passou)
+}
+</pre>
+<pre class="term">$ kotlinc errigual.kt -include-runtime -d errigual.jar
+errigual.kt:3:19: error: 'val' cannot be reassigned.
+    val passou = (nota = 7)
+                  ^^^^
+errigual.kt:3:19: error: only expressions are allowed in this context.
+    val passou = (nota = 7)
+                  ^^^^^^^^
+</pre>
+<p>Com um <code>=</code> só, o Kotlin entendeu "guarde 7 em <code>nota</code>" e reclamou duas vezes: <code>nota</code> é <code>val</code> (não pode receber outro valor) e uma atribuição não é uma expressão (não produz um valor para guardar em <code>passou</code>; veja <a href="atribuicao.html">Atribuição</a>). <strong>Como consertar:</strong> dois iguais: <code>val passou = nota == 7</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Pergunta</th><th>Exemplo</th></tr>
+<tr><td><code>a == b</code></td><td>Mesmo conteúdo? (igualdade estrutural)</td><td><code>"Ana" == "Ana"</code> → <code>true</code></td></tr>
+<tr><td><code>a != b</code></td><td>Conteúdo diferente?</td><td><code>7 != 8</code> → <code>true</code></td></tr>
+<tr><td><code>a &lt; b</code>, <code>a &gt; b</code></td><td>Menor? Maior? (textos: vem antes? vem depois?)</td><td><code>"Ana" &lt; "Bia"</code> → <code>true</code></td></tr>
+<tr><td><code>a &lt;= b</code>, <code>a &gt;= b</code></td><td>Menor ou igual? Maior ou igual?</td><td><code>7 &gt;= 7</code> → <code>true</code></td></tr>
+<tr><td><code>a === b</code>, <code>a !== b</code></td><td>Mesmo objeto? (igualdade referencial)</td><td>duas <code>listOf</code> iguais → <code>false</code></td></tr>
+<tr><td><code>a.equals(b, ignoreCase = true)</code></td><td>Mesmo texto, sem ligar para maiúsculas?</td><td><code>"Ana"</code> e <code>"ANA"</code> → <code>true</code></td></tr>
+<tr><td><code>a.compareTo(b)</code></td><td>Negativo, zero ou positivo</td><td><code>"Ana".compareTo("Bia")</code> → <code>-1</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>operator '==' cannot be applied to 'Int' and 'Long'.</code></td><td>Tipos diferentes no <code>==</code>: converta um dos lados</td></tr>
+<tr><td><code>operator '==' cannot be applied to 'Int' and 'String'.</code></td><td>Número comparado com texto (<code>30 == "30"</code>)</td></tr>
+<tr><td><code>argument type mismatch: actual type is 'Int', but 'Boolean' was expected.</code></td><td><code>a &lt; b &lt; c</code>: use <code>in</code> ou <code>&amp;&amp;</code></td></tr>
+<tr><td><code>syntax error: Expecting ')'.</code> perto de um <code>=&gt;</code></td><td>Sinal trocado: é <code>&gt;=</code></td></tr>
+<tr><td><code>only expressions are allowed in this context.</code></td><td><code>=</code> no lugar de <code>==</code></td></tr>
+<tr><td><code>"ana" == "Ana"</code> deu <code>false</code></td><td>Maiúsculas contam: use <code>ignoreCase = true</code></td></tr>
+<tr><td><code>0.1 + 0.2 == 0.3</code> deu <code>false</code></td><td>Arredondamento do <code>Double</code>: compare a diferença</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete com o operador "é diferente de":</p>
+<div class="ex-code">println(nota <input data-answer="!=" aria-label="operador diferente"> 10)</div>
+</div>
+
+<div class="exercise">
+<h3>2. true ou false?</h3>
+<p>O que o <code>println("banana" &lt; "Banana")</code> mostra?</p>
+<div class="ex-code"><input data-answer="false" aria-label="resultado da comparação"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Com <code>val idade = 18</code>, qual comparação dá <code>true</code>?</p>
+<label><input type="radio" name="q3"> <code>idade &gt; 18</code></label>
+<label><input type="radio" name="q3"> <code>idade &gt;= 18</code></label>
+<label><input type="radio" name="q3"> <code>idade &lt; 18</code></label>
+<label><input type="radio" name="q3"> <code>idade != 18</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. <code>val a = listOf(1, 2)</code> e <code>val b = listOf(1, 2)</code>. O que mostram <code>println(a == b)</code> e <code>println(a === b)</code>?</p>
+<label><input type="radio" name="q4"> <code>true</code> e <code>true</code></label>
+<label><input type="radio" name="q4"> <code>false</code> e <code>false</code></label>
+<label><input type="radio" name="q4"> <code>true</code> e <code>false</code></label>
+<label><input type="radio" name="q4"> <code>false</code> e <code>true</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual destas linhas o <code>kotlinc</code> <strong>recusa</strong>?</p>
+<label><input type="radio" name="q5"> <code>println(3 &lt; 4L)</code></label>
+<label><input type="radio" name="q5"> <code>println("Ana" == "ana")</code></label>
+<label><input type="radio" name="q5"> <code>println(2 &lt; 2.5)</code></label>
+<label><input type="radio" name="q5"> <code>println(5 == 5L)</code></label>
+</div>
+
+<h3>Missão final: é a mesma pessoa?</h3>
+
+<div class="trykotlin" data-goal="out:Mesma pessoa: true;;src:ignoreCase">
+<p class="try-task"><strong>Missão:</strong> no cadastro da lojinha o nome está como <code>Ana</code>, mas ela digitou <code>ANA</code>, e o programa diz que não é a mesma pessoa. Troque o <code>==</code> por uma comparação que ignore maiúsculas e minúsculas, até aparecer <code>Mesma pessoa: true</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val cadastro = "Ana"
+    val digitado = "ANA"
+    println("Mesma pessoa: ${digitado == cadastro}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val cadastro = "Ana"
+    val digitado = "ANA"
+    println("Mesma pessoa: ${digitado.equals(cadastro, ignoreCase = true)}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Mesma pessoa: true</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> e <code>&gt;=</code> fazem uma pergunta e respondem um <code>Boolean</code>: <code>true</code> ou <code>false</code>.</li>
+  <li>Cuidado com o limite: <code>nota &gt; 7</code> deixa o 7 de fora; <code>nota &gt;= 7</code> o inclui. O <code>=</code> vem por último: <code>&gt;=</code>, nunca <code>=&gt;</code>.</li>
+  <li><code>=</code> guarda; <code>==</code> pergunta.</li>
+  <li>Com textos, <code>==</code> compara o conteúdo, e maiúsculas contam. Para ignorá-las: <code>equals(outro, ignoreCase = true)</code>.</li>
+  <li><code>&lt;</code> entre textos segue os códigos das letras: maiúsculas antes das minúsculas, acentos depois do <code>z</code>, e <code>"10" &lt; "9"</code>.</li>
+  <li><code>==</code> é a <strong>igualdade estrutural</strong> (mesmo conteúdo); <code>===</code> é a <strong>referencial</strong> (mesmo objeto). Para perguntas do dia a dia, use <code>==</code>.</li>
+  <li><code>==</code> não mistura tipos (<code>Int</code> com <code>Long</code>, número com texto) e aceita <code>null</code> sem quebrar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
