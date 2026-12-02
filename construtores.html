@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Construtor Primário e init — como um objeto nasce | Guia Kotlin</title>
+<meta name="description" content="O construtor primário do Kotlin para quem nunca programou: val e var no construtor × parâmetro simples, valores padrão e argumentos nomeados, o bloco init, vários init e a ordem em que rodam, e os erros reais do Kotlin 2.5 (unresolved reference de um parâmetro simples, variable must be initialized, argument type mismatch, 'val' cannot be reassigned).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Construtor Primário e init</span></h1>
+
+<p class="intro">Em <a href="classes.html">Classes</a>, a Ana criou produtos com <code>Produto("Pão francês", 0.75)</code>. Os parênteses depois do nome da classe são o <strong>construtor primário</strong>: a lista do que um objeto precisa receber para nascer. Nesta aula você vai ver o que muda quando um item da lista tem <code>val</code>, <code>var</code> ou nada na frente, como dar valores padrão, e o bloco <code>init</code>, que roda um código no momento em que o objeto nasce (e em que ordem, quando há vários).</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é o construtor primário e onde ele fica.</li>
+  <li>A diferença entre <code>val nome</code>, <code>var preco</code> e um parâmetro simples (<code>precoEmCentavos: Int</code>, sem nada na frente).</li>
+  <li>Valores padrão no construtor e argumentos nomeados na criação.</li>
+  <li>O bloco <code>init</code>: código que roda quando o objeto é criado.</li>
+  <li>Vários <code>init</code> e propriedades: tudo roda de cima para baixo.</li>
+  <li>Os erros reais: parâmetro simples usado fora de hora, propriedade lida antes de existir, tipo trocado, <code>val</code> mudado no <code>init</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a ficha de cadastro</h2>
+<p>Quando um produto novo chega à padaria, a Ana preenche uma <strong>ficha de cadastro</strong>. Alguns campos são obrigatórios (nome e preço). Outros já vêm impressos com uma resposta comum ("categoria: padaria"), e ela só risca se for diferente. Alguns rascunhos ela usa só para fazer uma conta e joga fora (o preço escrito em centavos). E, quando a ficha é entregue, o caixa confere tudo (preço negativo? não pode).</p>
+<ul>
+  <li>Os campos da ficha são os <strong>parâmetros do construtor</strong>.</li>
+  <li>A resposta já impressa é o <strong>valor padrão</strong>.</li>
+  <li>O rascunho que vai para o lixo é o <strong>parâmetro simples</strong>.</li>
+  <li>A conferência do caixa é o bloco <strong><code>init</code></strong>.</li>
+</ul>
+
+<hr>
+
+<h2>1. O construtor primário</h2>
+
+<pre class="file" data-file="primario.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    bolo.preco = 22.0
+    println("${bolo.nome}: R$ ${bolo.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc primario.kt -include-runtime -d primario.jar
+$ java -jar primario.jar
+Bolo de cenoura: R$ 22.0
+</pre>
+
+<dl class="anatomy">
+  <dt>(val nome: String, var preco: Double)</dt><dd>O construtor primário: fica no cabeçalho da classe, logo depois do nome. Cada item tem um nome e um tipo, como os <a href="parametros.html">parâmetros de uma função</a>.</dd>
+  <dt>Produto("Bolo de cenoura", 25.0)</dt><dd>Chamar o construtor: passar os valores, na ordem, para criar o objeto. Faltou um? Erro (<code>no value passed for parameter</code>, em <a href="classes.html#errado">Classes</a>).</dd>
+</dl>
+
+<p>A forma completa tem a palavra <code>constructor</code> ("construtor") antes dos parênteses, e compila igual:</p>
+
+<pre class="file" data-file="palavra.kt">class Produto constructor(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao.nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc palavra.kt -include-runtime -d palavra.jar
+$ java -jar palavra.jar
+Pão francês
+</pre>
+
+<p>Ninguém escreve assim: a palavra só é obrigatória em casos especiais (como <code>private constructor</code>, para proibir que outros criem o objeto). O normal é sem ela.</p>
+
+<hr>
+
+<h2>2. <code>val</code>, <code>var</code> ou nada na frente</h2>
+<p>O que vem antes do nome do parâmetro decide se ele vira uma <strong>propriedade</strong> (fica guardada no objeto) ou só um valor de passagem:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>No construtor</th><th>Vira propriedade?</th><th>Pode mudar depois?</th></tr>
+<tr><td><code>val nome: String</code></td><td>Sim (<code>pao.nome</code>)</td><td>Não</td></tr>
+<tr><td><code>var preco: Double</code></td><td>Sim (<code>pao.preco</code>)</td><td>Sim (<code>pao.preco = 0.80</code>)</td></tr>
+<tr><td><code>precoEmCentavos: Int</code></td><td><strong>Não</strong>: é só um parâmetro</td><td>—</td></tr>
+</table>
+</div>
+
+<p>Um parâmetro simples serve para <strong>calcular</strong> as propriedades. Aqui a Ana recebe o preço em centavos (75) e guarda em reais:</p>
+
+<pre class="file" data-file="simples.kt">class Produto(val nome: String, precoEmCentavos: Int) {
+    val preco = precoEmCentavos / 100.0
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 75)
+    println("${pao.nome}: R$ ${pao.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc simples.kt -include-runtime -d simples.jar
+$ java -jar simples.jar
+Pão francês: R$ 0.75
+</pre>
+
+<dl class="anatomy">
+  <dt>precoEmCentavos: Int</dt><dd>Sem <code>val</code> nem <code>var</code>: um parâmetro simples. Ele chega com o valor 75 e só existe enquanto o objeto está sendo montado.</dd>
+  <dt>val preco = precoEmCentavos / 100.0</dt><dd>Uma propriedade no corpo, calculada a partir do parâmetro: 75 / 100.0 = 0.75. Dividir por <code>100.0</code> (e não por <code>100</code>) dá um <code>Double</code>; <code>75 / 100</code> daria 0 (veja <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>).</dd>
+</dl>
+
+<p>Depois que o objeto nasce, o parâmetro simples some. Ler <code>pao.precoEmCentavos</code> é erro:</p>
+
+<pre class="term">$ kotlinc simples-erro.kt -include-runtime -d simples-erro.jar
+simples-erro.kt:7:17: error: unresolved reference 'precoEmCentavos' on receiver of type 'Produto'.
+    println(pao.precoEmCentavos)
+                ^^^^^^^^^^^^^^^
+</pre>
+
+<p>E um <strong>método</strong> também não o enxerga, porque o método roda depois, quando o objeto já está pronto:</p>
+
+<pre class="file" data-file="metodo-erro.kt">class Produto(val nome: String, precoEmCentavos: Int) {
+    fun descricao(): String {
+        return "$nome: $precoEmCentavos centavos"
+    }
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 75)
+    println(pao.descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc metodo-erro.kt -include-runtime -d metodo-erro.jar
+metodo-erro.kt:3:25: error: unresolved reference 'precoEmCentavos'.
+        return "$nome: $precoEmCentavos centavos"
+                        ^^^^^^^^^^^^^^^
+</pre>
+
+<p>O <code>$nome</code> funcionou (é <code>val</code>, uma propriedade); o <code>$precoEmCentavos</code>, não. Regra: o parâmetro simples só aparece no <strong>valor inicial das propriedades</strong> e nos blocos <strong><code>init</code></strong> (seção 4). Se um método precisa dele, ponha <code>val</code> na frente.</p>
+
+<h3>Um uso comum: arrumar o dado antes de guardar</h3>
+<p>A cliente digitou o nome com espaços sobrando. Com um parâmetro simples, a classe recebe o texto como veio e guarda só a versão limpa:</p>
+
+<pre class="file" data-file="aparar.kt">class Produto(nomeDigitado: String, var preco: Double) {
+    val nome = nomeDigitado.trim()
+}
+
+fun main() {
+    val pao = Produto("  Pão francês ", 0.75)
+    println("[${pao.nome}]")
+}
+</pre>
+
+<pre class="term">$ kotlinc aparar.kt -include-runtime -d aparar.jar
+$ java -jar aparar.jar
+[Pão francês]
+</pre>
+
+<p>O <code>trim()</code> tira os espaços das pontas (veja <a href="strings-metodos.html">Métodos de String</a>), e os colchetes mostram que não sobrou nenhum. O texto sujo, <code>nomeDigitado</code>, nunca fica guardado no objeto.</p>
+
+<hr>
+
+<h2>3. Valores padrão</h2>
+<p>Como nas <a href="argumentos-nomeados.html">funções com valores padrão</a>, um parâmetro do construtor pode ter um valor que vale quando ninguém passa outro. Com muitos parâmetros, cada um vai numa linha:</p>
+
+<pre class="file" data-file="padrao.kt">class Produto(
+    val nome: String,
+    var preco: Double = 0.0,
+    val categoria: String = "padaria",
+)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val agua = Produto("Água", 3.0, "bebidas")
+    val brinde = Produto("Bala")
+    val cafe = Produto("Café", categoria = "bebidas")
+    println("${pao.nome} | ${pao.preco} | ${pao.categoria}")
+    println("${agua.nome} | ${agua.preco} | ${agua.categoria}")
+    println("${brinde.nome} | ${brinde.preco} | ${brinde.categoria}")
+    println("${cafe.nome} | ${cafe.preco} | ${cafe.categoria}")
+}
+</pre>
+
+<pre class="term">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+Pão francês | 0.75 | padaria
+Água | 3.0 | bebidas
+Bala | 0.0 | padaria
+Café | 0.0 | bebidas
+</pre>
+
+<dl class="anatomy">
+  <dt>var preco: Double = 0.0</dt><dd>Se ninguém passar o preço, ele é 0.0. O <code>nome</code> não tem padrão: continua obrigatório.</dd>
+  <dt>Produto("Pão francês", 0.75)</dt><dd>Passou nome e preço; a categoria ficou no padrão, <code>padaria</code>.</dd>
+  <dt>Produto("Bala")</dt><dd>Só o obrigatório: preço 0.0 e categoria <code>padaria</code>.</dd>
+  <dt>Produto("Café", categoria = "bebidas")</dt><dd>Um <strong>argumento nomeado</strong>: pula o preço (fica no padrão) e diz qual campo está sendo preenchido. Sem o nome, <code>Produto("Café", "bebidas")</code> tentaria pôr o texto no lugar do preço.</dd>
+  <dt>, no fim da lista</dt><dd>A vírgula depois do último parâmetro (<code>"padaria",</code>) é permitida e recomendada nas listas de várias linhas: acrescentar um campo novo depois mexe numa linha só.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Sonho (padaria): R$ 6.0">
+<p class="try-task"><strong>Missão:</strong> o programa não compila, porque o <code>Produto("Sonho", 6.0)</code> não passou a categoria. Dê à <code>categoria</code> o valor padrão <code>"padaria"</code> no construtor (sem mexer no <code>main</code>).</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, var preco: Double, val categoria: String)
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println("${sonho.nome} (${sonho.categoria}): R$ ${sonho.preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Produto(val nome: String, var preco: Double, val categoria: String = "padaria")
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println("${sonho.nome} (${sonho.categoria}): R$ ${sonho.preco}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. O bloco <code>init</code></h2>
+<p>O construtor primário fica no cabeçalho e não tem lugar para comandos. Quando a Ana quer <strong>fazer algo</strong> no momento em que o objeto nasce (mostrar uma mensagem, conferir um valor), ela escreve um bloco <code>init</code> ("initialize", inicializar) no corpo da classe:</p>
+
+<pre class="file" data-file="iniciar.kt">class Produto(val nome: String, var preco: Double) {
+    init {
+        println("Cadastrado: $nome por R$ $preco")
+        if (preco &lt; 0) {
+            println("Atenção: preço negativo, virou zero")
+            preco = 0.0
+        }
+    }
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bolo = Produto("Bolo de cenoura", -5.0)
+    println(bolo.preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc iniciar.kt -include-runtime -d iniciar.jar
+$ java -jar iniciar.jar
+Cadastrado: Pão francês por R$ 0.75
+Cadastrado: Bolo de cenoura por R$ -5.0
+Atenção: preço negativo, virou zero
+0.0
+</pre>
+
+<dl class="anatomy">
+  <dt>init { … }</dt><dd>Roda uma vez para cada objeto criado, logo que os parâmetros chegam. Ninguém chama o <code>init</code>: ele roda sozinho dentro de <code>Produto(…)</code>.</dd>
+  <dt>Cadastrado: … (duas vezes)</dt><dd>Dois objetos criados, duas mensagens: uma para o pão, outra para o bolo.</dd>
+  <dt>if (preco &lt; 0) { preco = 0.0 }</dt><dd>A conferência do caixa. O <code>init</code> enxerga as propriedades (e os parâmetros simples) e pode mudar as que são <code>var</code>.</dd>
+  <dt>0.0</dt><dd>O bolo nasceu com o preço já corrigido. Para recusar o valor de vez, com uma exceção, existe o <code>require</code> (em <a href="require-check.html">require, check e error</a>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Novo pedido de Bia;;src:init">
+<p class="try-task"><strong>Missão:</strong> acrescente na classe <code>Pedido</code> um bloco <code>init</code> que mostre <code>Novo pedido de</code> e o nome do cliente (<code>Novo pedido de Bia</code>), antes da linha <code>Pedido pronto</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido(val cliente: String) {
+}
+
+fun main() {
+    val pedido = Pedido("Bia")
+    println("Pedido pronto para ${pedido.cliente}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido(val cliente: String) {
+    init {
+        println("Novo pedido de $cliente")
+    }
+}
+
+fun main() {
+    val pedido = Pedido("Bia")
+    println("Pedido pronto para ${pedido.cliente}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Vários <code>init</code>: a ordem é de cima para baixo</h2>
+<p>Uma classe pode ter mais de um <code>init</code>, misturados com as propriedades do corpo. Quando o objeto nasce, o Kotlin passa pelo corpo da classe <strong>de cima para baixo</strong>: calcula cada propriedade e roda cada <code>init</code>, na ordem em que aparecem. Para ver a ordem, a função <code>mostrar</code> imprime o texto que recebe e o devolve:</p>
+
+<pre class="file" data-file="ordem.kt">fun mostrar(texto: String): String {
+    println(texto)
+    return texto
+}
+
+class Pedido(val cliente: String) {
+    val primeiro = mostrar("1. propriedade primeiro, para $cliente")
+
+    init {
+        println("2. primeiro init")
+    }
+
+    val segundo = mostrar("3. propriedade segundo")
+
+    init {
+        println("4. segundo init: $primeiro / $segundo")
+    }
+}
+
+fun main() {
+    println("Antes do pedido")
+    val pedido = Pedido("Bia")
+    println("Depois do pedido de ${pedido.cliente}")
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+Antes do pedido
+1. propriedade primeiro, para Bia
+2. primeiro init
+3. propriedade segundo
+4. segundo init: 1. propriedade primeiro, para Bia / 3. propriedade segundo
+Depois do pedido de Bia
+</pre>
+
+<dl class="anatomy">
+  <dt>1 → 2 → 3 → 4</dt><dd>Exatamente a ordem do texto da classe: propriedade, <code>init</code>, propriedade, <code>init</code>.</dd>
+  <dt>para Bia (já na linha 1)</dt><dd>As propriedades do construtor (<code>val cliente</code>) existem <strong>antes</strong> de tudo: elas chegam primeiro, e o corpo vem depois.</dd>
+  <dt>4. segundo init: … / …</dt><dd>O último <code>init</code> já enxerga as duas propriedades, porque as duas vieram antes dele.</dd>
+  <dt>Antes / Depois</dt><dd>Tudo aconteceu dentro da linha <code>Pedido("Bia")</code>.</dd>
+</dl>
+
+<p>Por isso um <code>init</code> não pode usar uma propriedade escrita <strong>abaixo</strong> dele: ela ainda não foi calculada.</p>
+
+<pre class="file" data-file="cedo.kt">class Pedido(val cliente: String) {
+    init {
+        println("Total: $total")
+    }
+
+    val total = 10
+}
+
+fun main() {
+    Pedido("Bia")
+}
+</pre>
+
+<pre class="term">$ kotlinc cedo.kt -include-runtime -d cedo.jar
+cedo.kt:3:26: error: variable 'total' must be initialized.
+        println("Total: $total")
+                         ^^^^^
+</pre>
+
+<p>"A variável <code>'total'</code> precisa estar inicializada." Na linha 3, o <code>total</code> ainda não tem valor. <strong>Como consertar:</strong> suba a linha <code>val total = 10</code> para antes do <code>init</code>. Boa prática: escreva as propriedades primeiro e os <code>init</code> depois, ou um <code>init</code> só, logo depois das propriedades que ele usa.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo produto, com o nome limpo, pode ser escrito de jeitos diferentes:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td><code>val</code>/<code>var</code> no construtor</td><td><code>class Produto(val nome: String)</code></td><td>O valor é guardado como chegou. O caso mais comum.</td></tr>
+<tr><td>Parâmetro simples + propriedade calculada</td><td><code>class Produto(nomeDigitado: String) { val nome = nomeDigitado.trim() }</code></td><td>O valor precisa de um ajuste antes de ser guardado.</td></tr>
+<tr><td>Valor padrão</td><td><code>val categoria: String = "padaria"</code></td><td>Um campo que quase sempre tem a mesma resposta.</td></tr>
+<tr><td>Bloco <code>init</code></td><td><code>init { if (preco &lt; 0) preco = 0.0 }</code></td><td>Comandos na criação: mensagens, conferências, contas com várias linhas.</td></tr>
+<tr><td>Construtor secundário</td><td><code>constructor(nome: String) : this(nome, 0.0)</code></td><td>Raro em Kotlin: o valor padrão quase sempre resolve. Veja <a href="construtores-secundarios.html">Construtores Secundários</a>.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Os valores na ordem trocada</strong>
+<pre class="file" data-file="tipoerrado.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto(0.75, "Pão francês")
+    println(pao.nome)
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:4:23: error: argument type mismatch: actual type is 'Double', but 'String' was expected.
+    val pao = Produto(0.75, "Pão francês")
+                      ^^^^
+tipoerrado.kt:4:29: error: argument type mismatch: actual type is 'String', but 'Double' was expected.
+    val pao = Produto(0.75, "Pão francês")
+                            ^^^^^^^^^^^^^
+</pre>
+<p>"O tipo do argumento não combina: veio <code>'Double'</code>, mas era esperado <code>'String'</code>", e o contrário na segunda mensagem. O construtor pede primeiro o nome, depois o preço. <strong>Como consertar:</strong> passe na ordem certa, ou use os nomes: <code>Produto(preco = 0.75, nome = "Pão francês")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>Int</code> onde se pede <code>Double</code></strong>
+<pre class="file" data-file="inteiro.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val agua = Produto("Água", 3)
+    println(agua.preco)
+}
+</pre>
+<pre class="term">$ kotlinc inteiro.kt -include-runtime -d inteiro.jar
+inteiro.kt:4:32: error: argument type mismatch: actual type is 'Int', but 'Double' was expected.
+    val agua = Produto("Água", 3)
+                               ^
+</pre>
+<p>Para o Kotlin, <code>3</code> é um <code>Int</code>, e ele não transforma sozinho um <code>Int</code> em <code>Double</code>. <strong>Como consertar:</strong> escreva <code>3.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudar um <code>val</code> dentro do <code>init</code></strong>
+<pre class="file" data-file="valparam.kt">class Produto(val nome: String, var preco: Double) {
+    init {
+        nome = nome.trim()
+    }
+}
+
+fun main() {
+    val pao = Produto("  Pão francês ", 0.75)
+    println(pao.nome)
+}
+</pre>
+<pre class="term">$ kotlinc valparam.kt -include-runtime -d valparam.jar
+valparam.kt:3:9: error: 'val' cannot be reassigned.
+        nome = nome.trim()
+        ^^^^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." O <code>nome</code> já recebeu o valor no construtor, e um <code>val</code> só recebe valor uma vez, nem o <code>init</code> pode trocar. <strong>Como consertar:</strong> o parâmetro simples da seção 2: <code>class Produto(nomeDigitado: String, …) { val nome = nomeDigitado.trim() }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Parâmetro simples num método</strong>
+<p>Já visto na seção 2: <code>error: unresolved reference 'precoEmCentavos'.</code> O parâmetro sem <code>val</code>/<code>var</code> só existe no valor inicial das propriedades e nos <code>init</code>. <strong>Como consertar:</strong> ponha <code>val</code> na frente dele, ou guarde o que o método precisa numa propriedade.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class Produto(val nome: String)</code></td><td>Construtor primário; <code>nome</code> vira propriedade fixa</td></tr>
+<tr><td><code>class Produto(var preco: Double)</code></td><td><code>preco</code> vira propriedade que pode mudar</td></tr>
+<tr><td><code>class Produto(centavos: Int)</code></td><td>Parâmetro simples: só no valor inicial das propriedades e nos <code>init</code></td></tr>
+<tr><td><code>val categoria: String = "padaria"</code></td><td>Valor padrão</td></tr>
+<tr><td><code>Produto("Café", categoria = "bebidas")</code></td><td>Argumento nomeado na criação</td></tr>
+<tr><td><code>init { … }</code></td><td>Roda quando o objeto nasce</td></tr>
+<tr><td>Vários <code>init</code> e propriedades</td><td>Rodam de cima para baixo, na ordem do texto</td></tr>
+<tr><td><code>class Produto constructor(…)</code></td><td>A forma completa; a palavra quase sempre fica de fora</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Vira propriedade?</h3>
+<p>Em <code>class Conta(val dona: String, saldoInicial: Double)</code>, qual dos dois pode ser lido com <code>conta.NOME</code> no <code>main</code>?</p>
+<div class="ex-code">conta.<input data-answer="dona" aria-label="nome da propriedade"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O valor padrão</h3>
+<p>Complete para a quantidade valer 1 quando não for passada:</p>
+<div class="ex-code">class Item(val nome: String, val quantidade: Int <input data-answer="= 1|=1" aria-label="valor padrão">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece por último?</h3>
+<pre class="file" data-file="ex3.kt">class Caixa {
+    init {
+        println("A")
+    }
+
+    val x = 1
+
+    init {
+        println("B")
+    }
+}
+
+fun main() {
+    Caixa()
+    println("C")
+}
+</pre>
+<div class="ex-code">A última linha é <input data-answer="C" aria-label="última linha"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Quando roda o bloco <code>init</code>?</p>
+<label><input type="radio" name="q4"> Só quando o <code>main</code> chama <code>init()</code></label>
+<label><input type="radio" name="q4"> Uma vez para cada objeto criado, dentro do <code>Produto(…)</code></label>
+<label><input type="radio" name="q4"> Uma vez só no programa inteiro, não importa quantos objetos</label>
+<label><input type="radio" name="q4"> Toda vez que uma propriedade muda</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>class Produto(val nome: String, var preco: Double = 0.0, val categoria: String = "padaria")</code>, qual criação deixa o preço no padrão e muda a categoria?</p>
+<label><input type="radio" name="q5"> <code>Produto("Café", "bebidas")</code></label>
+<label><input type="radio" name="q5"> <code>Produto("Café", 0.0)</code></label>
+<label><input type="radio" name="q5"> <code>Produto("Café", categoria = "bebidas")</code></label>
+<label><input type="radio" name="q5"> <code>new Produto("Café", "bebidas")</code></label>
+</div>
+
+<h3>Missão final: o cadastro de clientes</h3>
+
+<div class="trykotlin" data-goal="out:[Bia] de Recife">
+<p class="try-task"><strong>Missão:</strong> o programa não compila por dois motivos: o <code>init</code> tenta mudar um <code>val</code>, e o <code>main</code> não passa a cidade. Conserte a classe <code>Cliente</code> (sem mexer no <code>main</code>): troque <code>val nome: String</code> por um parâmetro simples <code>nomeDigitado: String</code>, crie no corpo <code>val nome = nomeDigitado.trim()</code> no lugar do <code>init</code>, e dê à <code>cidade</code> o valor padrão <code>"Recife"</code>. A saída deve ser <code>[Bia] de Recife</code>.</p>
+<pre class="script" data-file="main.kt">class Cliente(val nome: String, val cidade: String) {
+    init {
+        nome = nome.trim()
+    }
+}
+
+fun main() {
+    val bia = Cliente("  Bia ")
+    println("[${bia.nome}] de ${bia.cidade}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Cliente(nomeDigitado: String, val cidade: String = "Recife") {
+    val nome = nomeDigitado.trim()
+}
+
+fun main() {
+    val bia = Cliente("  Bia ")
+    println("[${bia.nome}] de ${bia.cidade}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O <strong>construtor primário</strong> são os parênteses depois do nome da classe: o que o objeto precisa para nascer.</li>
+  <li><code>val</code> ou <code>var</code> na frente transforma o parâmetro em propriedade; sem nada, é um <strong>parâmetro simples</strong>, que só vale no valor inicial das propriedades e nos <code>init</code>.</li>
+  <li>Valores padrão (<code>= "padaria"</code>) tornam o campo opcional; argumentos nomeados (<code>categoria = "bebidas"</code>) escolhem qual campo preencher.</li>
+  <li>O bloco <code>init { … }</code> roda uma vez para cada objeto criado, sozinho.</li>
+  <li>Propriedades e <code>init</code> rodam de cima para baixo; um <code>init</code> não enxerga as propriedades escritas abaixo dele (<code>variable must be initialized</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
