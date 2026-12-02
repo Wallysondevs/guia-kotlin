@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções (fun) — criar e chamar suas próprias funções | Guia Kotlin</title>
+<meta name="description" content="Funções em Kotlin para quem nunca programou: por que criar funções, declarar com fun, chamar pelo nome, o caminho que o programa faz, funções que chamam funções, a ordem no arquivo que não importa, funções locais (fun dentro de fun) e os erros reais do Kotlin 2.5 (unresolved reference, function invocation expected, conflicting overloads, a função sem fun e o jar sem main).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções (fun)</span></h1>
+
+<p class="intro">Desde o <a href="primeiro-programa.html">primeiro programa</a> você escreve uma função: o <code>fun main()</code>. E usa outras o tempo todo, como o <code>println</code> e o <code>readln</code>. Agora é a sua vez de <strong>criar</strong> as suas. Uma função é um pedaço de código com um <strong>nome</strong>: você escreve uma vez e, sempre que precisar, chama pelo nome. Nesta aula você vai criar funções, chamá-las, ver o caminho que o programa faz quando entra e sai de uma função, e conhecer as funções locais, que moram dentro de outra função.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Por que criar funções: escrever uma vez, usar muitas.</li>
+  <li>Como <strong>declarar</strong> (criar) uma função com <code>fun</code> e como <strong>chamar</strong> (usar) pelo nome com <code>()</code>.</li>
+  <li>O caminho do programa: ele entra na função, faz tudo o que está lá dentro e volta para onde estava.</li>
+  <li>Funções que chamam outras funções.</li>
+  <li>Que a ordem das funções no arquivo não importa.</li>
+  <li>Funções locais (<code>fun</code> dentro de <code>fun</code>) e as variáveis que ficam dentro de cada função.</li>
+  <li>Os erros reais: nome errado, parênteses esquecidos, duas funções iguais, o <code>fun</code> esquecido e o programa sem <code>main</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a receita guardada na gaveta</h2>
+<p>Na padaria da Ana, a receita do pão francês fica escrita num caderno, na gaveta. Ninguém reescreve a receita toda manhã: o padeiro diz "vou fazer <em>a receita do pão</em>" e segue os passos que já estão anotados. Se a receita mudar (mais sal, menos fermento), a Ana corrige num lugar só, no caderno, e todo pão do dia seguinte já sai do jeito novo.</p>
+<p>Uma função é essa receita. Ela tem um <strong>nome</strong> (<code>cabecalho</code>, <code>ligarForno</code>) e um <strong>corpo</strong> (os passos, entre chaves). Escrever a receita no caderno é <strong>declarar</strong> a função. Dizer "faça a receita" é <strong>chamar</strong> a função.</p>
+
+<hr>
+
+<h2>1. O problema: código repetido</h2>
+<p>A Ana imprime a nota de cada pedido com o nome da padaria no topo. Sem funções, o programa repete as mesmas três linhas a cada pedido:</p>
+
+<pre class="file" data-file="repetido.kt">fun main() {
+    println("========================")
+    println("  Padaria Pão Quentinho")
+    println("========================")
+    println("Pão francês x 10")
+    println()
+    println("========================")
+    println("  Padaria Pão Quentinho")
+    println("========================")
+    println("Bolo de fubá x 1")
+}
+</pre>
+
+<pre class="term">$ kotlinc repetido.kt -include-runtime -d repetido.jar
+$ java -jar repetido.jar
+========================
+  Padaria Pão Quentinho
+========================
+Pão francês x 10
+
+========================
+  Padaria Pão Quentinho
+========================
+Bolo de fubá x 1
+</pre>
+
+<p>Funciona, mas pense no dia em que a padaria mudar de nome: a Ana vai ter de achar e trocar <strong>todas</strong> as cópias, e se esquecer uma, a nota sai errada. Com 2 pedidos é chato; com 50, é certeza de erro. (O <code>println()</code> sem nada dentro só pula uma linha, para separar as notas.)</p>
+
+<hr>
+
+<h2>2. A primeira função</h2>
+<p>As três linhas do cabeçalho viram uma função com nome. O <code>main</code> só chama esse nome:</p>
+
+<pre class="file" data-file="cabecalho.kt">fun cabecalho() {
+    println("========================")
+    println("  Padaria Pão Quentinho")
+    println("========================")
+}
+
+fun main() {
+    cabecalho()
+    println("Pão francês x 10")
+    println()
+    cabecalho()
+    println("Bolo de fubá x 1")
+}
+</pre>
+
+<pre class="term">$ kotlinc cabecalho.kt -include-runtime -d cabecalho.jar
+$ java -jar cabecalho.jar
+========================
+  Padaria Pão Quentinho
+========================
+Pão francês x 10
+
+========================
+  Padaria Pão Quentinho
+========================
+Bolo de fubá x 1
+</pre>
+
+<p>A saída é idêntica à do programa repetido. A diferença está no código: o nome da padaria aparece <strong>uma vez só</strong>. Para mudar o cabeçalho de todas as notas, basta mudar a função.</p>
+
+<dl class="anatomy">
+  <dt>fun</dt><dd>A palavra que cria uma função (abreviação de <em>function</em>, "função"). Você já a usa no <code>fun main()</code>.</dd>
+  <dt>cabecalho</dt><dd>O nome da função. Segue as mesmas regras dos <a href="nomes-variaveis.html">nomes de variáveis</a>, em <code>lowerCamelCase</code> (<code>ligarForno</code>, <code>mostrarTotal</code>). Um bom nome diz o que a função <strong>faz</strong>; por isso muitos começam com um verbo.</dd>
+  <dt>()</dt><dd>Os parênteses ficam vazios aqui: a função não precisa de nenhuma informação de fora para trabalhar. Funções que recebem valores entre os parênteses são o assunto da próxima aula, <a href="parametros.html">Parâmetros e Retorno</a>.</dd>
+  <dt>{ … }</dt><dd>O <strong>corpo</strong>: as instruções que rodam toda vez que a função é chamada, com 4 espaços de recuo, como no <code>main</code>.</dd>
+  <dt>cabecalho()</dt><dd>A <strong>chamada</strong>. O nome seguido de <code>()</code> quer dizer "rode a função agora". Sem os parênteses, o Kotlin não entende como chamada (veja <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<div class="tip">
+<strong>Você já chama funções desde a primeira aula</strong>
+<p><code>println("Olá")</code> é a chamada de uma função que o Kotlin já traz pronta. A diferença é que, nas suas, você mesma escreve o corpo. E o <code>main</code> também é uma função comum, com um nome especial: quando você roda <code>java -jar</code>, o programa começa chamando o <code>main</code>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:== Padaria Pão Quentinho ==">
+<p class="try-task"><strong>Missão:</strong> a função <code>cabecalho</code> já existe, mas ninguém a chama, e a nota sai sem o nome da padaria. Chame <code>cabecalho()</code> na primeira linha do <code>main</code> e clique em Rodar.</p>
+<pre class="script" data-file="main.kt">fun cabecalho() {
+    println("== Padaria Pão Quentinho ==")
+}
+
+fun main() {
+    println("Pão francês x 10")
+    println("Total: R$ 7,50")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun cabecalho() {
+    println("== Padaria Pão Quentinho ==")
+}
+
+fun main() {
+    cabecalho()
+    println("Pão francês x 10")
+    println("Total: R$ 7,50")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. O caminho do programa: entra, faz e volta</h2>
+<p>Um programa roda de cima para baixo, uma linha por vez. Quando ele encontra a chamada de uma função, ele <strong>pula</strong> para dentro dela, faz tudo o que está lá e depois <strong>volta</strong> para a linha seguinte à chamada. Os números neste programa mostram a ordem:</p>
+
+<pre class="file" data-file="caminho.kt">fun ligarForno() {
+    println("2. O forno está esquentando.")
+}
+
+fun main() {
+    println("1. A Ana chegou na padaria.")
+    ligarForno()
+    println("3. A Ana abriu a porta.")
+}
+</pre>
+
+<pre class="term">$ kotlinc caminho.kt -include-runtime -d caminho.jar
+$ java -jar caminho.jar
+1. A Ana chegou na padaria.
+2. O forno está esquentando.
+3. A Ana abriu a porta.
+</pre>
+
+<ol class="passo">
+  <li>O programa começa pelo <code>main</code>, não pela primeira linha do arquivo. A função <code>ligarForno</code> está escrita antes, mas só roda quando alguém a chama.</li>
+  <li>A primeira linha do <code>main</code> mostra <code>1.</code>.</li>
+  <li>A segunda é a chamada <code>ligarForno()</code>: o programa entra na função e mostra <code>2.</code>.</li>
+  <li>A função acabou (chegou no <code>}</code>): o programa volta ao <code>main</code>, na linha de baixo da chamada, e mostra <code>3.</code>.</li>
+  <li>O <code>main</code> acabou: o programa termina.</li>
+</ol>
+
+<hr>
+
+<h2>4. Funções que chamam funções</h2>
+<p>De dentro de uma função você pode chamar outras. Assim, uma tarefa grande ("abrir a padaria") vira uma lista de tarefas menores, cada uma com o seu nome:</p>
+
+<pre class="file" data-file="abrir.kt">fun ligarForno() {
+    println("Forno ligado.")
+}
+
+fun arrumarVitrine() {
+    println("Vitrine arrumada.")
+}
+
+fun abrirPadaria() {
+    ligarForno()
+    arrumarVitrine()
+    println("Padaria aberta!")
+}
+
+fun main() {
+    abrirPadaria()
+    println("---")
+    abrirPadaria()
+}
+</pre>
+
+<pre class="term">$ kotlinc abrir.kt -include-runtime -d abrir.jar
+$ java -jar abrir.jar
+Forno ligado.
+Vitrine arrumada.
+Padaria aberta!
+---
+Forno ligado.
+Vitrine arrumada.
+Padaria aberta!
+</pre>
+
+<dl class="anatomy">
+  <dt>abrirPadaria()</dt><dd>O <code>main</code> chama <code>abrirPadaria</code>, que chama <code>ligarForno</code> (e volta), depois <code>arrumarVitrine</code> (e volta), e por fim mostra <code>Padaria aberta!</code>. Aí <code>abrirPadaria</code> acaba, e o programa volta ao <code>main</code>.</dd>
+  <dt>duas chamadas</dt><dd>O <code>main</code> chamou <code>abrirPadaria</code> duas vezes, e as três linhas saíram duas vezes. Quatro linhas no <code>main</code> produziram sete na tela.</dd>
+  <dt>ler o main</dt><dd>Repare como o <code>main</code> ficou fácil de ler: parece uma lista de tarefas em português. Bons nomes de função fazem o código se explicar sozinho.</dd>
+</dl>
+
+<hr>
+
+<h2>5. A ordem no arquivo não importa</h2>
+<p>As funções declaradas direto no arquivo, fora de qualquer outra (as funções <strong>de topo</strong>, <em>top-level</em>), podem vir em qualquer ordem. O <code>main</code> pode chamar uma função que só aparece mais embaixo:</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    bomDia()
+    despedida()
+}
+
+fun bomDia() {
+    println("Bom dia, freguesa!")
+}
+
+fun despedida() {
+    println("Volte sempre!")
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+Bom dia, freguesa!
+Volte sempre!
+</pre>
+
+<p>Isso funciona porque o <code>kotlinc</code> lê o arquivo <strong>inteiro</strong> antes de rodar qualquer coisa: quando ele chega no <code>bomDia()</code> dentro do <code>main</code>, já sabe que essa função existe. Muita gente deixa o <code>main</code> no topo, para quem abre o arquivo ver logo o que o programa faz; outras pessoas preferem o <code>main</code> no fim. As duas formas estão certas. O que vale é manter o mesmo jeito em todo o projeto.</p>
+
+<div class="note">
+<strong>Com variáveis, a ordem importa</strong>
+<p>Dentro de uma função, as linhas rodam de cima para baixo. Uma variável só existe depois da linha que a cria: usar antes dá <code>unresolved reference</code>. O mesmo vale para as funções locais da próxima seção, que nascem <strong>dentro</strong> de uma função.</p>
+</div>
+
+<hr>
+
+<h2>6. Funções locais: <code>fun</code> dentro de <code>fun</code></h2>
+<p>Às vezes uma função só serve para uma outra função. A Ana quer uma linha de tracinhos para o boletim da turma, e só o <code>main</code> vai usá-la. Ela pode declarar a função <strong>dentro</strong> do <code>main</code>:</p>
+
+<pre class="file" data-file="local.kt">fun main() {
+    fun linha() {
+        println("------------------------")
+    }
+
+    linha()
+    println("Notas da turma")
+    linha()
+    println("Bia: 8,5")
+    println("Caio: 7,0")
+    linha()
+}
+</pre>
+
+<pre class="term">$ kotlinc local.kt -include-runtime -d local.jar
+$ java -jar local.jar
+------------------------
+Notas da turma
+------------------------
+Bia: 8,5
+Caio: 7,0
+------------------------
+</pre>
+
+<dl class="anatomy">
+  <dt>fun linha() { … } dentro do main</dt><dd>Uma <strong>função local</strong>: se escreve igual a qualquer outra, mas só existe <strong>dentro</strong> do <code>main</code>. Nenhuma outra função do arquivo consegue chamá-la.</dd>
+  <dt>a ordem aqui importa</dt><dd>Dentro do <code>main</code>, as linhas rodam de cima para baixo. A função local precisa vir <strong>antes</strong> da primeira chamada, como uma variável. Chamar antes dá erro (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>"Bia: 8,5"</dt><dd>Aqui a vírgula é só texto dentro das aspas, escrito do jeito brasileiro. Não é um número.</dd>
+</dl>
+
+<h3>A função local enxerga as variáveis de quem a contém</h3>
+<p>Uma função local tem uma vantagem: ela pode usar as variáveis que a função de fora criou antes dela.</p>
+
+<pre class="file" data-file="localvar.kt">fun main() {
+    val loja = "Lojinha da Ana"
+
+    fun etiqueta() {
+        println("*** $loja ***")
+    }
+
+    etiqueta()
+    println("Caderno: R$ 12")
+    etiqueta()
+}
+</pre>
+
+<pre class="term">$ kotlinc localvar.kt -include-runtime -d localvar.jar
+$ java -jar localvar.jar
+*** Lojinha da Ana ***
+Caderno: R$ 12
+*** Lojinha da Ana ***
+</pre>
+
+<p>A <code>etiqueta</code> usou a <code>loja</code>, que é do <code>main</code>. Uma função de topo, fora do <code>main</code>, não enxergaria essa variável. Essa capacidade de "lembrar" as variáveis de fora tem nome, <strong>closure</strong>, e aula própria: <a href="closures.html">Closures</a>.</p>
+
+<div class="trykotlin" data-goal="src:^\s+fun linha\(\);;semerro;;out:Notas da turma">
+<p class="try-task"><strong>Missão:</strong> o boletim repete <code>println("----------")</code> três vezes. Crie uma função local <code>linha()</code> no começo do <code>main</code>, com esse <code>println</code> dentro, e troque as três linhas de tracinhos por <code>linha()</code>. A saída deve continuar igual.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("----------")
+    println("Notas da turma")
+    println("----------")
+    println("Bia: 8,5")
+    println("Caio: 7,0")
+    println("----------")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    fun linha() {
+        println("----------")
+    }
+
+    linha()
+    println("Notas da turma")
+    linha()
+    println("Bia: 8,5")
+    println("Caio: 7,0")
+    linha()
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>7. O que nasce na função, fica na função</h2>
+<p>Cada função tem as suas próprias variáveis. Uma variável criada dentro de uma função só existe ali, enquanto a função roda. Duas funções podem até ter variáveis com o mesmo nome, sem que uma atrapalhe a outra:</p>
+
+<pre class="file" data-file="escopo.kt">fun contarPaes() {
+    val paes = 30
+    println("Tem $paes pães no forno.")
+}
+
+fun main() {
+    contarPaes()
+    val paes = 5
+    println("No balcão: $paes pães.")
+    contarPaes()
+}
+</pre>
+
+<pre class="term">$ kotlinc escopo.kt -include-runtime -d escopo.jar
+$ java -jar escopo.jar
+Tem 30 pães no forno.
+No balcão: 5 pães.
+Tem 30 pães no forno.
+</pre>
+
+<p>Há dois <code>paes</code> diferentes: o da <code>contarPaes</code> (30) e o do <code>main</code> (5). Cada um vive na sua função, como dois cadernos de anotação em gavetas separadas. Essa região onde um nome existe se chama <strong>escopo</strong>. Para levar um valor de uma função para outra, o caminho certo são os parâmetros e o retorno, da <a href="parametros.html">próxima aula</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A linha de tracinhos do boletim pode ser escrita de três jeitos. Os três dão a mesma saída; muda quem consegue usar a linha e quanto trabalho dá para alterar:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>Repetir o código</td><td><code>println("----")</code> três vezes</td><td>Só quando a linha aparece uma vez. Se aparece duas, já vale uma função.</td></tr>
+<tr><td>Função de topo</td><td><code>fun linha() { … }</code> fora do <code>main</code></td><td>O jeito mais comum: <strong>qualquer</strong> função do arquivo pode chamar.</td></tr>
+<tr><td>Função local</td><td><code>fun linha() { … }</code> dentro do <code>main</code></td><td>Quando só aquela função usa, ou quando a ajudante precisa das variáveis dela.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Nome errado na chamada: <code>unresolved reference</code></strong>
+<pre class="file" data-file="nomeerrado.kt">fun cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+
+fun main() {
+    cabecalio()
+}
+</pre>
+<pre class="term">$ kotlinc nomeerrado.kt -include-runtime -d nomeerrado.jar
+nomeerrado.kt:6:5: error: unresolved reference 'cabecalio'.
+    cabecalio()
+    ^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>Linha por linha:</p>
+<ul>
+  <li><code>nomeerrado.kt:6:5</code>: o arquivo, a linha (6) e a coluna (5) do problema.</li>
+  <li><code>error: unresolved reference 'cabecalio'.</code>: "referência não resolvida": o Kotlin procurou alguma coisa chamada <code>cabecalio</code> e não achou. A função se chama <code>cabecalho</code>, com <strong>h</strong>.</li>
+  <li>A linha do código e os <code>^^^^^^^^^</code> embaixo apontam o nome que ele não achou.</li>
+  <li><code>echo $?</code> → <code>1</code>: o <code>kotlinc</code> terminou com erro e <strong>não gerou</strong> o <code>nomeerrado.jar</code>. Não adianta rodar <code>java -jar</code>.</li>
+</ul>
+<p><strong>Como consertar:</strong> o nome na chamada tem de ser igual, letra por letra, ao da declaração. Maiúsculas contam: <code>Cabecalho()</code> também daria esse erro. (Toda a anatomia de uma mensagem de erro está em <a href="erros.html">Lendo uma Mensagem de Erro</a>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses: <code>function invocation expected</code></strong>
+<pre class="file" data-file="semparenteses.kt">fun cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+
+fun main() {
+    cabecalho
+    println("Pão francês x 10")
+}
+</pre>
+<pre class="term">$ kotlinc semparenteses.kt -include-runtime -d semparenteses.jar
+semparenteses.kt:6:5: error: function invocation 'cabecalho()' expected.
+    cabecalho
+    ^^^^^^^^^
+$ java -jar semparenteses.jar
+Error: Unable to access jarfile semparenteses.jar
+</pre>
+<p>"Era esperada a chamada de função <code>'cabecalho()'</code>." O Kotlin sabe que <code>cabecalho</code> é uma função, e a própria mensagem mostra o jeito certo, com os parênteses. A segunda parte mostra o que acontece se você tentar rodar mesmo assim: o <code>java</code> responde "não consegui acessar o arquivo <code>semparenteses.jar</code>", porque o <code>kotlinc</code> não gerou o jar. <strong>Como consertar:</strong> <code>cabecalho()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Duas funções com o mesmo nome: <code>conflicting overloads</code></strong>
+<pre class="file" data-file="repetida.kt">fun cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+
+fun cabecalho() {
+    println("Lojinha da Ana")
+}
+
+fun main() {
+    cabecalho()
+}
+</pre>
+<pre class="term">$ kotlinc repetida.kt -include-runtime -d repetida.jar
+repetida.kt:1:1: error: conflicting overloads:
+fun cabecalho(): Unit
+fun cabecalho() {
+^^^^^^^^^^^^^^^
+repetida.kt:5:1: error: conflicting overloads:
+fun cabecalho(): Unit
+fun cabecalho() {
+^^^^^^^^^^^^^^^
+repetida.kt:10:5: error: overload resolution ambiguity between candidates:
+fun cabecalho(): Unit
+fun cabecalho(): Unit
+    cabecalho()
+    ^^^^^^^^^
+</pre>
+<p>Um engano só, três erros:</p>
+<ul>
+  <li><code>conflicting overloads</code> ("versões em conflito") aparece duas vezes, uma para cada declaração (linhas 1 e 5). Embaixo, o Kotlin escreve a função como ele a vê, <code>fun cabecalho(): Unit</code> (o <code>: Unit</code> quer dizer "não devolve nada"; está explicado em <a href="parametros.html">Parâmetros e Retorno</a>).</li>
+  <li><code>overload resolution ambiguity</code> ("ambiguidade na escolha da versão"), na linha 10: na chamada, ele não sabe qual das duas usar e lista as candidatas.</li>
+</ul>
+<p><strong>Como consertar:</strong> dê nomes diferentes (<code>cabecalhoPadaria</code> e <code>cabecalhoLojinha</code>), ou apague a que sobrou.</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou a função local antes de ela existir</strong>
+<pre class="file" data-file="localantes.kt">fun main() {
+    linha()
+    fun linha() {
+        println("------------------------")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc localantes.kt -include-runtime -d localantes.jar
+localantes.kt:2:5: error: unresolved reference 'linha'.
+    linha()
+    ^^^^^
+</pre>
+<p>A mesma mensagem do nome errado, mas agora o nome está certo. Uma função <strong>local</strong> só passa a existir na linha em que é declarada, e a chamada da linha 2 vem antes. <strong>Como consertar:</strong> mova o <code>fun linha() { … }</code> para o começo do <code>main</code>. (Com funções de topo, a ordem não importa, como você viu na seção 5.)</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou a função local de fora</strong>
+<pre class="file" data-file="localfora.kt">fun main() {
+    fun linha() {
+        println("------------------------")
+    }
+    linha()
+    rodape()
+}
+
+fun rodape() {
+    linha()
+    println("Obrigada pela visita!")
+}
+</pre>
+<pre class="term">$ kotlinc localfora.kt -include-runtime -d localfora.jar
+localfora.kt:10:5: error: unresolved reference 'linha'.
+    linha()
+    ^^^^^
+</pre>
+<p>A <code>linha</code> mora dentro do <code>main</code>; a <code>rodape</code>, que está fora, não a enxerga. A linha 5 (o <code>linha()</code> dentro do <code>main</code>) está certa; o erro é só na linha 10. <strong>Como consertar:</strong> se mais de uma função precisa da <code>linha</code>, tire-a de dentro do <code>main</code> e declare-a no topo do arquivo.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu a palavra <code>fun</code></strong>
+<pre class="file" data-file="semfun.kt">cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+
+fun main() {
+    cabecalho()
+}
+</pre>
+<pre class="term">$ kotlinc semfun.kt -include-runtime -d semfun.jar
+semfun.kt:1:1: error: syntax error: Expecting a top level declaration.
+cabecalho() {
+^^^^^^^^^
+semfun.kt:1:10: error: syntax error: Expecting a top level declaration.
+cabecalho() {
+         ^
+semfun.kt:1:11: error: syntax error: Expecting a top level declaration.
+cabecalho() {
+          ^
+semfun.kt:1:13: error: syntax error: Expecting a top level declaration.
+cabecalho() {
+            ^
+semfun.kt:1:13: error: function declaration must have a name.
+cabecalho() {
+            ^
+semfun.kt:6:5: error: unresolved reference 'cabecalho'.
+    cabecalho()
+    ^^^^^^^^^
+</pre>
+<p>Seis erros para uma palavra que faltou. Leia sempre <strong>o primeiro</strong>: "erro de sintaxe: esperava uma declaração de topo". Fora das funções, o arquivo só pode ter declarações (<code>fun</code>, <code>val</code>, <code>class</code>…), e <code>cabecalho() {</code> sem o <code>fun</code> não é nenhuma delas. O Kotlin então tropeça em cada pedaço da linha (o nome, o <code>(</code>, o <code>)</code>, o <code>{</code>), e no fim, como a função nunca foi criada, a chamada da linha 6 também falha. <strong>Como consertar:</strong> <code>fun cabecalho() {</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Criou a função e não chamou (sem erro nenhum)</strong>
+<pre class="file" data-file="semchamar.kt">fun cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+
+fun main() {
+    println("Pão francês x 10")
+}
+</pre>
+<pre class="term">$ kotlinc semchamar.kt -include-runtime -d semchamar.jar
+$ java -jar semchamar.jar
+Pão francês x 10
+</pre>
+<p>Compilou, rodou e não mostrou o cabeçalho. Nenhum erro e nenhum aviso: o <code>kotlinc</code> não reclama de uma função que ninguém usa. Declarar é só escrever a receita no caderno; enquanto ninguém chamar, nada acontece. <strong>Como consertar:</strong> chame <code>cabecalho()</code> onde ele deve aparecer.</p>
+</div>
+
+<div class="cenario">
+<strong>Um arquivo só com funções, sem <code>main</code></strong>
+<pre class="file" data-file="semmain.kt">fun cabecalho() {
+    println("Padaria Pão Quentinho")
+}
+</pre>
+<pre class="term">$ kotlinc semmain.kt -include-runtime -d semmain.jar
+$ java -jar semmain.jar
+nenhum atributo de manifesto principal em semmain.jar
+$ echo $?
+1
+</pre>
+<p>O <code>kotlinc</code> compilou sem reclamar (uma função sem <code>main</code> é um código válido; outro arquivo poderia usá-la). Quem reclama é o <code>java</code>, em português: "nenhum atributo de manifesto principal". O manifesto é uma etiqueta dentro do jar que diz por onde o programa começa, e sem <code>main</code> não há por onde começar. <strong>Como consertar:</strong> acrescente o <code>fun main() { … }</code> chamando as suas funções.</p>
+</div>
+
+<div class="tip">
+<strong>E acento no nome?</strong>
+<p>O Kotlin aceita letras com acento nos nomes: <code>fun cabeçalho()</code> compilou e rodou no lab, mostrando <code>Padaria Pão Quentinho</code>. Mesmo assim, o costume (e o deste guia) é escrever os nomes <strong>sem</strong> acento e sem <code>ç</code>, para que qualquer pessoa consiga digitá-los em qualquer teclado. Nos textos entre aspas, use acento à vontade.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>fun nome() { … }</code></td><td>Declara (cria) uma função; o corpo vai entre as chaves</td></tr>
+<tr><td><code>nome()</code></td><td>Chama a função: roda o corpo e volta para a linha seguinte</td></tr>
+<tr><td><code>fun</code> fora de qualquer função</td><td>Função de topo: qualquer função do arquivo pode chamar, em qualquer ordem</td></tr>
+<tr><td><code>fun</code> dentro de uma função</td><td>Função local: só existe ali dentro, da declaração para baixo; enxerga as variáveis declaradas antes dela</td></tr>
+<tr><td><code>fun main() { … }</code></td><td>A função por onde o programa começa</td></tr>
+<tr><td>variável dentro da função</td><td>Só existe naquela função (o escopo dela)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a declaração</h3>
+<p>Complete para criar uma função chamada <code>saudar</code>:</p>
+<div class="ex-code"><input data-answer="fun" aria-label="palavra que cria a função"> saudar() { println("Bom dia!") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete a chamada</h3>
+<p>Complete a linha do <code>main</code> para chamar a função <code>saudar</code>:</p>
+<div class="ex-code"><input data-answer="saudar()" aria-label="chamada da função"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas linhas?</h3>
+<pre class="file" data-file="ex3.kt">fun aviso() {
+    println("Cuidado: forno quente!")
+    println("Use luvas.")
+}
+
+fun main() {
+    aviso()
+    println("Bom trabalho.")
+    aviso()
+}
+</pre>
+<div class="ex-code">O programa mostra <input data-answer="5" aria-label="número de linhas"> linhas.</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O <code>main</code> chama <code>fecharCaixa()</code>, que está declarada <strong>depois</strong> do <code>main</code>, no topo do arquivo. O que acontece?</p>
+<label><input type="radio" name="q4"> Erro: <code>unresolved reference 'fecharCaixa'</code></label>
+<label><input type="radio" name="q4"> Funciona: a ordem das funções de topo não importa</label>
+<label><input type="radio" name="q4"> Compila, mas a função não roda</label>
+<label><input type="radio" name="q4"> Só funciona se o <code>main</code> for a última função</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. A função <code>linha()</code> foi declarada <strong>dentro</strong> do <code>main</code>. Quem pode chamá-la?</p>
+<label><input type="radio" name="q5"> Qualquer função do arquivo</label>
+<label><input type="radio" name="q5"> Só as funções declaradas depois do <code>main</code></label>
+<label><input type="radio" name="q5"> Só o próprio <code>main</code>, nas linhas depois da declaração</label>
+<label><input type="radio" name="q5"> Ninguém: função dentro de função não é permitida</label>
+</div>
+
+<h3>Missão final: abrindo e fechando a lojinha</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Luzes acesas.;;out:Loja aberta!;;out:Caixa conferido.;;out:Loja fechada!">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> já está pronto, mas as funções que ele chama não existem, e o programa nem compila (rode para ver o <code>unresolved reference</code>). Escreva, <strong>embaixo</strong> do <code>main</code>, as duas funções: <code>abrirLoja()</code>, que mostra <code>Luzes acesas.</code> e <code>Loja aberta!</code>, e <code>fecharLoja()</code>, que mostra <code>Caixa conferido.</code> e <code>Loja fechada!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    abrirLoja()
+    println("Vendi 3 cadernos.")
+    fecharLoja()
+}
+
+// escreva aqui as duas funções
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    abrirLoja()
+    println("Vendi 3 cadernos.")
+    fecharLoja()
+}
+
+fun abrirLoja() {
+    println("Luzes acesas.")
+    println("Loja aberta!")
+}
+
+fun fecharLoja() {
+    println("Caixa conferido.")
+    println("Loja fechada!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma função é um pedaço de código com nome: <code>fun nome() { … }</code> a declara, e <code>nome()</code> a chama.</li>
+  <li>Ao chamar, o programa entra na função, roda o corpo e volta para a linha seguinte à chamada. O programa começa pelo <code>main</code>.</li>
+  <li>Funções podem chamar outras funções: uma tarefa grande vira várias pequenas, cada uma com um bom nome.</li>
+  <li>As funções de topo podem vir em qualquer ordem no arquivo. As funções locais (dentro de outra) só existem ali dentro, da declaração para baixo, e enxergam as variáveis de quem as contém.</li>
+  <li>Variáveis criadas numa função ficam nela. Para levar valores de uma função para outra, use parâmetros e retorno: <a href="parametros.html">Parâmetros e Retorno</a>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
