@@ -18,7 +18,7 @@
   "use strict";
   var KOTLIN_BYTES = 497025; // download na 1ª vez (assets/kotlin/*.js, sem compressão)
   var KOTLIN_VERSAO = "2.5.0"; // a versão que o editor imita (a do lab)
-  var KOTLIN_REV = "20261202k"; // mude quando o motor mudar (cache do navegador)
+  var KOTLIN_REV = "20261202l"; // mude quando o motor mudar (cache do navegador)
   var TEMPO_MAX = 10000;     // ms rodando sem parar (sem contar a espera pelo teclado)
   var MAX_LINHAS = 3000;     // linhas mostradas no terminal (o resto é resumido)
   var KotlinSim = { TEMPO_MAX: TEMPO_MAX, VERSAO: KOTLIN_VERSAO };

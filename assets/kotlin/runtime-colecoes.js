@@ -7,12 +7,13 @@
 (function (raiz) {
   "use strict";
   var K = raiz.KotlinGuia || (raiz.KotlinGuia = {});
+  K.globais("KotlinVersion");
   K.globais("listOf mutableListOf arrayListOf emptyList listOfNotNull setOf mutableSetOf hashSetOf linkedSetOf sortedSetOf emptySet mapOf mutableMapOf hashMapOf linkedMapOf emptyMap sortedMapOf " +
     "arrayOf intArrayOf doubleArrayOf charArrayOf booleanArrayOf longArrayOf floatArrayOf arrayOfNulls emptyArray IntArray DoubleArray CharArray BooleanArray LongArray Array List MutableList " +
     "buildList buildMap buildSet buildString StringBuilder ArrayList HashMap HashSet LinkedHashMap LinkedHashSet compareBy compareByDescending naturalOrder reverseOrder Comparator Regex " +
     "abs sqrt pow sin cos tan asin acos atan atan2 ln log10 log2 log exp floor ceil round hypot cbrt sign truncate max min enumValues enumValueOf mutableStateOf");
   K.CONST_GLOBAIS.PI = "Double"; K.CONST_GLOBAIS.E = "Double";
-  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long", "LocalDate", "ChronoUnit"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
+  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long", "LocalDate", "ChronoUnit", "KotlinVersion"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
   delete K.OBJ_GLOBAIS.Double; delete K.OBJ_GLOBAIS.Long; delete K.OBJ_GLOBAIS.String;
   K.OBJ_GLOBAIS_EXTRA = { String: 1 };
 
@@ -1032,6 +1033,21 @@
       m_parse: function (s) { var mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (!mm) throw novaExc("DateTimeParseException", "Text '" + s + "' could not be parsed at index 0"); return ld(+mm[1], +mm[2], +mm[3]); },
       m_ofEpochDay: function (n) { return deEpoch(nInt(n)); }
     });
+    /* ---------- kotlin.KotlinVersion ---------- */
+    function KV(a, b, c) {
+      if (c === undefined) c = 0;
+      if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255) throw novaExc("IllegalArgumentException", "Version components are out of range: " + a + "." + b + "." + c);
+      var o = new KObj(); o.$nome = "KotlinVersion"; o.$nomeJava = "kotlin.KotlinVersion"; o.$tipos = { KotlinVersion: 1, Comparable: 1, Any: 1 };
+      o.p_major = a; o.p_minor = b; o.p_patch = c; var v = (a << 16) + (b << 8) + c;
+      o.m_toString = function () { return a + "." + b + "." + c; };
+      o.m_compareTo = function (x) { return v - ((x.p_major << 16) + (x.p_minor << 8) + x.p_patch); };
+      o.m_equals = function (x) { return !!x && x.$nome === "KotlinVersion" && o.m_compareTo(x) === 0; };
+      o.m_hashCode = function () { return v; };
+      o.m_isAtLeast = function (ma, mi, pa) { return v >= (ma << 16) + (mi << 8) + (pa || 0); };
+      return o;
+    }
+    B.KotlinVersion = function (a, b, c) { return KV(a, b, c); };
+    objEst("KotlinVersion", { p_CURRENT: KV(2, 5, 0), p_MAX_COMPONENT_VALUE: 255 });
     objEst("ChronoUnit", {});
     ["DAYS", "WEEKS", "MONTHS", "YEARS"].forEach(function (u) {
       var o = new KObj(); o.$nome = "ChronoUnit"; o.m_toString = function () { return u.charAt(0) + u.slice(1).toLowerCase(); };
