@@ -135,6 +135,22 @@ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
 padrão do Kotlin dentro do jar). Para colher saídas de coroutines numa aula, faça o mesmo no lab: copie o
 jar para a sua home do lab (`/home/ana`) e use esses dois comandos, ou um projeto Gradle (Nível 3).
 
-## 5. `testar-navegador.js`
-(em construção) Abre as páginas num Chromium headless, confere erros de JavaScript, menu e pager, e roda
-cada `.trykotlin` no editor de verdade. `--celular`: 375 px, sem rolagem lateral.
+## 5. `testar-navegador.js` — as páginas num navegador de verdade
+```bash
+timeout 900 node tools/testar-navegador.js pagina.html [outra.html…]
+timeout 3600 node tools/testar-navegador.js --todas -q          # as páginas da NIVEIS que existem
+timeout 900 node tools/testar-navegador.js --celular pagina.html  # tela de 375 px
+```
+Opções: `--celular` (375 × 800, toque; problema se a página rolar para o lado, com os elementos que passam
+da tela), `--sem-caixas` (não roda as caixas), `--fotos DIR` (print da página inteira, claro e escuro),
+`-q` (só as páginas com problema).
+
+Sobe um servidor estático próprio em `127.0.0.1` numa porta livre (escolhida pelo sistema; morre junto
+com o script) e abre cada página num **Chromium headless** (`chrome-headless-shell`, baixado com o
+`@puppeteer/browsers` para `~/rascunho/kotlin/navegador/` na VPS, sem instalar nada no sistema; o
+`puppeteer-core` é o de `~/rascunho/coord/cdp/node_modules`). Confere: erro de JavaScript, de console ou
+HTTP (o 404 do `assets/kotlinsim.js` é ignorado enquanto o editor não existe); menu montado; pager com
+Anterior e Próximo certos (pela `NIVEIS`); um `<h1>`; todas as `.trykotlin` montadas pelo editor; e roda
+cada caixa no editor de verdade (Web Worker) pela API `KotlinSim.caixas[i].testar("inicial"|"solucao")`,
+digitando o `data-digitar` quando o programa pede: missão = o inicial **não** cumpre e a solução cumpre,
+com o "Missão cumprida" na tela. Mostra o tempo do 1º Rodar (com a carga do Kotlin) e de cada Rodar.

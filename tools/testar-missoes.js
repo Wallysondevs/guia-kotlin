@@ -312,6 +312,13 @@ function analisarHtml(html, nomePag, existe) {
     F(am.index, '"&" sem escape no texto (escreva &amp;): ' + trecho(src, am.index)); break;
   }
 
+  // ---- tabelas: no celular, só a div.table-wrap rola para o lado (§3: div.table-wrap > table.ref)
+  for (const t of src.matchAll(/<table\b[^>]*>/gi)) {
+    if (dentroDePre(t.index)) continue;
+    const antes = src.slice(0, t.index).replace(/\s+$/, "");
+    if (!/<div\b[^>]*class="[^"]*\btable-wrap\b[^"]*"[^>]*>$/.test(antes)) A(t.index, "<table> fora de <div class=\"table-wrap\"> (no celular a página inteira rola para o lado)");
+  }
+
   // ---- estrutura da página
   if (!/<title>[^<]*\| Guia Kotlin\s*<\/title>/.test(src)) A(0, 'o <title> não termina com "| Guia Kotlin" (§1)');
   if (!/<h1\b/.test(src)) A(0, "a página não tem <h1>");
