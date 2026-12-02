@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto: Calculadora — when, toDoubleOrNull e divisão por zero | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem nunca programou: uma calculadora de terminal com when escolhendo a operação, readln e toDouble, toDoubleOrNull para texto que não é número, a vírgula do português (2,5) com replace, &quot;%.2f&quot;.format com Locale pt_BR, a divisão por zero (Infinity, NaN e a ArithmeticException do Int), um laço com split, continue e break, e as saídas e erros reais do Kotlin 2.5 e do Java.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Projeto: Calculadora</span></h1>
+
+<p class="intro">A Ana quer uma calculadora no terminal para as contas da padaria: digita um número, a operação e outro número, e vê o resultado. Parece simples, e a primeira versão é mesmo. Mas uma calculadora de verdade precisa aguentar quem digita <code>2,5</code> com vírgula (como todo brasileiro), quem digita "dez" por extenso e quem tenta dividir por zero. Você vai construir a calculadora em <strong>quatro versões</strong>, e cada problema que aparecer no caminho vai ser resolvido com uma ferramenta que você já conhece.</p>
+
+<div class="note">
+<strong>Você vai usar</strong>
+<ul>
+  <li><code>when</code> como expressão, para escolher a conta pela operação (<a href="when.html">when</a>).</li>
+  <li><code>readln()</code>, <code>toDouble()</code> e <code>toDoubleOrNull()</code> (<a href="readln.html">Lendo o Teclado</a>, <a href="conversao.html">Conversão de Tipos</a>).</li>
+  <li><code>replace(',', '.')</code> e <code>split(" ")</code> (<a href="strings-metodos.html">Métodos de String</a>).</li>
+  <li><code>"%.2f".format(…)</code>, que segue o idioma do computador (<a href="format.html">Formatando Números</a>).</li>
+  <li>Um laço <code>while (true)</code> com <code>break</code> e <code>continue</code> (<a href="break-continue.html">break e continue</a>).</li>
+</ul>
+</div>
+
+<p>Todas as versões rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>, em português do Brasil). As que leem o teclado rodaram num terminal de verdade: o que aparece depois de cada pergunta foi o que a Ana digitou.</p>
+
+<hr>
+
+<h2>O plano</h2>
+<ol class="passo">
+  <li><strong>Versão 1:</strong> os números e a operação fixos no código, e um <code>when</code> que faz a conta.</li>
+  <li><strong>Versão 2:</strong> ler tudo do teclado.</li>
+  <li><strong>Versão 3:</strong> aguentar texto que não é número, a vírgula do português e a divisão por zero, com o resultado em duas casas.</li>
+  <li><strong>Versão 4:</strong> fazer várias contas seguidas, numa linha só (<code>8 * 2</code>), até a Ana digitar <code>sair</code>.</li>
+</ol>
+
+<hr>
+
+<h2>Versão 1: o <code>when</code> que faz a conta</h2>
+
+<pre class="file" data-file="calc1.kt">fun main() {
+    val a = 8.0
+    val b = 2.0
+    val operacao = "*"
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        else -&gt; 0.0
+    }
+    println("$a $operacao $b = $resultado")
+}
+</pre>
+
+<pre class="term">$ kotlinc calc1.kt -include-runtime -d calc1.jar
+$ java -jar calc1.jar
+8.0 * 2.0 = 16.0
+</pre>
+
+<dl class="anatomy">
+  <dt>val a = 8.0</dt><dd>Os números são <code>Double</code> (com casas decimais), porque a padaria tem preços como 0,75 e porque <code>7 / 2</code> com <code>Int</code> daria 3 (<a href="operadores-aritmeticos.html">Operadores Aritméticos</a>).</dd>
+  <dt>val operacao = "*"</dt><dd>A operação é um texto: <code>"+"</code>, <code>"-"</code>, <code>"*"</code> (vezes) ou <code>"/"</code> (dividir). Na programação, o "vezes" é o asterisco, e o "dividir" é a barra.</dd>
+  <dt>val resultado = when (operacao) { … }</dt><dd>Um <code>when</code> como expressão: cada ramo devolve o resultado de uma conta, e o valor do ramo escolhido vai para <code>resultado</code>.</dd>
+  <dt>else -&gt; 0.0</dt><dd>Obrigatório numa expressão. Por enquanto, uma operação desconhecida dá 0.0 (a versão 3 resolve isso melhor).</dd>
+  <dt>8.0 * 2.0 = 16.0</dt><dd>O <code>println</code> de um <code>Double</code> sempre mostra o ponto e pelo menos uma casa: <code>16.0</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:17.0 % 5.0 = 2.0">
+<p class="try-task"><strong>Missão:</strong> a Ana quer saber quanto sobra quando divide 17 pães em sacos de 5. Acrescente ao <code>when</code> a operação <strong>resto</strong>: o ramo <code>"%" -&gt; a % b</code>. A saída deve ser <code>17.0 % 5.0 = 2.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val a = 17.0
+    val b = 5.0
+    val operacao = "%"
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        else -&gt; 0.0
+    }
+    println("$a $operacao $b = $resultado")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val a = 17.0
+    val b = 5.0
+    val operacao = "%"
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        "%" -&gt; a % b
+        else -&gt; 0.0
+    }
+    println("$a $operacao $b = $resultado")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 2: lendo do teclado</h2>
+<p>Agora a Ana digita os números e a operação. Cada <code>readln()</code> lê uma linha, e o <code>toDouble()</code> transforma o texto num <code>Double</code>. Desta vez, cada ramo do <code>when</code> já mostra o resultado, e o <code>else</code> avisa quando a operação não existe:</p>
+
+<pre class="file" data-file="calc2.kt">fun main() {
+    print("Primeiro número: ")
+    val a = readln().toDouble()
+    print("Operação (+ - * /): ")
+    val operacao = readln()
+    print("Segundo número: ")
+    val b = readln().toDouble()
+    when (operacao) {
+        "+" -&gt; println("Resultado: ${a + b}")
+        "-" -&gt; println("Resultado: ${a - b}")
+        "*" -&gt; println("Resultado: ${a * b}")
+        "/" -&gt; println("Resultado: ${a / b}")
+        else -&gt; println("Operação desconhecida: $operacao")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc calc2.kt -include-runtime -d calc2.jar
+$ java -jar calc2.jar
+Primeiro número: 10
+Operação (+ - * /): /
+Segundo número: 4
+Resultado: 2.5
+$ java -jar calc2.jar
+Primeiro número: 7
+Operação (+ - * /): x
+Segundo número: 3
+Operação desconhecida: x
+</pre>
+
+<p>A primeira conta deu certo. Na segunda, a Ana usou o <code>x</code> de "vezes" da escola, e o <code>when</code> não conhecia: caiu no <code>else</code>. Faz sentido aceitar os dois.</p>
+
+<div class="trykotlin" data-stdin="7\nx\n3" data-goal="out:Resultado: 21.0;;src:&quot;x&quot;">
+<p class="try-task"><strong>Missão:</strong> faça o ramo da multiplicação aceitar também o <code>x</code>: escreva os dois valores separados por vírgula, <code>"*", "x" -&gt;</code>. A caixa "digita" 7, x e 3, e a saída deve ser <code>Resultado: 21.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    print("Primeiro número: ")
+    val a = readln().toDouble()
+    print("Operação (+ - * /): ")
+    val operacao = readln()
+    print("Segundo número: ")
+    val b = readln().toDouble()
+    when (operacao) {
+        "+" -&gt; println("Resultado: ${a + b}")
+        "-" -&gt; println("Resultado: ${a - b}")
+        "*" -&gt; println("Resultado: ${a * b}")
+        "/" -&gt; println("Resultado: ${a / b}")
+        else -&gt; println("Operação desconhecida: $operacao")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    print("Primeiro número: ")
+    val a = readln().toDouble()
+    print("Operação (+ - * /): ")
+    val operacao = readln()
+    print("Segundo número: ")
+    val b = readln().toDouble()
+    when (operacao) {
+        "+" -&gt; println("Resultado: ${a + b}")
+        "-" -&gt; println("Resultado: ${a - b}")
+        "*", "x" -&gt; println("Resultado: ${a * b}")
+        "/" -&gt; println("Resultado: ${a / b}")
+        else -&gt; println("Operação desconhecida: $operacao")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Os problemas da versão 2</h2>
+<p>A Ana usou a calculadora por um dia e anotou três problemas. Todos aparecem no terminal dela.</p>
+
+<div class="cenario">
+<strong>Problema 1: a vírgula do português</strong>
+<pre class="term">$ java -jar calc2.jar
+Primeiro número: 2,5
+Exception in thread "main" java.lang.NumberFormatException: For input string: "2,5"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at Calc2Kt.main(calc2.kt:3)
+	at Calc2Kt.main(calc2.kt)
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.NumberFormatException: For input string: "2,5"</dt><dd>"Erro de formato de número, para o texto <code>"2,5"</code>". O <code>toDouble()</code> só entende o <strong>ponto</strong> como separador decimal (<code>2.5</code>), em qualquer idioma: a linguagem segue o jeito do inglês, como no código (<code>val a = 8.0</code>).</dd>
+  <dt>at …FloatingDecimal… e …Double.parseDouble…</dt><dd>As quatro primeiras linhas <code>at</code> são de dentro do Java (o <code>toDouble()</code> usa o <code>Double.parseDouble</code>).</dd>
+  <dt>at Calc2Kt.main(calc2.kt:3)</dt><dd>A linha 3 do programa: <code>val a = readln().toDouble()</code>. A calculadora parou ali, com código de saída 1.</dd>
+</dl>
+<p>Qualquer texto que não seja número faz o mesmo: <code>"dez"</code>, ou só um Enter (<code>For input string: ""</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Problema 2: 0.1 + 0.2 não dá 0.3</strong>
+<pre class="term">$ java -jar calc2.jar
+Primeiro número: 0.1
+Operação (+ - * /): +
+Segundo número: 0.2
+Resultado: 0.30000000000000004
+</pre>
+<p>Não é erro do Kotlin: o <code>Double</code> guarda os números em binário, e 0,1 e 0,2 não têm representação exata em binário (como 1/3 não tem em decimal: 0,333…). A diferença é minúscula, mas aparece no <code>println</code> (<a href="decimais.html">Números Decimais</a>). Numa calculadora, o certo é mostrar o resultado com um número fixo de casas.</p>
+</div>
+
+<div class="cenario">
+<strong>Problema 3: dividir por zero</strong>
+<p>A Ana tentou <code>5 / 0</code> e não viu erro nenhum, só um resultado estranho. Para entender, este programa testa a divisão por zero com <code>Double</code> e com <code>Int</code>:</p>
+<pre class="file" data-file="zero.kt">fun main() {
+    println(8.0 / 0.0)
+    println(-8.0 / 0.0)
+    println(0.0 / 0.0)
+    println("%.2f".format(8.0 / 0.0))
+    println("%.2f".format(0.0 / 0.0))
+    println(8 / 0)
+}
+</pre>
+<pre class="term">$ kotlinc zero.kt -include-runtime -d zero.jar
+zero.kt:7:13: warning: division by zero.
+    println(8 / 0)
+            ^^^^^
+$ java -jar zero.jar
+Infinity
+-Infinity
+NaN
+Infinity
+NaN
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at ZeroKt.main(zero.kt:7)
+	at ZeroKt.main(zero.kt)
+</pre>
+<dl class="anatomy">
+  <dt>8.0 / 0.0 → Infinity</dt><dd>Com <code>Double</code>, dividir por zero <strong>não</strong> é erro: dá <code>Infinity</code> ("infinito"), ou <code>-Infinity</code> com número negativo. O programa segue, com um resultado que não serve para a padaria.</dd>
+  <dt>0.0 / 0.0 → NaN</dt><dd>Zero dividido por zero dá <code>NaN</code> (<em>Not a Number</em>, "não é um número").</dd>
+  <dt>"%.2f".format(…)</dt><dd>Nem a formatação salva: sai <code>Infinity</code> e <code>NaN</code>, em inglês mesmo.</dd>
+  <dt>warning: division by zero.</dt><dd>Com <code>Int</code>, o <code>kotlinc</code> avisa ao ver <code>8 / 0</code> escrito no código, mas compila.</dd>
+  <dt>java.lang.ArithmeticException: / by zero</dt><dd>E, ao rodar, a divisão de inteiros por zero <strong>é</strong> erro: uma exceção que para o programa, na linha 7.</dd>
+</dl>
+<p>Como a calculadora usa <code>Double</code>, ela nunca quebra numa divisão por zero: mostra <code>Infinity</code>. Por isso, ela mesma tem de conferir se o divisor é zero.</p>
+</div>
+
+<h3>As ferramentas para os três problemas</h3>
+
+<pre class="file" data-file="virgula.kt">fun main() {
+    println("2.5".toDoubleOrNull())
+    println("2,5".toDoubleOrNull())
+    println("2,5".replace(',', '.').toDoubleOrNull())
+    println(0.1 + 0.2)
+    println("%.2f".format(0.1 + 0.2))
+    println("%.2f".format(10.0 / 3))
+}
+</pre>
+
+<pre class="term">$ kotlinc virgula.kt -include-runtime -d virgula.jar
+$ java -jar virgula.jar
+2.5
+null
+2.5
+0.30000000000000004
+0,30
+3,33
+</pre>
+
+<dl class="anatomy">
+  <dt>toDoubleOrNull()</dt><dd>Como o <code>toDouble()</code>, mas devolve <code>null</code> em vez de lançar exceção. O <code>"2,5"</code> deu <code>null</code>: o programa continua e pode avisar a Ana.</dd>
+  <dt>replace(',', '.')</dt><dd>Troca a vírgula por ponto antes de converter: <code>"2,5"</code> vira <code>"2.5"</code>, e a conversão dá certo. Assim a calculadora aceita os dois jeitos.</dd>
+  <dt>"%.2f".format(0.1 + 0.2) → 0,30</dt><dd>Duas casas depois da vírgula, arredondando: o <code>0.30000000000000004</code> virou <code>0,30</code>. E saiu com <strong>vírgula</strong>, porque o <code>format</code> segue o idioma do computador, e a máquina da Ana está em português do Brasil. (Numa máquina em inglês, sairia <code>0.30</code>.)</dd>
+  <dt>"%.2f".format(10.0 / 3) → 3,33</dt><dd>As dízimas também ficam com duas casas.</dd>
+</dl>
+
+<p>Repare na diferença: o <code>println</code> de um <code>Double</code> usa sempre ponto (<code>2.5</code>), e o <code>"%.2f".format</code> usa a vírgula do pt_BR (<code>0,30</code>).</p>
+
+<hr>
+
+<h2>Versão 3: à prova de erros</h2>
+<p>A versão 3 junta as três soluções. Como a leitura de número acontece duas vezes, ela vira uma <a href="funcoes.html">função</a>, <code>lerNumero</code>, que devolve o número ou <code>null</code>:</p>
+
+<pre class="file" data-file="calc3.kt">fun lerNumero(pergunta: String): Double? {
+    print(pergunta)
+    return readln().trim().replace(',', '.').toDoubleOrNull()
+}
+
+fun main() {
+    val a = lerNumero("Primeiro número: ")
+    print("Operação (+ - * /): ")
+    val operacao = readln().trim()
+    val b = lerNumero("Segundo número: ")
+    if (a == null || b == null) {
+        println("Isso não é um número.")
+        return
+    }
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; {
+            if (b == 0.0) {
+                println("Não dá para dividir por zero.")
+                return
+            }
+            a / b
+        }
+        else -&gt; {
+            println("Operação desconhecida: $operacao")
+            return
+        }
+    }
+    println("Resultado: %.2f".format(resultado))
+}
+</pre>
+
+<pre class="term">$ kotlinc calc3.kt -include-runtime -d calc3.jar
+$ java -jar calc3.jar
+Primeiro número: 2,5
+Operação (+ - * /): *
+Segundo número: 4
+Resultado: 10,00
+$ java -jar calc3.jar
+Primeiro número: 5
+Operação (+ - * /): /
+Segundo número: 0
+Não dá para dividir por zero.
+$ java -jar calc3.jar
+Primeiro número: dez
+Operação (+ - * /): +
+Segundo número: 1
+Isso não é um número.
+</pre>
+
+<dl class="anatomy">
+  <dt>fun lerNumero(pergunta: String): Double?</dt><dd>Mostra a pergunta, lê a linha, tira espaços (<code>trim()</code>), troca vírgula por ponto e converte. Devolve <code>Double?</code>: o número, ou <code>null</code> se não for número.</dd>
+  <dt>if (a == null || b == null) { …; return }</dt><dd>Se algum dos dois não é número, avisa e sai do <code>main</code> (o programa termina ali, sem exceção). Depois desse <code>if</code>, o Kotlin sabe que <code>a</code> e <code>b</code> não são <code>null</code> e deixa fazer conta com eles (o <em>smart cast</em>).</dd>
+  <dt>"/" -&gt; { if (b == 0.0) { …; return }; a / b }</dt><dd>Um ramo com bloco: primeiro confere o zero; se o divisor não for zero, a última linha do bloco (<code>a / b</code>) é o valor do ramo.</dd>
+  <dt>else -&gt; { println(…); return }</dt><dd>Operação desconhecida: avisa e sai. Um ramo que termina em <code>return</code> não precisa devolver número nenhum, e o <code>when</code> continua sendo um <code>Double</code>.</dd>
+  <dt>"Resultado: %.2f".format(resultado)</dt><dd>O <code>%.2f</code> pode ficar no meio de um texto: ele é trocado pelo número com duas casas. <code>10,00</code>, com vírgula.</dd>
+</dl>
+
+<div class="trykotlin" data-stdin="2,5\n*\n4" data-goal="out:Resultado: 10,00;;src:replace">
+<p class="try-task"><strong>Missão:</strong> esta <code>lerNumero</code> ainda não aceita vírgula, e o <code>2,5</code> virou "Isso não é um número.". Acrescente <code>.replace(',', '.')</code> antes do <code>toDoubleOrNull()</code>. A caixa "digita" 2,5, * e 4, e a saída deve ser <code>Resultado: 10,00</code>.</p>
+<pre class="script" data-file="main.kt">fun lerNumero(pergunta: String): Double? {
+    print(pergunta)
+    return readln().trim().toDoubleOrNull()
+}
+
+fun main() {
+    val a = lerNumero("Primeiro número: ")
+    print("Operação (+ - * /): ")
+    val operacao = readln().trim()
+    val b = lerNumero("Segundo número: ")
+    if (a == null || b == null) {
+        println("Isso não é um número.")
+        return
+    }
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        else -&gt; {
+            println("Operação desconhecida: $operacao")
+            return
+        }
+    }
+    println("Resultado: %.2f".format(resultado))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun lerNumero(pergunta: String): Double? {
+    print(pergunta)
+    return readln().trim().replace(',', '.').toDoubleOrNull()
+}
+
+fun main() {
+    val a = lerNumero("Primeiro número: ")
+    print("Operação (+ - * /): ")
+    val operacao = readln().trim()
+    val b = lerNumero("Segundo número: ")
+    if (a == null || b == null) {
+        println("Isso não é um número.")
+        return
+    }
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        else -&gt; {
+            println("Operação desconhecida: $operacao")
+            return
+        }
+    }
+    println("Resultado: %.2f".format(resultado))
+}
+</pre>
+</div>
+
+<div class="trykotlin" data-stdin="5\n/\n0" data-goal="out:Não dá para dividir por zero.">
+<p class="try-task"><strong>Missão:</strong> esta versão mostra <code>Resultado: Infinity</code> para <code>5 / 0</code>. Troque o ramo <code>"/" -&gt; a / b</code> por um bloco que confira o zero: se <code>b == 0.0</code>, mostre <code>Não dá para dividir por zero.</code> e use <code>return</code>; senão, o valor do ramo é <code>a / b</code>.</p>
+<pre class="script" data-file="main.kt">fun lerNumero(pergunta: String): Double? {
+    print(pergunta)
+    return readln().trim().replace(',', '.').toDoubleOrNull()
+}
+
+fun main() {
+    val a = lerNumero("Primeiro número: ")
+    print("Operação (+ - * /): ")
+    val operacao = readln().trim()
+    val b = lerNumero("Segundo número: ")
+    if (a == null || b == null) {
+        println("Isso não é um número.")
+        return
+    }
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; a / b
+        else -&gt; {
+            println("Operação desconhecida: $operacao")
+            return
+        }
+    }
+    println("Resultado: %.2f".format(resultado))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun lerNumero(pergunta: String): Double? {
+    print(pergunta)
+    return readln().trim().replace(',', '.').toDoubleOrNull()
+}
+
+fun main() {
+    val a = lerNumero("Primeiro número: ")
+    print("Operação (+ - * /): ")
+    val operacao = readln().trim()
+    val b = lerNumero("Segundo número: ")
+    if (a == null || b == null) {
+        println("Isso não é um número.")
+        return
+    }
+    val resultado = when (operacao) {
+        "+" -&gt; a + b
+        "-" -&gt; a - b
+        "*" -&gt; a * b
+        "/" -&gt; {
+            if (b == 0.0) {
+                println("Não dá para dividir por zero.")
+                return
+            }
+            a / b
+        }
+        else -&gt; {
+            println("Operação desconhecida: $operacao")
+            return
+        }
+    }
+    println("Resultado: %.2f".format(resultado))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 4: várias contas, numa linha só</h2>
+<p>Três perguntas por conta é demais para a correria da padaria. Na versão final, a Ana digita a conta inteira numa linha, com espaços (<code>8 * 2</code>), quantas vezes quiser, e <code>sair</code> no fim. O <code>split(" ")</code> corta a linha nos espaços: <code>"8 * 2"</code> vira a lista <code>["8", "*", "2"]</code>. Os erros agora não encerram o programa: um <code>continue</code> volta para a próxima conta.</p>
+
+<pre class="file" data-file="calc4.kt">fun main() {
+    println("Calculadora da Ana (digite sair para terminar)")
+    var contas = 0
+    while (true) {
+        print("Conta: ")
+        val linha = readln().trim()
+        if (linha == "sair") break
+        val partes = linha.split(" ")
+        if (partes.size != 3) {
+            println("Escreva assim: 8 * 2")
+            continue
+        }
+        val a = partes[0].replace(',', '.').toDoubleOrNull()
+        val operacao = partes[1]
+        val b = partes[2].replace(',', '.').toDoubleOrNull()
+        if (a == null || b == null) {
+            println("Isso não é um número.")
+            continue
+        }
+        val resultado = when (operacao) {
+            "+" -&gt; a + b
+            "-" -&gt; a - b
+            "*" -&gt; a * b
+            "/" -&gt; {
+                if (b == 0.0) {
+                    println("Não dá para dividir por zero.")
+                    continue
+                }
+                a / b
+            }
+            else -&gt; {
+                println("Operação desconhecida: $operacao")
+                continue
+            }
+        }
+        contas++
+        println("= %.2f".format(resultado))
+    }
+    println("Até logo! Você fez $contas contas.")
+}
+</pre>
+
+<pre class="term">$ kotlinc calc4.kt -include-runtime -d calc4.jar
+$ java -jar calc4.jar
+Calculadora da Ana (digite sair para terminar)
+Conta: 8 * 2
+= 16,00
+Conta: 10 / 3
+= 3,33
+Conta: 2,5 + 1,25
+= 3,75
+Conta: 5 / 0
+Não dá para dividir por zero.
+Conta: 7 x 3
+Operação desconhecida: x
+Conta: abc + 1
+Isso não é um número.
+Conta: oito
+Escreva assim: 8 * 2
+Conta: sair
+Até logo! Você fez 3 contas.
+</pre>
+
+<dl class="anatomy">
+  <dt>while (true) { … if (linha == "sair") break … }</dt><dd>Repete para sempre, até a Ana digitar <code>sair</code>. O <code>break</code> sai do laço, e o programa mostra a despedida.</dd>
+  <dt>partes.size != 3</dt><dd>Uma conta tem três pedaços: número, operação, número. <code>"oito"</code> tem um só.</dd>
+  <dt>continue</dt><dd>Em cada problema (formato, número, zero, operação), avisa e volta para o <code>print("Conta: ")</code>. Os <code>continue</code> dentro dos ramos do <code>when</code> funcionam como os <code>return</code> da versão 3, só que pulam para a próxima volta em vez de terminar o programa.</dd>
+  <dt>contas++</dt><dd>Só chega aqui uma conta que deu certo: 3 das 7 que a Ana tentou.</dd>
+</dl>
+
+<hr>
+
+<h2>Ideias para continuar</h2>
+<ul>
+  <li>Aceitar a conta sem espaços (<code>8*2</code>), procurando o sinal com <code>indexOf</code>.</li>
+  <li>Guardar o último resultado e permitir usá-lo na conta seguinte.</li>
+  <li>Acrescentar a potência (<code>2 ^ 3</code> = 8), com <code>Math.pow(a, b)</code>.</li>
+  <li>Separar a conta numa função <code>calcular(a: Double, operacao: String, b: Double): Double?</code>, que devolve <code>null</code> para os erros.</li>
+</ul>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Converter sem quebrar</h3>
+<p>Que função converte <code>"dez"</code> em <code>null</code>, em vez de lançar exceção?</p>
+<div class="ex-code">val a = "dez".<input data-answer="toDoubleOrNull()" aria-label="função de conversão"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Infinito</h3>
+<p>O que mostra <code>println(8.0 / 0.0)</code>?</p>
+<div class="ex-code"><input data-answer="Infinity" aria-label="saída do println"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Duas casas</h3>
+<p>Na máquina da Ana (português do Brasil), o que mostra <code>println("%.2f".format(10.0 / 3))</code>?</p>
+<div class="ex-code"><input data-answer="3,33" aria-label="saída do format"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Por que <code>"2,5".toDoubleOrNull()</code> dá <code>null</code>?</p>
+<label><input type="radio" name="q4"> Porque 2,5 é grande demais para um <code>Double</code></label>
+<label><input type="radio" name="q4"> Porque o <code>toDoubleOrNull()</code> só aceita inteiros</label>
+<label><input type="radio" name="q4"> Porque a conversão só entende o ponto como separador decimal</label>
+<label><input type="radio" name="q4"> Porque falta o <code>trim()</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que acontece com <code>println(8 / 0)</code> (dois <code>Int</code>)?</p>
+<label><input type="radio" name="q5"> Mostra <code>Infinity</code></label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> avisa, compila, e ao rodar sai <code>ArithmeticException: / by zero</code></label>
+<label><input type="radio" name="q5"> Mostra <code>0</code></label>
+<label><input type="radio" name="q5"> Erro de compilação, e o programa não roda</label>
+</div>
+
+<h3>Missão final: sair e contar</h3>
+
+<div class="trykotlin" data-stdin="8 * 2\n10 / 3\nsair" data-goal="out:Até logo! Você fez 2 contas.;;semerro">
+<p class="try-task"><strong>Missão:</strong> esta calculadora não sabe parar: o <code>sair</code> vira "Escreva assim", e depois o programa quebra porque a entrada acabou. Logo depois do <code>readln()</code>, acrescente <code>if (linha == "sair") break</code>. Depois, conte as contas certas: <code>var contas = 0</code> antes do laço, <code>contas++</code> antes do <code>println("= …")</code>, e no fim <code>println("Até logo! Você fez $contas contas.")</code>. A caixa "digita" 8 * 2, 10 / 3 e sair.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Calculadora da Ana (digite sair para terminar)")
+    while (true) {
+        print("Conta: ")
+        val linha = readln().trim()
+        val partes = linha.split(" ")
+        if (partes.size != 3) {
+            println("Escreva assim: 8 * 2")
+            continue
+        }
+        val a = partes[0].replace(',', '.').toDoubleOrNull()
+        val operacao = partes[1]
+        val b = partes[2].replace(',', '.').toDoubleOrNull()
+        if (a == null || b == null) {
+            println("Isso não é um número.")
+            continue
+        }
+        val resultado = when (operacao) {
+            "+" -&gt; a + b
+            "-" -&gt; a - b
+            "*" -&gt; a * b
+            "/" -&gt; {
+                if (b == 0.0) {
+                    println("Não dá para dividir por zero.")
+                    continue
+                }
+                a / b
+            }
+            else -&gt; {
+                println("Operação desconhecida: $operacao")
+                continue
+            }
+        }
+        println("= %.2f".format(resultado))
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Calculadora da Ana (digite sair para terminar)")
+    var contas = 0
+    while (true) {
+        print("Conta: ")
+        val linha = readln().trim()
+        if (linha == "sair") break
+        val partes = linha.split(" ")
+        if (partes.size != 3) {
+            println("Escreva assim: 8 * 2")
+            continue
+        }
+        val a = partes[0].replace(',', '.').toDoubleOrNull()
+        val operacao = partes[1]
+        val b = partes[2].replace(',', '.').toDoubleOrNull()
+        if (a == null || b == null) {
+            println("Isso não é um número.")
+            continue
+        }
+        val resultado = when (operacao) {
+            "+" -&gt; a + b
+            "-" -&gt; a - b
+            "*" -&gt; a * b
+            "/" -&gt; {
+                if (b == 0.0) {
+                    println("Não dá para dividir por zero.")
+                    continue
+                }
+                a / b
+            }
+            else -&gt; {
+                println("Operação desconhecida: $operacao")
+                continue
+            }
+        }
+        contas++
+        println("= %.2f".format(resultado))
+    }
+    println("Até logo! Você fez $contas contas.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <code>when</code> como expressão escolhe a conta pela operação; vários símbolos para a mesma conta vão com vírgula (<code>"*", "x" -&gt;</code>).</li>
+  <li><code>toDouble()</code> lança <code>NumberFormatException</code> com texto que não é número, e só entende o ponto; <code>replace(',', '.')</code> e <code>toDoubleOrNull()</code> resolvem os dois problemas.</li>
+  <li>Com <code>Double</code>, dividir por zero dá <code>Infinity</code> ou <code>NaN</code>, sem erro; com <code>Int</code>, dá <code>ArithmeticException</code>. A calculadora confere o zero antes.</li>
+  <li><code>"%.2f".format(x)</code> mostra duas casas e segue o idioma do computador: na máquina da Ana, com vírgula (<code>0,30</code>). O <code>println</code> direto usa ponto.</li>
+  <li>Um <code>while (true)</code> com <code>break</code> no <code>sair</code> e <code>continue</code> nos erros deixa a calculadora rodando até a Ana querer parar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
