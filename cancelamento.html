@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Escopos, Jobs e Cancelamento — parar uma coroutine no meio | Guia Kotlin</title>
+<meta name="description" content="Escopos, Jobs e cancelamento nas coroutines do Kotlin para quem nunca programou: coroutineScope dentro de funções suspend, os estados de um Job (isActive, isCompleted, isCancelled), cancel, join e cancelAndJoin, o finally que roda no cancelamento, o cancelamento cooperativo com isActive, withTimeout e a TimeoutCancellationException real, withTimeoutOrNull, o filho que falha e cancela os irmãos, e os erros reais de engolir o cancelamento.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Escopos, Jobs e Cancelamento</span></h1>
+
+<p class="intro">Na padaria, nem todo pedido chega ao fim. A cliente desiste do bolo no meio da receita; o fornecedor demora tanto que não vale mais a pena esperar; o forno quebra e o resto da fornada tem de parar. As coroutines têm ferramentas para isso: o <strong><code>Job</code></strong> (o controle de uma tarefa), o <strong><code>cancel</code></strong> (parar a tarefa), o <strong><code>withTimeout</code></strong> (um prazo máximo) e os <strong>escopos</strong>, que mantêm as tarefas organizadas em família: quando a família acaba, ninguém fica para trás.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O <code>coroutineScope</code>: lançar tarefas dentro de uma função suspend e esperar todas.</li>
+  <li>Os estados de um <code>Job</code>: <code>isActive</code>, <code>isCompleted</code> e <code>isCancelled</code>.</li>
+  <li><code>cancel()</code>, <code>join()</code> e <code>cancelAndJoin()</code>, e o <code>finally</code> que roda quando a tarefa é cancelada.</li>
+  <li>Por que o cancelamento é "cooperativo", e como o <code>isActive</code> ajuda.</li>
+  <li><code>withTimeout</code> e a <code>TimeoutCancellationException</code> real; <code>withTimeoutOrNull</code>.</li>
+  <li>O que acontece com as tarefas irmãs quando uma falha, e os erros de engolir o cancelamento.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>, na máquina da Ana, compilados na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, com a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
+</pre>
+
+<hr>
+
+<h2>A ideia: cada pedido é uma família de tarefas</h2>
+<p>O pedido da Bia é "café e pão na chapa". Na cozinha, ele vira duas tarefas: passar o café e esquentar o pão. O pedido só está pronto quando as duas terminam. Se a Bia desistir, as duas param. Se a chapa queimar, não adianta continuar o café: o pedido inteiro falhou.</p>
+<p>Nas coroutines, esse "pedido" é um <strong>escopo</strong> (<code>CoroutineScope</code>): o lugar onde as tarefas são lançadas. Cada tarefa lançada nele é uma <strong>filha</strong> do escopo. As regras da família são a base desta aula:</p>
+<ul>
+  <li>o escopo só termina quando todas as filhas terminam (você já viu isso no <code>runBlocking</code>);</li>
+  <li>cancelar o escopo cancela todas as filhas;</li>
+  <li>se uma filha falha com uma exceção, as irmãs são canceladas e o erro sobe para o escopo.</li>
+</ul>
+<p>A documentação oficial chama isso de <em>structured concurrency</em>, "concorrência estruturada".</p>
+
+<hr>
+
+<h2>1. <code>coroutineScope</code>: um escopo dentro de uma função</h2>
+<p>O <code>launch</code> precisa de um escopo (aula <a href="runblocking-launch.html">runBlocking e launch</a>). Dentro de uma função suspend, o jeito de criar um é o <code>coroutineScope { … }</code>:</p>
+
+<pre class="file" data-file="escopo.kt">import kotlinx.coroutines.*
+
+suspend fun prepararPedido(cliente: String) = coroutineScope {
+    launch {
+        delay(300)
+        println("$cliente: café pronto")
+    }
+    launch {
+        delay(200)
+        println("$cliente: pão na chapa pronto")
+    }
+    println("$cliente: pedido em preparo")
+}
+
+fun main() = runBlocking {
+    prepararPedido("Bia")
+    println("Pedido da Bia entregue")
+    prepararPedido("Caio")
+    println("Pedido do Caio entregue")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar escopo.kt -include-runtime -d escopo.jar
+$ java -cp escopo.jar:kotlinx-coroutines-core-jvm-1.11.0.jar EscopoKt
+Bia: pedido em preparo
+Bia: pão na chapa pronto
+Bia: café pronto
+Pedido da Bia entregue
+Caio: pedido em preparo
+Caio: pão na chapa pronto
+Caio: café pronto
+Pedido do Caio entregue
+</pre>
+
+<dl class="anatomy">
+  <dt>suspend fun prepararPedido(…) = coroutineScope { … }</dt><dd>A função inteira é um escopo. Os dois <code>launch</code> de dentro são filhos dele, e correm juntos (o pão, de 200 ms, fica pronto antes do café, de 300 ms).</dd>
+  <dt>coroutineScope espera as filhas</dt><dd>Como o <code>runBlocking</code>, o <code>coroutineScope</code> só termina quando todas as filhas terminam. Por isso "Pedido da Bia entregue" saiu depois do café.</dd>
+  <dt>a diferença para o runBlocking</dt><dd>O <code>coroutineScope</code> é uma função <strong>suspend</strong>: enquanto espera as filhas, ele <strong>suspende</strong>, sem prender a thread. O <code>runBlocking</code> prende. Regra prática: <code>runBlocking</code> só no <code>main</code>; dentro das funções, <code>coroutineScope</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>2. O <code>Job</code> e os seus estados</h2>
+<p>O <code>launch</code> devolve um <code>Job</code>. Ele responde a três perguntas:</p>
+
+<pre class="file" data-file="estados.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val bolo = launch {
+        delay(500)
+        println("Bolo pronto")
+    }
+    println("Ativo? ${bolo.isActive}  Terminou? ${bolo.isCompleted}")
+    bolo.join()
+    println("Ativo? ${bolo.isActive}  Terminou? ${bolo.isCompleted}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar estados.kt -include-runtime -d estados.jar
+$ java -cp estados.jar:kotlinx-coroutines-core-jvm-1.11.0.jar EstadosKt
+Ativo? true  Terminou? false
+Bolo pronto
+Ativo? false  Terminou? true
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Propriedade</th><th>Quer dizer</th><th>Verdade quando…</th></tr>
+<tr><td><code>isActive</code></td><td>"está ativo?"</td><td>a tarefa começou (ou vai começar) e ainda não terminou nem foi cancelada</td></tr>
+<tr><td><code>isCompleted</code></td><td>"terminou?"</td><td>a tarefa acabou, de qualquer jeito: deu certo, falhou ou foi cancelada</td></tr>
+<tr><td><code>isCancelled</code></td><td>"foi cancelada?"</td><td>alguém cancelou a tarefa, ou ela falhou</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>3. <code>cancel</code>: a cliente desistiu</h2>
+<p>A batedeira bate a massa em voltas de 100 ms. Depois de 350 ms, a cliente cancela o pedido:</p>
+
+<pre class="file" data-file="cancelar.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val batedeira = launch {
+        repeat(10) { i -&gt;
+            println("Batendo a massa: volta ${i + 1}")
+            delay(100)
+        }
+    }
+    delay(350)
+    println("A cliente cancelou o pedido!")
+    batedeira.cancel()
+    batedeira.join()
+    println("Batedeira parada. Cancelada? ${batedeira.isCancelled}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar cancelar.kt -include-runtime -d cancelar.jar
+$ java -cp cancelar.jar:kotlinx-coroutines-core-jvm-1.11.0.jar CancelarKt
+Batendo a massa: volta 1
+Batendo a massa: volta 2
+Batendo a massa: volta 3
+Batendo a massa: volta 4
+A cliente cancelou o pedido!
+Batedeira parada. Cancelada? true
+</pre>
+
+<dl class="anatomy">
+  <dt>voltas 1 a 4</dt><dd>As voltas saíram nos tempos 0, 100, 200 e 300 ms. Aos 350 ms, a coroutine principal acordou do <code>delay(350)</code>.</dd>
+  <dt>batedeira.cancel()</dt><dd>"Cancelar". Pede para a tarefa parar. A batedeira estava parada no <code>delay(100)</code> da volta 4; o <code>delay</code> percebe o pedido e, em vez de continuar, encerra a tarefa. As voltas 5 a 10 nunca aconteceram.</dd>
+  <dt>batedeira.join()</dt><dd>Espera a tarefa terminar de parar. O <code>cancel</code> só <strong>pede</strong>; o <code>join</code> garante que ela já parou antes da linha de baixo.</dd>
+  <dt>Cancelada? true</dt><dd>O <code>isCancelled</code> confirma.</dd>
+</dl>
+
+<p>A dupla é tão comum que tem um atalho: <code>batedeira.cancelAndJoin()</code>, "cancelar e esperar".</p>
+
+<div class="trykotlin" data-goal="outre:^(?![\s\S]*volta 10)[\s\S]*Batedeira parada;;src:\.cancel(AndJoin)?\(\)">
+<p class="try-task"><strong>Missão:</strong> a cliente cancelou, mas a batedeira continua até a volta 10. Guarde o <code>Job</code> (<code>val batedeira = launch { … }</code>) e, depois do aviso, chame <code>batedeira.cancelAndJoin()</code>. A volta 10 não pode aparecer, e o programa termina com <code>Batedeira parada</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(10) { i -&gt;
+            println("Batendo a massa: volta ${i + 1}")
+            delay(100)
+        }
+    }
+    delay(350)
+    println("A cliente cancelou o pedido!")
+    println("Batedeira parada")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val batedeira = launch {
+        repeat(10) { i -&gt;
+            println("Batendo a massa: volta ${i + 1}")
+            delay(100)
+        }
+    }
+    delay(350)
+    println("A cliente cancelou o pedido!")
+    batedeira.cancelAndJoin()
+    println("Batedeira parada")
+}
+</pre>
+</div>
+
+<h3>O <code>finally</code> roda no cancelamento</h3>
+<p>Uma tarefa cancelada muitas vezes precisa arrumar a bagunça: desligar o forno, fechar um arquivo. Por dentro, o cancelamento é uma exceção especial (<code>CancellationException</code>) que sai do <code>delay</code>, e por isso o <code>finally</code> de um <code>try</code> (aula <a href="excecoes.html">Exceções</a>) roda:</p>
+
+<pre class="file" data-file="finally.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val forno = launch {
+        try {
+            repeat(5) { i -&gt;
+                println("Assando: minuto ${i + 1}")
+                delay(100)
+            }
+        } finally {
+            println("Forno desligado")
+        }
+    }
+    delay(250)
+    forno.cancelAndJoin()
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar finally.kt -include-runtime -d finally.jar
+$ java -cp finally.jar:kotlinx-coroutines-core-jvm-1.11.0.jar FinallyKt
+Assando: minuto 1
+Assando: minuto 2
+Assando: minuto 3
+Forno desligado
+Fim
+</pre>
+
+<p>A exceção do cancelamento não aparece na tela nem derruba o programa: a biblioteca sabe que ela é o jeito normal de uma tarefa cancelada terminar.</p>
+
+<hr>
+
+<h2>4. O cancelamento é cooperativo: <code>isActive</code></h2>
+<p>O <code>cancel</code> não arranca a tarefa à força: ele <strong>pede</strong>, e a tarefa para no próximo ponto em que ela "olha" o pedido. O <code>delay</code> e as outras funções suspend da biblioteca olham sozinhas. Um trabalho pesado que nunca chama nenhuma delas não olha nunca.</p>
+<p>Para ver isso, a contagem roda em <code>Dispatchers.Default</code> (um grupo de threads da biblioteca, feito para trabalho pesado), e o "trabalho pesado" é um <code>Thread.sleep</code>, que não é uma função suspend:</p>
+
+<pre class="file" data-file="ocupado.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val contagem = launch(Dispatchers.Default) {
+        repeat(5) { i -&gt;
+            println("Contando pães: ${i + 1}")
+            Thread.sleep(100)
+        }
+    }
+    delay(250)
+    println("Cancelando a contagem")
+    contagem.cancelAndJoin()
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar ocupado.kt -include-runtime -d ocupado.jar
+$ java -cp ocupado.jar:kotlinx-coroutines-core-jvm-1.11.0.jar OcupadoKt
+Contando pães: 1
+Contando pães: 2
+Contando pães: 3
+Cancelando a contagem
+Contando pães: 4
+Contando pães: 5
+Fim
+</pre>
+
+<p>O pedido de cancelamento chegou aos 250 ms, mas a contagem foi até o 5: ninguém olhou o pedido. A correção é a tarefa perguntar, a cada volta, se ainda está ativa. Dentro de um <code>launch</code>, <code>isActive</code> é o <code>isActive</code> da própria tarefa:</p>
+
+<pre class="file" data-file="isactive.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val contagem = launch(Dispatchers.Default) {
+        var i = 0
+        while (isActive &amp;&amp; i &lt; 5) {
+            i++
+            println("Contando pães: $i")
+            Thread.sleep(100)
+        }
+    }
+    delay(250)
+    println("Cancelando a contagem")
+    contagem.cancelAndJoin()
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar isactive.kt -include-runtime -d isactive.jar
+$ java -cp isactive.jar:kotlinx-coroutines-core-jvm-1.11.0.jar IsactiveKt
+Contando pães: 1
+Contando pães: 2
+Contando pães: 3
+Cancelando a contagem
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>launch(Dispatchers.Default) { … }</dt><dd>Lança a tarefa numa thread do grupo <code>Default</code>, e não na thread do <code>runBlocking</code>. Assim a coroutine principal consegue rodar (e cancelar) enquanto a contagem trabalha.</dd>
+  <dt>while (isActive &amp;&amp; i &lt; 5)</dt><dd>"Enquanto eu estiver ativa e faltar contar". Depois do cancelamento, <code>isActive</code> vira <code>false</code> e o laço para na volta seguinte.</dd>
+</dl>
+
+<div class="warning">
+<strong>Duas threads: a ordem depende do relógio</strong>
+<p>Aqui, a contagem e a coroutine principal rodam em threads diferentes. A ordem das linhas foi a mesma nas duas vezes em que a Ana rodou cada programa, porque os tempos têm folga (o cancelamento aos 250 ms cai no meio de duas voltas de 100 ms), mas não é garantida como numa thread só. Por isso não há missão com estes dois programas.</p>
+</div>
+
+<hr>
+
+<h2>5. <code>withTimeout</code>: um prazo máximo</h2>
+<p>A Ana espera o fornecedor no máximo 350 ms. O <code>withTimeout(350) { … }</code> ("com prazo") roda o bloco e, se ele não terminar no prazo, cancela o bloco:</p>
+
+<pre class="file" data-file="timeout.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    withTimeout(350) {
+        repeat(10) { i -&gt;
+            println("Esperando o fornecedor: ${i + 1}")
+            delay(100)
+        }
+    }
+    println("Chegou!")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar timeout.kt -include-runtime -d timeout.jar
+$ java -cp timeout.jar:kotlinx-coroutines-core-jvm-1.11.0.jar TimeoutKt
+Esperando o fornecedor: 1
+Esperando o fornecedor: 2
+Esperando o fornecedor: 3
+Esperando o fornecedor: 4
+Exception in thread "main" kotlinx.coroutines.TimeoutCancellationException: Timed out waiting for 350 ms
+	at kotlinx.coroutines.TimeoutKt.TimeoutCancellationException(Timeout.kt:281)
+	at kotlinx.coroutines.TimeoutCoroutine.run(Timeout.kt:243)
+	at kotlinx.coroutines.EventLoopImplBase$DelayedRunnableTask.run(EventLoop.common.kt:498)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+	at kotlinx.coroutines.DefaultExecutor.run(DefaultExecutor.kt:105)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>Esperando 1 a 4</dt><dd>Aos 0, 100, 200 e 300 ms. Aos 350 ms o prazo acabou, no meio do <code>delay</code> da espera 4.</dd>
+  <dt>kotlinx.coroutines.TimeoutCancellationException</dt><dd>"Exceção de cancelamento por prazo", uma prima da <code>CancellationException</code>. A diferença: ela <strong>sai</strong> do <code>withTimeout</code> e chega a quem o chamou. Ninguém tratou, e o programa parou com código 1; o "Chegou!" nunca apareceu.</dd>
+  <dt>Timed out waiting for 350 ms</dt><dd>"O prazo acabou esperando por 350 ms": a mensagem traz o prazo que você deu.</dd>
+  <dt>as linhas at …</dt><dd>Todas de dentro da biblioteca: mostram o relógio interno que disparou o prazo, e não a linha do seu programa. Nesta exceção, procure o seu <code>withTimeout</code> pelo número da mensagem.</dd>
+</dl>
+
+<h3><code>withTimeoutOrNull</code>: o prazo sem exceção</h3>
+<p>Quase sempre, "demorou demais" não é um erro: é só um caso a tratar. O <code>withTimeoutOrNull</code> devolve o valor do bloco, ou <code>null</code> se o prazo acabar, e combina com o <a href="elvis.html">Elvis</a>:</p>
+
+<pre class="file" data-file="ornull.kt">import kotlinx.coroutines.*
+
+suspend fun pedirAoFornecedor(item: String, demora: Long): String {
+    delay(demora)
+    return "$item entregue"
+}
+
+fun main() = runBlocking {
+    val farinha = withTimeoutOrNull(350) { pedirAoFornecedor("farinha", 500) }
+    println(farinha ?: "A farinha demorou demais")
+    val fermento = withTimeoutOrNull(350) { pedirAoFornecedor("fermento", 100) }
+    println(fermento ?: "O fermento demorou demais")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar ornull.kt -include-runtime -d ornull.jar
+$ java -cp ornull.jar:kotlinx-coroutines-core-jvm-1.11.0.jar OrnullKt
+A farinha demorou demais
+fermento entregue
+</pre>
+
+<p>A farinha (500 ms) passou do prazo e virou <code>null</code>; o fermento (100 ms) chegou a tempo. O tipo de <code>farinha</code> é <code>String?</code>: o <code>?</code> lembra que o prazo pode ter acabado.</p>
+
+<hr>
+
+<h2>6. Uma filha falhou: as irmãs são canceladas</h2>
+<p>O forno quebra no meio da fornada. Com o <code>coroutineScope</code>, a exceção de uma tarefa cancela as outras e sai do escopo, onde pode ser tratada com <code>try</code>/<code>catch</code>:</p>
+
+<pre class="file" data-file="irmaos.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    try {
+        coroutineScope {
+            launch {
+                try {
+                    delay(500)
+                    println("Bolo pronto")
+                } finally {
+                    println("Bolo: cancelado no meio")
+                }
+            }
+            launch {
+                delay(200)
+                throw IllegalStateException("O forno quebrou")
+            }
+        }
+    } catch (e: IllegalStateException) {
+        println("Problema: ${e.message}")
+    }
+    println("A padaria continua aberta")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar irmaos.kt -include-runtime -d irmaos.jar
+$ java -cp irmaos.jar:kotlinx-coroutines-core-jvm-1.11.0.jar IrmaosKt
+Bolo: cancelado no meio
+Problema: O forno quebrou
+A padaria continua aberta
+</pre>
+
+<dl class="anatomy">
+  <dt>Bolo: cancelado no meio</dt><dd>Aos 200 ms, a segunda tarefa lançou a exceção. O escopo cancelou a irmã, que estava no <code>delay(500)</code>: o "Bolo pronto" nunca saiu, e o <code>finally</code> dela rodou.</dd>
+  <dt>Problema: O forno quebrou</dt><dd>Depois de cancelar as filhas, o <code>coroutineScope</code> lançou a exceção para fora, e o <code>catch</code> a pegou.</dd>
+  <dt>A padaria continua aberta</dt><dd>O erro ficou preso ao escopo do pedido; o resto do programa seguiu. Sem o <code>try</code>, ele derrubaria o <code>runBlocking</code>, como na aula <a href="async-await.html">async e await</a>.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Lançar tarefas dentro de uma função suspend e esperar todas</td><td><code>coroutineScope { launch { … } }</code></td></tr>
+<tr><td>Parar uma tarefa e esperar ela parar</td><td><code>job.cancelAndJoin()</code> (ou <code>cancel()</code> + <code>join()</code>)</td></tr>
+<tr><td>Arrumar a bagunça quando a tarefa for cancelada</td><td><code>try { … } finally { … }</code> dentro da tarefa</td></tr>
+<tr><td>Trabalho pesado que precisa poder ser cancelado</td><td>Olhe o <code>isActive</code> no laço (ou chame funções suspend de vez em quando)</td></tr>
+<tr><td>Prazo máximo, e passar do prazo é um erro</td><td><code>withTimeout(ms) { … }</code></td></tr>
+<tr><td>Prazo máximo, e passar do prazo é só um caso</td><td><code>withTimeoutOrNull(ms) { … } ?: plano B</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>cancel</code> sem <code>join</code>: o "Fim" chegou antes da arrumação</strong>
+<p>O mesmo forno da seção 3, com <code>forno.cancel()</code> no lugar de <code>forno.cancelAndJoin()</code>:</p>
+<pre class="term">$ java -cp semjoin.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SemjoinKt
+Assando: minuto 1
+Assando: minuto 2
+Assando: minuto 3
+Fim
+Forno desligado
+</pre>
+<p>O <code>cancel</code> só pediu; a coroutine principal seguiu e escreveu "Fim" antes de o forno ter a chance de desligar. Num programa de verdade, o "Fim" poderia ser "fechar o caixa" com o forno ainda ligado. <strong>Como consertar:</strong> <code>cancelAndJoin()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>catch (e: Exception)</code> que engole o cancelamento</strong>
+<pre class="file" data-file="engolir.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val batedeira = launch {
+        repeat(5) { i -&gt;
+            try {
+                println("Volta ${i + 1}")
+                delay(100)
+            } catch (e: Exception) {
+                println("Deu erro: ${e::class.simpleName}")
+            }
+        }
+    }
+    delay(150)
+    batedeira.cancelAndJoin()
+    println("Fim")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar engolir.kt -include-runtime -d engolir.jar
+$ java -cp engolir.jar:kotlinx-coroutines-core-jvm-1.11.0.jar EngolirKt
+Volta 1
+Volta 2
+Deu erro: JobCancellationException
+Volta 3
+Deu erro: JobCancellationException
+Volta 4
+Deu erro: JobCancellationException
+Volta 5
+Deu erro: JobCancellationException
+Fim
+</pre>
+<p>O cancelamento chegou aos 150 ms, durante a volta 2. O <code>delay</code> lançou a exceção do cancelamento (<code>JobCancellationException</code>, uma <code>CancellationException</code>), e o <code>catch (e: Exception)</code> pegou, como pegaria qualquer exceção. O <code>repeat</code> seguiu; cada <code>delay</code> seguinte viu que a tarefa estava cancelada e lançou de novo, e o laço foi até a volta 5. A tarefa não parou quando devia. <strong>Como consertar:</strong> não pegue <code>Exception</code> em volta de funções suspend; pegue só a exceção que você espera (por exemplo, <code>catch (e: IllegalStateException)</code>), ou deixe a <code>CancellationException</code> seguir com <code>catch (e: CancellationException) { throw e }</code> antes do <code>catch</code> geral.</p>
+</div>
+
+<div class="cenario">
+<strong><code>coroutineScope</code> numa função comum</strong>
+<pre class="file" data-file="escoponormal.kt">import kotlinx.coroutines.*
+
+fun prepararPedido() {
+    coroutineScope {
+        launch { println("Café pronto") }
+    }
+}
+
+fun main() = runBlocking {
+    prepararPedido()
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar escoponormal.kt -include-runtime -d escoponormal.jar
+escoponormal.kt:4:5: error: suspend function 'suspend fun &lt;R&gt; coroutineScope(block: suspend CoroutineScope.() -&gt; R): R' can only be called from a coroutine or another suspend function.
+    coroutineScope {
+    ^^^^^^^^^^^^^^
+</pre>
+<p>O <code>coroutineScope</code> é uma função suspend, e a mensagem é a mesma da aula <a href="suspend.html">Funções suspend e delay</a>. O <code>&lt;R&gt;</code> da assinatura quer dizer que ela devolve o valor da última linha do bloco, de qualquer tipo (<a href="genericos-classes.html">Funções Genéricas</a>). <strong>Como consertar:</strong> <code>suspend fun prepararPedido()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>coroutineScope { … }</code></td><td>Cria um escopo numa função suspend; espera as filhas; se uma falha, cancela as outras e lança o erro</td></tr>
+<tr><td><code>job.isActive</code> / <code>isCompleted</code> / <code>isCancelled</code></td><td>Está rodando? Terminou? Foi cancelada?</td></tr>
+<tr><td><code>job.cancel()</code></td><td>Pede para a tarefa parar</td></tr>
+<tr><td><code>job.join()</code></td><td>Espera a tarefa terminar</td></tr>
+<tr><td><code>job.cancelAndJoin()</code></td><td>Os dois juntos</td></tr>
+<tr><td><code>isActive</code> (dentro da tarefa)</td><td><code>false</code> depois do cancelamento: use em laços de trabalho pesado</td></tr>
+<tr><td><code>withTimeout(ms) { … }</code></td><td>Cancela o bloco no prazo e lança <code>TimeoutCancellationException: Timed out waiting for N ms</code></td></tr>
+<tr><td><code>withTimeoutOrNull(ms) { … }</code></td><td>Devolve o valor do bloco, ou <code>null</code> se o prazo acabar</td></tr>
+<tr><td><code>launch(Dispatchers.Default) { … }</code></td><td>Roda a tarefa no grupo de threads para trabalho pesado</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Cancelar e esperar</h3>
+<p>Complete com a função que faz <code>cancel()</code> e <code>join()</code> de uma vez:</p>
+<div class="ex-code">batedeira.<input data-answer="cancelAndJoin()" aria-label="função que cancela e espera"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O prazo sem exceção</h3>
+<p>Qual função devolve <code>null</code> quando o prazo acaba?</p>
+<div class="ex-code"><input data-answer="withTimeoutOrNull" aria-label="nome da função"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas voltas?</h3>
+<p>Uma tarefa escreve uma linha e espera <code>delay(100)</code>, dez vezes. A coroutine principal espera <code>delay(450)</code> e cancela a tarefa. Quantas linhas a tarefa escreveu? (Elas saem aos 0, 100, 200… ms.)</p>
+<div class="ex-code"><input data-answer="5" aria-label="número de linhas"> linhas</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Dentro de um <code>coroutineScope</code>, uma das duas tarefas lança uma exceção. O que acontece com a outra?</p>
+<label><input type="radio" name="q4"> Continua até o fim, sem saber de nada</label>
+<label><input type="radio" name="q4"> É cancelada, e o escopo lança a exceção para fora</label>
+<label><input type="radio" name="q4"> Recomeça do zero</label>
+<label><input type="radio" name="q4"> Vira <code>null</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Por que um laço de trabalho pesado, sem nenhuma função suspend, não para quando é cancelado?</p>
+<label><input type="radio" name="q5"> Porque o <code>cancel()</code> só funciona com <code>async</code></label>
+<label><input type="radio" name="q5"> Porque falta o <code>finally</code></label>
+<label><input type="radio" name="q5"> Porque o cancelamento é cooperativo: a tarefa precisa olhar o pedido (com <code>isActive</code> ou numa função suspend)</label>
+<label><input type="radio" name="q5"> Porque laços nunca podem ser cancelados</label>
+</div>
+
+<h3>Missão final: o fornecedor atrasado</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Sem farinha hoje: o fornecedor demorou">
+<p class="try-task"><strong>Missão:</strong> o programa para com <code>TimeoutCancellationException</code>. Rode e veja. Troque o <code>withTimeout</code> por <code>withTimeoutOrNull</code> e use o Elvis para mostrar <code>Sem farinha hoje: o fornecedor demorou</code> quando a resposta for <code>null</code>. O programa tem de terminar sem erro.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun pedirFarinha(): String {
+    delay(500)
+    return "Farinha entregue"
+}
+
+fun main() = runBlocking {
+    val resposta = withTimeout(300) { pedirFarinha() }
+    println(resposta)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun pedirFarinha(): String {
+    delay(500)
+    return "Farinha entregue"
+}
+
+fun main() = runBlocking {
+    val resposta = withTimeoutOrNull(300) { pedirFarinha() }
+    println(resposta ?: "Sem farinha hoje: o fornecedor demorou")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <strong>escopo</strong> é a família das tarefas: espera todas, cancela todas, e a falha de uma cancela as irmãs. Dentro de funções suspend, crie um com <code>coroutineScope { … }</code>.</li>
+  <li>O <code>Job</code> responde <code>isActive</code>, <code>isCompleted</code> e <code>isCancelled</code>, e tem <code>cancel()</code>, <code>join()</code> e <code>cancelAndJoin()</code>.</li>
+  <li>Cancelar é pedir: o <code>delay</code> e as funções suspend da biblioteca olham o pedido; laços pesados precisam olhar o <code>isActive</code>.</li>
+  <li>O cancelamento é uma <code>CancellationException</code>: o <code>finally</code> roda, e um <code>catch (e: Exception)</code> pode engoli-la sem querer.</li>
+  <li><code>withTimeout(ms)</code> lança <code>TimeoutCancellationException: Timed out waiting for N ms</code>; <code>withTimeoutOrNull(ms)</code> devolve <code>null</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
