@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Versões — do 1.0 ao 2.5.0, o K2 e o ciclo de lançamentos | Guia Kotlin</title>
+<meta name="description" content="As versões do Kotlin para quem nunca programou: como ver a sua versão (kotlinc -version e KotlinVersion.CURRENT), o que quer dizer 2.5.0, os três tipos de lançamento (2.x.0, 2.x.20 e correções), o histórico desde o 1.0 de 2016, o compilador K2 que virou estável na 2.0, e as opções -language-version e -api-version, com as mensagens reais do kotlinc 2.5.0.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Versões do Kotlin</span></h1>
+
+<p class="intro">O Kotlin muda: de tempos em tempos sai uma versão nova, com recursos novos na linguagem, correções e um compilador mais rápido. Este guia usa o <strong>Kotlin 2.5.0</strong>, lançado em 2 de dezembro de 2026. Quando você ler um tutorial antigo, ou abrir o projeto de outra pessoa, vai encontrar outros números: 1.9, 2.0, 2.3… Nesta aula você aprende a ver qual versão está usando, o que cada parte do número quer dizer, como os lançamentos são organizados e o que mudou de mais importante ao longo do caminho.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como ver a versão no terminal (<code>kotlinc -version</code>) e dentro do programa (<code>KotlinVersion.CURRENT</code>).</li>
+  <li>O que quer dizer cada número de <code>2.5.0</code>.</li>
+  <li>Os três tipos de lançamento: de linguagem (<code>2.x.0</code>), de ferramentas (<code>2.x.20</code>) e de correção.</li>
+  <li>O histórico, do 1.0 de 2016 até a 2.5.0, e o que é o <strong>K2</strong>, o compilador que virou estável na 2.0.</li>
+  <li>As opções <code>-language-version</code> e <code>-api-version</code>, com as mensagens reais do <code>kotlinc</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas e comandos desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>). As datas vêm das páginas oficiais "Kotlin release process" (<code>kotlinlang.org/docs/releases.html</code>), da FAQ e de "Principles of pragmatic evolution", em <code>kotlinlang.org</code>.</p>
+
+<hr>
+
+<h2>A ideia: a edição do livro de receitas</h2>
+<p>O livro de receitas da padaria tem edições. A 2ª edição trouxe receitas novas e corrigiu umas medidas erradas da 1ª. Entre uma edição e outra, saem "reimpressões" que só consertam erros de digitação. Quem cozinha precisa saber de qual edição é o livro dela: se a receita do tutorial é da 3ª edição e o livro dela é da 2ª, o bolo pode não sair igual.</p>
+<p>O Kotlin funciona igual. O número da versão diz que "edição" você tem, e ele importa: um recurso novo da 2.5 não existe num compilador 2.4.</p>
+
+<hr>
+
+<h2>1. Qual versão eu tenho?</h2>
+<p>No terminal, a opção <code>-version</code> do <code>kotlinc</code> mostra a versão do compilador:</p>
+
+<pre class="term">$ kotlinc -version
+info: kotlinc-jvm 2.5.0 (JRE 25.0.5.1+2-LTS)
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlinc-jvm</dt><dd>O compilador de Kotlin para a JVM (veja <a href="kotlin-jvm.html">Kotlin e a JVM</a>).</dd>
+  <dt>2.5.0</dt><dd>A versão do Kotlin.</dd>
+  <dt>(JRE 25.0.5.1+2-LTS)</dt><dd>O Java que está rodando o próprio compilador: o <code>kotlinc</code> é um programa feito para a JVM.</dd>
+</dl>
+
+<p>O Java tem a sua própria versão, que não tem nada a ver com a do Kotlin:</p>
+
+<pre class="term">$ java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+</pre>
+
+<p>A máquina da Ana tem o Kotlin 2.5.0 e o Java 25 (o Temurin, uma distribuição gratuita do Java). Segundo a FAQ oficial, o <code>kotlinc</code> gera por padrão um código que roda a partir do Java 8; o Java pode ser bem mais novo que isso.</p>
+
+<h3>A versão de dentro do programa</h3>
+<p>A biblioteca padrão traz a versão em <code>KotlinVersion.CURRENT</code> ("versão atual do Kotlin"):</p>
+
+<pre class="file" data-file="versao.kt">fun main() {
+    val atual = KotlinVersion.CURRENT
+    println("Kotlin $atual")
+    println("Maior: ${atual.major}, menor: ${atual.minor}, correção: ${atual.patch}")
+    println("É pelo menos a 2.0? ${atual.isAtLeast(2, 0)}")
+    println("É pelo menos a 2.6? ${atual.isAtLeast(2, 6)}")
+    val k2 = KotlinVersion(2, 0, 0)
+    println("Mais nova que a $k2? ${atual &gt; k2}")
+}
+</pre>
+
+<pre class="term">$ kotlinc versao.kt -include-runtime -d versao.jar
+$ java -jar versao.jar
+Kotlin 2.5.0
+Maior: 2, menor: 5, correção: 0
+É pelo menos a 2.0? true
+É pelo menos a 2.6? false
+Mais nova que a 2.0.0? true
+</pre>
+
+<dl class="anatomy">
+  <dt>KotlinVersion.CURRENT</dt><dd>A versão da biblioteca padrão que o programa está usando, como um objeto <code>KotlinVersion</code>. No template, ela aparece como <code>2.5.0</code>.</dd>
+  <dt>major, minor, patch</dt><dd>As três partes do número: a "maior" (<em>major</em>), a "menor" (<em>minor</em>) e a de correção (<em>patch</em>).</dd>
+  <dt>isAtLeast(2, 0)</dt><dd>"É pelo menos a 2.0?" Útil para um programa que precisa de um recurso de uma versão mínima.</dd>
+  <dt>KotlinVersion(2, 0, 0) e atual &gt; k2</dt><dd>Você cria uma versão com os três números e compara com <code>&gt;</code>, <code>&lt;</code>, <code>==</code>: a comparação respeita a ordem das versões (2.5.0 vem depois de 2.0.0).</dd>
+</dl>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e veja a versão. Depois troque o <code>isAtLeast(2, 0)</code> por <code>isAtLeast(1, 9)</code> e por <code>isAtLeast(3, 0)</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val atual = KotlinVersion.CURRENT
+    println("Kotlin $atual")
+    println("É pelo menos a 2.0? ${atual.isAtLeast(2, 0)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O que quer dizer 2.5.0</h2>
+<p>Desde o Kotlin 2.0.0, os números seguem um padrão, e cada tipo de lançamento tem o seu formato. A página de evolução da linguagem diz que os recursos novos da linguagem chegam nos lançamentos de linguagem (<code>2.x.0</code>) ou nos de ferramentas que vêm logo depois (<code>2.x.20</code>). A tabela de lançamentos mostra o terceiro tipo, o de correção:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Formato</th><th>Exemplos</th><th>O que traz</th></tr>
+<tr><td>De linguagem (<em>language release</em>)</td><td><code>2.x.0</code></td><td>2.0.0, 2.4.0, 2.5.0</td><td>recursos novos da linguagem, recursos que viram estáveis, mudanças em coisas que já estavam marcadas como obsoletas</td></tr>
+<tr><td>De ferramentas (<em>tooling release</em>)</td><td><code>2.x.20</code></td><td>2.2.20, 2.4.20</td><td>melhorias de desempenho, ferramentas, recursos experimentais</td></tr>
+<tr><td>De correção (<em>bug fix release</em>)</td><td><code>2.x.10</code>, <code>2.x.21</code>…</td><td>2.4.10, 2.4.21</td><td>só correções de erros</td></tr>
+</table>
+</div>
+
+<p>Pelas datas da tabela oficial, os lançamentos de linguagem saem mais ou menos a cada seis meses: maio de 2024 (2.0.0), novembro de 2024 (2.1.0), junho de 2025 (2.2.0), dezembro de 2025 (2.3.0), junho de 2026 (2.4.0) e dezembro de 2026 (2.5.0). Antes de cada versão estável, a JetBrains publica versões de teste chamadas <strong>EAP</strong> (<em>Early Access Preview</em>, "prévia de acesso antecipado"); as últimas são as <strong>RC</strong> (<em>release candidate</em>, "candidata a lançamento"), como a RC2 e a RC3. Para os programas do dia a dia, use sempre a estável.</p>
+
+<hr>
+
+<h2>3. O caminho até aqui</h2>
+<p>Segundo a FAQ oficial, o projeto Kotlin começou em <strong>2010</strong>, na JetBrains, e o primeiro lançamento oficial, o <strong>1.0</strong>, saiu em <strong>fevereiro de 2016</strong>. Algumas paradas importantes, com as datas da página de lançamentos:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Versão</th><th>Lançada em</th><th>O que marcou</th></tr>
+<tr><td>1.0</td><td>fevereiro de 2016</td><td>o primeiro lançamento oficial</td></tr>
+<tr><td>—</td><td>2019</td><td>no Google I/O, o Android passa a ser "Kotlin-first" (<a href="android.html">Kotlin e Android</a>)</td></tr>
+<tr><td>1.4.0</td><td>17/08/2020</td><td>foco em qualidade e desempenho</td></tr>
+<tr><td>1.5.0</td><td>05/05/2021</td><td>recursos novos e APIs experimentais que viraram estáveis</td></tr>
+<tr><td>1.6.0</td><td>16/11/2021</td><td>recursos novos e desempenho</td></tr>
+<tr><td>1.7.0</td><td>09/06/2022</td><td>o compilador <strong>K2</strong> aparece, em Alpha, para a JVM</td></tr>
+<tr><td>1.8.0</td><td>28/12/2022</td><td>funções experimentais para copiar e apagar pastas na JVM</td></tr>
+<tr><td>1.9.0</td><td>06/07/2023</td><td>o operador <code>..&lt;</code> para intervalos abertos (<a href="intervalos.html">Intervalos</a>) e uma função nova para os valores de um <code>enum</code></td></tr>
+<tr><td>1.9.20</td><td>01/11/2023</td><td>o K2 em Beta e o <strong>Kotlin Multiplatform estável</strong> (<a href="multiplataforma.html">Kotlin Multiplatform</a>)</td></tr>
+<tr><td><strong>2.0.0</strong></td><td><strong>21/05/2024</strong></td><td><strong>o compilador K2 estável</strong></td></tr>
+<tr><td>2.1.0</td><td>27/11/2024</td><td>recursos novos da linguagem</td></tr>
+<tr><td>2.2.0</td><td>23/06/2025</td><td>recursos novos e estáveis da linguagem</td></tr>
+<tr><td>2.3.0</td><td>16/12/2025</td><td>recursos novos e estáveis da linguagem</td></tr>
+<tr><td>2.4.0</td><td>03/06/2026</td><td>recursos novos e estáveis da linguagem</td></tr>
+<tr><td>2.4.21</td><td>08/10/2026</td><td>correções da 2.4.20</td></tr>
+<tr><td><strong>2.5.0</strong></td><td><strong>02/12/2026</strong></td><td>o <strong>Kotlin/Wasm estável</strong>, recursos de linguagem estáveis e novos (a versão deste guia)</td></tr>
+</table>
+</div>
+
+<p>O que cada versão da série 2 trouxe para quem escreve programas de terminal está em <a href="novidades.html">Novidades do Kotlin 2</a>.</p>
+
+<h3>O K2 e a versão 2.0</h3>
+<p>O <strong>K2</strong> é o compilador novo do Kotlin. Pela página de lançamentos, ele passou por três fases: Alpha na 1.7.0 (2022, só para a JVM), Beta na 1.9.20 (2023) e <strong>Stable</strong> na <strong>2.0.0</strong> (maio de 2024), descrita como "um lançamento de linguagem com o compilador K2 estável". O Kotlin 2.5.0 deste guia compila com o K2: as mensagens de erro das aulas (<code>unresolved reference</code>, <code>return type mismatch</code>…) são dele.</p>
+
+<hr>
+
+<h2>4. Compilar como uma versão mais velha</h2>
+<p>E se um projeto precisa continuar compatível com quem ainda usa uma versão antiga? O <code>kotlinc</code> tem duas opções para "fingir" ser mais velho:</p>
+<ul>
+  <li><code>-language-version X.Y</code> ("versão da linguagem"): o compilador dá erro se o código usar um recurso da linguagem que nasceu depois da <code>X.Y</code>.</li>
+  <li><code>-api-version X.Y</code> ("versão da API"): o compilador ignora as funções da biblioteca padrão que nasceram depois da <code>X.Y</code>.</li>
+</ul>
+<p>A página de evolução explica o limite: na JVM, o compilador aceita a versão atual e pelo menos as três anteriores, e a mais antiga delas já vem com aviso. Para a 2.5.0, isso dá 2.2, 2.3, 2.4 e 2.5. No terminal da Ana:</p>
+
+<pre class="file" data-file="ola.kt">fun main() {
+    println("Olá, Ana!")
+}
+</pre>
+
+<pre class="term">$ kotlinc -language-version 2.4 -api-version 2.4 ola.kt -include-runtime -d ola.jar
+$ echo $?
+0
+$ kotlinc -language-version 2.2 ola.kt -include-runtime -d ola.jar
+warning: language version 2.2 is deprecated and its support will be removed in a future version of Kotlin. Update the version to 2.3.
+$ echo $?
+0
+$ kotlinc -language-version 2.6 ola.kt -include-runtime -d ola.jar
+warning: language version 2.6 is experimental, there are no backwards compatibility guarantees for new language and library features. Use the stable version 2.5 instead.
+$ echo $?
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>-language-version 2.4 -api-version 2.4</dt><dd>Aceito sem nada a dizer: a 2.4 está dentro do limite.</dd>
+  <dt>language version 2.2 is deprecated…</dt><dd>"A versão de linguagem 2.2 está obsoleta e o suporte a ela vai ser removido numa versão futura do Kotlin. Atualize para a 2.3." Compila (código 0), mas avisa: é a mais antiga das quatro.</dd>
+  <dt>language version 2.6 is experimental…</dt><dd>Também dá para pedir uma versão <strong>à frente</strong>: "a versão 2.6 é experimental, sem garantia de compatibilidade para os recursos novos. Use a versão estável 2.5." Isso serve para testar o que vem por aí, não para programas de verdade.</dd>
+</dl>
+
+<p>Num projeto Gradle, as mesmas escolhas ficam no <code>build.gradle.kts</code>; o normal é usar a mesma versão nas duas opções.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Uma versão antiga demais</strong>
+<pre class="term">$ kotlinc -language-version 2.1 ola.kt -include-runtime -d ola.jar
+error: language version 2.1 is no longer supported; use version 2.2 or greater instead.
+$ echo $?
+1
+</pre>
+<p>"A versão de linguagem 2.1 não é mais aceita; use a 2.2 ou maior." É um erro: o <code>kotlinc</code> termina com código 1 e não gera o jar. A 2.1 ficou fora da janela de quatro versões da 2.5.0. <strong>Como consertar:</strong> use uma versão de 2.2 em diante, ou um compilador mais antigo, se o projeto realmente precisa da 2.1.</p>
+</div>
+
+<div class="cenario">
+<strong>A função nova que "não existe"</strong>
+<p>A constante <code>TAU</code> (2 × π) entrou em <code>kotlin.math</code> no Kotlin 2.5.0. A Ana compilou o mesmo arquivo de dois jeitos:</p>
+<pre class="file" data-file="novo.kt">import kotlin.math.TAU
+
+fun main() {
+    println(TAU)
+}
+</pre>
+<pre class="term">$ kotlinc -api-version 2.4 -language-version 2.4 novo.kt -include-runtime -d novo.jar
+novo.kt:4:13: error: unresolved reference 'TAU'.
+    println(TAU)
+            ^^^
+$ echo $?
+1
+$ kotlinc novo.kt -include-runtime -d novo.jar
+$ java -jar novo.jar
+6.283185307179586
+</pre>
+<p>Com <code>-api-version 2.4</code>, o compilador "esconde" o que nasceu depois da 2.4, e o <code>TAU</code> vira uma <code>unresolved reference</code> ("referência não resolvida"). Sem a opção, compila e mostra 6.283185307179586. A mesma mensagem aparece quando você copia um exemplo de uma versão nova e compila com um Kotlin mais velho. <strong>Como consertar:</strong> confira a versão (<code>kotlinc -version</code>) e a versão em que a função apareceu, na documentação; atualize o Kotlin ou use outro caminho (aqui, <code>2 * PI</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>O tutorial era de outra versão</strong>
+<p>Nem toda diferença vira erro. Uma coisa que era só aviso numa versão pode virar erro na seguinte. Por exemplo, no Kotlin 2.5.0 o velho <code>"ana".toUpperCase()</code> dá <strong>erro</strong> (<code>'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.</code>), e o <code>readLine()</code> dá aviso. Ao seguir um tutorial antigo, olhe o ano dele e confira cada aviso de <code>deprecated</code> ("obsoleto"): ele avisa o que vai sumir.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando ou código</th><th>O que mostra ou faz</th></tr>
+<tr><td><code>kotlinc -version</code></td><td>A versão do compilador (e do Java que roda o compilador)</td></tr>
+<tr><td><code>java -version</code></td><td>A versão do Java</td></tr>
+<tr><td><code>KotlinVersion.CURRENT</code></td><td>A versão da biblioteca padrão, dentro do programa</td></tr>
+<tr><td><code>KotlinVersion.CURRENT.isAtLeast(2, 0)</code></td><td><code>true</code> se for 2.0 ou mais nova</td></tr>
+<tr><td><code>KotlinVersion(2, 0, 0)</code></td><td>Cria uma versão para comparar com <code>&lt;</code>, <code>&gt;</code>, <code>==</code></td></tr>
+<tr><td><code>-language-version X.Y</code></td><td>Recusa recursos da linguagem mais novos que X.Y</td></tr>
+<tr><td><code>-api-version X.Y</code></td><td>Esconde funções da biblioteca mais novas que X.Y</td></tr>
+<tr><td><code>2.x.0</code> / <code>2.x.20</code> / <code>2.x.10</code>, <code>2.x.21</code></td><td>Lançamento de linguagem / de ferramentas / de correção</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Que tipo de lançamento?</h3>
+<p>A versão 2.4.20 é um lançamento de linguagem, de ferramentas ou de correção? (Responda com uma palavra: <code>linguagem</code>, <code>ferramentas</code> ou <code>correcao</code>.)</p>
+<div class="ex-code"><input data-answer="ferramentas" aria-label="tipo de lançamento"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O ano do K2</h3>
+<p>Em que ano saiu o Kotlin 2.0.0, com o compilador K2 estável?</p>
+<div class="ex-code"><input data-answer="2024" aria-label="ano"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A parte "menor"</h3>
+<p>Em <code>KotlinVersion(2, 5, 0)</code>, quanto vale o <code>minor</code>?</p>
+<div class="ex-code"><input data-answer="5" aria-label="minor"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com o Kotlin 2.5.0, o que acontece com <code>kotlinc -language-version 2.1 ola.kt …</code>?</p>
+<label><input type="radio" name="q4"> Compila sem nada a dizer</label>
+<label><input type="radio" name="q4"> Compila com um aviso de versão obsoleta</label>
+<label><input type="radio" name="q4"> Dá erro: a versão 2.1 não é mais aceita</label>
+</div>
+
+<h3>Missão final: o programa sabe se tem o K2</h3>
+
+<div class="trykotlin" data-goal="out:Tem o K2: true;;src:isAtLeast\(2,\s*0\)">
+<p class="try-task"><strong>Missão:</strong> acrescente uma linha que mostre <code>Tem o K2: true</code>, usando <code>atual.isAtLeast(2, 0)</code> dentro de um template: <code>println("Tem o K2: ${atual.isAtLeast(2, 0)}")</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val atual = KotlinVersion.CURRENT
+    println("Kotlin $atual")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val atual = KotlinVersion.CURRENT
+    println("Kotlin $atual")
+    println("Tem o K2: ${atual.isAtLeast(2, 0)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>kotlinc -version</code> mostra a versão do compilador; <code>KotlinVersion.CURRENT</code> mostra a versão dentro do programa (na máquina da Ana, 2.5.0).</li>
+  <li><code>2.5.0</code> = maior 2, menor 5, correção 0. Lançamentos de linguagem são <code>2.x.0</code> (mais ou menos a cada seis meses), de ferramentas <code>2.x.20</code>, e os de correção só consertam erros.</li>
+  <li>O Kotlin começou em 2010, saiu na 1.0 em fevereiro de 2016, e o compilador <strong>K2</strong> ficou estável na <strong>2.0.0</strong> (21/05/2024). A 2.5.0 saiu em 02/12/2026.</li>
+  <li><code>-language-version</code> e <code>-api-version</code> fazem o compilador agir como uma versão mais velha; a 2.5.0 aceita de 2.2 a 2.5 (a 2.2 com aviso).</li>
+  <li>Uma <code>unresolved reference</code> numa função de um exemplo pode ser só uma versão mais velha do Kotlin.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
