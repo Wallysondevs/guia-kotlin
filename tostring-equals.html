@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin toString, equals e hashCode — como um objeto se mostra e se compara | Guia Kotlin</title>
+<meta name="description" content="toString, equals e hashCode em Kotlin para quem nunca programou: sobrescrever os três numa classe comum, == (conteúdo) × === (mesmo objeto), a regra de que objetos iguais têm o mesmo hashCode, o que quebra em conjuntos e mapas sem ela, o == seguro com null, e os erros reais do Kotlin 2.5 (needs an 'override' modifier, 'equals' overrides nothing, operator '==' cannot be applied).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">toString, equals e hashCode</span></h1>
+
+<p class="intro">Toda classe do Kotlin, mesmo a mais simples, já nasce com três métodos herdados de <code>Any</code>, a "mãe" de todas as classes (veja <a href="any-unit-nothing.html">Any, Unit e Nothing</a>): <code>toString()</code> diz como o objeto vira texto, <code>equals()</code> diz quando dois objetos são iguais, e <code>hashCode()</code> dá um número que resume o objeto. Numa classe comum, os três vêm no modo "de fábrica": <code>Produto@5c647e05</code>, igual só se for o mesmo objeto, e um número sem significado. As <a href="data-class.html">data classes</a> já trazem os três prontos; nesta aula você aprende a escrevê-los à mão numa classe comum, com <code>override</code>, e a regra que liga o <code>equals</code> ao <code>hashCode</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Sobrescrever o <code>toString()</code> para o <code>println</code> mostrar algo útil.</li>
+  <li>A diferença entre <code>==</code> (mesmo conteúdo, usa o <code>equals</code>) e <code>===</code> (mesmo objeto).</li>
+  <li>Escrever o <code>equals(other: Any?)</code>, linha por linha.</li>
+  <li>A regra: objetos iguais têm de ter o mesmo <code>hashCode()</code>, e o que quebra quando ela falta.</li>
+  <li>Que o <code>==</code> funciona com <code>null</code> sem quebrar.</li>
+  <li>Os erros reais: esquecer o <code>override</code>, <code>equals</code> com o tipo errado, comparar tipos que não combinam.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o arquivo de fichas</h2>
+<p>A Ana guarda as fichas dos produtos num arquivo de aço com gavetas numeradas. Três perguntas aparecem o tempo todo:</p>
+<ul>
+  <li><strong>O que está escrito na ficha?</strong> É o <code>toString()</code>: o objeto em forma de texto.</li>
+  <li><strong>Estas duas fichas são do mesmo produto?</strong> É o <code>equals()</code>: a Ana decide o que conta (nome e preço iguais, por exemplo).</li>
+  <li><strong>Em que gaveta esta ficha mora?</strong> É o <code>hashCode()</code>: um número calculado a partir da ficha, que escolhe a gaveta. Para achar uma ficha, a Ana calcula a gaveta e só procura lá.</li>
+</ul>
+<p>Se duas fichas iguais forem parar em gavetas diferentes, a Ana procura na gaveta certa e não acha. Por isso a regra da seção 4: <strong>fichas iguais, mesma gaveta</strong>.</p>
+
+<hr>
+
+<h2>1. <code>toString()</code>: o objeto como texto</h2>
+
+<pre class="file" data-file="texto.kt">class Produto(val nome: String, val preco: Double) {
+    override fun toString(): String {
+        return "$nome (R$ $preco)"
+    }
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val cafe = Produto("Café", 4.5)
+    println(pao)
+    println("Hoje: $cafe")
+    println(listOf(pao, cafe))
+    println(pao.toString().length)
+}
+</pre>
+
+<pre class="term">$ kotlinc texto.kt -include-runtime -d texto.jar
+$ java -jar texto.jar
+Pão francês (R$ 0.75)
+Hoje: Café (R$ 4.5)
+[Pão francês (R$ 0.75), Café (R$ 4.5)]
+21
+</pre>
+
+<dl class="anatomy">
+  <dt>override</dt><dd>"Sobrescrever": a classe <code>Produto</code> troca o <code>toString</code> que herdou de <code>Any</code> por um seu (como em <a href="override.html">Sobrescrevendo</a>). É obrigatório: sem ele, dá erro (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>fun toString(): String</dt><dd>O nome, os parênteses vazios e o tipo <code>String</code> têm de ser exatamente esses, os mesmos do <code>Any</code>.</dd>
+  <dt>println(pao)</dt><dd>O <code>println</code> chama o <code>toString()</code> do objeto. Antes era <code>Produto@…</code>; agora é o texto da Ana.</dd>
+  <dt>"Hoje: $cafe" e listOf(…)</dt><dd>Os templates e o <code>println</code> de uma lista também chamam o <code>toString()</code> de cada objeto.</dd>
+  <dt>pao.toString().length → 21</dt><dd>É um método como outro qualquer: dá para chamar e usar o texto.</dd>
+</dl>
+
+<p>Com uma função de uma expressão, cabe numa linha. Aqui com o preço formatado (o <code>"%.2f"</code> de <a href="format.html">Formatando Números</a>):</p>
+
+<pre class="file" data-file="texto2.kt">class Produto(val nome: String, val preco: Double) {
+    override fun toString() = "$nome: R$ ${"%.2f".format(preco)}"
+}
+
+fun main() {
+    println(Produto("Pão francês", 0.75))
+}
+</pre>
+
+<pre class="term">$ kotlinc texto2.kt -include-runtime -d texto2.jar
+$ java -jar texto2.jar
+Pão francês: R$ 0,75
+</pre>
+
+<p>Repare na vírgula: o <code>format</code> usa o idioma do computador (pt_BR na máquina da Ana), e o <code>println(0.75)</code> sozinho usaria ponto.</p>
+
+<div class="trykotlin" data-goal="out:Sonho (R$ 6.0);;src:override fun toString">
+<p class="try-task"><strong>Missão:</strong> rode e veja o <code>Produto@…</code>. Sobrescreva o <code>toString()</code> na classe para o <code>println</code> mostrar <code>Sonho (R$ 6.0)</code>: <code>override fun toString() = "$nome (R$ $preco)"</code>.</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, val preco: Double) {
+}
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println(sonho)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Produto(val nome: String, val preco: Double) {
+    override fun toString() = "$nome (R$ $preco)"
+}
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println(sonho)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>==</code> e <code>===</code></h2>
+<p>O Kotlin tem duas perguntas de igualdade:</p>
+<ul>
+  <li><code>a == b</code>: "têm o mesmo conteúdo?". Por baixo, chama <code>a.equals(b)</code>.</li>
+  <li><code>a === b</code>: "são o mesmo objeto?" (a mesma ficha, não duas fichas parecidas). Isso nenhuma classe pode mudar.</li>
+</ul>
+<p>Numa classe comum, o <code>equals</code> de fábrica faz a mesma pergunta do <code>===</code>:</p>
+
+<pre class="file" data-file="comparar.kt">class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    val b = Produto("Café", 4.5)
+    val c = a
+    println(a == b)
+    println(a === b)
+    println(a == c)
+    println(a === c)
+    println(a.equals(b))
+}
+</pre>
+
+<pre class="term">$ kotlinc comparar.kt -include-runtime -d comparar.jar
+$ java -jar comparar.jar
+false
+false
+true
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>a == b → false</dt><dd>Dois produtos criados separadamente, com o mesmo nome e preço. Para o <code>equals</code> de fábrica, não são iguais.</dd>
+  <dt>a == c e a === c → true</dt><dd><code>val c = a</code> não cria objeto novo: as duas variáveis apontam para o mesmo (visto em <a href="classes.html">Classes</a>).</dd>
+  <dt>a.equals(b) → false</dt><dd>O mesmo que <code>a == b</code>, escrito por extenso.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Escrevendo o <code>equals</code></h2>
+<p>Para a Ana, dois produtos com o mesmo nome e o mesmo preço são o mesmo produto. Ela sobrescreve o <code>equals</code>:</p>
+
+<pre class="file" data-file="igual.kt">class Produto(val nome: String, val preco: Double) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Produto) return false
+        return nome == other.nome &amp;&amp; preco == other.preco
+    }
+}
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    val b = Produto("Café", 4.5)
+    val c = Produto("Café", 5.0)
+    println(a == b)
+    println(a === b)
+    println(a == c)
+    println(listOf(a, c).contains(b))
+    println(setOf(a, b).size)
+    println(listOf(a, b).distinct().size)
+}
+</pre>
+
+<pre class="term">$ kotlinc igual.kt -include-runtime -d igual.jar
+$ java -jar igual.jar
+true
+false
+false
+true
+2
+2
+</pre>
+
+<dl class="anatomy">
+  <dt>equals(other: Any?): Boolean</dt><dd>A assinatura tem de ser esta: o outro objeto chega como <code>Any?</code> (qualquer coisa, até <code>null</code>), porque o <code>equals</code> pode ser chamado com um texto, um número… Devolve <code>true</code> ou <code>false</code>.</dd>
+  <dt>if (this === other) return true</dt><dd>Atalho: se é o mesmo objeto, é igual, sem comparar nada.</dd>
+  <dt>if (other !is Produto) return false</dt><dd>Se o outro não é um <code>Produto</code> (ou é <code>null</code>), não é igual. Depois desta linha, o Kotlin sabe que <code>other</code> é um <code>Produto</code> (o <em>smart cast</em> de <a href="is-as.html">is, as e Smart Cast</a>) e deixa escrever <code>other.nome</code>.</dd>
+  <dt>nome == other.nome &amp;&amp; preco == other.preco</dt><dd>A regra da Ana: iguais se o nome <strong>e</strong> o preço forem iguais.</dd>
+  <dt>true, false, false, true</dt><dd>Agora <code>a == b</code> é <code>true</code>; <code>a === b</code> continua <code>false</code> (dois objetos); o <code>contains</code> da lista usa o <code>equals</code> e achou o <code>b</code>.</dd>
+  <dt>2 e 2</dt><dd>Mas o conjunto ficou com <strong>dois</strong> elementos, e o <code>distinct()</code> ("sem repetidos") também. Falta a peça da próxima seção.</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>hashCode</code> e a regra</h2>
+<p>O <code>setOf</code>, o <code>distinct</code> e os mapas usam o arquivo de gavetas: primeiro calculam o <code>hashCode()</code> para escolher a gaveta, e só comparam com <code>equals</code> as fichas daquela gaveta. O <code>hashCode</code> de fábrica dá um número diferente para cada objeto, então <code>a</code> e <code>b</code> foram para gavetas diferentes, e o <code>equals</code> nem chegou a ser chamado.</p>
+
+<div class="warning">
+<strong>A regra</strong>
+<p>Se <code>a == b</code>, então <code>a.hashCode() == b.hashCode()</code>. Quem sobrescreve o <code>equals</code> <strong>tem</strong> de sobrescrever o <code>hashCode</code>, usando as mesmas propriedades. O contrário não é obrigatório: dois objetos diferentes podem cair na mesma gaveta (o <code>equals</code> separa os dois).</p>
+</div>
+
+<pre class="file" data-file="hash.kt">class Produto(val nome: String, val preco: Double) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Produto) return false
+        return nome == other.nome &amp;&amp; preco == other.preco
+    }
+
+    override fun hashCode(): Int {
+        return 31 * nome.hashCode() + preco.hashCode()
+    }
+
+    override fun toString() = "$nome (R$ $preco)"
+}
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    val b = Produto("Café", 4.5)
+    val c = Produto("Café", 5.0)
+    println(a.hashCode() == b.hashCode())
+    println(a.hashCode() == c.hashCode())
+    println(setOf(a, b).size)
+    println(listOf(a, b, c).distinct())
+    val estoque = mapOf(a to 10)
+    println(estoque[b])
+}
+</pre>
+
+<pre class="term">$ kotlinc hash.kt -include-runtime -d hash.jar
+$ java -jar hash.jar
+true
+false
+1
+[Café (R$ 4.5), Café (R$ 5.0)]
+10
+</pre>
+
+<dl class="anatomy">
+  <dt>override fun hashCode(): Int</dt><dd>Devolve um <code>Int</code> calculado a partir das <strong>mesmas</strong> propriedades do <code>equals</code>: o nome e o preço.</dd>
+  <dt>31 * nome.hashCode() + preco.hashCode()</dt><dd>A receita tradicional: o <code>hashCode</code> de cada propriedade (o <code>String</code> e o <code>Double</code> já têm o seu), misturados com uma multiplicação por 31 para que "nome A, preço B" e "nome B, preço A" não caiam sempre juntos. Não precisa ser perfeito, só seguir a regra.</dd>
+  <dt>true / false</dt><dd><code>a</code> e <code>b</code> (iguais) têm o mesmo número; <code>c</code> (outro preço) caiu em outro.</dd>
+  <dt>1 e a lista sem repetidos</dt><dd>Agora o conjunto e o <code>distinct</code> funcionam.</dd>
+  <dt>estoque[b] → 10</dt><dd>O mapa achou o estoque guardado com a chave <code>a</code> usando a chave <code>b</code>, porque as duas são iguais.</dd>
+</dl>
+
+<h3>Sem o <code>hashCode</code>, o mapa não acha</h3>
+<p>Só com o <code>equals</code>, o mesmo mapa (agora com dois produtos) falha em silêncio:</p>
+
+<pre class="file" data-file="semhash.kt">class Produto(val nome: String, val preco: Double) {
+    override fun equals(other: Any?): Boolean {
+        if (other !is Produto) return false
+        return nome == other.nome &amp;&amp; preco == other.preco
+    }
+}
+
+fun main() {
+    val estoque = mapOf(Produto("Café", 4.5) to 10, Produto("Pão", 0.75) to 50)
+    println(estoque[Produto("Café", 4.5)])
+    println(estoque.containsKey(Produto("Pão", 0.75)))
+}
+</pre>
+
+<pre class="term">$ kotlinc semhash.kt -include-runtime -d semhash.jar
+$ java -jar semhash.jar
+null
+false
+</pre>
+
+<p>O café está no mapa, e o <code>equals</code> diria que as chaves são iguais, mas a busca foi na gaveta errada e voltou <code>null</code>. Não há erro nem aviso do <code>kotlinc</code>: é por isso que a regra precisa ser lembrada. (Com um par só, como o <code>mapOf(a to 10)</code> da seção 4, o <code>mapOf</code> usa um mapa especial de um elemento, que compara só com <code>equals</code>: no lab, o mesmo teste com um produto só achou o 10. A falha aparece com dois ou mais, ou seja, quase sempre.)</p>
+
+<div class="tip">
+<strong>Nunca mostre nem compare o <code>hashCode</code> de fábrica</strong>
+<p>O <code>hashCode</code> padrão de uma classe comum (o número do <code>Produto@5c647e05</code>) muda de um computador para outro e de uma versão do Java para outra. Use-o só do jeito que as coleções usam: comparar se dois são iguais. O que você escreve com as propriedades (como acima) não tem esse problema.</p>
+</div>
+
+<hr>
+
+<h2>5. O <code>==</code> não tem medo de <code>null</code></h2>
+
+<pre class="file" data-file="nulo.kt">class Produto(val nome: String, val preco: Double) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Produto) return false
+        return nome == other.nome &amp;&amp; preco == other.preco
+    }
+
+    override fun hashCode() = 31 * nome.hashCode() + preco.hashCode()
+}
+
+fun main() {
+    val nenhum: Produto? = null
+    val cafe = Produto("Café", 4.5)
+    println(nenhum == cafe)
+    println(cafe == nenhum)
+    println(nenhum == null)
+}
+</pre>
+
+<pre class="term">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+$ java -jar nulo.jar
+false
+false
+true
+</pre>
+
+<p>Com <code>nenhum</code> nulo, <code>nenhum == cafe</code> não quebrou com <code>NullPointerException</code>. O Kotlin traduz <code>a == b</code> como "se <code>a</code> for <code>null</code>, veja se <code>b</code> também é; senão, chame <code>a.equals(b)</code>". E <code>cafe == nenhum</code> chegou ao <code>equals</code> com <code>other = null</code>, que o <code>!is Produto</code> recusou.</p>
+
+<hr>
+
+<h2 id="formas">À mão ou com data class?</h2>
+<p>Uma <a href="data-class.html">data class</a> escreve os três sozinha, com as propriedades do construtor. E dá para sobrescrever só um deles, se o formato padrão não servir:</p>
+
+<pre class="file" data-file="dataover.kt">data class Produto(val nome: String, val preco: Double) {
+    override fun toString() = "$nome por R$ $preco"
+}
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    println(a)
+    println(a == Produto("Café", 4.5))
+}
+</pre>
+
+<pre class="term">$ kotlinc dataover.kt -include-runtime -d dataover.jar
+$ java -jar dataover.jar
+Café por R$ 4.5
+true
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Classe de dados, igual quando todos os campos do construtor são iguais</td><td><code>data class</code> (não escreva nada)</td></tr>
+<tr><td>Data class com um texto de <code>println</code> diferente</td><td><code>data class</code> + <code>override fun toString()</code></td></tr>
+<tr><td>Classe comum que só precisa de um texto legível</td><td>Só o <code>toString()</code></td></tr>
+<tr><td>Igual por <strong>alguns</strong> campos (o código do produto, e não o preço)</td><td><code>equals</code> e <code>hashCode</code> à mão, os dois com os mesmos campos</td></tr>
+<tr><td>Cada objeto é único (uma conta bancária, uma conexão)</td><td>Não sobrescreva <code>equals</code>/<code>hashCode</code>: o de fábrica (mesmo objeto) é o certo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o <code>override</code></strong>
+<pre class="file" data-file="semoverride.kt">class Produto(val nome: String, val preco: Double) {
+    fun toString(): String {
+        return "$nome (R$ $preco)"
+    }
+}
+
+fun main() {
+    println(Produto("Pão francês", 0.75))
+}
+</pre>
+<pre class="term">$ kotlinc semoverride.kt -include-runtime -d semoverride.jar
+semoverride.kt:2:9: error: 'toString' hides member of supertype 'Any' and needs an 'override' modifier.
+    fun toString(): String {
+        ^^^^^^^^
+</pre>
+<p>"<code>'toString'</code> esconde um membro do supertipo <code>'Any'</code> e precisa do modificador <code>'override'</code>." O Kotlin não deixa trocar um método herdado sem dizer que é de propósito. <strong>Como consertar:</strong> <code>override fun toString()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>toString</code> que não devolve texto</strong>
+<pre class="file" data-file="tostringint.kt">class Produto(val nome: String, val preco: Double) {
+    override fun toString(): Int {
+        return nome.length
+    }
+}
+
+fun main() {
+    println(Produto("Pão", 0.75))
+}
+</pre>
+<pre class="term">$ kotlinc tostringint.kt -include-runtime -d tostringint.jar
+tostringint.kt:2:30: error: return type of 'fun toString(): Int' is not a subtype of the return type of the overridden member 'fun toString(): String' defined in 'kotlin.Any'.
+    override fun toString(): Int {
+                             ^^^
+</pre>
+<p>"O tipo de retorno de <code>'fun toString(): Int'</code> não é compatível com o do membro sobrescrito, <code>'fun toString(): String'</code>, definido em <code>'kotlin.Any'</code>." O <code>toString</code> tem de devolver <code>String</code>. <strong>Como consertar:</strong> <code>override fun toString() = "${nome.length}"</code>, ou outro texto.</p>
+</div>
+
+<div class="cenario">
+<strong><code>equals</code> com o tipo errado no parâmetro</strong>
+<pre class="file" data-file="nada.kt">class Produto(val nome: String, val preco: Double) {
+    override fun equals(other: Produto?): Boolean {
+        return nome == other?.nome
+    }
+}
+
+fun main() {
+    println(Produto("Café", 4.5) == Produto("Café", 4.5))
+}
+</pre>
+<pre class="term">$ kotlinc nada.kt -include-runtime -d nada.jar
+nada.kt:2:5: error: 'equals' overrides nothing. Potential signatures for overriding:
+fun equals(other: Any?): Boolean
+    override fun equals(other: Produto?): Boolean {
+    ^^^^^^^^
+</pre>
+<p>"<code>'equals'</code> não sobrescreve nada. Assinaturas possíveis para sobrescrever: <code>fun equals(other: Any?): Boolean</code>." O <code>Any</code> só tem o <code>equals</code> que recebe <code>Any?</code>. <strong>Como consertar:</strong> use <code>other: Any?</code> e o <code>if (other !is Produto) return false</code> da seção 3.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem o <code>override</code> e com o tipo errado (sem erro nenhum)</strong>
+<p>Este é o pior: tirando o <code>override</code> do exemplo anterior, compila e roda, e o <code>==</code> não usa a função.</p>
+<pre class="file" data-file="errado.kt">class Produto(val nome: String, val preco: Double) {
+    fun equals(other: Produto): Boolean {
+        return nome == other.nome &amp;&amp; preco == other.preco
+    }
+}
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    val b = Produto("Café", 4.5)
+    println(a == b)
+    println(a.equals(b))
+}
+</pre>
+<pre class="term">$ kotlinc errado.kt -include-runtime -d errado.jar
+$ java -jar errado.jar
+false
+true
+</pre>
+<p>Sem <code>override</code>, a função é <strong>outra</strong> <code>equals</code>, que só recebe <code>Produto</code>: chamada direto, <code>a.equals(b)</code>, ela responde <code>true</code>. Mas o <code>==</code> (e as listas, os conjuntos, os mapas) chama o <code>equals(other: Any?)</code> de fábrica, que respondeu <code>false</code>. <strong>Como evitar:</strong> escreva sempre <code>override fun equals(other: Any?)</code>; o <code>override</code> faz o <code>kotlinc</code> conferir a assinatura para você.</p>
+</div>
+
+<div class="cenario">
+<strong>Comparar coisas de tipos que não combinam</strong>
+<pre class="file" data-file="tipos.kt">class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val pao = Produto("Pão", 0.75)
+    println(pao == "Pão")
+}
+</pre>
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+tipos.kt:5:13: error: operator '==' cannot be applied to 'Produto' and 'String'.
+    println(pao == "Pão")
+            ^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"O operador <code>'=='</code> não pode ser usado entre <code>'Produto'</code> e <code>'String'</code>." Um produto nunca seria igual a um texto, e o Kotlin avisa que a comparação não faz sentido. <strong>Como consertar:</strong> compare o que você quer de verdade: <code>pao.nome == "Pão"</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>override fun toString() = "…"</code></td><td>O texto do <code>println</code>, dos templates e das listas</td></tr>
+<tr><td><code>a == b</code></td><td>Mesmo conteúdo? (chama <code>a.equals(b)</code>; seguro com <code>null</code>)</td></tr>
+<tr><td><code>a === b</code></td><td>Mesmo objeto?</td></tr>
+<tr><td><code>override fun equals(other: Any?): Boolean</code></td><td>A assinatura certa do <code>equals</code></td></tr>
+<tr><td><code>if (other !is Produto) return false</code></td><td>Recusa outros tipos e <code>null</code>; depois, <code>other</code> é <code>Produto</code></td></tr>
+<tr><td><code>override fun hashCode() = 31 * a.hashCode() + b.hashCode()</code></td><td>O número da gaveta, com os mesmos campos do <code>equals</code></td></tr>
+<tr><td>A regra</td><td><code>a == b</code> ⇒ <code>a.hashCode() == b.hashCode()</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra obrigatória</h3>
+<p>Complete:</p>
+<div class="ex-code"><input data-answer="override" aria-label="palavra que falta"> fun toString() = "$nome (R$ $preco)"</div>
+</div>
+
+<div class="exercise">
+<h3>2. O tipo do parâmetro</h3>
+<p>Complete a assinatura do <code>equals</code>:</p>
+<div class="ex-code">override fun equals(other: <input data-answer="Any?" aria-label="tipo do parâmetro">): Boolean</div>
+</div>
+
+<div class="exercise">
+<h3>3. Mesmo objeto?</h3>
+<p>Numa classe comum, com <code>val a = Produto("Café", 4.5)</code> e <code>val c = a</code>, o que mostra <code>println(a === c)</code>?</p>
+<div class="ex-code">Mostra <input data-answer="true" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. A Ana sobrescreveu só o <code>equals</code>. Com dois produtos iguais <code>a</code> e <code>b</code>, quanto dá <code>setOf(a, b).size</code>?</p>
+<label><input type="radio" name="q4"> 1, porque eles são iguais</label>
+<label><input type="radio" name="q4"> 0</label>
+<label><input type="radio" name="q4"> 2, porque o conjunto procura primeiro pelo <code>hashCode</code>, que ficou diferente</label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual frase é a regra entre <code>equals</code> e <code>hashCode</code>?</p>
+<label><input type="radio" name="q5"> Objetos iguais têm de ter o mesmo <code>hashCode</code></label>
+<label><input type="radio" name="q5"> Objetos com o mesmo <code>hashCode</code> têm de ser iguais</label>
+<label><input type="radio" name="q5"> O <code>hashCode</code> tem de ser diferente para cada objeto</label>
+<label><input type="radio" name="q5"> O <code>hashCode</code> só existe em data classes</label>
+</div>
+
+<h3>Missão final: a matrícula repetida</h3>
+
+<div class="trykotlin" data-goal="out:Iguais: true;;out:No conjunto: 1;;src:override fun hashCode">
+<p class="try-task"><strong>Missão:</strong> a secretaria cadastrou a Bia da turma 5A duas vezes, e o programa diz que são alunas diferentes. Sobrescreva na classe <code>Aluna</code> o <code>equals</code> (iguais quando o <code>nome</code> e a <code>turma</code> são iguais) e o <code>hashCode</code> (com os mesmos dois campos, como na seção 4). A saída deve ser <code>Iguais: true</code> e <code>No conjunto: 1</code>.</p>
+<pre class="script" data-file="main.kt">class Aluna(val nome: String, val turma: String) {
+}
+
+fun main() {
+    val a = Aluna("Bia", "5A")
+    val b = Aluna("Bia", "5A")
+    println("Iguais: ${a == b}")
+    println("No conjunto: ${setOf(a, b).size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Aluna(val nome: String, val turma: String) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Aluna) return false
+        return nome == other.nome &amp;&amp; turma == other.turma
+    }
+
+    override fun hashCode(): Int {
+        return 31 * nome.hashCode() + turma.hashCode()
+    }
+}
+
+fun main() {
+    val a = Aluna("Bia", "5A")
+    val b = Aluna("Bia", "5A")
+    println("Iguais: ${a == b}")
+    println("No conjunto: ${setOf(a, b).size}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Toda classe herda de <code>Any</code> os métodos <code>toString()</code>, <code>equals()</code> e <code>hashCode()</code>; para trocar, use <code>override</code>.</li>
+  <li><code>toString()</code> é o texto do <code>println</code>, dos templates e das listas.</li>
+  <li><code>==</code> chama o <code>equals</code> (conteúdo) e aceita <code>null</code>; <code>===</code> pergunta se é o mesmo objeto.</li>
+  <li>O <code>equals</code> certo é <code>override fun equals(other: Any?): Boolean</code>, com <code>if (other !is Classe) return false</code>.</li>
+  <li>A regra: objetos iguais têm o mesmo <code>hashCode</code>. Sobrescreveu o <code>equals</code>? Sobrescreva o <code>hashCode</code> com os mesmos campos, senão conjuntos e mapas falham em silêncio.</li>
+  <li>Para classes de dados, a <code>data class</code> faz os três por você.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
