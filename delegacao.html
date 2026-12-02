@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Delegação (by) — repassar o trabalho para outro objeto | Guia Kotlin</title>
+<meta name="description" content="Delegação com by no Kotlin para quem nunca programou: class Caio(chefe: Atendente) : Atendente by chefe para repassar uma interface inteira, propriedades delegadas com by lazy, Delegates.observable para avisar a cada mudança, Delegates.vetoable para recusar valores ruins e by map para ler propriedades de um mapa, com as exceções e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Delegação (by)</span></h1>
+
+<p class="intro"><strong>Delegar</strong> é passar uma tarefa para outra pessoa fazer por você. Em Kotlin, a palavra <code>by</code> ("por meio de") faz isso de dois jeitos. Uma <strong>classe</strong> pode repassar todas as funções de uma <a href="interfaces.html">interface</a> para outro objeto e reescrever só as que quiser mudar. E uma <strong>propriedade</strong> pode entregar o seu "guardar e ler" a um ajudante: o <code>lazy</code>, que só calcula na primeira vez; o <code>observable</code>, que avisa a cada mudança; o <code>vetoable</code>, que recusa valores ruins; ou um mapa.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Delegação de classe: <code>class Caio(val chefe: Atendente) : Atendente by chefe</code>, e o que ela poupa de escrever.</li>
+  <li>Reescrever só uma parte com <code>override</code>, e o que <strong>não</strong> é repassado (<code>toString</code>).</li>
+  <li>Propriedades delegadas: <code>by lazy</code>, <code>Delegates.observable</code> e <code>Delegates.vetoable</code>.</li>
+  <li><code>by map</code>: propriedades lidas de um <code>Map</code>.</li>
+  <li>As exceções reais (<code>Key preco is missing in the map.</code>, <code>ClassCastException</code>) e os erros do <code>kotlinc</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o estagiário da padaria</h2>
+<p>O Caio começou hoje no balcão da padaria. Ele ainda não sabe cobrar nem fechar a conta: nessas horas, ele chama a Bia, que sabe. A única coisa que ele faz do jeito dele é o cumprimento, mais animado. Quem é atendido nem percebe: fala com o Caio, e o que ele não sabe, a Bia resolve. Isso é delegação: o Caio <strong>é</strong> um atendente, <strong>por meio da</strong> Bia.</p>
+
+<hr>
+
+<h2>1. Delegação de classe: <code>: Interface by objeto</code></h2>
+<p>A interface <code>Atendente</code> tem três funções. A Bia faz as três; o Caio delega tudo para ela, menos o cumprimento:</p>
+
+<pre class="file" data-file="classe.kt">interface Atendente {
+    fun cumprimentar(cliente: String): String
+    fun cobrar(valor: Double): String
+    fun despedir(cliente: String): String
+}
+
+class Bia : Atendente {
+    override fun cumprimentar(cliente: String) = "Bom dia, $cliente!"
+    override fun cobrar(valor: Double) = "São R$ %.2f.".format(valor)
+    override fun despedir(cliente: String) = "Até amanhã, $cliente!"
+}
+
+class Caio(val chefe: Atendente) : Atendente by chefe {
+    override fun cumprimentar(cliente: String) = "Oi, $cliente! Primeira vez aqui?"
+}
+
+fun main() {
+    val caio = Caio(Bia())
+    println(caio.cumprimentar("Ana"))
+    println(caio.cobrar(5.25))
+    println(caio.despedir("Ana"))
+}
+</pre>
+
+<pre class="term">$ kotlinc classe.kt -include-runtime -d classe.jar
+$ java -jar classe.jar
+Oi, Ana! Primeira vez aqui?
+São R$ 5,25.
+Até amanhã, Ana!
+</pre>
+
+<dl class="anatomy">
+  <dt>class Caio(val chefe: Atendente)</dt><dd>O Caio recebe, no construtor, alguém que já sabe atender.</dd>
+  <dt>: Atendente by chefe</dt><dd>"O Caio é um <code>Atendente</code>, por meio do <code>chefe</code>." O compilador escreve sozinho, dentro do <code>Caio</code>, as três funções da interface, e cada uma só chama a do <code>chefe</code>.</dd>
+  <dt>override fun cumprimentar(…)</dt><dd>A função que o Caio faz do jeito dele. As que você reescreve ficam com a sua versão; as outras continuam repassadas.</dd>
+  <dt>caio.cobrar(5.25) → São R$ 5,25.</dt><dd>O Caio não tem <code>cobrar</code> escrito, mas tem por delegação: foi a Bia quem respondeu (com vírgula, por causa do Locale pt_BR do <code>format</code>).</dd>
+</dl>
+
+<h3>O que o <code>by</code> poupa</h3>
+<p>Sem o <code>by</code>, a Ana teria de escrever cada repasse à mão. Este <code>Caio</code> faz exatamente o mesmo (e dá a mesma saída):</p>
+
+<pre class="file" data-file="manual.kt">class Caio(val chefe: Atendente) : Atendente {
+    override fun cumprimentar(cliente: String) = "Oi, $cliente! Primeira vez aqui?"
+    override fun cobrar(valor: Double) = chefe.cobrar(valor)
+    override fun despedir(cliente: String) = chefe.despedir(cliente)
+}
+</pre>
+
+<p>Com três funções, ainda dá. Uma interface como <code>MutableList</code> tem dezenas: escrever tudo à mão seria longo e fácil de errar. É aí que o <code>by</code> brilha. A Ana quer uma lista de compras que conte quantos itens já foram adicionados, mesmo os que depois foram tirados:</p>
+
+<pre class="file" data-file="contador.kt">class ListaContada(private val base: MutableList&lt;String&gt; = mutableListOf()) : MutableList&lt;String&gt; by base {
+    var adicionados = 0
+        private set
+
+    override fun add(element: String): Boolean {
+        adicionados++
+        return base.add(element)
+    }
+}
+
+fun main() {
+    val compras = ListaContada()
+    compras.add("pão")
+    compras.add("leite")
+    compras.add("café")
+    compras.remove("leite")
+    println(compras)
+    println("Tamanho: ${compras.size}")
+    println("Já foram adicionados: ${compras.adicionados}")
+    println(compras.contains("pão"))
+}
+</pre>
+
+<pre class="term">$ kotlinc contador.kt -include-runtime -d contador.jar
+$ java -jar contador.jar
+ListaContada@4554617c
+Tamanho: 2
+Já foram adicionados: 3
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>: MutableList&lt;String&gt; by base</dt><dd>Todas as funções de lista (<code>remove</code>, <code>size</code>, <code>contains</code>…) vão para a lista <code>base</code>. Só o <code>add</code> foi reescrito, para contar.</dd>
+  <dt>Tamanho: 2 e adicionados: 3</dt><dd>Três <code>add</code>, um <code>remove</code>: sobraram dois itens, mas o contador lembra dos três.</dd>
+  <dt>ListaContada@4554617c</dt><dd>Surpresa: o <code>println</code> não mostrou <code>[pão, café]</code>. O <code>toString()</code> não faz parte da interface <code>MutableList</code>; ele vem de <a href="any-unit-nothing.html"><code>Any</code></a>, e a delegação só repassa o que está na interface. Sobrou o <code>toString</code> padrão: o nome da classe, <code>@</code> e um número que pode mudar de uma execução para outra.</dd>
+</dl>
+<p>Para mostrar os itens, acrescente <code>override fun toString() = base.toString()</code> na classe.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Até amanhã, Ana!;;src:by\s+chefe">
+<p class="try-task"><strong>Missão:</strong> o Caio diz que é um <code>Atendente</code>, mas só escreveu o <code>cumprimentar</code>, e o programa não compila. Em vez de escrever o <code>despedir</code> à mão, delegue para o chefe: troque <code>: Atendente {</code> por <code>: Atendente by chefe {</code>.</p>
+<pre class="script" data-file="main.kt">interface Atendente {
+    fun cumprimentar(cliente: String): String
+    fun despedir(cliente: String): String
+}
+
+class Bia : Atendente {
+    override fun cumprimentar(cliente: String) = "Bom dia, $cliente!"
+    override fun despedir(cliente: String) = "Até amanhã, $cliente!"
+}
+
+class Caio(val chefe: Atendente) : Atendente {
+    override fun cumprimentar(cliente: String) = "Oi, $cliente!"
+}
+
+fun main() {
+    val caio = Caio(Bia())
+    println(caio.cumprimentar("Ana"))
+    println(caio.despedir("Ana"))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">interface Atendente {
+    fun cumprimentar(cliente: String): String
+    fun despedir(cliente: String): String
+}
+
+class Bia : Atendente {
+    override fun cumprimentar(cliente: String) = "Bom dia, $cliente!"
+    override fun despedir(cliente: String) = "Até amanhã, $cliente!"
+}
+
+class Caio(val chefe: Atendente) : Atendente by chefe {
+    override fun cumprimentar(cliente: String) = "Oi, $cliente!"
+}
+
+fun main() {
+    val caio = Caio(Bia())
+    println(caio.cumprimentar("Ana"))
+    println(caio.despedir("Ana"))
+}
+</pre>
+</div>
+
+<div class="tip">
+<strong>Delegação ou herança?</strong>
+<p>Com <a href="heranca.html">herança</a> (<code>open class</code>), o Caio seria um "tipo de Bia", preso a ela para sempre. Com delegação, ele recebe <strong>qualquer</strong> atendente no construtor (a Bia hoje, outra pessoa amanhã) e a classe da Bia nem precisa ser <code>open</code>. A documentação do Kotlin chama isso de "composição": montar uma classe a partir de outras, em vez de herdar.</p>
+</div>
+
+<hr>
+
+<h2>2. Propriedades delegadas: <code>val x by …</code></h2>
+<p>O <code>by</code> também funciona numa propriedade. Em vez de guardar o valor num campo comum, a propriedade pede a um <strong>ajudante</strong> (o delegado) para guardar e devolver. O Kotlin já traz ajudantes prontos.</p>
+
+<h3><code>by lazy</code>: calcular só na primeira vez</h3>
+<p>Ler o cardápio pode demorar (num programa de verdade, vem de um arquivo ou da internet). Com <code>by lazy</code> ("preguiçoso"), o cálculo só acontece quando alguém pede, e uma vez só (o <code>lazy</code> tem aula própria, em <a href="lateinit-lazy.html">lateinit e by lazy</a>):</p>
+
+<pre class="file" data-file="lazy.kt">class Padaria {
+    val cardapio: List&lt;String&gt; by lazy {
+        println("(lendo o cardápio...)")
+        listOf("pão", "bolo", "café")
+    }
+}
+
+fun main() {
+    val padaria = Padaria()
+    println("Padaria aberta")
+    println(padaria.cardapio)
+    println(padaria.cardapio.size)
+    println(padaria.cardapio.first())
+}
+</pre>
+
+<pre class="term">$ kotlinc lazy.kt -include-runtime -d lazy.jar
+$ java -jar lazy.jar
+Padaria aberta
+(lendo o cardápio...)
+[pão, bolo, café]
+3
+pão
+</pre>
+
+<p>Criar a <code>Padaria</code> não leu nada: <code>Padaria aberta</code> veio primeiro. O <code>(lendo o cardápio...)</code> apareceu no primeiro uso e nunca mais: nas duas leituras seguintes, o <code>lazy</code> devolveu a lista guardada.</p>
+
+<h3><code>Delegates.observable</code>: avisar a cada mudança</h3>
+<p>A Ana quer um registro toda vez que um preço muda. O <code>observable</code> ("observável") recebe o valor inicial e uma lambda que roda <strong>depois</strong> de cada mudança:</p>
+
+<pre class="file" data-file="observable.kt">import kotlin.properties.Delegates
+
+class Produto(val nome: String) {
+    var preco: Double by Delegates.observable(0.75) { propriedade, antigo, novo -&gt;
+        println("${propriedade.name} de $nome: $antigo -&gt; $novo")
+    }
+}
+
+fun main() {
+    val pao = Produto("pão")
+    println("Preço inicial: ${pao.preco}")
+    pao.preco = 0.80
+    pao.preco = 0.90
+    println("Preço final: ${pao.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc observable.kt -include-runtime -d observable.jar
+$ java -jar observable.jar
+Preço inicial: 0.75
+preco de pão: 0.75 -&gt; 0.8
+preco de pão: 0.8 -&gt; 0.9
+Preço final: 0.9
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlin.properties.Delegates</dt><dd>Os ajudantes <code>observable</code> e <code>vetoable</code> ficam no pacote <code>kotlin.properties</code>, que precisa de <a href="pacotes.html">import</a> (o <code>lazy</code> não precisa).</dd>
+  <dt>var preco: Double by Delegates.observable(0.75)</dt><dd>Uma <code>var</code>, porque vai mudar. Começa valendo <code>0.75</code>.</dd>
+  <dt>{ propriedade, antigo, novo -&gt; … }</dt><dd>Os três parâmetros: a propriedade (com <code>.name</code>, o nome dela, <code>preco</code>), o valor de antes e o de agora.</dd>
+  <dt>0.75 -&gt; 0.8</dt><dd>Cada <code>pao.preco = …</code> disparou uma linha. Ler (<code>pao.preco</code>) não dispara nada. O <code>0.80</code> aparece como <code>0.8</code>: é assim que o <code>Double</code> vira texto.</dd>
+</dl>
+
+<h3><code>Delegates.vetoable</code>: recusar o valor ruim</h3>
+<p>O <code>vetoable</code> ("que pode vetar") é parecido, mas a lambda roda <strong>antes</strong> e decide: devolve <code>true</code> para aceitar o valor novo, <code>false</code> para recusar (e a propriedade continua com o antigo). Na prateleira, quantidade negativa não existe:</p>
+
+<pre class="file" data-file="vetoable.kt">import kotlin.properties.Delegates
+
+class Prateleira {
+    var quantidade: Int by Delegates.vetoable(10) { _, _, novo -&gt;
+        novo &gt;= 0
+    }
+}
+
+fun main() {
+    val bolos = Prateleira()
+    bolos.quantidade = 7
+    println(bolos.quantidade)
+    bolos.quantidade = -3
+    println(bolos.quantidade)
+    bolos.quantidade = 0
+    println(bolos.quantidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc vetoable.kt -include-runtime -d vetoable.jar
+$ java -jar vetoable.jar
+7
+7
+0
+</pre>
+
+<p>O <code>7</code> foi aceito; o <code>-3</code> foi vetado em silêncio (continuou 7, sem erro nenhum); o <code>0</code> passou. Os dois <code>_</code> dizem "não vou usar a propriedade nem o valor antigo" (o <code>_</code> é o nome para parâmetros que você ignora). Se o valor ruim deve parar o programa, use um <code>require</code> num <code>set</code> (<a href="propriedades.html">Propriedades, get e set</a>) em vez do veto silencioso.</p>
+
+<hr>
+
+<h2>3. <code>by map</code>: propriedades guardadas num mapa</h2>
+<p>Às vezes os dados chegam como um <a href="maps.html">mapa</a> de nomes para valores (é como um JSON fica depois de lido, veja <a href="json.html">JSON</a>). Com <code>by</code> e o mapa, cada propriedade procura a chave com o <strong>seu próprio nome</strong>:</p>
+
+<pre class="file" data-file="mapa.kt">class Produto(dados: Map&lt;String, Any?&gt;) {
+    val nome: String by dados
+    val preco: Double by dados
+    val estoque: Int by dados
+}
+
+fun main() {
+    val dados = mapOf("nome" to "bolo de fubá", "preco" to 12.5, "estoque" to 4)
+    val bolo = Produto(dados)
+    println(bolo.nome)
+    println(bolo.preco)
+    println(bolo.estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc mapa.kt -include-runtime -d mapa.jar
+$ java -jar mapa.jar
+bolo de fubá
+12.5
+4
+</pre>
+
+<dl class="anatomy">
+  <dt>Map&lt;String, Any?&gt;</dt><dd>Um mapa de texto para "qualquer coisa" (<a href="any-unit-nothing.html"><code>Any?</code></a>), porque cada chave guarda um tipo diferente.</dd>
+  <dt>val preco: Double by dados</dt><dd>Ler <code>bolo.preco</code> é ler <code>dados["preco"]</code> e tratar como <code>Double</code>. O nome da propriedade <strong>é</strong> a chave.</dd>
+</dl>
+
+<p>Com <code>var</code>, o mapa precisa ser <code>MutableMap</code>, e mudar a propriedade muda o mapa:</p>
+
+<pre class="file" data-file="mutmap.kt">class Cliente(val dados: MutableMap&lt;String, Any?&gt;) {
+    var nome: String by dados
+    var pontos: Int by dados
+}
+
+fun main() {
+    val ana = Cliente(mutableMapOf("nome" to "Ana", "pontos" to 10))
+    ana.pontos += 5
+    println(ana.pontos)
+    println(ana.dados)
+}
+</pre>
+
+<pre class="term">$ kotlinc mutmap.kt -include-runtime -d mutmap.jar
+$ java -jar mutmap.jar
+15
+{nome=Ana, pontos=15}
+</pre>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e veja a ordem das linhas. Depois, apague a linha <code>println(padaria.cardapio)</code> do <code>main</code> e rode de novo: o <code>(lendo o cardápio...)</code> some, porque ninguém pediu o cardápio.</p>
+<pre class="script" data-file="main.kt">class Padaria {
+    val cardapio: List&lt;String&gt; by lazy {
+        println("(lendo o cardápio...)")
+        listOf("pão", "bolo", "café")
+    }
+}
+
+fun main() {
+    val padaria = Padaria()
+    println("Padaria aberta")
+    println(padaria.cardapio)
+    println("Padaria fechada")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th></tr>
+<tr><td>Uma classe que faz quase tudo como outra, mudando uma ou duas funções</td><td><code>class X(b: Base) : Base by b</code> (a <code>Base</code> é uma interface)</td></tr>
+<tr><td>Calcular um valor só quando for usado, e uma vez só</td><td><code>val x by lazy { … }</code></td></tr>
+<tr><td>Fazer algo depois de cada mudança (registro, atualizar a tela)</td><td><code>var x by Delegates.observable(inicial) { p, antigo, novo -&gt; … }</code></td></tr>
+<tr><td>Recusar em silêncio valores que não servem</td><td><code>var x by Delegates.vetoable(inicial) { p, antigo, novo -&gt; condição }</code></td></tr>
+<tr><td>Ler propriedades de um mapa (dados que vieram de fora)</td><td><code>val x: Tipo by mapa</code> (<code>var</code> com <code>MutableMap</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Chave que falta no mapa</strong>
+<pre class="file" data-file="mapafalta.kt">class Produto(dados: Map&lt;String, Any?&gt;) {
+    val nome: String by dados
+    val preco: Double by dados
+}
+
+fun main() {
+    val bolo = Produto(mapOf("nome" to "bolo de fubá"))
+    println(bolo.nome)
+    println(bolo.preco)
+}
+</pre>
+<pre class="term">$ kotlinc mapafalta.kt -include-runtime -d mapafalta.jar
+$ java -jar mapafalta.jar
+bolo de fubá
+Exception in thread "main" java.util.NoSuchElementException: Key preco is missing in the map.
+	at kotlin.collections.MapsKt__MapWithDefaultKt.getOrImplicitDefaultNullable(MapWithDefault.kt:25)
+	at Produto.getPreco(mapafalta.kt:3)
+	at MapafaltaKt.main(mapafalta.kt:9)
+	at MapafaltaKt.main(mapafalta.kt)
+$ echo $?
+1
+</pre>
+<p>Compilou (o compilador não sabe o que vai estar no mapa) e o <code>nome</code> funcionou. Na hora de ler o <code>preco</code>: <code>NoSuchElementException</code> ("elemento não existe"), <code>Key preco is missing in the map.</code> ("a chave <em>preco</em> não está no mapa"). A primeira linha <code>at</code> é de dentro da biblioteca do Kotlin; a sua é a seguinte, <code>Produto.getPreco(mapafalta.kt:3)</code>, a linha da propriedade (o <code>getPreco</code> é a função de leitura que o compilador criou). <strong>Como consertar:</strong> confira se a chave existe, com o nome exatamente igual ao da propriedade (maiúsculas contam).</p>
+</div>
+
+<div class="cenario">
+<strong>Valor de outro tipo no mapa</strong>
+<pre class="file" data-file="mapatipo.kt">class Produto(dados: Map&lt;String, Any?&gt;) {
+    val nome: String by dados
+    val preco: Double by dados
+}
+
+fun main() {
+    val bolo = Produto(mapOf("nome" to "bolo de fubá", "preco" to "doze"))
+    println(bolo.nome)
+    println(bolo.preco)
+}
+</pre>
+<pre class="term">$ kotlinc mapatipo.kt -include-runtime -d mapatipo.jar
+$ java -jar mapatipo.jar
+bolo de fubá
+Exception in thread "main" java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')
+	at Produto.getPreco(mapatipo.kt:3)
+	at MapatipoKt.main(mapatipo.kt:9)
+	at MapatipoKt.main(mapatipo.kt)
+</pre>
+<p><code>ClassCastException</code> ("erro de conversão de classe"): "a classe <code>String</code> não pode ser convertida para <code>Number</code>". O <code>preco</code> prometeu <code>Double</code>, mas no mapa estava o texto <code>"doze"</code>. O que vem entre parênteses (<code>module java.base</code>…) é detalhe interno da JVM. <strong>Como consertar:</strong> o valor no mapa tem de ser do tipo da propriedade: <code>"preco" to 12.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Delegar para uma classe, não para uma interface</strong>
+<pre class="file" data-file="classebase.kt">open class Bia {
+    open fun cumprimentar(cliente: String) = "Bom dia, $cliente!"
+}
+
+class Caio(val chefe: Bia) : Bia by chefe
+
+fun main() {
+    println(Caio(Bia()).cumprimentar("Ana"))
+}
+</pre>
+<pre class="term">$ kotlinc classebase.kt -include-runtime -d classebase.jar
+classebase.kt:5:30: error: delegation is supported only for interfaces.
+class Caio(val chefe: Bia) : Bia by chefe
+                             ^^^
+classebase.kt:5:30: error: this type has a constructor, so it must be initialized here.
+class Caio(val chefe: Bia) : Bia by chefe
+                             ^^^
+</pre>
+<p>"A delegação só é suportada para interfaces." O segundo erro ("este tipo tem construtor, então precisa ser iniciado aqui") é a cascata: para o compilador, <code>Bia</code> é uma classe, e herdar dela pede <code>Bia()</code>. <strong>Como consertar:</strong> crie uma interface com as funções (<code>interface Atendente</code>), faça a <code>Bia</code> implementá-la e delegue a interface: <code>: Atendente by chefe</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import</code> do <code>Delegates</code></strong>
+<pre class="file" data-file="semimport.kt">class Produto {
+    var preco: Double by Delegates.observable(0.75) { _, antigo, novo -&gt;
+        println("$antigo -&gt; $novo")
+    }
+}
+
+fun main() {
+    Produto().preco = 1.0
+}
+</pre>
+<pre class="term">$ kotlinc semimport.kt -include-runtime -d semimport.jar
+semimport.kt:2:26: error: unresolved reference 'Delegates'.
+    var preco: Double by Delegates.observable(0.75) { _, antigo, novo -&gt;
+                         ^^^^^^^^^
+semimport.kt:2:55: error: cannot infer type for implicit value parameter 'it'. Specify it explicitly.
+    var preco: Double by Delegates.observable(0.75) { _, antigo, novo -&gt;
+                                                      ^
+semimport.kt:2:58: error: cannot infer type for value parameter 'antigo'. Specify it explicitly.
+    var preco: Double by Delegates.observable(0.75) { _, antigo, novo -&gt;
+                                                         ^^^^^^
+semimport.kt:2:66: error: cannot infer type for value parameter 'novo'. Specify it explicitly.
+    var preco: Double by Delegates.observable(0.75) { _, antigo, novo -&gt;
+                                                                 ^^^^
+</pre>
+<p>Quatro erros, uma causa: o primeiro, "referência não encontrada: <code>'Delegates'</code>". Sem saber quem é o <code>Delegates</code>, o compilador também não descobre os tipos dos parâmetros da lambda ("não consigo deduzir o tipo de <code>antigo</code>"), e os outros três são a cascata. <strong>Como consertar:</strong> <code>import kotlin.properties.Delegates</code> no topo do arquivo. Leia sempre o <strong>primeiro</strong> erro (<a href="erros.html">Lendo uma Mensagem de Erro</a>).</p>
+</div>
+
+<div class="cenario">
+<strong><code>by lazy</code> numa <code>var</code></strong>
+<pre class="file" data-file="varlazy.kt">class Padaria {
+    var cardapio: List&lt;String&gt; by lazy { listOf("pão", "bolo") }
+}
+
+fun main() {
+    println(Padaria().cardapio)
+}
+</pre>
+<pre class="term">$ kotlinc varlazy.kt -include-runtime -d varlazy.jar
+varlazy.kt:2:32: error: type 'Lazy&lt;List&lt;String&gt;&gt;' has no method 'setValue(Padaria, KMutableProperty1&lt;*, *&gt;, List&lt;String&gt;)', so it cannot serve as a delegate for var (read-write property).
+    var cardapio: List&lt;String&gt; by lazy { listOf("pão", "bolo") }
+                               ^^
+</pre>
+<p>"O tipo <code>Lazy</code> não tem o método <code>setValue</code>, então não pode ser delegado de uma <code>var</code> (propriedade de ler e escrever)." Um delegado precisa saber <strong>devolver</strong> o valor (<code>getValue</code>) e, para <code>var</code>, também <strong>gravar</strong> (<code>setValue</code>). O <code>lazy</code> só sabe devolver. <strong>Como consertar:</strong> <code>val cardapio by lazy { … }</code>. O mesmo erro aparece com <code>var x by mapa</code> quando o mapa é um <code>Map</code> (só leitura): troque por <code>MutableMap</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class X(b: I) : I by b</code></td><td>As funções da interface <code>I</code> vão para <code>b</code>; reescreva as que quiser com <code>override</code></td></tr>
+<tr><td><code>val x by lazy { … }</code></td><td>Calcula no primeiro uso e guarda</td></tr>
+<tr><td><code>var x by Delegates.observable(v) { p, antigo, novo -&gt; … }</code></td><td>Roda a lambda depois de cada mudança</td></tr>
+<tr><td><code>var x by Delegates.vetoable(v) { p, antigo, novo -&gt; cond }</code></td><td>Só aceita o valor novo se <code>cond</code> for <code>true</code></td></tr>
+<tr><td><code>val x: T by mapa</code></td><td>Lê <code>mapa["x"]</code> como <code>T</code>; falta a chave → <code>NoSuchElementException</code></td></tr>
+<tr><td><code>var x: T by mutableMapa</code></td><td>Lê e grava no mapa</td></tr>
+<tr><td><code>import kotlin.properties.Delegates</code></td><td>Necessário para <code>observable</code> e <code>vetoable</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra da delegação</h3>
+<div class="ex-code">class Caio(val chefe: Atendente) : Atendente <input data-answer="by" aria-label="palavra que falta"> chefe</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas vezes?</h3>
+<p>Uma propriedade <code>val x by lazy { println("calculando"); 42 }</code> é lida três vezes. Quantas vezes aparece <code>calculando</code>? (Responda com um número.)</p>
+<div class="ex-code"><input data-answer="1" aria-label="número de vezes"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<p>Com o <code>vetoable</code> da prateleira (aceita só <code>novo &gt;= 0</code>), começando em 10: <code>q = 4</code>, depois <code>q = -1</code>, depois <code>println(q)</code>.</p>
+<div class="ex-code">Mostra <input data-answer="4" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Para que serve o <code>Delegates.observable</code>?</p>
+<label><input type="radio" name="q4"> Calcular o valor só no primeiro uso</label>
+<label><input type="radio" name="q4"> Rodar um código depois de cada mudança da propriedade</label>
+<label><input type="radio" name="q4"> Recusar valores negativos</label>
+<label><input type="radio" name="q4"> Ler a propriedade de um mapa</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. A delegação de classe (<code>: Tipo by objeto</code>) funciona com que tipo?</p>
+<label><input type="radio" name="q5"> Qualquer classe <code>open</code></label>
+<label><input type="radio" name="q5"> Só data classes</label>
+<label><input type="radio" name="q5"> Só interfaces</label>
+<label><input type="radio" name="q5"> Só <code>MutableList</code></label>
+</div>
+
+<h3>Missão final: a prateleira que não aceita negativo</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bolos: 7;;src:vetoable">
+<p class="try-task"><strong>Missão:</strong> alguém digitou <code>-3</code> e a prateleira ficou com bolos negativos (rode e veja <code>Bolos: -3</code>). Troque a linha <code>var quantidade: Int = 10</code> por <code>var quantidade: Int by Delegates.vetoable(10) { _, _, novo -&gt; novo &gt;= 0 }</code>. O <code>import</code> já está no topo. Deve sair <code>Bolos: 7</code>.</p>
+<pre class="script" data-file="main.kt">import kotlin.properties.Delegates
+
+class Prateleira {
+    var quantidade: Int = 10
+}
+
+fun main() {
+    val bolos = Prateleira()
+    bolos.quantidade = 7
+    bolos.quantidade = -3
+    println("Bolos: ${bolos.quantidade}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.properties.Delegates
+
+class Prateleira {
+    var quantidade: Int by Delegates.vetoable(10) { _, _, novo -&gt; novo &gt;= 0 }
+}
+
+fun main() {
+    val bolos = Prateleira()
+    bolos.quantidade = 7
+    bolos.quantidade = -3
+    println("Bolos: ${bolos.quantidade}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>by</code> quer dizer "por meio de": o trabalho vai para outro objeto.</li>
+  <li><code>class X(b: I) : I by b</code> repassa todas as funções da interface <code>I</code> para <code>b</code>; você reescreve só as que mudam. Funções de <code>Any</code>, como <code>toString</code>, não são repassadas.</li>
+  <li><code>val x by lazy { … }</code> calcula no primeiro uso, uma vez só.</li>
+  <li><code>Delegates.observable</code> avisa depois de cada mudança; <code>Delegates.vetoable</code> decide antes se aceita (precisam de <code>import kotlin.properties.Delegates</code>).</li>
+  <li><code>val x: T by mapa</code> lê a chave com o nome da propriedade; se faltar, <code>NoSuchElementException: Key x is missing in the map.</code></li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
