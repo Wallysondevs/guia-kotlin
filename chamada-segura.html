@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Chamada Segura (?.) — usar um valor só se ele existir | Guia Kotlin</title>
+<meta name="description" content="A chamada segura ?. do Kotlin para quem nunca programou: apelido?.length dá o tamanho ou null, o resultado é sempre anulável (Int?), correntes como texto?.trim()?.toIntOrNull(), o ?.let { } que roda um bloco só quando há valor, e os erros e avisos reais do Kotlin 2.5 (initializer type mismatch Int?, unsafe call no meio da corrente, unnecessary safe call).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Chamada Segura (?.)</span></h1>
+
+<p class="intro">Na aula <a href="tipos-anulaveis.html">Tipos Anuláveis</a>, para pegar o tamanho de um <code>String?</code> você escrevia um <code>if (apelido != null)</code> inteiro. Isso funciona, mas é muita linha para uma pergunta tão comum. A <strong>chamada segura</strong> (em inglês, <em>safe call</em>) faz o mesmo com dois caracteres: <code>apelido?.length</code>. Lê-se "se o apelido existir, o tamanho dele; se não, <code>null</code>". Nesta aula você vai ver o <code>?.</code> sozinho, em corrente (<code>?.</code> depois de <code>?.</code>) e junto com o <code>let</code>, para rodar um bloco inteiro só quando há valor.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como o <code>?.</code> funciona: chama a função ou pega a propriedade se o valor existir, e dá <code>null</code> se não existir.</li>
+  <li>Por que o resultado de um <code>?.</code> é sempre anulável (<code>apelido?.length</code> é um <code>Int?</code>).</li>
+  <li>Como encadear: <code>digitado?.trim()?.toIntOrNull()</code>, e por que cada ponto da corrente precisa do <code>?</code>.</li>
+  <li>O <code>?.let { … }</code>: rodar várias linhas só quando o valor não é nulo, com o <code>it</code>.</li>
+  <li>Os erros e avisos reais: <code>initializer type mismatch</code> com <code>Int?</code>, <code>unsafe call</code> no meio da corrente, <code>unsafe operator call</code> e <code>unnecessary safe call</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "se tiver alguém em casa, entregue"</h2>
+<p>O entregador da padaria leva um bolo para a Bia. A ordem dele é: <em>"se tiver alguém em casa, entregue o bolo e traga o recibo; se não tiver, volte sem recibo"</em>. Ele não arromba a porta, não deixa o bolo na calçada e não fica parado esperando: se a casa está vazia, ele simplesmente volta de mãos vazias, e a padaria segue o dia.</p>
+<p>O <code>?.</code> é essa ordem:</p>
+<ul>
+  <li>a casa é o valor anulável (<code>apelido</code>);</li>
+  <li>"entregar o bolo" é o que vem depois do ponto (<code>.length</code>, <code>.uppercase()</code>);</li>
+  <li>o recibo é o resultado: o tamanho, se havia alguém em casa, ou <code>null</code>, se não havia.</li>
+</ul>
+
+<hr>
+
+<h2>1. O primeiro <code>?.</code></h2>
+<p>A Bia tem o apelido "Bibi"; o Caio não tem apelido. O mesmo código serve para os dois:</p>
+
+<pre class="file" data-file="segura.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println(apelidoBia?.length)
+    println(apelidoCaio?.length)
+    println(apelidoBia?.uppercase())
+    println(apelidoCaio?.uppercase())
+}
+</pre>
+
+<pre class="term">$ kotlinc segura.kt -include-runtime -d segura.jar
+$ java -jar segura.jar
+4
+null
+BIBI
+null
+</pre>
+
+<dl class="anatomy">
+  <dt>apelidoBia?.length → 4</dt><dd>O apelido existe ("Bibi"): o <code>?.</code> age como um ponto comum e devolve o tamanho, 4.</dd>
+  <dt>apelidoCaio?.length → null</dt><dd>O apelido é <code>null</code>: o <code>?.</code> <strong>não chama</strong> o <code>.length</code> e devolve <code>null</code>. Nada quebra, nenhuma exceção.</dd>
+  <dt>?.uppercase()</dt><dd>Funciona igual com funções (as que têm parênteses): "se existir, em maiúsculas; se não, <code>null</code>".</dd>
+  <dt>?.</dt><dd>São dois caracteres colados, sem espaço: o <code>?</code> ("pode ser nulo?") e o <code>.</code> de sempre.</dd>
+</dl>
+
+<p>Lembre do erro da aula <a href="null-safety.html">Null Safety</a>: <code>apelidoCaio.length</code> (com o ponto comum) nem compila, porque o Kotlin sabe que o valor pode ser nulo. O <code>?.</code> é a forma aceita de fazer a mesma pergunta. A própria mensagem do <code>kotlinc</code> sugeria: <em>Consider using a safe call '?.'</em>.</p>
+
+<h3>É um <code>if</code> escrito curto</h3>
+<p>As duas linhas abaixo dão o mesmo resultado. O <code>?.</code> é um atalho para o <code>if</code>/<code>else</code> que devolve <code>null</code> no caso vazio (o <code>if</code> que dá um valor é o de <a href="if-expressao.html">if Como Expressão</a>):</p>
+
+<pre class="file" data-file="equivale.kt">fun main() {
+    val apelido: String? = null
+    val comIf = if (apelido != null) apelido.length else null
+    val comSegura = apelido?.length
+    println(comIf)
+    println(comSegura)
+}
+</pre>
+
+<pre class="term">$ kotlinc equivale.kt -include-runtime -d equivale.jar
+$ java -jar equivale.jar
+null
+null
+</pre>
+
+<div class="trykotlin" data-goal="semerro;;out:null;;src:\?\.length">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: o Caio não tem apelido e o ponto comum em <code>apelido.length</code> é recusado. Troque o <code>.</code> por <code>?.</code> e rode. Depois, troque <code>null</code> por <code>"Cacá"</code> e veja a resposta mudar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val apelido: String? = null
+    println(apelido.length)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val apelido: String? = null
+    println(apelido?.length)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O resultado de um <code>?.</code> também pode ser nulo</h2>
+<p>Como o <code>?.</code> pode devolver <code>null</code>, o tipo do resultado ganha um <code>?</code>. O <code>.length</code> de um texto é <code>Int</code>, mas <code>apelido?.length</code> é <strong><code>Int?</code></strong>. O Kotlin não deixa guardar isso num <code>Int</code> comum:</p>
+
+<pre class="file" data-file="tipo.kt">fun main() {
+    val apelido: String? = "Bibi"
+    val letras: Int = apelido?.length
+    println(letras)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipo.kt -include-runtime -d tipo.jar
+tipo.kt:3:32: error: initializer type mismatch: expected 'Int', actual 'Int?'.
+    val letras: Int = apelido?.length
+                               ^^^^^^
+</pre>
+
+<p>"Esperado <code>Int</code>, veio <code>Int?</code>." Mesmo com o apelido valendo "Bibi", o tipo diz que a resposta pode ser <code>null</code>. As saídas são escrever <code>val letras: Int?</code> (ou deixar sem tipo, que o Kotlin deduz <code>Int?</code>) ou dar um valor padrão para o caso nulo com o Elvis: <code>apelido?.length ?: 0</code> (aula <a href="elvis.html">O Operador Elvis</a>).</p>
+
+<h3>O <code>null</code> aparece no texto</h3>
+<p>Dentro de um texto, o resultado nulo aparece como a palavra <code>null</code>, o que nem sempre fica bonito:</p>
+
+<pre class="file" data-file="texto.kt">fun main() {
+    val apelido: String? = null
+    println("O apelido tem ${apelido?.length} letras.")
+}
+</pre>
+
+<pre class="term">$ kotlinc texto.kt -include-runtime -d texto.jar
+$ java -jar texto.jar
+O apelido tem null letras.
+</pre>
+
+<p>O programa não quebrou, mas "null letras" não é uma frase que a Ana quer mostrar a uma cliente. Quando o <code>null</code> não pode aparecer na tela, combine o <code>?.</code> com um valor padrão (<code>?: 0</code>, na próxima aula) ou use o <code>?.let</code> da seção 4.</p>
+
+<hr>
+
+<h2>3. Correntes de <code>?.</code></h2>
+<p>Um <code>?.</code> pode vir logo depois de outro. A Ana recebe do site da lojinha a quantidade que a cliente digitou, que pode estar com espaços, escrita por extenso ou nem ter vindo. Ela tira os espaços (<code>trim()</code>, de <a href="strings-metodos.html">Métodos de String</a>) e tenta converter em número (<code>toIntOrNull()</code>):</p>
+
+<pre class="file" data-file="corrente.kt">fun main() {
+    val digitado1: String? = " 12 "
+    val digitado2: String? = " doze "
+    val digitado3: String? = null
+    println(digitado1?.trim()?.toIntOrNull())
+    println(digitado2?.trim()?.toIntOrNull())
+    println(digitado3?.trim()?.toIntOrNull())
+}
+</pre>
+
+<pre class="term">$ kotlinc corrente.kt -include-runtime -d corrente.jar
+$ java -jar corrente.jar
+12
+null
+null
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Valor</th><th><code>?.trim()</code></th><th><code>?.toIntOrNull()</code></th><th>Resultado</th></tr>
+<tr><td><code>" 12 "</code></td><td><code>"12"</code></td><td><code>12</code></td><td><code>12</code></td></tr>
+<tr><td><code>" doze "</code></td><td><code>"doze"</code></td><td><code>null</code> (não é número)</td><td><code>null</code></td></tr>
+<tr><td><code>null</code></td><td><code>null</code> (o <code>trim</code> nem roda)</td><td><code>null</code> (nem roda)</td><td><code>null</code></td></tr>
+</table>
+</div>
+
+<p>A corrente para no <strong>primeiro</strong> <code>null</code>: daí em diante, cada <code>?.</code> só passa o <code>null</code> adiante. Por isso o terceiro caso não quebrou.</p>
+
+<div class="warning">
+<strong>Cada ponto da corrente precisa do <code>?</code></strong>
+<p>O resultado de <code>digitado?.trim()</code> é um <code>String?</code>. Se o próximo ponto for comum, o Kotlin recusa:</p>
+<pre class="file" data-file="quebrada.kt">fun main() {
+    val digitado: String? = " 12 "
+    println(digitado?.trim().length)
+}
+</pre>
+<pre class="term">$ kotlinc quebrada.kt -include-runtime -d quebrada.jar
+quebrada.kt:3:29: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(digitado?.trim().length)
+                            ^
+</pre>
+<p>O <code>^</code> aponta o ponto antes de <code>length</code>, na coluna 29: o problema não é o <code>digitado</code>, é o resultado do <code>trim()</code>, que pode ser nulo. <strong>Como consertar:</strong> <code>digitado?.trim()?.length</code>.</p>
+</div>
+
+<hr>
+
+<h2>4. <code>?.let { … }</code>: várias linhas, só se tiver valor</h2>
+<p>O <code>?.</code> resolve uma chamada de cada vez. Quando a Ana quer fazer <strong>várias coisas</strong> com o valor (ligar, anotar, mostrar o tamanho), ela usa o <code>let</code> ("deixe", "seja"), uma função que existe em todo valor do Kotlin e roda o bloco entre chaves. Com o <code>?.</code> na frente, o bloco só roda se o valor não for nulo:</p>
+
+<pre class="file" data-file="let.kt">fun main() {
+    val telefoneAna: String? = "99999-1234"
+    val telefoneBia: String? = null
+    telefoneAna?.let {
+        println("Ligando para $it...")
+        println("O número tem ${it.length} caracteres.")
+    }
+    telefoneBia?.let {
+        println("Ligando para $it...")
+    }
+    println("Fim das ligações.")
+}
+</pre>
+
+<pre class="term">$ kotlinc let.kt -include-runtime -d let.jar
+$ java -jar let.jar
+Ligando para 99999-1234...
+O número tem 10 caracteres.
+Fim das ligações.
+</pre>
+
+<dl class="anatomy">
+  <dt>telefoneAna?.let { … }</dt><dd>"Se o telefone da Ana existir, faça o que está nas chaves." Ele existe: o bloco roda.</dd>
+  <dt>it</dt><dd>Dentro do bloco, <code>it</code> ("ele") é o valor, <strong>já sem o <code>?</code></strong>: um <code>String</code> comum. Por isso <code>it.length</code> com o ponto comum é aceito.</dd>
+  <dt>telefoneBia?.let { … }</dt><dd>O telefone da Bia é <code>null</code>: o <code>?.</code> não chama o <code>let</code>, e o bloco inteiro é pulado. Nenhum "Ligando para null" aparece.</dd>
+  <dt>println("Fim das ligações.")</dt><dd>Fora dos blocos: roda sempre.</dd>
+</dl>
+
+<p>O bloco entre chaves é uma <strong>lambda</strong> (um pedaço de código que se passa para uma função), assunto de <a href="lambdas.html">Lambdas</a>. O <code>let</code> e os primos dele (<code>run</code>, <code>apply</code>…) têm uma aula própria: <a href="funcoes-escopo.html">let, run, with, apply e also</a>. Para null safety, basta lembrar a receita: <code>valor?.let { … usa o it … }</code>.</p>
+
+<h3>Dando um nome no lugar do <code>it</code>, e usando a resposta</h3>
+<p>Se <code>it</code> ficar confuso, dê um nome ao valor com <code>nome -&gt;</code> no começo do bloco. E o <code>let</code> devolve o resultado da última linha do bloco, que pode ser guardado:</p>
+
+<pre class="file" data-file="letnome.kt">fun main() {
+    val telefone: String? = "99999-1234"
+    telefone?.let { numero -&gt;
+        println("Ligando para $numero...")
+    }
+    val tamanho = telefone?.let { it.length * 2 }
+    println(tamanho)
+}
+</pre>
+
+<pre class="term">$ kotlinc letnome.kt -include-runtime -d letnome.jar
+$ java -jar letnome.jar
+Ligando para 99999-1234...
+20
+</pre>
+
+<dl class="anatomy">
+  <dt>{ numero -&gt; … }</dt><dd>O valor ganha o nome <code>numero</code>. A seta <code>-&gt;</code> separa o nome do resto do bloco.</dd>
+  <dt>val tamanho = telefone?.let { it.length * 2 }</dt><dd>O bloco calcula <code>10 * 2</code> e o <code>let</code> devolve 20. Se o telefone fosse nulo, o <code>tamanho</code> seria <code>null</code>: o tipo dele é <code>Int?</code>, como em todo <code>?.</code>.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Mostrar o tamanho do apelido só quando ele existe, de três jeitos:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val apelido: String? = "Bibi"
+
+    // 1) if: o mais explícito
+    if (apelido != null) {
+        println(apelido.length)
+    }
+
+    // 2) ?.let: o bloco só roda se não for nulo
+    apelido?.let { println(it.length) }
+
+    // 3) ?. direto: mostra o tamanho, ou null
+    println(apelido?.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+4
+4
+4
+</pre>
+
+<p>Com o apelido valendo <code>null</code>, as formas 1 e 2 não mostram nada, e a forma 3 mostra <code>null</code>.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Pegar uma informação do valor, aceitando <code>null</code> como resposta</td><td><code>x?.length</code>, <code>x?.uppercase()</code></td></tr>
+<tr><td>Vários passos, cada um podendo falhar</td><td>Corrente: <code>x?.trim()?.toIntOrNull()</code></td></tr>
+<tr><td>Fazer uma ou mais coisas só quando há valor (e nada quando não há)</td><td><code>x?.let { … }</code></td></tr>
+<tr><td>Fazer uma coisa quando há valor e <strong>outra</strong> quando não há</td><td><code>if (x != null) { … } else { … }</code> (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>)</td></tr>
+<tr><td>Trocar o <code>null</code> por um valor padrão</td><td><code>x?.length ?: 0</code> (<a href="elvis.html">O Operador Elvis</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Guardou o resultado do <code>?.</code> num tipo sem <code>?</code></strong>
+<pre class="term">$ kotlinc tipo.kt -include-runtime -d tipo.jar
+tipo.kt:3:32: error: initializer type mismatch: expected 'Int', actual 'Int?'.
+    val letras: Int = apelido?.length
+                               ^^^^^^
+</pre>
+<p>"Esperado <code>Int</code>, veio <code>Int?</code>." O <code>^^^^^^</code> sublinha o <code>length</code>, o fim da expressão. <strong>Como consertar:</strong> <code>val letras: Int? = apelido?.length</code>, ou um valor padrão: <code>val letras: Int = apelido?.length ?: 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Fez conta com o resultado do <code>?.</code></strong>
+<pre class="file" data-file="soma.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido?.length + 1)
+}
+</pre>
+<pre class="term">$ kotlinc soma.kt -include-runtime -d soma.jar
+soma.kt:3:29: error: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(apelido?.length + 1)
+                            ^
+</pre>
+<p>"Operador inseguro num <code>Int?</code>." O <code>apelido?.length</code> pode ser <code>null</code>, e <code>null + 1</code> não existe. O <code>^</code> aponta o <code>+</code>. <strong>Como consertar:</strong> dê um valor padrão antes da conta, com parênteses: <code>(apelido?.length ?: 0) + 1</code>, ou faça a conta dentro de um <code>?.let { it.length + 1 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>?</code> antes do <code>let</code></strong>
+<pre class="file" data-file="letsem.kt">fun main() {
+    val telefone: String? = "99999-1234"
+    telefone.let {
+        println(it.length)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc letsem.kt -include-runtime -d letsem.jar
+letsem.kt:4:19: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+        println(it.length)
+                  ^
+</pre>
+<p>Sem o <code>?</code>, o <code>let</code> roda <strong>sempre</strong>, até com <code>null</code>, e o <code>it</code> continua sendo <code>String?</code>. Repare que o erro aparece na linha 4, no <code>it.length</code>, e não na linha do <code>let</code>: o <code>.let</code> em si é permitido em qualquer valor, até nulo. <strong>Como consertar:</strong> <code>telefone?.let { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Aviso: <code>?.</code> num valor que nunca é nulo</strong>
+<pre class="file" data-file="desnecessaria.kt">fun main() {
+    val nome: String = "Ana"
+    println(nome?.length)
+}
+</pre>
+<pre class="term">$ kotlinc desnecessaria.kt -include-runtime -d desnecessaria.jar
+desnecessaria.kt:3:17: warning: unnecessary safe call on a receiver of non-null type 'String'.
+    println(nome?.length)
+                ^^
+$ java -jar desnecessaria.jar
+3
+</pre>
+<p>Isto é um <strong>aviso</strong> (<code>warning</code>), não um erro: o programa compilou e rodou. "Chamada segura desnecessária num valor de tipo não nulo <code>'String'</code>." O <code>nome</code> é <code>String</code>, sem <code>?</code>: nunca vai ser nulo, e o <code>?.</code> não protege nada. <strong>Como consertar:</strong> use o ponto comum, <code>nome.length</code>. Encher o código de <code>?.</code> "por garantia" só esconde quais valores podem mesmo faltar.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Tipo do resultado</th></tr>
+<tr><td><code>x?.length</code></td><td>O tamanho, se <code>x</code> não for nulo; senão, <code>null</code></td><td><code>Int?</code></td></tr>
+<tr><td><code>x?.uppercase()</code></td><td>Chama a função, se <code>x</code> não for nulo; senão, <code>null</code></td><td><code>String?</code></td></tr>
+<tr><td><code>x?.trim()?.toIntOrNull()</code></td><td>Corrente: para no primeiro <code>null</code></td><td><code>Int?</code></td></tr>
+<tr><td><code>x?.let { … it … }</code></td><td>Roda o bloco só se <code>x</code> não for nulo; <code>it</code> é o valor sem <code>?</code></td><td>o da última linha, com <code>?</code></td></tr>
+<tr><td><code>x?.let { valor -&gt; … }</code></td><td>O mesmo, com um nome no lugar do <code>it</code></td><td>idem</td></tr>
+<tr><td><code>x.let { … }</code> (sem <code>?</code>)</td><td>Roda sempre; o <code>it</code> continua anulável</td><td>—</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a chamada segura</h3>
+<p>Complete para o programa mostrar o apelido em maiúsculas, ou <code>null</code> se não houver apelido:</p>
+<div class="ex-code">println(apelido<input data-answer="?." aria-label="operador de chamada segura">uppercase())</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val cidade: String? = null
+    println(cidade?.length)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="null" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual é o tipo?</h3>
+<p>Com <code>val apelido: String? = "Bibi"</code>, qual o tipo de <code>apelido?.length</code>? (Escreva só o tipo.)</p>
+<div class="ex-code">O tipo é <input data-answer="Int?" aria-label="tipo do resultado"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(texto?.trim()?.toIntOrNull())</code> quando <code>texto</code> é <code>null</code>?</p>
+<label><input type="radio" name="q4"> Uma <code>NullPointerException</code></label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> <code>0</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>val telefone: String? = null</code>, o que acontece em <code>telefone?.let { println("Ligando para $it") }</code>?</p>
+<label><input type="radio" name="q5"> Mostra <code>Ligando para null</code></label>
+<label><input type="radio" name="q5"> Dá erro de compilação</label>
+<label><input type="radio" name="q5"> Não mostra nada: o bloco é pulado</label>
+<label><input type="radio" name="q5"> Dá <code>NullPointerException</code></label>
+</div>
+
+<h3>Missão final: ligue só para quem tem telefone</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Ligando para 99999-1234...;;src:\?\.let">
+<p class="try-task"><strong>Missão:</strong> a Ana quer ligar para as duas clientes, mas só a Ana tem telefone. No lugar do comentário, escreva um <code>?.let { … }</code> para cada telefone que mostre <code>Ligando para …...</code> (com o <code>it</code>). Para a Bia, nada pode aparecer.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val telefoneAna: String? = "99999-1234"
+    val telefoneBia: String? = null
+    // ligue para cada uma aqui
+    println("Fim das ligações.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val telefoneAna: String? = "99999-1234"
+    val telefoneBia: String? = null
+    telefoneAna?.let { println("Ligando para $it...") }
+    telefoneBia?.let { println("Ligando para $it...") }
+    println("Fim das ligações.")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Ligando para 99999-1234...</code> e <code>Fim das ligações.</code>, e nenhuma linha para a Bia.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>x?.algo</code> chama <code>algo</code> se <code>x</code> não for nulo; se for, dá <code>null</code> sem quebrar. É o atalho de <code>if (x != null) x.algo else null</code>.</li>
+  <li>O resultado de um <code>?.</code> é sempre anulável: <code>apelido?.length</code> é <code>Int?</code>. Guardar num <code>Int</code> ou fazer conta direto não compila.</li>
+  <li>Em corrente (<code>x?.trim()?.toIntOrNull()</code>), cada ponto precisa do <code>?</code>; a corrente para no primeiro <code>null</code>.</li>
+  <li><code>x?.let { … }</code> roda o bloco só quando há valor; lá dentro, <code>it</code> é o valor sem <code>?</code>. Sem o <code>?</code>, o <code>let</code> roda sempre.</li>
+  <li><code>?.</code> num valor que nunca é nulo dá o aviso <code>unnecessary safe call</code>: use o ponto comum.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
