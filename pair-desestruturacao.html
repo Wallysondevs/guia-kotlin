@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Pair, Triple e Desestruturação — dois ou três valores juntos | Guia Kotlin</title>
+<meta name="description" content="Pair, Triple e desestruturação no Kotlin para quem nunca programou: criar pares com to, ler first, second e third, val (nome, preco) = par, o _ para ignorar uma parte, função que devolve dois valores, desestruturar no for e na lambda, e os erros reais do Kotlin 2.5 (argument type mismatch no forEach, 'val' cannot be reassigned, initializer type mismatch).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Pair, Triple e Desestruturação</span></h1>
+
+<p class="intro">Às vezes dois valores andam sempre juntos: o nome do produto e o preço, a aluna e a nota. Você já viu isso sem perceber: em <a href="maps.html">Mapas</a>, <code>"pão" to 0.75</code>, e em <a href="agrupar.html">groupBy, associate e partition</a>, o <code>partition</code> devolvia duas listas de uma vez. Esses "pacotes" de dois valores são <code>Pair</code> ("par"), e os de três são <code>Triple</code> ("trio"). E a <strong>desestruturação</strong> é o jeito de abrir o pacote e dar um nome a cada parte numa linha só.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>Pair</code> e <code>to</code>: juntar dois valores; <code>first</code> e <code>second</code> para ler cada um.</li>
+  <li><code>Triple</code>: três valores, com <code>third</code>.</li>
+  <li><code>val (nome, preco) = par</code>: a desestruturação, e o <code>_</code> para ignorar uma parte.</li>
+  <li>Uma função que devolve dois valores.</li>
+  <li>Desestruturar no <code>for</code> (listas de pares, mapas, <code>withIndex</code>) e na lambda (<code>{ (nome, preco) -&gt; … }</code>).</li>
+  <li>Os erros reais: a lambda com dois parâmetros no lugar de um par, o par que não muda e o tipo errado.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a etiqueta de preço</h2>
+<p>Na vitrine da padaria, cada produto tem uma etiqueta com <strong>duas</strong> informações: o nome e o preço. A etiqueta é uma coisa só (você a pega com uma mão), mas tem duas partes. Isso é um <code>Pair</code>. Uma comanda com o nome da cliente, o produto e a quantidade é um <code>Triple</code>.</p>
+<p>A desestruturação é ler a etiqueta e anotar cada parte num papel diferente: "nome: pão", "preço: 0.75".</p>
+
+<hr>
+
+<h2>1. <code>Pair</code> e <code>to</code></h2>
+
+<pre class="file" data-file="par.kt">fun main() {
+    val produto = Pair("pão", 0.75)
+    println(produto)
+    println(produto.first)
+    println(produto.second)
+    val outro = "bolo" to 12.0
+    println(outro)
+    val nota: Pair&lt;String, Int&gt; = "Bia" to 8
+    println("${nota.first} tirou ${nota.second}")
+}
+</pre>
+
+<pre class="term">$ kotlinc par.kt -include-runtime -d par.jar
+$ java -jar par.jar
+(pão, 0.75)
+pão
+0.75
+(bolo, 12.0)
+Bia tirou 8
+</pre>
+
+<dl class="anatomy">
+  <dt>Pair("pão", 0.75)</dt><dd>Cria um par com dois valores, na ordem. Os dois podem ser de tipos diferentes: um texto e um <code>Double</code>.</dd>
+  <dt>println(produto) → (pão, 0.75)</dt><dd>Um par aparece entre parênteses, com as duas partes separadas por vírgula.</dd>
+  <dt>.first / .second</dt><dd>A primeira e a segunda parte. Os nomes são sempre esses, seja qual for o conteúdo.</dd>
+  <dt>"bolo" to 12.0</dt><dd>O jeito mais comum de criar um par: <code>to</code> ("para") entre os dois valores. É o mesmo <code>to</code> do <code>mapOf("pão" to 0.75)</code>: cada item de um mapa é criado como um par.</dd>
+  <dt>Pair&lt;String, Int&gt;</dt><dd>O tipo de um par diz o tipo de cada parte, na ordem: aqui, um texto e um <code>Int</code>. Normalmente o Kotlin descobre sozinho, e você não precisa escrever.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:sonho custa 4.5;;src:\bto\b|Pair\(">
+<p class="try-task"><strong>Missão:</strong> crie o par <code>val produto = "sonho" to 4.5</code> e troque os <code>?</code> por <code>${produto.first}</code> e <code>${produto.second}</code>. Deve aparecer <code>sonho custa 4.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("? custa ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val produto = "sonho" to 4.5
+    println("${produto.first} custa ${produto.second}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>Triple</code>: três valores</h2>
+
+<pre class="file" data-file="trio.kt">fun main() {
+    val pedido = Triple("Bia", "sonho", 3)
+    println(pedido)
+    println(pedido.first)
+    println(pedido.second)
+    println(pedido.third)
+    println(pedido.toList())
+    println(("pão" to 0.75).toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc trio.kt -include-runtime -d trio.jar
+$ java -jar trio.jar
+(Bia, sonho, 3)
+Bia
+sonho
+3
+[Bia, sonho, 3]
+[pão, 0.75]
+</pre>
+
+<dl class="anatomy">
+  <dt>Triple("Bia", "sonho", 3)</dt><dd>Um trio: a cliente, o produto e a quantidade. Para o <code>Triple</code> não existe um atalho como o <code>to</code>.</dd>
+  <dt>.third</dt><dd>A terceira parte. O <code>Triple</code> também tem <code>first</code> e <code>second</code>.</dd>
+  <dt>.toList()</dt><dd>Transforma o par ou o trio numa lista comum (repare nos colchetes).</dd>
+</dl>
+
+<div class="tip"><strong>Boa prática:</strong> <code>Pair</code> e <code>Triple</code> são ótimos para juntar valores por pouco tempo, como a resposta de uma função. Mas <code>pedido.second</code> não diz muito: é o produto ou a quantidade? Quando os dados ficam no programa por mais tempo, crie uma classe com nomes próprios (<code>pedido.produto</code>), como em <a href="data-class.html">Data Classes</a>. Com mais de três valores, não existe <code>Pair</code> nem <code>Triple</code>: use uma classe.</div>
+
+<hr>
+
+<h2>3. Desestruturação: <code>val (a, b) = par</code></h2>
+
+<pre class="file" data-file="desestruturar.kt">fun main() {
+    val produto = "pão" to 0.75
+    val (nome, preco) = produto
+    println("$nome custa $preco")
+    val (cliente, item, quantidade) = Triple("Bia", "sonho", 3)
+    println("$cliente pediu $quantidade $item")
+    val (_, valor) = produto
+    println(valor)
+}
+</pre>
+
+<pre class="term">$ kotlinc desestruturar.kt -include-runtime -d desestruturar.jar
+$ java -jar desestruturar.jar
+pão custa 0.75
+Bia pediu 3 sonho
+0.75
+</pre>
+
+<dl class="anatomy">
+  <dt>val (nome, preco) = produto</dt><dd>Cria <strong>duas</strong> variáveis de uma vez: <code>nome</code> recebe a primeira parte e <code>preco</code>, a segunda. É o mesmo que escrever <code>val nome = produto.first</code> e <code>val preco = produto.second</code>.</dd>
+  <dt>os parênteses</dt><dd>Eles são obrigatórios: é por eles que o Kotlin sabe que você quer abrir o par.</dd>
+  <dt>val (cliente, item, quantidade)</dt><dd>Com um <code>Triple</code>, três nomes.</dd>
+  <dt>val (_, valor)</dt><dd>O <code>_</code> (sublinhado) quer dizer "esta parte não me interessa". Ele não cria variável nenhuma.</dd>
+  <dt>a ordem manda</dt><dd>O primeiro nome recebe a primeira parte, sempre. O Kotlin não olha os nomes que você escolheu (o erro está em <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<h3>Uma função que devolve dois valores</h3>
+<p>Uma <a href="funcoes.html">função</a> devolve um valor só. Quando você precisa de dois, devolva um par e desestruture na hora de usar:</p>
+
+<pre class="file" data-file="devolver.kt">fun menorEMaior(notas: List&lt;Int&gt;): Pair&lt;Int, Int&gt; {
+    return notas.min() to notas.max()
+}
+
+fun main() {
+    val (menor, maior) = menorEMaior(listOf(8, 5, 10, 6))
+    println("Menor: $menor, maior: $maior")
+}
+</pre>
+
+<pre class="term">$ kotlinc devolver.kt -include-runtime -d devolver.jar
+$ java -jar devolver.jar
+Menor: 5, maior: 10
+</pre>
+
+<dl class="anatomy">
+  <dt>: Pair&lt;Int, Int&gt;</dt><dd>O tipo de retorno: um par de dois <code>Int</code>.</dd>
+  <dt>notas.min() to notas.max()</dt><dd>Monta o par com o menor e o maior (veja <a href="colecoes-consultas.html">sum, count, any, all, first e find</a>).</dd>
+  <dt>val (menor, maior) = menorEMaior(…)</dt><dd>Recebe e abre o par na mesma linha. Foi assim que você usou o <code>partition</code>: ele também devolve um <code>Pair</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Desestruturando no <code>for</code></h2>
+
+<pre class="file" data-file="noFor.kt">fun main() {
+    val cardapio = listOf("pão" to 0.75, "bolo" to 12.0, "sonho" to 4.5)
+    for ((nome, preco) in cardapio) {
+        println("$nome: R$ $preco")
+    }
+    val estoque = mapOf("pão" to 40, "bolo" to 3)
+    for ((produto, qtd) in estoque) {
+        println("$produto -&gt; $qtd")
+    }
+    for ((i, nome) in listOf("Bia", "Caio").withIndex()) {
+        println("$i: $nome")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc noFor.kt -include-runtime -d noFor.jar
+$ java -jar noFor.jar
+pão: R$ 0.75
+bolo: R$ 12.0
+sonho: R$ 4.5
+pão -&gt; 40
+bolo -&gt; 3
+0: Bia
+1: Caio
+</pre>
+
+<dl class="anatomy">
+  <dt>for ((nome, preco) in cardapio)</dt><dd>Cada item da lista é um par, e ele é aberto na hora. Repare nos <strong>dois</strong> parênteses: os de fora são do <code>for</code>; os de dentro, da desestruturação.</dd>
+  <dt>for ((produto, qtd) in estoque)</dt><dd>Num mapa, cada entrada se abre em chave e valor (veja <a href="maps-metodos.html">Percorrendo e Alterando Mapas</a>).</dd>
+  <dt>withIndex()</dt><dd>Transforma cada item numa dupla "posição e item", que se abre igual: <code>(i, nome)</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:pão: R$ 0.75;;out:sonho: R$ 4.5;;src:for\s*\(\s*\(">
+<p class="try-task"><strong>Missão:</strong> o cardápio está saindo como <code>(pão, 0.75)</code>. Troque <code>for (item in cardapio)</code> por <code>for ((nome, preco) in cardapio)</code> e o <code>println</code> por <code>println("$nome: R$ $preco")</code>. Deve aparecer <code>pão: R$ 0.75</code> até <code>sonho: R$ 4.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val cardapio = listOf("pão" to 0.75, "bolo" to 12.0, "sonho" to 4.5)
+    for (item in cardapio) {
+        println(item)
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val cardapio = listOf("pão" to 0.75, "bolo" to 12.0, "sonho" to 4.5)
+    for ((nome, preco) in cardapio) {
+        println("$nome: R$ $preco")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Desestruturando na lambda</h2>
+<p>Numa <a href="lambdas.html">lambda</a> que recebe um par, os parênteses abrem o par do mesmo jeito:</p>
+
+<pre class="file" data-file="naLambda.kt">fun main() {
+    val cardapio = listOf("pão" to 0.75, "bolo" to 12.0, "sonho" to 4.5)
+    cardapio.forEach { (nome, preco) -&gt; println("$nome: $preco") }
+    val caros = cardapio.filter { (_, preco) -&gt; preco &gt; 1.0 }
+    println(caros)
+    val nomes = cardapio.map { (nome, _) -&gt; nome }
+    println(nomes)
+    val estoque = mapOf("pão" to 40, "bolo" to 3)
+    estoque.forEach { (produto, qtd) -&gt; println("$produto: $qtd") }
+}
+</pre>
+
+<pre class="term">$ kotlinc naLambda.kt -include-runtime -d naLambda.jar
+$ java -jar naLambda.jar
+pão: 0.75
+bolo: 12.0
+sonho: 4.5
+[(bolo, 12.0), (sonho, 4.5)]
+[pão, bolo, sonho]
+pão: 40
+bolo: 3
+</pre>
+
+<dl class="anatomy">
+  <dt>{ (nome, preco) -&gt; … }</dt><dd>A lambda recebe <strong>um</strong> parâmetro (o par) e já o abre em dois nomes. Sem desestruturar, seria <code>{ it.first … it.second }</code>.</dd>
+  <dt>{ (_, preco) -&gt; preco &gt; 1.0 }</dt><dd>Só o preço interessa para o filtro; o <code>_</code> ignora o nome. O <code>filter</code> devolve os <strong>pares</strong> inteiros.</dd>
+  <dt>{ (nome, _) -&gt; nome }</dt><dd>Só os nomes, com <code>map</code>.</dd>
+  <dt>estoque.forEach { (produto, qtd) -&gt; … }</dt><dd>Num mapa, cada entrada se abre em chave e valor.</dd>
+</dl>
+
+<div class="warning"><strong>Parênteses fazem diferença:</strong> <code>{ (nome, preco) -&gt; … }</code> é <strong>um</strong> parâmetro aberto em dois; <code>{ nome, preco -&gt; … }</code> são <strong>dois</strong> parâmetros, como no <code>mapIndexed { indice, nome -&gt; … }</code> e no <code>fold</code>. Trocar um pelo outro dá erro (veja abaixo).</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th><th>Exemplo</th></tr>
+<tr><td>juntar dois valores</td><td><code>a to b</code> ou <code>Pair(a, b)</code></td><td><code>"pão" to 0.75</code></td></tr>
+<tr><td>juntar três valores</td><td><code>Triple(a, b, c)</code></td><td><code>Triple("Bia", "sonho", 3)</code></td></tr>
+<tr><td>ler uma parte só</td><td><code>.first</code>, <code>.second</code>, <code>.third</code></td><td><code>produto.second</code></td></tr>
+<tr><td>dar nome a todas as partes</td><td><code>val (a, b) = par</code></td><td><code>val (nome, preco) = produto</code></td></tr>
+<tr><td>ignorar uma parte</td><td><code>_</code></td><td><code>val (_, preco) = produto</code></td></tr>
+<tr><td>percorrer pares ou um mapa</td><td><code>for ((a, b) in lista)</code></td><td><code>for ((nome, preco) in cardapio)</code></td></tr>
+<tr><td>abrir o par numa lambda</td><td><code>{ (a, b) -&gt; … }</code></td><td><code>cardapio.forEach { (nome, preco) -&gt; … }</code></td></tr>
+<tr><td>dados com nomes que duram</td><td>uma <a href="data-class.html">data class</a></td><td><code>pedido.produto</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Dois parâmetros no lugar de um par</strong>
+<pre class="file" data-file="doisparam.kt">fun main() {
+    val cardapio = listOf("pão" to 0.75, "bolo" to 12.0)
+    cardapio.forEach { nome, preco -&gt; println("$nome: $preco") }
+}
+</pre>
+<pre class="term">$ kotlinc doisparam.kt -include-runtime -d doisparam.jar
+doisparam.kt:3:22: error: argument type mismatch: actual type is '(Pair&lt;String, Double&gt;!, ??? (Unknown type for value parameter preco)) -&gt; Unit', but '((Pair&lt;String, Double&gt;!) -&gt; Unit)!' was expected.
+    cardapio.forEach { nome, preco -&gt; println("$nome: $preco") }
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+doisparam.kt:3:30: error: cannot infer type for value parameter 'preco'. Specify it explicitly.
+    cardapio.forEach { nome, preco -&gt; println("$nome: $preco") }
+                             ^^^^^
+$ echo $?
+1
+</pre>
+<p>Duas mensagens, uma causa: faltaram os parênteses.</p>
+<ul>
+  <li><code>argument type mismatch</code>: "o tipo do argumento não combina". A lambda escrita recebe <strong>dois</strong> valores (um <code>Pair</code> e um <code>???</code>, "tipo desconhecido"), mas o <code>forEach</code> esperava uma que recebe <strong>um</strong>, o <code>Pair&lt;String, Double&gt;</code>. O <code>!</code> depois dos tipos indica que o <code>kotlinc</code> está comparando com o <code>forEach</code> do Java; pode ignorar.</li>
+  <li><code>cannot infer type for value parameter 'preco'</code>: "não consegui descobrir o tipo do parâmetro <code>preco</code>". Não existe segundo valor para ele receber.</li>
+</ul>
+<p><strong>Como consertar:</strong> <code>cardapio.forEach { (nome, preco) -&gt; … }</code>, com parênteses.</p>
+</div>
+
+<div class="cenario">
+<strong>Os nomes trocados (sem erro nenhum)</strong>
+<pre class="file" data-file="trocado.kt">fun main() {
+    val produto = "pão" to 0.75
+    val (preco, nome) = produto
+    println("$nome custa $preco")
+}
+</pre>
+<pre class="term">$ kotlinc trocado.kt -include-runtime -d trocado.jar
+$ java -jar trocado.jar
+0.75 custa pão
+</pre>
+<p>A desestruturação vai pela <strong>posição</strong>, não pelo nome. A variável <code>preco</code> recebeu a primeira parte (o texto <code>"pão"</code>) e <code>nome</code> recebeu a segunda (<code>0.75</code>). Como os dois só foram mostrados num texto, nada reclamou. <strong>Como consertar:</strong> escreva os nomes na ordem das partes, <code>val (nome, preco) = produto</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou mudar uma parte do par</strong>
+<pre class="file" data-file="mudar.kt">fun main() {
+    val produto = "pão" to 0.75
+    produto.second = 0.80
+    println(produto)
+}
+</pre>
+<pre class="term">$ kotlinc mudar.kt -include-runtime -d mudar.jar
+mudar.kt:3:13: error: 'val' cannot be reassigned.
+    produto.second = 0.80
+            ^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." As partes de um <code>Pair</code> são <code>val</code>: depois de criado, o par não muda. <strong>Como consertar:</strong> crie um par novo. O <code>copy</code> faz isso trocando só uma parte:</p>
+<pre class="file" data-file="copia.kt">fun main() {
+    val produto = "pão" to 0.75
+    val novoPreco = produto.copy(second = 0.80)
+    println(produto)
+    println(novoPreco)
+}
+</pre>
+<pre class="term">$ kotlinc copia.kt -include-runtime -d copia.jar
+$ java -jar copia.jar
+(pão, 0.75)
+(pão, 0.8)
+</pre>
+<p>O par original continua com <code>0.75</code>. E o <code>0.80</code> aparece como <code>0.8</code>, porque o <code>Double</code> não mostra o zero do fim.</p>
+</div>
+
+<div class="cenario">
+<strong>O tipo do par não combina</strong>
+<pre class="file" data-file="tipopar.kt">fun main() {
+    val produto: Pair&lt;String, Int&gt; = "pão" to 0.75
+    println(produto)
+}
+</pre>
+<pre class="term">$ kotlinc tipopar.kt -include-runtime -d tipopar.jar
+tipopar.kt:2:36: error: initializer type mismatch: expected 'Pair&lt;String, Int&gt;', actual 'Pair&lt;String, Double&gt;'.
+    val produto: Pair&lt;String, Int&gt; = "pão" to 0.75
+                                   ^
+$ echo $?
+1
+</pre>
+<p>"O valor inicial não combina: esperado um par de texto e <code>Int</code>, veio um par de texto e <code>Double</code>." O <code>0.75</code> não é inteiro. <strong>Como consertar:</strong> <code>Pair&lt;String, Double&gt;</code>, ou deixe o Kotlin descobrir o tipo sozinho (<code>val produto = "pão" to 0.75</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Código</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>a to b</code></td><td>Cria um <code>Pair</code></td><td><code>"bolo" to 12.0</code> → <code>(bolo, 12.0)</code></td></tr>
+<tr><td><code>Pair(a, b)</code></td><td>Cria um <code>Pair</code></td><td><code>Pair("pão", 0.75)</code> → <code>(pão, 0.75)</code></td></tr>
+<tr><td><code>Triple(a, b, c)</code></td><td>Cria um <code>Triple</code></td><td><code>Triple("x", 2, true)</code> → <code>(x, 2, true)</code></td></tr>
+<tr><td><code>.first</code>, <code>.second</code>, <code>.third</code></td><td>Lê uma parte</td><td><code>("Bia" to 8).second</code> → <code>8</code></td></tr>
+<tr><td><code>.toList()</code></td><td>Vira lista</td><td><code>("pão" to 0.75).toList()</code> → <code>[pão, 0.75]</code></td></tr>
+<tr><td><code>.copy(second = …)</code></td><td>Par novo com uma parte trocada</td><td><code>("pão" to 0.75).copy(second = 0.80)</code> → <code>(pão, 0.8)</code></td></tr>
+<tr><td><code>val (a, b) = par</code></td><td>Desestrutura</td><td><code>val (a, b) = Triple(1, 2, 3)</code> → <code>a + b</code> = <code>3</code></td></tr>
+<tr><td><code>_</code></td><td>Ignora uma parte</td><td><code>val (_, preco) = produto</code></td></tr>
+<tr><td><code>for ((a, b) in …)</code></td><td>Desestrutura no <code>for</code></td><td><code>for ((nome, preco) in cardapio)</code></td></tr>
+<tr><td><code>{ (a, b) -&gt; … }</code></td><td>Desestrutura na lambda</td><td><code>cardapio.map { (nome, _) -&gt; nome }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para criar o par "pão" e 0.75 sem escrever <code>Pair</code>:</p>
+<div class="ex-code">val produto = "pão" <input data-answer="to" aria-label="palavra que cria o par"> 0.75</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(("Bia" to 8).second)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="8" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val (a, b) = Triple(1, 2, 3)
+    println(a + b)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="3" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>val cardapio = listOf("pão" to 0.75)</code>, qual destas compila?</p>
+<label><input type="radio" name="q4"> <code>cardapio.forEach { nome, preco -&gt; println(nome) }</code></label>
+<label><input type="radio" name="q4"> <code>cardapio.forEach { (nome, preco) -&gt; println(nome) }</code></label>
+<label><input type="radio" name="q4"> <code>cardapio.forEach { nome to preco -&gt; println(nome) }</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. O que mostra <code>println(Triple("x", 2, true))</code>?</p>
+<label><input type="radio" name="q5"> <code>[x, 2, true]</code></label>
+<label><input type="radio" name="q5"> <code>Triple(x, 2, true)</code></label>
+<label><input type="radio" name="q5"> <code>(x, 2, true)</code></label>
+<label><input type="radio" name="q5"> Não compila: os tipos são diferentes</label>
+</div>
+
+<h3>Missão final: o resumo da turma</h3>
+
+<div class="trykotlin" data-goal="out:Média: 7,4;;out:Aprovados: 3;;src:val\s*\(\s*\w+\s*,\s*\w+\s*\)\s*=">
+<p class="try-task"><strong>Missão:</strong> a função <code>resumo</code> já devolve um par com a média e o número de aprovados, mas o programa mostra o par cru, <code>(7.4, 3)</code>. Desestruture com <code>val (media, aprovados) = resumo(notas)</code> e mostre <code>"Média: %.1f".format(media)</code> e <code>"Aprovados: $aprovados"</code>. Deve aparecer <code>Média: 7,4</code> (com vírgula, por causa do <code>format</code>) e <code>Aprovados: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun resumo(notas: List&lt;Int&gt;): Pair&lt;Double, Int&gt; {
+    return notas.average() to notas.count { it &gt;= 7 }
+}
+
+fun main() {
+    val notas = listOf(8, 4, 10, 6, 9)
+    println(resumo(notas))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun resumo(notas: List&lt;Int&gt;): Pair&lt;Double, Int&gt; {
+    return notas.average() to notas.count { it &gt;= 7 }
+}
+
+fun main() {
+    val notas = listOf(8, 4, 10, 6, 9)
+    val (media, aprovados) = resumo(notas)
+    println("Média: %.1f".format(media))
+    println("Aprovados: $aprovados")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>(7.4, 3)</code> e a solução mostrou <code>Média: 7,4</code> e <code>Aprovados: 3</code>. O <code>println</code> do par usa ponto; o <code>format</code> usa a vírgula do português.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>Pair</code> junta dois valores (<code>a to b</code>) e <code>Triple</code>, três; as partes são <code>first</code>, <code>second</code> e <code>third</code>, e não mudam.</li>
+  <li><code>val (a, b) = par</code> cria uma variável para cada parte, <strong>pela posição</strong>; <code>_</code> ignora uma parte.</li>
+  <li>Uma função pode devolver dois valores num <code>Pair</code>; quem chama desestrutura.</li>
+  <li><code>for ((a, b) in lista)</code> abre cada par (ou cada entrada de um mapa); <code>withIndex()</code> dá a posição junto.</li>
+  <li>Na lambda, <code>{ (a, b) -&gt; … }</code> abre um par; <code>{ a, b -&gt; … }</code> são dois parâmetros, outra coisa.</li>
+  <li>Para dados que duram e têm nome, prefira uma data class.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
