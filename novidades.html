@@ -285,7 +285,7 @@ $ java -jar campo.jar
 <h2>5. Kotlin 2.5: desestruturação por nome, <code>TAU</code> e mais <span class="versao">Kotlin 2.5</span></h2>
 
 <h3>Desestruturação por nome</h3>
-<p>A <a href="data-class.html">desestruturação</a> <code>val (a, b) = item</code> separa as partes de um objeto <strong>pela posição</strong>: a primeira propriedade vai para <code>a</code>, a segunda para <code>b</code>, seja qual for o nome. Na 2.5.0 ficou estável (e é o padrão) a forma <strong>pelo nome</strong>, com o <code>val</code> dentro dos parênteses: <code>(val preco, val nome) = item</code>. Cada variável pega a propriedade com <strong>o mesmo nome</strong>, em qualquer ordem:</p>
+<p>A <a href="pair-desestruturacao.html">desestruturação</a> <code>val (a, b) = item</code> separa as partes de um objeto <strong>pela posição</strong>: a primeira propriedade vai para <code>a</code>, a segunda para <code>b</code>, seja qual for o nome. Na 2.5.0 ficou estável (e é o padrão) a forma <strong>pelo nome</strong>, com o <code>val</code> dentro dos parênteses: <code>(val preco, val nome) = item</code>. Cada variável pega a propriedade com <strong>o mesmo nome</strong>, em qualquer ordem:</p>
 
 <pre class="file" data-file="nomes.kt">data class Item(val nome: String, val preco: Double)
 
@@ -349,7 +349,7 @@ null
 </pre>
 
 <dl class="anatomy">
-  <dt>@OptIn(ExperimentalStdlibApi::class)</dt><dd>"Eu sei que isto é experimental e quero usar." Sem ela, o código não compila (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>@OptIn(…)</dt><dd>A anotação <code>@OptIn(ExperimentalStdlibApi::class)</code> diz "eu sei que isto é experimental e quero usar". Sem ela, o código não compila (veja <a href="#errado">Quando dá errado</a>).</dd>
   <dt>.onTrue { … }</dt><dd>Roda o bloco se o <code>Boolean</code> for <code>true</code> e devolve o próprio <code>Boolean</code>. O <code>add</code> de um conjunto devolve <code>true</code> quando o item era novo. (Existe também o <code>onFalse</code>.)</dd>
   <dt>ifOrNull(condição) { … }</dt><dd>Se a condição for verdadeira, roda o bloco e devolve o resultado; se for falsa, devolve <code>null</code> sem rodar o bloco. Não tem chocolate, então saiu <code>null</code>.</dd>
 </dl>
