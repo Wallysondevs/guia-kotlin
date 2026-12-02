@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Percorrendo e Alterando Mapas — for, keys, put, remove e getOrPut | Guia Kotlin</title>
+<meta name="description" content="Percorrer e alterar mapas no Kotlin para quem nunca programou: for ((chave, valor) in mapa), keys, values, entries, put e remove com o valor que devolvem, containsKey, contar com getOrDefault, getOrPut, filterKeys, filterValues e mapValues, e a ConcurrentModificationException real do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Percorrendo e Alterando Mapas</span></h1>
+
+<p class="intro">Em <a href="maps.html">Mapas</a>, a Ana criou o quadro de preços e o estoque da padaria e aprendeu a ler um valor pela chave. Agora ela quer fazer o trabalho do dia a dia: passar por todos os produtos, ver só os nomes ou só as quantidades, pôr e tirar produtos, contar os pedidos e separar o que está acabando.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Percorrer um mapa com <code>for ((chave, valor) in mapa)</code> e com <code>forEach</code>.</li>
+  <li>As três "vistas" de um mapa: <code>keys</code>, <code>values</code> e <code>entries</code>.</li>
+  <li>Perguntar com <code>containsKey</code> e <code>containsValue</code>.</li>
+  <li>Alterar com <code>put</code> e <code>remove</code>, e o que cada um devolve.</li>
+  <li>Contar coisas com um mapa, e o <code>getOrPut</code>.</li>
+  <li>Criar mapas novos com <code>filterKeys</code>, <code>filterValues</code>, <code>filter</code> e <code>mapValues</code>.</li>
+  <li>O erro de apagar itens no meio do <code>for</code>: a <code>ConcurrentModificationException</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: a ficha do estoque</h2>
+<p>Pense numa ficha de papel com duas colunas: <strong>produto</strong> e <strong>quantidade</strong>. Para conferir o estoque, a Ana passa o dedo linha por linha e lê as duas colunas de uma vez. Às vezes ela só quer a coluna dos nomes (para a lista de compras) ou só a das quantidades (para somar). E de vez em quando risca uma linha ou escreve uma nova no fim. Tudo isso tem um comando próprio no Kotlin.</p>
+
+<hr>
+
+<h2>1. Percorrendo: <code>for ((chave, valor) in mapa)</code></h2>
+
+<pre class="file" data-file="percorrer.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12)
+    for ((produto, quantidade) in estoque) {
+        println("$produto: $quantidade")
+    }
+    for (item in estoque) {
+        println("${item.key} -&gt; ${item.value}")
+    }
+    estoque.forEach { (produto, quantidade) -&gt;
+        println("Temos $quantidade de $produto")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc percorrer.kt -include-runtime -d percorrer.jar
+$ java -jar percorrer.jar
+pão: 50
+bolo: 3
+sonho: 12
+pão -&gt; 50
+bolo -&gt; 3
+sonho -&gt; 12
+Temos 50 de pão
+Temos 3 de bolo
+Temos 12 de sonho
+</pre>
+
+<dl class="anatomy">
+  <dt>for ((produto, quantidade) in estoque)</dt><dd>A cada volta, o <a href="for.html"><code>for</code></a> pega um par do mapa e o separa em duas variáveis: a chave vai para <code>produto</code> e o valor para <code>quantidade</code>. Os parênteses <strong>de dentro</strong> são obrigatórios: são eles que fazem essa separação (a <a href="pair-desestruturacao.html">desestruturação</a>). Os nomes você escolhe.</dd>
+  <dt>a ordem</dt><dd>As voltas seguem a ordem em que os pares entraram no mapa: pão, bolo, sonho.</dd>
+  <dt>for (item in estoque)</dt><dd>Sem separar, cada volta recebe o par inteiro, uma <strong>entrada</strong> (<code>Map.Entry</code>). A chave fica em <code>item.key</code> e o valor em <code>item.value</code>.</dd>
+  <dt>estoque.forEach { (produto, quantidade) -&gt; … }</dt><dd>O mesmo passeio com uma <a href="lambdas.html">lambda</a>. Os parênteses em volta de <code>produto, quantidade</code> também separam o par aqui.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:bolo: 3 unidades;;out:sonho: 12 unidades">
+<p class="try-task"><strong>Missão:</strong> o programa mostra o mapa inteiro de uma vez. Troque o <code>println</code> por um <code>for</code> que mostre um produto por linha, assim: <code>pão: 50 unidades</code>, <code>bolo: 3 unidades</code>, <code>sonho: 12 unidades</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12)
+    println(estoque)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12)
+    for ((produto, quantidade) in estoque) {
+        println("$produto: $quantidade unidades")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Só as chaves, só os valores: <code>keys</code>, <code>values</code> e <code>entries</code></h2>
+
+<pre class="file" data-file="partes.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12)
+    println(estoque.keys)
+    println(estoque.values)
+    println(estoque.entries)
+    println(estoque.values.sum())
+    println(estoque.containsKey("bolo"))
+    println(estoque.containsValue(3))
+    println(estoque.containsKey("café"))
+    println(estoque.isEmpty())
+}
+</pre>
+
+<pre class="term">$ kotlinc partes.kt -include-runtime -d partes.jar
+$ java -jar partes.jar
+[pão, bolo, sonho]
+[50, 3, 12]
+[pão=50, bolo=3, sonho=12]
+65
+true
+true
+false
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>keys → [pão, bolo, sonho]</dt><dd>"Chaves": a coluna dos nomes. É um <a href="sets.html">conjunto</a> (<code>Set</code>), porque as chaves nunca se repetem.</dd>
+  <dt>values → [50, 3, 12]</dt><dd>"Valores": a coluna das quantidades. É uma coleção comum, porque os valores podem se repetir.</dd>
+  <dt>entries → [pão=50, …]</dt><dd>"Entradas": as linhas inteiras, cada uma com a chave e o valor. É o que o <code>for</code> da seção 1 percorre.</dd>
+  <dt>values.sum() → 65</dt><dd>Como <code>values</code> é uma coleção de números, dá para somar: 65 itens no estoque.</dd>
+  <dt>containsKey("bolo")</dt><dd>"Contém a chave?": o mesmo que <code>"bolo" in estoque</code>.</dd>
+  <dt>containsValue(3)</dt><dd>"Contém o valor?": algum produto tem 3 unidades? Tem, o bolo. Essa pergunta é mais lenta que a da chave, porque o mapa precisa olhar todos os valores.</dd>
+  <dt>isEmpty()</dt><dd>"Está vazio?": não, tem três pares.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Alterando: <code>put</code> e <code>remove</code></h2>
+<p>Num mapa mutável (<code>mutableMapOf</code>), dá para pôr, trocar e tirar pares. O <code>put</code> e o <code>remove</code> ainda contam o que havia antes:</p>
+
+<pre class="file" data-file="alterar.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50, "bolo" to 3)
+    println(estoque.put("pão", 40))
+    println(estoque.put("café", 5))
+    println(estoque)
+    println(estoque.remove("bolo"))
+    println(estoque.remove("sonho"))
+    println(estoque)
+    estoque += "rosca" to 8
+    estoque -= "café"
+    println(estoque)
+    estoque.clear()
+    println(estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc alterar.kt -include-runtime -d alterar.jar
+$ java -jar alterar.jar
+50
+null
+{pão=40, bolo=3, café=5}
+3
+null
+{pão=40, café=5}
+{pão=40, rosca=8}
+{}
+</pre>
+
+<dl class="anatomy">
+  <dt>put("pão", 40) → 50</dt><dd>"Pôr": troca o valor do pão para 40 e devolve o valor <strong>antigo</strong>, 50.</dd>
+  <dt>put("café", 5) → null</dt><dd>O café não existia: o par entra no fim, e o <code>put</code> devolve <code>null</code> ("não havia nada antes").</dd>
+  <dt>remove("bolo") → 3</dt><dd>"Remover": tira o par do bolo e devolve o valor que ele tinha.</dd>
+  <dt>remove("sonho") → null</dt><dd>Não havia sonho. Nada muda, sem erro, e o <code>remove</code> devolve <code>null</code>.</dd>
+  <dt>+= "rosca" to 8</dt><dd>Põe um par, como o <code>put</code>.</dd>
+  <dt>-= "café"</dt><dd>Tira pela chave, como o <code>remove</code>.</dd>
+  <dt>clear()</dt><dd>"Limpar": tira todos os pares. Sobra o mapa vazio, <code>{}</code>.</dd>
+</dl>
+
+<p>Você não precisa usar o que o <code>put</code> e o <code>remove</code> devolvem. Na maior parte do tempo, a Ana escreve só <code>estoque.remove("bolo")</code>, numa linha sozinha.</p>
+
+<hr>
+
+<h2>4. Contando com um mapa</h2>
+<p>Um dos usos mais comuns de um mapa é contar. A chave é a coisa contada; o valor, quantas vezes ela apareceu. Os pedidos de bolo do dia:</p>
+
+<pre class="file" data-file="contar.kt">fun main() {
+    val pedidos = listOf("chocolate", "cenoura", "chocolate", "milho", "chocolate")
+    val contagem = mutableMapOf&lt;String, Int&gt;()
+    for (sabor in pedidos) {
+        contagem[sabor] = contagem.getOrDefault(sabor, 0) + 1
+    }
+    println(contagem)
+}
+</pre>
+
+<pre class="term">$ kotlinc contar.kt -include-runtime -d contar.jar
+$ java -jar contar.jar
+{chocolate=3, cenoura=1, milho=1}
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableMapOf&lt;String, Int&gt;()</dt><dd>O mapa começa vazio: sabor (<code>String</code>) → quantas vezes (<code>Int</code>).</dd>
+  <dt>contagem.getOrDefault(sabor, 0)</dt><dd>Quantas vezes o sabor já apareceu. Na primeira vez, ele ainda não está no mapa, e o padrão é 0.</dd>
+  <dt>contagem[sabor] = … + 1</dt><dd>Guarda a conta mais um. Na primeira vez, o par entra (<code>chocolate=1</code>); nas outras, o valor é trocado (<code>chocolate=2</code>, <code>chocolate=3</code>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:{Bia=3, Caio=1, Duda=1}">
+<p class="try-task"><strong>Missão:</strong> a Ana quer saber quantas vezes cada cliente veio à padaria. O programa sempre guarda <code>1</code>, e a Bia aparece com 1 visita, em vez de 3. Faça o mapa somar mais um à conta que já existia. Deve sair <code>{Bia=3, Caio=1, Duda=1}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia", "Duda", "Bia")
+    val contagem = mutableMapOf&lt;String, Int&gt;()
+    for (nome in visitas) {
+        contagem[nome] = 1
+    }
+    println(contagem)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia", "Duda", "Bia")
+    val contagem = mutableMapOf&lt;String, Int&gt;()
+    for (nome in visitas) {
+        contagem[nome] = contagem.getOrDefault(nome, 0) + 1
+    }
+    println(contagem)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. <code>getOrPut</code>: pegue, ou ponha e pegue</h2>
+<p>Às vezes o valor é uma coleção. As encomendas de cada cliente são uma lista, e a lista de um cliente novo precisa ser criada na primeira encomenda dele:</p>
+
+<pre class="file" data-file="getorput.kt">fun main() {
+    val encomendas = mutableMapOf&lt;String, MutableList&lt;String&gt;&gt;()
+    encomendas.getOrPut("Bia") { mutableListOf() }.add("pão")
+    encomendas.getOrPut("Caio") { mutableListOf() }.add("bolo")
+    encomendas.getOrPut("Bia") { mutableListOf() }.add("sonho")
+    println(encomendas)
+    val precos = mutableMapOf("pão" to 0.75)
+    println(precos.getOrPut("café") { 4.5 })
+    println(precos.getOrPut("pão") { 9.9 })
+    println(precos)
+}
+</pre>
+
+<pre class="term">$ kotlinc getorput.kt -include-runtime -d getorput.jar
+$ java -jar getorput.jar
+{Bia=[pão, sonho], Caio=[bolo]}
+4.5
+0.75
+{pão=0.75, café=4.5}
+</pre>
+
+<dl class="anatomy">
+  <dt>MutableMap&lt;String, MutableList&lt;String&gt;&gt;</dt><dd>Um mapa em que cada valor é uma lista mutável de textos: cliente → produtos encomendados.</dd>
+  <dt>getOrPut("Bia") { mutableListOf() }</dt><dd>"Pegue, ou ponha": se a Bia já tem uma lista, devolve essa lista. Se não tem, roda a lambda, guarda a lista nova no mapa e devolve essa lista nova.</dd>
+  <dt>.add("pão")</dt><dd>Põe o produto na lista que o <code>getOrPut</code> devolveu, que é a mesma que está dentro do mapa.</dd>
+  <dt>{Bia=[pão, sonho], Caio=[bolo]}</dt><dd>Na terceira linha, a Bia já tinha lista, e o sonho entrou nela.</dd>
+  <dt>getOrPut("pão") { 9.9 } → 0.75</dt><dd>O pão já existia: a lambda nem roda, e o preço continua 0.75. Já o café não existia e entrou com 4.5.</dd>
+</dl>
+
+<div class="tip">O <code>getOrDefault</code> da seção 4 <strong>não</strong> guarda nada no mapa: só responde. O <code>getOrPut</code> guarda o valor novo. Por isso, com listas, o <code>getOrPut</code> é o certo: com o <code>getOrDefault(nome, mutableListOf())</code>, a lista nova ficaria fora do mapa, e o produto se perderia.</div>
+
+<hr>
+
+<h2>6. Mapas novos a partir de um mapa: <code>filterKeys</code>, <code>filterValues</code> e <code>mapValues</code></h2>
+
+<pre class="file" data-file="filtrar.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5, "pão de queijo" to 3.0, "bolo" to 12.0)
+    println(precos.filterKeys { it.startsWith("pão") })
+    println(precos.filterValues { it &lt; 5.0 })
+    println(precos.filter { (produto, preco) -&gt; produto.length &gt; 4 &amp;&amp; preco &lt; 5.0 })
+    println(precos.mapValues { it.value * 2 })
+    println(precos.mapValues { (_, preco) -&gt; "R$ %.2f".format(preco) })
+    println(precos)
+}
+</pre>
+
+<pre class="term">$ kotlinc filtrar.kt -include-runtime -d filtrar.jar
+$ java -jar filtrar.jar
+{pão=0.75, pão de queijo=3.0}
+{pão=0.75, café=4.5, pão de queijo=3.0}
+{pão de queijo=3.0}
+{pão=1.5, café=9.0, pão de queijo=6.0, bolo=24.0}
+{pão=R$ 0,75, café=R$ 4,50, pão de queijo=R$ 3,00, bolo=R$ 12,00}
+{pão=0.75, café=4.5, pão de queijo=3.0, bolo=12.0}
+</pre>
+
+<dl class="anatomy">
+  <dt>filterKeys { it.startsWith("pão") }</dt><dd>"Filtrar pelas chaves": fica com os pares cuja chave faz a lambda dar <code>true</code>. Aqui, o <code>it</code> é a chave, e ficam os produtos que começam com "pão".</dd>
+  <dt>filterValues { it &lt; 5.0 }</dt><dd>"Filtrar pelos valores": o <code>it</code> é o valor. Ficam os produtos de menos de 5 reais.</dd>
+  <dt>filter { (produto, preco) -&gt; … }</dt><dd>Filtrar olhando a chave <strong>e</strong> o valor: nome com mais de 4 letras e preço abaixo de 5. Só o pão de queijo passa.</dd>
+  <dt>mapValues { it.value * 2 }</dt><dd>"Transformar os valores": as chaves ficam, e cada valor vira o resultado da lambda. Aqui o <code>it</code> é a entrada inteira, por isso <code>it.value</code>.</dd>
+  <dt>(_, preco) -&gt; "R$ %.2f".format(preco)</dt><dd>O <code>_</code> diz "a chave não me interessa". O valor vira um texto com duas casas e vírgula, porque o <a href="format.html">format</a> segue o idioma do computador da Ana (pt_BR).</dd>
+  <dt>a última linha</dt><dd>O <code>precos</code> não mudou: essas funções criam um mapa <strong>novo</strong> e deixam o original como estava. Por isso elas funcionam até num <code>mapOf</code>.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de pôr um par</h2>
+<pre class="file" data-file="formas.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50)
+    estoque["bolo"] = 3
+    estoque.put("sonho", 12)
+    estoque += "café" to 5
+    println(estoque)
+}
+</pre>
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+{pão=50, bolo=3, sonho=12, café=5}
+</pre>
+<p>As três linhas fazem a mesma coisa. O jeito mais usado no Kotlin é o <code>estoque["bolo"] = 3</code>, que se lê como "o estoque de bolo passa a ser 3".</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th></tr>
+<tr><td>Passar por todos os pares</td><td><code>for ((chave, valor) in mapa)</code></td></tr>
+<tr><td>Só os nomes, ou só os números</td><td><code>mapa.keys</code>, <code>mapa.values</code></td></tr>
+<tr><td>Pôr ou trocar um valor</td><td><code>mapa[chave] = valor</code></td></tr>
+<tr><td>Pôr e saber o valor antigo</td><td><code>mapa.put(chave, valor)</code></td></tr>
+<tr><td>Tirar um par</td><td><code>mapa.remove(chave)</code></td></tr>
+<tr><td>Contar ocorrências</td><td><code>mapa[x] = mapa.getOrDefault(x, 0) + 1</code></td></tr>
+<tr><td>Valor que é uma lista, criada na primeira vez</td><td><code>mapa.getOrPut(chave) { mutableListOf() }</code></td></tr>
+<tr><td>Um mapa novo, só com parte dos pares</td><td><code>filterKeys</code>, <code>filterValues</code>, <code>filter</code></td></tr>
+<tr><td>Um mapa novo, com os valores trocados</td><td><code>mapValues</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Apagar pares no meio do <code>for</code></strong>
+<p>A Ana quis tirar do estoque os produtos que acabaram, enquanto passava por eles:</p>
+<pre class="file" data-file="e_remover.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50, "bolo" to 0, "sonho" to 12)
+    for ((produto, quantidade) in estoque) {
+        if (quantidade == 0) {
+            estoque.remove(produto)
+        }
+    }
+    println(estoque)
+}
+</pre>
+<pre class="term">$ kotlinc e_remover.kt -include-runtime -d e_remover.jar
+$ java -jar e_remover.jar
+Exception in thread "main" java.util.ConcurrentModificationException
+	at java.base/java.util.LinkedHashMap$LinkedHashIterator.nextNode(LinkedHashMap.java:1024)
+	at java.base/java.util.LinkedHashMap$LinkedEntryIterator.next(LinkedHashMap.java:1059)
+	at java.base/java.util.LinkedHashMap$LinkedEntryIterator.next(LinkedHashMap.java:1056)
+	at E_removerKt.main(e_remover.kt:3)
+	at E_removerKt.main(e_remover.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>ConcurrentModificationException</dt><dd>"Exceção de modificação simultânea": o mapa mudou enquanto o <code>for</code> passava por ele. É como riscar uma linha da ficha enquanto o dedo ainda está descendo por ela: o <code>for</code> se perde.</dd>
+  <dt>LinkedHashMap</dt><dd>O tipo de mapa que o <code>mutableMapOf</code> cria por dentro, do Java. As três linhas com <code>java.base</code> são de dentro dele.</dd>
+  <dt>(e_remover.kt:3)</dt><dd>A linha 3 é a do <code>for</code>: o erro aparece quando ele tenta pegar o próximo par, logo depois do <code>remove</code> do bolo.</dd>
+</dl>
+<p><strong>Como consertar:</strong> não mude o mapa dentro do <code>for</code> que passa por ele. Use uma função que faz a remoção de uma vez, ou crie um mapa novo:</p>
+<pre class="file" data-file="certo_remover.kt">fun main() {
+    val estoque = mutableMapOf("pão" to 50, "bolo" to 0, "sonho" to 12)
+    estoque.entries.removeIf { it.value == 0 }
+    println(estoque)
+    val outro = mapOf("pão" to 50, "bolo" to 0, "sonho" to 12)
+    println(outro.filterValues { it &gt; 0 })
+}
+</pre>
+<pre class="term">$ kotlinc certo_remover.kt -include-runtime -d certo_remover.jar
+$ java -jar certo_remover.jar
+{pão=50, sonho=12}
+{pão=50, sonho=12}
+</pre>
+<p>O <code>removeIf</code> ("remova se") apaga as entradas para as quais a lambda dá <code>true</code>, com segurança. O <code>filterValues</code> deixa o mapa original como estava e devolve um novo, sem os zerados.</p>
+</div>
+
+<div class="cenario">
+<strong><code>put</code> num mapa do <code>mapOf</code></strong>
+<pre class="file" data-file="e_put.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3)
+    estoque.put("sonho", 12)
+}
+</pre>
+<pre class="term">$ kotlinc e_put.kt -include-runtime -d e_put.jar
+e_put.kt:3:13: error: unresolved reference 'put' on receiver of type 'Map&lt;String, Int&gt;'.
+    estoque.put("sonho", 12)
+            ^^^
+$ echo $?
+1
+</pre>
+<p>"Referência não encontrada: <code>put</code> num valor do tipo <code>Map&lt;String, Int&gt;</code>." O <code>Map</code> só tem os métodos de leitura; <code>put</code>, <code>remove</code> e <code>clear</code> são do <code>MutableMap</code>. <strong>Como consertar:</strong> <code>mutableMapOf("pão" to 50, "bolo" to 3)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esquecer os parênteses de dentro do <code>for</code></strong>
+<pre class="file" data-file="e_for.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3)
+    for (produto, quantidade in estoque) {
+        println(produto)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc e_for.kt -include-runtime -d e_for.jar
+e_for.kt:3:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun &lt;T&gt; Enumeration&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;T&gt; Iterator&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;K, V&gt; Map&lt;out K, V&gt;.iterator(): Iterator&lt;Map.Entry&lt;K, V&gt;&gt;
+fun &lt;K, V&gt; MutableMap&lt;K, V&gt;.iterator(): MutableIterator&lt;MutableMap.MutableEntry&lt;K, V&gt;&gt;
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for (produto, quantidade in estoque) {
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+e_for.kt:3:17: error: syntax error: Expecting 'in'.
+    for (produto, quantidade in estoque) {
+                ^
+e_for.kt:3:18: error: syntax error: Expecting ')'.
+    for (produto, quantidade in estoque) {
+                 ^
+e_for.kt:3:19: error: unresolved reference 'quantidade'.
+    for (produto, quantidade in estoque) {
+                  ^^^^^^^^^^
+e_for.kt:3:40: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    for (produto, quantidade in estoque) {
+                                       ^
+e_for.kt:4:17: error: unresolved reference 'produto'.
+        println(produto)
+                ^^^^^^^
+</pre>
+<p>Um errinho, seis mensagens. Quando aparecem muitos erros juntos, procure o primeiro <code>syntax error</code>: aqui, <code>3:17: Expecting 'in'</code>, "esperava o <code>in</code>", na coluna da vírgula. Sem os parênteses de dentro, o <code>for</code> esperava <strong>um</strong> nome e depois o <code>in</code>, e achou uma vírgula. O resto é o compilador tentando entender o que sobrou da linha. <strong>Como consertar:</strong> <code>for ((produto, quantidade) in estoque)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>keys[0]</code></strong>
+<pre class="file" data-file="e_keys.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3)
+    println(estoque.keys[0])
+}
+</pre>
+<pre class="term">$ kotlinc e_keys.kt -include-runtime -d e_keys.jar
+e_keys.kt:3:25: error: no 'get' operator method providing array access.
+    println(estoque.keys[0])
+                        ^^^
+</pre>
+<p>O <code>keys</code> é um conjunto, e um conjunto não tem posições (veja <a href="sets.html">Conjuntos</a>). <strong>Como consertar:</strong> <code>estoque.keys.first()</code>, ou <code>estoque.keys.toList()[0]</code> se você precisa mesmo de posições.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Devolve</th></tr>
+<tr><td><code>for ((k, v) in mapa)</code></td><td>Percorre os pares, na ordem do mapa</td><td>—</td></tr>
+<tr><td><code>mapa.forEach { (k, v) -&gt; … }</code></td><td>O mesmo, com lambda</td><td>—</td></tr>
+<tr><td><code>keys</code> / <code>values</code> / <code>entries</code></td><td>As chaves / os valores / os pares</td><td><code>Set</code> / coleção / <code>Set</code> de entradas</td></tr>
+<tr><td><code>containsKey(k)</code>, <code>k in mapa</code></td><td>A chave existe?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>containsValue(v)</code></td><td>Algum par tem esse valor?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>put(k, v)</code></td><td>Põe ou troca</td><td>O valor antigo, ou <code>null</code></td></tr>
+<tr><td><code>remove(k)</code></td><td>Tira</td><td>O valor tirado, ou <code>null</code></td></tr>
+<tr><td><code>+= k to v</code>, <code>-= k</code></td><td>Põe / tira</td><td>—</td></tr>
+<tr><td><code>clear()</code></td><td>Tira tudo</td><td>—</td></tr>
+<tr><td><code>getOrPut(k) { v }</code></td><td>Pega; se não tiver, põe o da lambda</td><td>O valor</td></tr>
+<tr><td><code>filterKeys { }</code>, <code>filterValues { }</code>, <code>filter { }</code></td><td>Só os pares que passam</td><td>Mapa novo</td></tr>
+<tr><td><code>mapValues { }</code></td><td>Troca os valores</td><td>Mapa novo</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>ConcurrentModificationException</code></td><td><code>remove</code> ou <code>put</code> dentro do <code>for</code> que percorre o mesmo mapa</td></tr>
+<tr><td><code>unresolved reference 'put' on receiver of type 'Map&lt;…&gt;'</code></td><td>Mapa do <code>mapOf</code>: use <code>mutableMapOf</code></td></tr>
+<tr><td><code>method 'iterator()' is ambiguous</code> + <code>Expecting 'in'</code></td><td><code>for (k, v in mapa)</code> sem os parênteses de dentro</td></tr>
+<tr><td><code>no 'get' operator method providing array access.</code></td><td><code>keys[0]</code>: as chaves são um conjunto</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para percorrer o mapa separando a chave e o valor, com os nomes <code>produto</code> e <code>quantidade</code>:</p>
+<div class="ex-code">for (<input data-answer="(produto, quantidade)|(produto,quantidade)" aria-label="as duas variáveis entre parênteses"> in estoque)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que mostra <code>println(mapOf("a" to 1, "b" to 2).keys)</code>?</p>
+<div class="ex-code"><input data-answer="[a, b]" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<p>Com <code>val m = mutableMapOf("pão" to 50)</code>, o que mostra <code>println(m.put("pão", 40))</code>?</p>
+<div class="ex-code"><input data-answer="50" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que <code>remove("sonho")</code> faz num mapa que não tem a chave <code>sonho</code>?</p>
+<label><input type="radio" name="q4"> Lança <code>NoSuchElementException</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+<label><input type="radio" name="q4"> Nada muda, e devolve <code>null</code></label>
+<label><input type="radio" name="q4"> Apaga o último par</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Depois de <code>val baratos = precos.filterValues { it &lt; 5.0 }</code>, o que acontece com o <code>precos</code>?</p>
+<label><input type="radio" name="q5"> Perde os produtos caros</label>
+<label><input type="radio" name="q5"> Fica como estava; o <code>baratos</code> é um mapa novo</label>
+<label><input type="radio" name="q5"> Fica vazio</label>
+<label><input type="radio" name="q5"> Não compila se o <code>precos</code> for um <code>mapOf</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. Qual destes guarda o valor novo no mapa quando a chave não existe?</p>
+<label><input type="radio" name="q6"> <code>getOrPut</code></label>
+<label><input type="radio" name="q6"> <code>getOrDefault</code></label>
+<label><input type="radio" name="q6"> <code>getOrElse</code></label>
+<label><input type="radio" name="q6"> <code>getValue</code></label>
+</div>
+
+<h3>Missão final: o que está acabando</h3>
+
+<div class="trykotlin" data-goal="outre:^Encomendar: bolo \(3\)\nEncomendar: rosca \(5\)\s*$">
+<p class="try-task"><strong>Missão:</strong> a Ana quer encomendar só o que tem <strong>menos de 10</strong> unidades. O programa lista todos os produtos. Faça o <code>for</code> passar só pelos produtos com menos de 10 (com <code>filterValues</code> ou com um <code>if</code> dentro do <code>for</code>). Devem sair exatamente duas linhas: <code>Encomendar: bolo (3)</code> e <code>Encomendar: rosca (5)</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12, "rosca" to 5)
+    for ((produto, quantidade) in estoque) {
+        println("Encomendar: $produto ($quantidade)")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 50, "bolo" to 3, "sonho" to 12, "rosca" to 5)
+    for ((produto, quantidade) in estoque.filterValues { it &lt; 10 }) {
+        println("Encomendar: $produto ($quantidade)")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>for ((chave, valor) in mapa)</code> percorre os pares na ordem do mapa; os parênteses de dentro separam a chave e o valor.</li>
+  <li><code>keys</code> (um conjunto), <code>values</code> e <code>entries</code> são as colunas e as linhas do mapa.</li>
+  <li><code>put</code> devolve o valor antigo, <code>remove</code> devolve o valor tirado, e os dois dão <code>null</code> quando não havia nada.</li>
+  <li>Para contar: <code>mapa[x] = mapa.getOrDefault(x, 0) + 1</code>. Para listas dentro do mapa: <code>getOrPut(chave) { mutableListOf() }</code>.</li>
+  <li><code>filterKeys</code>, <code>filterValues</code>, <code>filter</code> e <code>mapValues</code> criam um mapa novo e não mexem no original.</li>
+  <li>Não mude o mapa dentro do <code>for</code> que passa por ele: dá <code>ConcurrentModificationException</code>. Use <code>entries.removeIf { }</code> ou <code>filterValues</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
