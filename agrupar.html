@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin groupBy, associate e partition — agrupar, dividir e emparelhar listas | Guia Kotlin</title>
+<meta name="description" content="groupBy, partition, associate, associateBy, associateWith, chunked, windowed e zip do Kotlin para quem nunca programou: separar uma lista em grupos, em duas partes, em pedaços de tamanho fixo, montar um mapa a partir de uma lista e juntar duas listas, com os erros reais do Kotlin 2.5 (unsafe call, type inference failed, component3, size 0 must be greater than zero).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">groupBy, associate e partition</span></h1>
+
+<p class="intro">A Ana quer separar os produtos da padaria por letra para montar o cardápio, dividir a turma entre aprovados e reprovados, montar a tabela de preços a partir de um arquivo e formar duplas para o trabalho da escola. Em todos esses casos, a lista não vira um número nem uma lista do mesmo jeito: ela é <strong>reorganizada</strong> em grupos, em duas partes, em pedaços ou num <a href="maps.html">mapa</a>. Esta aula mostra as funções que fazem isso.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>groupBy</code>: separar em grupos por uma regra (o resultado é um mapa).</li>
+  <li><code>partition</code>: separar em duas listas, a dos que passam e a dos que não passam.</li>
+  <li><code>associateWith</code>, <code>associateBy</code> e <code>associate</code>: montar um mapa a partir de uma lista.</li>
+  <li><code>chunked</code> e <code>windowed</code>: pedaços de tamanho fixo e "janelas" que andam pela lista.</li>
+  <li><code>zip</code>: juntar duas listas, item com item.</li>
+  <li>Os erros reais: o grupo que não existe (<code>unsafe call</code>), a chave com o tipo errado, o <code>component3</code> e o <code>chunked(0)</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as caixas da padaria</h2>
+<ul>
+  <li><strong>groupBy</strong>: a Ana põe uma etiqueta em cada caixa ("p", "b"…) e joga cada produto na caixa da sua etiqueta. Quantas caixas? Tantas quantas etiquetas aparecerem.</li>
+  <li><strong>partition</strong>: só duas caixas, "sim" e "não".</li>
+  <li><strong>associate</strong>: uma ficha por item, com uma chave e um valor ("bolo → 12.0"): um mapa.</li>
+  <li><strong>chunked</strong>: sacolas de tamanho fixo (3 pães por sacola; a última pode ir com menos).</li>
+  <li><strong>zip</strong>: duas filas lado a lado, e cada pessoa da primeira dá a mão a uma da segunda.</li>
+</ul>
+
+<hr>
+
+<h2>1. <code>groupBy</code>: separar em grupos</h2>
+
+<pre class="file" data-file="grupos.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "pudim", "broa", "pastel", "biscoito")
+    val porLetra = produtos.groupBy { it.first() }
+    println(porLetra)
+    println(porLetra['b'])
+    println(porLetra['z'])
+    val notas = listOf(8, 5, 10, 6, 7, 3)
+    val situacao = notas.groupBy { if (it &gt;= 7) "aprovado" else "reprovado" }
+    println(situacao)
+    println(situacao["aprovado"])
+}
+</pre>
+
+<pre class="term">$ kotlinc grupos.kt -include-runtime -d grupos.jar
+$ java -jar grupos.jar
+{p=[pão, pudim, pastel], b=[bolo, broa, biscoito]}
+[bolo, broa, biscoito]
+null
+{aprovado=[8, 10, 7], reprovado=[5, 6, 3]}
+[8, 10, 7]
+</pre>
+
+<dl class="anatomy">
+  <dt>groupBy { it.first() }</dt><dd>A lambda devolve a <strong>etiqueta</strong> de cada item (aqui, a primeira letra, um <a href="char.html">Char</a>). Os itens com a mesma etiqueta vão para o mesmo grupo.</dd>
+  <dt>{p=[…], b=[…]}</dt><dd>O resultado é um mapa: cada chave é uma etiqueta e cada valor é a <strong>lista</strong> dos itens daquele grupo. Os grupos aparecem na ordem em que a etiqueta surgiu pela primeira vez, e os itens de cada grupo ficam na ordem da lista.</dd>
+  <dt>porLetra['b']</dt><dd>Pegar um grupo é pegar um valor do mapa, pela chave. A chave é um <code>Char</code>, então vai entre aspas simples: <code>'b'</code>.</dd>
+  <dt>porLetra['z'] → null</dt><dd>Nenhum produto começa com z: não existe esse grupo, e o mapa devolve <code>null</code>. Por isso o tipo de <code>porLetra['b']</code> é <code>List&lt;String&gt;?</code>, com <code>?</code>.</dd>
+  <dt>groupBy { if (…) "aprovado" else "reprovado" }</dt><dd>A etiqueta pode ser qualquer coisa que a lambda devolva, como um texto escolhido com <code>if</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:{p=[pão, pudim], b=[bolo, broa]};;src:groupBy">
+<p class="try-task"><strong>Missão:</strong> monte o cardápio por letra. Troque <code>println(produtos)</code> por <code>println(produtos.groupBy { it.first() })</code>. Deve aparecer <code>{p=[pão, pudim], b=[bolo, broa]}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "pudim", "broa")
+    println(produtos)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "pudim", "broa")
+    println(produtos.groupBy { it.first() })
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>partition</code>: duas listas, sim e não</h2>
+<p>Quando só existem dois grupos ("passou" e "não passou"), o <code>partition</code> ("divisão") é mais direto que o <code>groupBy</code>: ele devolve as duas listas de uma vez.</p>
+
+<pre class="file" data-file="dividir.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6, 7, 3)
+    val resultado = notas.partition { it &gt;= 7 }
+    println(resultado)
+    println(resultado.first)
+    println(resultado.second)
+    val (aprovadas, reprovadas) = notas.partition { it &gt;= 7 }
+    println("Aprovadas: $aprovadas")
+    println("Reprovadas: $reprovadas")
+}
+</pre>
+
+<pre class="term">$ kotlinc dividir.kt -include-runtime -d dividir.jar
+$ java -jar dividir.jar
+([8, 10, 7], [5, 6, 3])
+[8, 10, 7]
+[5, 6, 3]
+Aprovadas: [8, 10, 7]
+Reprovadas: [5, 6, 3]
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.partition { it &gt;= 7 }</dt><dd>Olha cada nota uma vez: as que dão <code>true</code> vão para a primeira lista e as que dão <code>false</code>, para a segunda.</dd>
+  <dt>([8, 10, 7], [5, 6, 3])</dt><dd>O resultado é um <strong>par</strong> (<code>Pair</code>) de listas. O <code>println</code> de um par mostra os dois valores entre parênteses.</dd>
+  <dt>resultado.first / .second</dt><dd>As duas partes do par: <code>first</code> ("primeiro") são os que passaram e <code>second</code> ("segundo"), os que não passaram.</dd>
+  <dt>val (aprovadas, reprovadas) = …</dt><dd>O jeito mais claro: dar um nome a cada parte numa linha só. Isso se chama <strong>desestruturação</strong> e tem uma aula inteira em <a href="pair-desestruturacao.html">Pair, Triple e Desestruturação</a>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Vendidos: [pão, bolo];;out:Sobraram: [sonho, broa];;src:partition">
+<p class="try-task"><strong>Missão:</strong> no fim do dia, a Ana quer saber o que vendeu e o que sobrou. Troque o <code>?</code> por <code>produtos.partition { it in vendidos }</code>. Deve aparecer <code>Vendidos: [pão, bolo]</code> e <code>Sobraram: [sonho, broa]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val produtos = listOf("pão", "sonho", "bolo", "broa")
+    val vendidos = listOf("bolo", "pão")
+    val (foram, ficaram) = Pair(listOf("?"), listOf("?"))
+    println("Vendidos: $foram")
+    println("Sobraram: $ficaram")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val produtos = listOf("pão", "sonho", "bolo", "broa")
+    val vendidos = listOf("bolo", "pão")
+    val (foram, ficaram) = produtos.partition { it in vendidos }
+    println("Vendidos: $foram")
+    println("Sobraram: $ficaram")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Montando um mapa: <code>associateWith</code>, <code>associateBy</code> e <code>associate</code></h2>
+<p>As três transformam uma lista num mapa de "um para um" (cada chave aparece uma vez só). A diferença é o que a lambda decide: o valor, a chave, ou os dois.</p>
+
+<pre class="file" data-file="associar.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "sonho")
+    println(produtos.associateWith { it.length })
+    val clientes = listOf("Bia", "Caio", "Duda")
+    println(clientes.associateBy { it.first() })
+    val linhas = listOf("pão=0.75", "bolo=12.0", "sonho=4.5")
+    val precos = linhas.associate {
+        val partes = it.split("=")
+        partes[0] to partes[1].toDouble()
+    }
+    println(precos)
+    println(precos["bolo"])
+}
+</pre>
+
+<pre class="term">$ kotlinc associar.kt -include-runtime -d associar.jar
+$ java -jar associar.jar
+{pão=3, bolo=4, sonho=5}
+{B=Bia, C=Caio, D=Duda}
+{pão=0.75, bolo=12.0, sonho=4.5}
+12.0
+</pre>
+
+<dl class="anatomy">
+  <dt>associateWith { it.length }</dt><dd>"Associar com": o item vira a <strong>chave</strong>, e a lambda dá o <strong>valor</strong>. <code>pão=3</code>: o produto e o tamanho do nome.</dd>
+  <dt>associateBy { it.first() }</dt><dd>"Associar por": a lambda dá a <strong>chave</strong>, e o item vira o <strong>valor</strong>. <code>B=Bia</code>: a inicial aponta para a cliente.</dd>
+  <dt>associate { … chave to valor }</dt><dd>A lambda decide os dois e devolve um par com <code>to</code>, como no <code>mapOf("pão" to 0.75)</code>. Aqui, cada linha <code>"pão=0.75"</code> é cortada no <code>=</code> com <code>split</code> (<a href="strings-metodos.html">Métodos de String</a>): a parte 0 é a chave e a parte 1, convertida para <code>Double</code>, é o valor.</dd>
+  <dt>precos["bolo"] → 12.0</dt><dd>Agora dá para consultar o preço pelo nome, como em qualquer mapa.</dd>
+</dl>
+
+<div class="warning"><strong>Cuidado:</strong> num mapa, cada chave aparece uma vez só. Se dois itens derem a mesma chave no <code>associateBy</code>, o último apaga o primeiro, sem aviso. O exemplo real está em <a href="#errado">Quando dá errado</a>. Quando a mesma chave pode se repetir, use <code>groupBy</code>, que guarda uma lista por chave.</div>
+
+<hr>
+
+<h2>4. Pedaços: <code>chunked</code> e <code>windowed</code></h2>
+
+<pre class="file" data-file="pedacos.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda", "Edu", "Fê", "Gabi", "Hugo")
+    println(fila.chunked(3))
+    val vendas = listOf(10, 20, 30, 40, 50)
+    println(vendas.chunked(2) { it.sum() })
+    println(vendas.windowed(3))
+    println(vendas.windowed(3) { it.average() })
+    println(vendas.windowed(2, step = 2))
+    println(vendas.windowed(2, step = 2, partialWindows = true))
+}
+</pre>
+
+<pre class="term">$ kotlinc pedacos.kt -include-runtime -d pedacos.jar
+$ java -jar pedacos.jar
+[[Bia, Caio, Duda], [Edu, Fê, Gabi], [Hugo]]
+[30, 70, 50]
+[[10, 20, 30], [20, 30, 40], [30, 40, 50]]
+[20.0, 30.0, 40.0]
+[[10, 20], [30, 40]]
+[[10, 20], [30, 40], [50]]
+</pre>
+
+<dl class="anatomy">
+  <dt>fila.chunked(3)</dt><dd><em>Chunk</em> = "pedaço". Corta a lista em pedaços de 3, na ordem. O último pedaço leva o que sobrou: <code>[Hugo]</code>. O resultado é uma lista de listas.</dd>
+  <dt>chunked(2) { it.sum() }</dt><dd>Com uma lambda, cada pedaço já é transformado: aqui, somado. <code>10+20</code>, <code>30+40</code> e o <code>50</code> sozinho.</dd>
+  <dt>windowed(3)</dt><dd><em>Window</em> = "janela". Uma janela de 3 itens que anda <strong>um passo</strong> de cada vez: os pedaços se sobrepõem. Uma janela que passaria do fim é descartada.</dd>
+  <dt>windowed(3) { it.average() }</dt><dd>A média de cada 3 dias seguidos, a "média móvel" das vendas.</dd>
+  <dt>step = 2</dt><dd>A janela anda 2 passos de cada vez. O <code>[50]</code> ficou de fora porque não completa uma janela de 2.</dd>
+  <dt>partialWindows = true</dt><dd>"Janelas parciais": aceita a janela incompleta do fim. Com o mesmo tamanho e passo, fica igual ao <code>chunked(2)</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>5. <code>zip</code>: juntar duas listas</h2>
+
+<pre class="file" data-file="ziper.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "sonho")
+    val precos = listOf(0.75, 12.0, 4.5)
+    val pares = produtos.zip(precos)
+    println(pares)
+    println(produtos.zip(precos) { nome, preco -&gt; "$nome: R$ $preco" })
+    println(produtos.zip(precos).toMap())
+    val poucos = listOf(1, 2)
+    println(produtos.zip(poucos))
+}
+</pre>
+
+<pre class="term">$ kotlinc ziper.kt -include-runtime -d ziper.jar
+$ java -jar ziper.jar
+[(pão, 0.75), (bolo, 12.0), (sonho, 4.5)]
+[pão: R$ 0.75, bolo: R$ 12.0, sonho: R$ 4.5]
+{pão=0.75, bolo=12.0, sonho=4.5}
+[(pão, 1), (bolo, 2)]
+</pre>
+
+<dl class="anatomy">
+  <dt>produtos.zip(precos)</dt><dd>Como um zíper: o item 0 de uma lista com o item 0 da outra, o 1 com o 1… O resultado é uma lista de pares.</dd>
+  <dt>zip(precos) { nome, preco -&gt; … }</dt><dd>Com uma lambda de dois parâmetros, cada par já vira outra coisa: aqui, um texto.</dd>
+  <dt>.toMap()</dt><dd>Uma lista de pares vira um mapa: o primeiro de cada par é a chave e o segundo, o valor.</dd>
+  <dt>zip(poucos) → 2 pares</dt><dd>Listas de tamanhos diferentes: o <code>zip</code> para quando a <strong>menor</strong> acaba. O <code>sonho</code> ficou sem par, sem erro nenhum.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th><th>Resultado</th></tr>
+<tr><td>separar em vários grupos por uma etiqueta</td><td><code>groupBy { etiqueta }</code></td><td><code>Map&lt;Etiqueta, List&gt;</code></td></tr>
+<tr><td>separar em dois grupos, sim e não</td><td><code>partition { teste }</code></td><td><code>Pair&lt;List, List&gt;</code></td></tr>
+<tr><td>um mapa item → valor</td><td><code>associateWith { valor }</code></td><td><code>Map&lt;Item, Valor&gt;</code></td></tr>
+<tr><td>um mapa chave → item (chaves sem repetição)</td><td><code>associateBy { chave }</code></td><td><code>Map&lt;Chave, Item&gt;</code></td></tr>
+<tr><td>um mapa com chave e valor calculados</td><td><code>associate { chave to valor }</code></td><td><code>Map&lt;Chave, Valor&gt;</code></td></tr>
+<tr><td>pedaços de tamanho fixo, sem repetir item</td><td><code>chunked(n)</code></td><td>lista de listas</td></tr>
+<tr><td>janelas seguidas que se sobrepõem</td><td><code>windowed(n)</code></td><td>lista de listas</td></tr>
+<tr><td>juntar duas listas, item com item</td><td><code>zip(outra)</code></td><td>lista de pares</td></tr>
+</table>
+</div>
+<p>O <code>partition { it &gt;= 7 }</code> faz o mesmo que <code>filter { it &gt;= 7 }</code> e <code>filterNot { it &gt;= 7 }</code> juntos (veja <a href="map-filter.html">map, filter e forEach</a>), mas percorre a lista uma vez só. E o <code>groupBy</code> com uma etiqueta de dois valores faz o mesmo que o <code>partition</code>, só que devolve um mapa.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O grupo pode não existir</strong>
+<pre class="file" data-file="semchave.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "pudim")
+    val porLetra = produtos.groupBy { it.first() }
+    println(porLetra['z'].size)
+}
+</pre>
+<pre class="term">$ kotlinc semchave.kt -include-runtime -d semchave.jar
+semchave.kt:4:26: error: unsafe call on receiver of nullable type 'List&lt;String&gt;?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(porLetra['z'].size)
+                         ^
+$ echo $?
+1
+</pre>
+<p>"Chamada insegura num valor que pode ser nulo, do tipo <code>'List&lt;String&gt;?'</code>. Considere a chamada segura <code>?.</code> ou a afirmação de não nulo <code>!!.</code>." O Kotlin não sabe se o grupo <code>'z'</code> existe (e não existe), então não deixa pedir o <code>size</code> direto. O <code>^</code> aponta o ponto. <strong>Como consertar:</strong> <code>porLetra['z']?.size ?: 0</code>, com a <a href="chamada-segura.html">chamada segura</a> e o <a href="elvis.html">Elvis</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>A chave com o tipo errado</strong>
+<pre class="file" data-file="aspas.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "pudim")
+    val porLetra = produtos.groupBy { it.first() }
+    println(porLetra["b"])
+}
+</pre>
+<pre class="term">$ kotlinc aspas.kt -include-runtime -d aspas.jar
+aspas.kt:4:13: error: type inference failed. The value of the type parameter 'K' must be mentioned in input types (argument types, receiver type, or expected type). Try to specify it explicitly.
+    println(porLetra["b"])
+            ^^^^^^^^^^^^^
+$ java -jar aspas.jar
+Error: Unable to access jarfile aspas.jar
+</pre>
+<p>A mensagem é técnica: "a dedução de tipo falhou; o tipo <code>K</code> (o da chave) tem de aparecer nos tipos de entrada". Traduzindo: as chaves de <code>porLetra</code> são <code>Char</code> (<code>it.first()</code> devolve um <code>Char</code>) e você procurou um <code>String</code>, <code>"b"</code> com aspas duplas. Como o <code>kotlinc</code> não gerou o jar, o <code>java</code> responde "não consegui abrir o arquivo <code>aspas.jar</code>". <strong>Como consertar:</strong> aspas simples, <code>porLetra['b']</code>. Ou, se você quer chaves de texto, agrupe por <code>it.first().toString()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Chave repetida no <code>associateBy</code> (sem erro nenhum)</strong>
+<pre class="file" data-file="repetida.kt">fun main() {
+    val clientes = listOf("Bia", "Bruno", "Caio")
+    println(clientes.associateBy { it.first() })
+    println(clientes.groupBy { it.first() })
+}
+</pre>
+<pre class="term">$ kotlinc repetida.kt -include-runtime -d repetida.jar
+$ java -jar repetida.jar
+{B=Bruno, C=Caio}
+{B=[Bia, Bruno], C=[Caio]}
+</pre>
+<p>A <code>Bia</code> sumiu: ela e o <code>Bruno</code> têm a mesma chave <code>B</code>, e o último a chegar ficou com a vaga. O Kotlin não avisa, porque isso é o funcionamento normal de um mapa. <strong>Como consertar:</strong> use <code>groupBy</code> quando a chave pode se repetir (a segunda linha guarda os dois), ou escolha uma chave que não se repete.</p>
+</div>
+
+<div class="cenario">
+<strong>Três nomes para um <code>partition</code></strong>
+<pre class="file" data-file="tres.kt">fun main() {
+    val notas = listOf(8, 5, 10)
+    val (aprovadas, reprovadas, faltas) = notas.partition { it &gt;= 7 }
+    println(aprovadas)
+}
+</pre>
+<pre class="term">$ kotlinc tres.kt -include-runtime -d tres.jar
+tres.kt:3:43: error: destructuring of type 'Pair&lt;List&lt;Int&gt;, List&lt;Int&gt;&gt;' requires operator function 'component3()'.
+    val (aprovadas, reprovadas, faltas) = notas.partition { it &gt;= 7 }
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Desestruturar o tipo <code>Pair&lt;List&lt;Int&gt;, List&lt;Int&gt;&gt;</code> exige a função <code>component3()</code>." Um par tem só duas partes (<code>component1</code> e <code>component2</code>), e você pediu três nomes. <strong>Como consertar:</strong> dois nomes, <code>val (aprovadas, reprovadas) = …</code>. Para três grupos, use <code>groupBy</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Pedaços de tamanho zero</strong>
+<pre class="file" data-file="zero.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    val tamanho = 0
+    println(fila.chunked(tamanho))
+}
+</pre>
+<pre class="term">$ kotlinc zero.kt -include-runtime -d zero.jar
+$ java -jar zero.jar
+Exception in thread "main" java.lang.IllegalArgumentException: size 0 must be greater than zero.
+	at kotlin.collections.SlidingWindowKt.checkWindowSizeStep(SlidingWindow.kt:9)
+	at kotlin.collections.CollectionsKt___CollectionsKt.windowed(_Collections.kt:3769)
+	at kotlin.collections.CollectionsKt___CollectionsKt.chunked(_Collections.kt:3560)
+	at ZeroKt.main(zero.kt:4)
+	at ZeroKt.main(zero.kt)
+$ echo $?
+1
+</pre>
+<p>"Argumento inválido: o tamanho 0 tem de ser maior que zero." Compila, mas quebra ao rodar. As três primeiras linhas do <code>at</code> são de dentro do Kotlin (repare que o <code>chunked</code> usa o <code>windowed</code> por dentro); a sua linha é <code>zero.kt:4</code>. <strong>Como consertar:</strong> o tamanho do pedaço tem de ser 1 ou mais. Se ele vem do usuário, confira antes de chamar.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>groupBy { … }</code></td><td>Mapa etiqueta → lista</td><td><code>listOf("pão", "bolo", "pudim", "broa").groupBy { it.first() }</code> → <code>{p=[pão, pudim], b=[bolo, broa]}</code></td></tr>
+<tr><td><code>partition { … }</code></td><td>Par (passou, não passou)</td><td><code>listOf(4, 9, 2, 7).partition { it &gt; 5 }</code> → <code>([9, 7], [4, 2])</code></td></tr>
+<tr><td><code>associateWith { … }</code></td><td>Mapa item → valor</td><td><code>listOf("pão", "mel").associateWith { it.length }</code> → <code>{pão=3, mel=3}</code></td></tr>
+<tr><td><code>associateBy { … }</code></td><td>Mapa chave → item</td><td><code>listOf("Bia", "Caio").associateBy { it.first() }</code> → <code>{B=Bia, C=Caio}</code></td></tr>
+<tr><td><code>associate { k to v }</code></td><td>Mapa com chave e valor calculados</td><td><code>linhas.associate { … }</code></td></tr>
+<tr><td><code>chunked(n)</code></td><td>Pedaços de n (o último pode ter menos)</td><td><code>listOf(1, 2, 3, 4, 5).chunked(2)</code> → <code>[[1, 2], [3, 4], [5]]</code></td></tr>
+<tr><td><code>windowed(n)</code></td><td>Janelas de n que andam 1 passo</td><td><code>listOf(1, 2, 3, 4).windowed(2)</code> → <code>[[1, 2], [2, 3], [3, 4]]</code></td></tr>
+<tr><td><code>zip(outra)</code></td><td>Pares item a item (para na menor)</td><td><code>listOf("a", "b").zip(listOf(1, 2, 3))</code> → <code>[(a, 1), (b, 2)]</code></td></tr>
+</table>
+</div>
+<p>A lista completa fica em <a href="ref-colecoes.html">Funções de List, Set e Map</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para separar as notas em aprovadas e reprovadas numa linha:</p>
+<div class="ex-code">val (aprovadas, reprovadas) = notas.<input data-answer="partition" aria-label="nome da função"> { it &gt;= 7 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(listOf(1, 2, 3, 4, 5).chunked(2))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[[1, 2], [3, 4], [5]]" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    println(listOf("a", "b").zip(listOf(1, 2, 3)))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[(a, 1), (b, 2)]" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(listOf(1, 2, 3, 4).windowed(2))</code>?</p>
+<label><input type="radio" name="q4"> <code>[[1, 2], [3, 4]]</code></label>
+<label><input type="radio" name="q4"> <code>[[1, 2], [2, 3], [3, 4]]</code></label>
+<label><input type="radio" name="q4"> <code>[[1, 2], [2, 3], [3, 4], [4]]</code></label>
+<label><input type="radio" name="q4"> <code>[3, 5, 7]</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Várias clientes podem ter a mesma inicial. Qual função guarda <strong>todas</strong> elas, separadas pela inicial?</p>
+<label><input type="radio" name="q5"> <code>associateBy { it.first() }</code></label>
+<label><input type="radio" name="q5"> <code>associateWith { it.first() }</code></label>
+<label><input type="radio" name="q5"> <code>groupBy { it.first() }</code></label>
+<label><input type="radio" name="q5"> <code>chunked(1)</code></label>
+</div>
+
+<h3>Missão final: as duplas do trabalho</h3>
+
+<div class="trykotlin" data-goal="out:Dupla 1: [Ana, Bia];;out:Dupla 2: [Caio, Duda];;out:Dupla 3: [Edu];;src:chunked">
+<p class="try-task"><strong>Missão:</strong> a professora quer os alunos em duplas, na ordem da chamada, e quem sobrar fica sozinho. Troque o <code>forEachIndexed</code> da lista para que ele percorra <code>alunos.chunked(2)</code> e mostre <code>Dupla 1: [Ana, Bia]</code>, <code>Dupla 2: [Caio, Duda]</code> e <code>Dupla 3: [Edu]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val alunos = listOf("Ana", "Bia", "Caio", "Duda", "Edu")
+    alunos.forEachIndexed { i, aluno -&gt; println("Aluno ${i + 1}: $aluno") }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val alunos = listOf("Ana", "Bia", "Caio", "Duda", "Edu")
+    alunos.chunked(2).forEachIndexed { i, dupla -&gt; println("Dupla ${i + 1}: $dupla") }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou as três duplas, de <code>Dupla 1: [Ana, Bia]</code> a <code>Dupla 3: [Edu]</code>: cada pedaço do <code>chunked</code> é uma lista, e o <code>println</code> mostra a lista entre colchetes.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>groupBy { etiqueta }</code> devolve um mapa de etiqueta para lista; um grupo que não existe é <code>null</code>.</li>
+  <li><code>partition { teste }</code> devolve um par de listas; <code>val (sim, nao) = …</code> dá um nome a cada uma.</li>
+  <li><code>associateWith</code> (a lambda dá o valor), <code>associateBy</code> (a lambda dá a chave) e <code>associate</code> (a lambda dá os dois, com <code>to</code>) montam mapas; chave repetida apaga a anterior.</li>
+  <li><code>chunked(n)</code> corta em pedaços de n; <code>windowed(n)</code> faz janelas que se sobrepõem; os dois aceitam uma lambda para transformar cada pedaço.</li>
+  <li><code>zip</code> junta duas listas em pares e para quando a menor acaba.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
