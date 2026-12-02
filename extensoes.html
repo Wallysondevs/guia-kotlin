@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções de Extensão — novos métodos para String, Int e Double | Guia Kotlin</title>
+<meta name="description" content="Funções de extensão do Kotlin para quem nunca programou: fun String.gritar(), o this (o valor antes do ponto), o this implícito, extensões com parâmetros, propriedades de extensão (val String.primeiraLetra), extensão em tipo anulável (String?.ouPadrao()), por que a extensão não acessa private, o membro que ganha da extensão, e os erros reais do Kotlin 2.5 (receiver type mismatch, unsafe call, no backing field, 'this' is not defined).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções de Extensão</span></h1>
+
+<p class="intro">Você já usou muitos métodos de texto: <code>"pão".uppercase()</code>, <code>nome.trim()</code>, <code>nome.length</code>. Eles vêm prontos com o <code>String</code>. E se a Ana quiser um método que não existe, como <code>"pão quente".gritar()</code>? Ela não pode mexer no <code>String</code>, que é da biblioteca do Kotlin. Mas pode <strong>estender</strong> o tipo: escrever uma função que se chama com o ponto, como se fosse um método de verdade. Isso é uma <strong>função de extensão</strong>, um dos recursos mais usados do Kotlin. Grande parte da própria biblioteca (inclusive o <code>uppercase</code>) é feita assim.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A escrever uma extensão: <code>fun String.gritar(): String</code>, e a chamá-la com o ponto.</li>
+  <li>O <code>this</code>: o valor que vem antes do ponto (o <strong>receptor</strong>), e o <code>this</code> que pode ficar escondido.</li>
+  <li>Extensões com parâmetros, para <code>Int</code> e <code>Double</code>.</li>
+  <li>Propriedades de extensão: <code>val String.primeiraLetra: Char</code>, com <code>get()</code>.</li>
+  <li>Extensões em tipos anuláveis: <code>fun String?.ouPadrao()</code>, que funcionam até com <code>null</code>.</li>
+  <li>O que uma extensão <strong>não</strong> pode: ver o que é <code>private</code>, e ganhar de um método de verdade com o mesmo nome.</li>
+  <li>Os erros reais: <code>receiver type mismatch</code>, <code>unsafe call</code>, <code>no backing field</code>, <code>cannot access … it is private</code> e <code>'this' is not defined</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: um botão novo na máquina, sem abrir a máquina</h2>
+<p>A padaria tem uma máquina de café que veio da fábrica. A Ana não pode abrir a máquina para mudar os circuitos (nem deve). Mas pode colar ao lado um botão novo, "café com leite", que aperta os botões que já existem na ordem certa. Para quem usa, parece um botão da máquina. Por dentro, ele só usa o que a máquina já oferece.</p>
+<p>A extensão é esse botão colado: o <code>String</code> continua igual, ninguém mexeu nele, mas agora todo texto do <strong>seu</strong> programa "tem" o método <code>gritar()</code>, feito com os métodos que o <code>String</code> já tinha.</p>
+
+<hr>
+
+<h2>1. A primeira extensão</h2>
+
+<pre class="file" data-file="gritar.kt">fun String.gritar(): String {
+    return this.uppercase() + "!"
+}
+
+fun main() {
+    println("pão quente".gritar())
+    val recado = "bolo saindo"
+    println(recado.gritar())
+}
+</pre>
+
+<pre class="term">$ kotlinc gritar.kt -include-runtime -d gritar.jar
+$ java -jar gritar.jar
+PÃO QUENTE!
+BOLO SAINDO!
+</pre>
+
+<dl class="anatomy">
+  <dt>fun String.gritar()</dt><dd>Uma <a href="funcoes.html">função</a> comum, com uma diferença: o <code>String.</code> antes do nome. Ele diz "esta função se chama a partir de um texto, com o ponto". O tipo antes do ponto é o <strong>tipo receptor</strong> (quem "recebe" a função).</dd>
+  <dt>: String</dt><dd>O tipo do resultado, como em qualquer função: <code>gritar</code> devolve um texto novo.</dd>
+  <dt>this</dt><dd>"Este": dentro da extensão, <code>this</code> é o valor que veio antes do ponto. Em <code>"pão quente".gritar()</code>, o <code>this</code> é <code>"pão quente"</code>; em <code>recado.gritar()</code>, é o que estiver no <code>recado</code>. Esse valor se chama <strong>receptor</strong>.</dd>
+  <dt>"pão quente".gritar()</dt><dd>A chamada tem a mesma cara de <code>"pão quente".uppercase()</code>. Quem lê o <code>main</code> nem percebe que <code>gritar</code> não veio do Kotlin.</dd>
+</dl>
+
+<div class="note">
+<strong>O texto original não muda</strong>
+<p>Como os <a href="strings-metodos.html">métodos de String</a>, a extensão devolve um texto <strong>novo</strong>. Depois de <code>recado.gritar()</code>, o <code>recado</code> continua <code>"bolo saindo"</code>. A extensão não tem nenhum poder especial sobre o <code>String</code>: ela só pode fazer com o <code>this</code> o que qualquer função poderia fazer com um texto.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:pão quente...">
+<p class="try-task"><strong>Missão:</strong> a extensão <code>sussurrar</code> devolve o texto como chegou. Faça ela devolver o texto em minúsculas, com <code>...</code> no fim: use <code>this.lowercase() + "..."</code>. A saída deve ser <code>pão quente...</code>.</p>
+<pre class="script" data-file="main.kt">fun String.sussurrar(): String = this
+
+fun main() {
+    println("PÃO QUENTE".sussurrar())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun String.sussurrar(): String = this.lowercase() + "..."
+
+fun main() {
+    println("PÃO QUENTE".sussurrar())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O <code>this</code> escondido, e outros tipos</h2>
+<p>Extensões servem para qualquer tipo: <code>Int</code>, <code>Double</code>, <code>Boolean</code>… E, dentro delas, o <code>this.</code> pode ser omitido, como quando se fala de alguém que todo mundo já sabe quem é:</p>
+
+<pre class="file" data-file="tipos.kt">fun Int.ehPar(): Boolean = this % 2 == 0
+
+fun String.contarVogais(): Int = count { it in "aeiouáéíóúâêôãõ" }
+
+fun Double.emReais(): String = "R$ " + "%.2f".format(this)
+
+fun main() {
+    println(4.ehPar())
+    println(7.ehPar())
+    println("pão de queijo".contarVogais())
+    println(4.5.emReais())
+    val preco = 12.0
+    println(preco.emReais())
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+true
+false
+7
+R$ 4,50
+R$ 12,00
+</pre>
+
+<dl class="anatomy">
+  <dt>fun Int.ehPar() = this % 2 == 0</dt><dd>O receptor é um <code>Int</code>. <code>this % 2</code> é o resto da divisão por 2 (veja <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>). Função de uma expressão, com <code>=</code> (<a href="funcao-expressao.html">Funções de Uma Expressão</a>).</dd>
+  <dt>4.ehPar()</dt><dd>Até um número escrito direto no código pode receber a chamada.</dd>
+  <dt>count { … }</dt><dd>Aqui não há <code>this.</code>: é o mesmo que <code>this.count { … }</code>. Dentro de uma extensão de <code>String</code>, os métodos do texto estão à mão sem o <code>this</code>. O <code>count</code> com <a href="lambdas.html">lambda</a> conta os caracteres que estão na lista de vogais: "pão de queijo" tem 7 (ã, o, e, u, e, i, o).</dd>
+  <dt>"%.2f".format(this)</dt><dd>O preço com duas casas decimais. Na máquina da Ana, o Java usa o jeito brasileiro (Locale pt_BR), e a casa decimal sai com <strong>vírgula</strong>: <code>R$ 4,50</code>. (Veja <a href="format.html">Formatando Números</a>.)</dd>
+  <dt>4.5.emReais()</dt><dd>Dois pontos, mas sem confusão: o primeiro separa as casas decimais do número <code>4.5</code>; o segundo chama a extensão.</dd>
+</dl>
+
+<h3>Extensões com parâmetros</h3>
+<p>Uma extensão pode ter parâmetros e valores padrão como qualquer função. O receptor vem antes do ponto; os outros valores, entre os parênteses:</p>
+
+<pre class="file" data-file="parametros.kt">fun Double.comDesconto(porcento: Int): Double = this * (100 - porcento) / 100
+
+fun String.emCaixa(largura: Int = 20): String = "[" + this.padEnd(largura) + "]"
+
+fun main() {
+    println(50.0.comDesconto(30))
+    println("Pão".emCaixa())
+    println("Bolo de fubá".emCaixa(15))
+}
+</pre>
+
+<pre class="term">$ kotlinc parametros.kt -include-runtime -d parametros.jar
+$ java -jar parametros.jar
+35.0
+[Pão                 ]
+[Bolo de fubá   ]
+</pre>
+
+<p><code>50.0.comDesconto(30)</code>: o <code>this</code> é <code>50.0</code> e o <code>porcento</code> é <code>30</code>. O <code>emCaixa</code> completa o texto com espaços até a largura pedida (<code>padEnd</code>, de <a href="strings-metodos.html">Métodos de String</a>): 20 se ninguém disser nada (o <a href="argumentos-nomeados.html">valor padrão</a>), 15 no segundo.</p>
+
+<hr>
+
+<h2>3. Propriedades de extensão</h2>
+<p>Além de funções, dá para criar <strong>propriedades</strong> de extensão: coisas que se leem sem parênteses, como o <code>length</code>. Elas não guardam nada; são calculadas toda vez, por um <code>get()</code> ("pegar"):</p>
+
+<pre class="file" data-file="propriedade.kt">val String.primeiraLetra: Char
+    get() = this[0]
+
+val Double.metade: Double
+    get() = this / 2
+
+fun main() {
+    println("Bia".primeiraLetra)
+    println(8.5.metade)
+}
+</pre>
+
+<pre class="term">$ kotlinc propriedade.kt -include-runtime -d propriedade.jar
+$ java -jar propriedade.jar
+B
+4.25
+</pre>
+
+<dl class="anatomy">
+  <dt>val String.primeiraLetra: Char</dt><dd>Uma propriedade chamada <code>primeiraLetra</code>, do tipo <code>Char</code>, para todo <code>String</code>.</dd>
+  <dt>get() = this[0]</dt><dd>Como calcular o valor quando alguém ler: o caractere da posição 0 do texto (veja <a href="char.html">Caracteres</a>). A linha do <code>get()</code> vai embaixo, com recuo.</dd>
+  <dt>"Bia".primeiraLetra</dt><dd>Sem parênteses, como o <code>length</code>.</dd>
+</dl>
+
+<p>Uma propriedade de extensão <strong>não pode</strong> ter um valor guardado (<code>= 3</code> direto): o <code>String</code> não tem onde guardar nada novo. O erro real está em <a href="#errado">Quando dá errado</a>.</p>
+
+<hr>
+
+<h2>4. Extensões em tipos anuláveis</h2>
+<p>Normalmente, chamar um método num <code>String?</code> exige a <a href="chamada-segura.html">chamada segura</a> <code>?.</code>. Mas uma extensão pode ser escrita <strong>para o tipo anulável</strong>, com o <code>?</code> no receptor. Aí ela pode ser chamada com o ponto comum, até em <code>null</code>, e é ela quem cuida do caso nulo:</p>
+
+<pre class="file" data-file="anulavel.kt">fun String?.ouPadrao(): String {
+    if (this == null) {
+        return "sem apelido"
+    }
+    return this
+}
+
+fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println(apelidoBia.ouPadrao())
+    println(apelidoCaio.ouPadrao())
+    println(apelidoCaio.isNullOrBlank())
+}
+</pre>
+
+<pre class="term">$ kotlinc anulavel.kt -include-runtime -d anulavel.jar
+$ java -jar anulavel.jar
+Bibi
+sem apelido
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>fun String?.ouPadrao()</dt><dd>O receptor é <code>String?</code>: a função aceita um texto <strong>ou</strong> <code>null</code> antes do ponto.</dd>
+  <dt>if (this == null)</dt><dd>Aqui dentro, o <code>this</code> pode ser nulo, e a extensão confere antes de usar.</dd>
+  <dt>return this</dt><dd>Depois do <code>if</code>, o Kotlin sabe que o <code>this</code> não é nulo (smart cast) e aceita devolvê-lo como <code>String</code>.</dd>
+  <dt>apelidoCaio.ouPadrao()</dt><dd>Ponto comum, sem <code>?.</code>, num valor <code>null</code>, e o programa não quebrou: <code>sem apelido</code>.</dd>
+  <dt>isNullOrBlank()</dt><dd>A biblioteca do Kotlin tem várias extensões assim: <code>isNullOrBlank()</code> ("é nulo ou em branco?") e <code>isNullOrEmpty()</code> são extensões de <code>String?</code>, e por isso funcionam em <code>null</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Olá, cliente!;;src:fun\s+String\?\.saudacao">
+<p class="try-task"><strong>Missão:</strong> na lista de nomes há um <code>null</code>, e a tela mostra <code>null</code> no lugar dele. Mude a extensão para o tipo <code>String?</code> (<code>fun String?.saudacao()</code>), use <code>${this ?: "cliente"}</code> no texto e chame <code>n.saudacao()</code> com o ponto comum. A linha do meio deve ser <code>Olá, cliente!</code>.</p>
+<pre class="script" data-file="main.kt">fun String.saudacao(): String = "Olá, $this!"
+
+fun main() {
+    val nomes: List&lt;String?&gt; = listOf("Bia", null, "Caio")
+    for (n in nomes) {
+        println(n?.saudacao())
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun String?.saudacao(): String = "Olá, ${this ?: "cliente"}!"
+
+fun main() {
+    val nomes: List&lt;String?&gt; = listOf("Bia", null, "Caio")
+    for (n in nomes) {
+        println(n.saudacao())
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. O que uma extensão não pode</h2>
+
+<h3>Ver o que é <code>private</code></h3>
+<p>Nas <a href="classes.html">classes</a> (Nível 2), um valor marcado como <code>private</code> só pode ser visto <strong>de dentro</strong> da classe (veja <a href="visibilidade.html">Visibilidade</a>). A extensão fica do lado de fora, então só enxerga o que é público. Este cofre tem um dono público e uma senha privada:</p>
+
+<pre class="file" data-file="publico.kt">class Cofre(private val senha: String, val dono: String)
+
+fun Cofre.mostrar(): String = "Cofre de $dono"
+
+fun main() {
+    val c = Cofre("1234", "Ana")
+    println(c.mostrar())
+}
+</pre>
+
+<pre class="term">$ kotlinc publico.kt -include-runtime -d publico.jar
+$ java -jar publico.jar
+Cofre de Ana
+</pre>
+
+<p>A linha <code>class Cofre(…)</code> cria um tipo novo, <code>Cofre</code>, com dois valores; <code>Cofre("1234", "Ana")</code> cria um cofre. A extensão <code>mostrar</code> usou o <code>dono</code> (sem <code>this.</code>) sem problema. Tentar usar a <code>senha</code> dá erro (em <a href="#errado">Quando dá errado</a>). É isso que garante que uma extensão nunca quebra as regras de quem escreveu a classe: ela é um botão colado do lado de fora.</p>
+
+<h3>Ganhar de um método de verdade</h3>
+<p>Se o tipo já tem um <strong>membro</strong> (um método de dentro dele) com o mesmo nome, o membro sempre ganha, e o <code>kotlinc</code> avisa:</p>
+
+<pre class="file" data-file="sombra.kt">fun String.toString(): String = "nunca aparece"
+
+fun main() {
+    println("pão".toString())
+}
+</pre>
+
+<pre class="term">$ kotlinc sombra.kt -include-runtime -d sombra.jar
+sombra.kt:1:12: warning: this extension is shadowed by a member: 'fun toString(): String' defined in 'kotlin.String'.
+fun String.toString(): String = "nunca aparece"
+           ^^^^^^^^
+sombra.kt:4:19: warning: redundant call of conversion method.
+    println("pão".toString())
+                  ^^^^^^^^^^
+$ java -jar sombra.jar
+pão
+</pre>
+
+<p>Dois avisos. O primeiro: "esta extensão fica na sombra de um membro: <code>fun toString(): String</code>, definido em <code>kotlin.String</code>". O <code>toString</code> já faz parte do <code>String</code>, então a extensão nunca vai ser chamada, e a saída foi <code>pão</code>. O segundo: "chamada redundante de método de conversão": chamar <code>toString()</code> num texto é inútil, ele já é texto.</p>
+
+<div class="warning">
+<strong>Não reaproveite nomes da biblioteca</strong>
+<p>Com as <strong>extensões</strong> da biblioteca a regra é outra. O <code>uppercase()</code>, por exemplo, não é membro do <code>String</code>: é uma extensão. Uma extensão sua com o mesmo nome, no seu arquivo, passa na frente dela, sem aviso nenhum. No lab, <code>fun String.uppercase(): String = "nunca aparece"</code> seguido de <code>println("pão".uppercase())</code> compilou sem aviso e mostrou:</p>
+<pre class="term">$ java -jar copia.jar
+nunca aparece
+</pre>
+<p>Para não confundir quem lê o seu código (e você mesmo, daqui a um mês), escolha nomes novos para as suas extensões.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A mesma regra pode ser uma função comum, com o texto como parâmetro, ou uma extensão:</p>
+
+<pre class="file" data-file="formas.kt">fun gritarComum(texto: String): String = texto.uppercase() + "!"
+
+fun String.gritar(): String = uppercase() + "!"
+
+fun main() {
+    println(gritarComum("pão quente"))
+    println("pão quente".gritar())
+    println("pão quente".trim().gritar().length)
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+PÃO QUENTE!
+PÃO QUENTE!
+11
+</pre>
+
+<p>As duas dão o mesmo texto. A extensão tem uma vantagem: ela entra na <strong>corrente</strong> de pontos (<code>.trim().gritar().length</code>), que se lê da esquerda para a direita, na ordem em que as coisas acontecem. Com a função comum, a mesma corrente viraria <code>gritarComum("pão quente".trim()).length</code>, que se lê de dentro para fora.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Uma ação natural "do" valor, que você usaria em vários lugares</td><td>Extensão: <code>preco.emReais()</code></td></tr>
+<tr><td>Um valor calculado, sem parâmetros, que parece uma característica do valor</td><td>Propriedade de extensão: <code>nome.primeiraLetra</code></td></tr>
+<tr><td>O valor pode ser <code>null</code> e a função sabe o que fazer nesse caso</td><td>Extensão de tipo anulável: <code>fun String?.ouPadrao()</code></td></tr>
+<tr><td>A função trabalha com vários valores, nenhum mais importante que o outro</td><td>Função comum: <code>fun somar(a: Int, b: Int)</code></td></tr>
+<tr><td>Precisa ver ou mudar algo <code>private</code> da classe</td><td>Um método dentro da classe (<a href="classes.html">Classes</a>), não uma extensão</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Chamou num tipo que não é o receptor: <code>receiver type mismatch</code></strong>
+<pre class="file" data-file="tipoerrado.kt">fun String.gritar(): String = this.uppercase() + "!"
+
+fun main() {
+    println(5.gritar())
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:4:15: error: candidate 'fun String.gritar(): String' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+    println(5.gritar())
+              ^^^^^^
+</pre>
+<p>"A candidata <code>fun String.gritar(): String</code> não serve, porque o tipo do receptor não combina. O receptor de verdade é <code>Int</code>." O <code>kotlinc</code> achou a sua extensão, mas ela é para textos, e o <code>5</code> é um número. <strong>Como consertar:</strong> chame num texto (<code>"5".gritar()</code> ou <code>5.toString().gritar()</code>), ou escreva uma extensão para <code>Int</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Extensão de <code>String</code> num <code>String?</code>: <code>unsafe call</code></strong>
+<pre class="file" data-file="semseguro.kt">fun String.gritar(): String = this.uppercase() + "!"
+
+fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido.gritar())
+}
+</pre>
+<pre class="term">$ kotlinc semseguro.kt -include-runtime -d semseguro.jar
+semseguro.kt:5:20: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(apelido.gritar())
+                   ^
+</pre>
+<p>"Chamada insegura num receptor de tipo anulável <code>String?</code>. Considere a chamada segura <code>?.</code> ou <code>!!.</code>." A extensão foi escrita para <code>String</code> (sem <code>?</code>), e a variável pode ser <code>null</code>: é a mesma regra dos métodos de verdade (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>). O <code>^</code> aponta para o ponto. <strong>Como consertar:</strong> <code>apelido?.gritar()</code>, ou escreva a extensão para <code>String?</code> (seção 4).</p>
+</div>
+
+<div class="cenario">
+<strong>Propriedade de extensão com valor guardado: <code>no backing field</code></strong>
+<pre class="file" data-file="inicializar.kt">val String.bonus: Int = 3
+
+fun main() {
+    println("Ana".bonus)
+}
+</pre>
+<pre class="term">$ kotlinc inicializar.kt -include-runtime -d inicializar.jar
+inicializar.kt:1:25: error: extension property cannot be initialized because it has no backing field.
+val String.bonus: Int = 3
+                        ^
+</pre>
+<p>"Propriedade de extensão não pode ter valor inicial, porque não tem <em>backing field</em>." O <em>backing field</em> ("campo de apoio") é o lugar onde uma propriedade guarda o valor. A extensão não pode criar esse lugar dentro de cada <code>String</code>, porque não mexe no <code>String</code>. <strong>Como consertar:</strong> calcule com <code>get()</code>: <code>val String.bonus: Int get() = 3</code> (ou algo calculado a partir do <code>this</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Usou o que é <code>private</code>: <code>cannot access … it is private</code></strong>
+<pre class="file" data-file="privado.kt">class Cofre(private val senha: String, val dono: String)
+
+fun Cofre.mostrar(): String = "Cofre de $dono, senha $senha"
+
+fun main() {
+    val c = Cofre("1234", "Ana")
+    println(c.mostrar())
+}
+</pre>
+<pre class="term">$ kotlinc privado.kt -include-runtime -d privado.jar
+privado.kt:3:55: error: cannot access 'val senha: String': it is private in 'Cofre'.
+fun Cofre.mostrar(): String = "Cofre de $dono, senha $senha"
+                                                      ^^^^^
+</pre>
+<p>"Não dá para acessar <code>val senha: String</code>: ela é privada em <code>Cofre</code>." A extensão parece estar "dentro" do cofre, mas não está: é uma função de fora. <strong>Como consertar:</strong> se a extensão precisa da senha, ela não devia ser uma extensão; ponha o método dentro da classe.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o receptor: <code>'this' is not defined in this context</code></strong>
+<pre class="file" data-file="semreceptor.kt">fun gritar(): String = this.uppercase() + "!"
+
+fun main() {
+    println("pão".gritar())
+}
+</pre>
+<pre class="term">$ kotlinc semreceptor.kt -include-runtime -d semreceptor.jar
+semreceptor.kt:1:24: error: 'this' is not defined in this context.
+fun gritar(): String = this.uppercase() + "!"
+                       ^^^^
+semreceptor.kt:4:19: error: unresolved reference 'gritar' on receiver of type 'String'.
+    println("pão".gritar())
+                  ^^^^^^
+</pre>
+<p>Faltou o <code>String.</code> antes do nome. Sem ele, <code>gritar</code> é uma função comum, sem receptor. A primeira mensagem: "<code>this</code> não está definido neste contexto" (não há valor antes do ponto). A segunda: "referência não resolvida: <code>gritar</code> num receptor do tipo <code>String</code>" (não existe <code>gritar</code> para textos). <strong>Como consertar:</strong> <code>fun String.gritar(): String</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que é</th></tr>
+<tr><td><code>fun String.gritar(): String = …</code></td><td>Função de extensão para <code>String</code></td></tr>
+<tr><td><code>this</code> (dentro da extensão)</td><td>O receptor: o valor antes do ponto</td></tr>
+<tr><td><code>uppercase()</code> sem <code>this.</code></td><td>O mesmo que <code>this.uppercase()</code></td></tr>
+<tr><td><code>fun Double.comDesconto(porcento: Int)</code></td><td>Extensão com parâmetro: <code>50.0.comDesconto(30)</code></td></tr>
+<tr><td><code>val String.primeiraLetra: Char get() = this[0]</code></td><td>Propriedade de extensão (sempre com <code>get()</code>, nunca com <code>= valor</code>)</td></tr>
+<tr><td><code>fun String?.ouPadrao()</code></td><td>Extensão de tipo anulável: chama com ponto comum, até em <code>null</code></td></tr>
+<tr><td><code>isNullOrBlank()</code>, <code>isNullOrEmpty()</code></td><td>Extensões de <code>String?</code> da biblioteca</td></tr>
+<tr><td>Membro com o mesmo nome</td><td>Ganha da extensão (<code>this extension is shadowed by a member</code>)</td></tr>
+<tr><td><code>private</code> da classe</td><td>A extensão não enxerga</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o receptor</h3>
+<p>Complete para criar uma extensão de <code>Int</code>:</p>
+<div class="ex-code">fun <input data-answer="Int" aria-label="tipo receptor">.dobro(): Int = this * 2</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun String.comEstrelas(): String = "*" + this + "*"
+
+fun main() {
+    println("bolo".comEstrelas().length)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="6" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O nome do valor</h3>
+<p>Dentro de <code>fun Double.emReais()</code>, que palavra dá acesso ao número antes do ponto?</p>
+<div class="ex-code"><input data-answer="this" aria-label="palavra-chave"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>fun String?.ouPadrao()</code> e <code>val a: String? = null</code>, o que acontece em <code>a.ouPadrao()</code>?</p>
+<label><input type="radio" name="q4"> Erro de compilação: falta o <code>?.</code></label>
+<label><input type="radio" name="q4"> Compila e roda: a extensão recebe <code>this</code> igual a <code>null</code></label>
+<label><input type="radio" name="q4"> <code>NullPointerException</code> ao rodar</label>
+<label><input type="radio" name="q4"> A chamada é ignorada</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Por que uma extensão não consegue ler um valor <code>private</code> da classe?</p>
+<label><input type="radio" name="q5"> Porque extensões só funcionam com <code>String</code></label>
+<label><input type="radio" name="q5"> Porque o <code>this</code> de uma extensão é sempre <code>null</code></label>
+<label><input type="radio" name="q5"> Porque a extensão é uma função de fora da classe, que só parece um método</label>
+<label><input type="radio" name="q5"> Ela consegue, se tiver o mesmo nome do valor</label>
+</div>
+
+<h3>Missão final: o preço em reais</h3>
+
+<div class="trykotlin" data-goal="out:R$ 4,50;;out:R$ 0,75;;src:fun\s+Double\.emReais">
+<p class="try-task"><strong>Missão:</strong> a extensão <code>emReais</code> mostra o preço como o Kotlin escreve (<code>R$ 4.5</code>). Faça ela usar duas casas decimais com o jeito brasileiro: troque <code>$this</code> por <code>${"%.2f".format(this)}</code>. A saída deve ter <code>R$ 4,50</code>, <code>R$ 12,00</code> e <code>R$ 0,75</code>.</p>
+<pre class="script" data-file="main.kt">fun Double.emReais(): String = "R$ $this"
+
+fun main() {
+    val precos = listOf(4.5, 12.0, 0.75)
+    for (p in precos) {
+        println(p.emReais())
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun Double.emReais(): String = "R$ ${"%.2f".format(this)}"
+
+fun main() {
+    val precos = listOf(4.5, 12.0, 0.75)
+    for (p in precos) {
+        println(p.emReais())
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>R$ 4,50</code>, <code>R$ 12,00</code> e <code>R$ 0,75</code>, com vírgula, por causa do Locale pt_BR da máquina da Ana.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma função de extensão (<code>fun String.gritar()</code>) acrescenta um "método" a um tipo que você não pode mudar, e se chama com o ponto: <code>"pão".gritar()</code>.</li>
+  <li>Dentro dela, <code>this</code> é o receptor (o valor antes do ponto), e o <code>this.</code> pode ficar escondido.</li>
+  <li>Propriedades de extensão (<code>val String.primeiraLetra</code>) são sempre calculadas com <code>get()</code>; não guardam valor.</li>
+  <li>Uma extensão de <code>String?</code> pode ser chamada em <code>null</code>, com o ponto comum, e cuida do caso nulo.</li>
+  <li>A extensão é uma função de fora: não vê o que é <code>private</code>, e um membro com o mesmo nome sempre ganha dela.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
