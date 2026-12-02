@@ -382,6 +382,7 @@
       throw e;
     };
     R.aLong = function (v) { return typeof v === "number" ? BigInt(v) : v; };
+    R.naoNuloPlat = function (v, oque) { if (v === null || v === undefined) throw novaExc("NullPointerException", oque + " must not be null"); return v; };
     R.nn = function (v) { if (v === null || v === undefined) throw novaExc("NullPointerException", null); return v; };
     R.passoInvalido = function (p) { throw novaExc("IllegalArgumentException", "Step must be positive, was: " + p + "."); };
 

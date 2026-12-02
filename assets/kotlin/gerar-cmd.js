@@ -225,6 +225,9 @@
     var r;
     try { r = this.exprTipada(e, esc, tp); } finally { this.$varInit = antesVar; }
     if (tp) this.conferirTipo(r.t, tp, e, "initializer");
+    // tipo de plataforma do Java (String!) guardado num tipo não nulo: a JVM confere na hora
+    if (tp && !tp.nul && e.k === "chamada" && e.cal.k === "membro" && e.cal.e.k === "id" && e.cal.e.nome === "System" && /^(getProperty|getenv)$/.test(e.cal.nome))
+      r = { j: "$R.naoNuloPlat(" + r.j + ", " + q(e.cal.nome + "(...)") + ")", t: r.t };
     info.t = tp || r.t;
     if (r.t && r.t.n === "Null" && !tp) info.t = T("Nothing", [], true);
     var ant = Object.prototype.hasOwnProperty.call(esc.vars, s.nome) ? esc.vars[s.nome] : null;
