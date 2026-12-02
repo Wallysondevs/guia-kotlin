@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Valores Padrão e Argumentos Nomeados — tamanho: String = "médio" | Guia Kotlin</title>
+<meta name="description" content="Valores padrão e argumentos nomeados em Kotlin para quem nunca programou: parâmetros com = valor, chamar só com o que muda, acucar = false, a ordem livre com nomes, misturar argumentos com e sem nome, o padrão que usa outro parâmetro, os nomes nas funções prontas (ignoreCase = true), um parâmetro com padrão no lugar de várias sobrecargas, e os erros reais do Kotlin 2.5 (no parameter with name found, argument already passed, mixing named and positional arguments, named arguments are prohibited for non-Kotlin functions).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Valores Padrão e Argumentos Nomeados</span></h1>
+
+<p class="intro">Na aula de <a href="parametros.html">Parâmetros e Retorno</a>, toda chamada tinha de passar <strong>todos</strong> os argumentos, <strong>na ordem</strong>. Com dois parâmetros, tudo bem. Com cinco, a chamada vira uma charada: <code>cadastrar("Bia", 30, true, false)</code>. O que é esse <code>true</code>? E esse <code>false</code>? O Kotlin resolve isso com duas ferramentas: o <strong>valor padrão</strong>, que deixa você pular os argumentos que quase sempre são iguais, e o <strong>argumento nomeado</strong>, que deixa você escrever o nome do parâmetro na chamada.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como dar um valor padrão a um parâmetro: <code>tamanho: String = "médio"</code>.</li>
+  <li>Como chamar a função passando só o que muda.</li>
+  <li>Como usar argumentos nomeados (<code>acucar = false</code>) para pular parâmetros, mudar a ordem e deixar a chamada fácil de ler.</li>
+  <li>Como misturar argumentos com e sem nome.</li>
+  <li>Um valor padrão que usa outro parâmetro.</li>
+  <li>Por que, em Kotlin, um parâmetro com padrão costuma substituir várias <strong>sobrecargas</strong> (funções com o mesmo nome).</li>
+  <li>Os erros reais: nome de parâmetro errado, argumento passado duas vezes, mistura fora de ordem, padrão de tipo errado e nomes em funções do Java.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "um café, por favor"</h2>
+<p>Na padaria da Ana, quando a cliente pede "um café", a atendente já sabe o resto: copo médio, com açúcar. Esse é o <strong>padrão</strong> da casa. A cliente só fala o que for diferente: "um café <em>grande</em>", ou "um café <em>sem açúcar</em>". Ela não precisa dizer "um café médio com açúcar" toda vez, e quando quer só tirar o açúcar, não precisa falar do tamanho.</p>
+<p>Repare no "sem açúcar": a cliente disse <strong>qual</strong> coisa queria mudar. Ninguém fala "um café, médio, não" esperando que a atendente adivinhe que o "não" é do açúcar. Os argumentos nomeados são isso: dizer o nome do que você está mudando.</p>
+
+<hr>
+
+<h2>1. Valores padrão</h2>
+<p>Um valor padrão se escreve com <code>=</code> depois do tipo do parâmetro:</p>
+
+<pre class="file" data-file="padrao.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    if (acucar) {
+        println("Café $tamanho com açúcar")
+    } else {
+        println("Café $tamanho sem açúcar")
+    }
+}
+
+fun main() {
+    pedirCafe()
+    pedirCafe("grande")
+    pedirCafe("pequeno", false)
+}
+</pre>
+
+<pre class="term">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+Café médio com açúcar
+Café grande com açúcar
+Café pequeno sem açúcar
+</pre>
+
+<dl class="anatomy">
+  <dt>tamanho: String = "médio"</dt><dd>O parâmetro de sempre (nome e tipo) e, depois do <code>=</code>, o valor que ele recebe quando a chamada não disser nada.</dd>
+  <dt>pedirCafe()</dt><dd>Nenhum argumento: os dois parâmetros ficam com o padrão, <code>"médio"</code> e <code>true</code>. Sem os padrões, esta chamada daria <code>no value passed for parameter</code>, o erro da aula anterior.</dd>
+  <dt>pedirCafe("grande")</dt><dd>Um argumento: ele vai para o <strong>primeiro</strong> parâmetro, <code>tamanho</code>. O <code>acucar</code> fica com o padrão.</dd>
+  <dt>pedirCafe("pequeno", false)</dt><dd>Os dois argumentos, na ordem: nenhum padrão é usado.</dd>
+</dl>
+
+<p>Os parâmetros com padrão continuam com o tipo obrigatório, e o valor padrão tem de ser desse tipo. Um parâmetro sem padrão continua obrigatório: a chamada sempre precisa dar um valor para ele.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Café médio;;out:Café grande">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> chama <code>pedirCafe()</code> sem argumento, e o programa não compila (rode para ver). Dê ao parâmetro <code>tamanho</code> o valor padrão <code>"médio"</code>, escrevendo <code>= "médio"</code> depois do <code>String</code>.</p>
+<pre class="script" data-file="main.kt">fun pedirCafe(tamanho: String) {
+    println("Café $tamanho")
+}
+
+fun main() {
+    pedirCafe()
+    pedirCafe("grande")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun pedirCafe(tamanho: String = "médio") {
+    println("Café $tamanho")
+}
+
+fun main() {
+    pedirCafe()
+    pedirCafe("grande")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Argumentos nomeados</h2>
+<p>E se a cliente quer o café médio (o padrão), mas <strong>sem açúcar</strong>? Sem nomes, não dá para pular o primeiro parâmetro: o primeiro argumento sempre vai para o <code>tamanho</code>. Com o nome do parâmetro na chamada, dá:</p>
+
+<pre class="file" data-file="nomeados.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    if (acucar) {
+        println("Café $tamanho com açúcar")
+    } else {
+        println("Café $tamanho sem açúcar")
+    }
+}
+
+fun main() {
+    pedirCafe(acucar = false)
+    pedirCafe(acucar = false, tamanho = "grande")
+    pedirCafe(tamanho = "pequeno")
+}
+</pre>
+
+<pre class="term">$ kotlinc nomeados.kt -include-runtime -d nomeados.jar
+$ java -jar nomeados.jar
+Café médio sem açúcar
+Café grande sem açúcar
+Café pequeno com açúcar
+</pre>
+
+<dl class="anatomy">
+  <dt>acucar = false</dt><dd>Um <strong>argumento nomeado</strong>: o nome do parâmetro, <code>=</code> e o valor. Ele vai direto para o <code>acucar</code>, não importa a posição. O <code>tamanho</code>, que ficou de fora, usa o padrão.</dd>
+  <dt>(acucar = false, tamanho = "grande")</dt><dd>Com nomes, a <strong>ordem não importa</strong>: o Kotlin casa cada valor com o parâmetro de mesmo nome.</dd>
+  <dt>(tamanho = "pequeno")</dt><dd>Também vale dar nome a um argumento que estaria no lugar certo, só para deixar claro o que ele é.</dd>
+  <dt>o = da chamada</dt><dd>Não é uma atribuição de variável: é só a forma de dizer "este valor é para aquele parâmetro". O estilo do Kotlin põe um espaço de cada lado: <code>acucar = false</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Café médio sem açúcar;;src:acucar\s*=\s*false">
+<p class="try-task"><strong>Missão:</strong> a Ana quis pedir "café médio sem açúcar" com <code>pedirCafe(false)</code>, e o programa não compila: o <code>false</code> foi parar no <code>tamanho</code>. Troque a chamada por um argumento nomeado: <code>pedirCafe(acucar = false)</code>.</p>
+<pre class="script" data-file="main.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    if (acucar) {
+        println("Café $tamanho com açúcar")
+    } else {
+        println("Café $tamanho sem açúcar")
+    }
+}
+
+fun main() {
+    pedirCafe(false)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    if (acucar) {
+        println("Café $tamanho com açúcar")
+    } else {
+        println("Café $tamanho sem açúcar")
+    }
+}
+
+fun main() {
+    pedirCafe(acucar = false)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Nomes que explicam a chamada</h2>
+<p>Os nomes ajudam mesmo quando nenhum parâmetro tem padrão. Compare as três chamadas abaixo, que fazem o mesmo tipo de cadastro:</p>
+
+<pre class="file" data-file="legivel.kt">fun cadastrar(nome: String, idade: Int, vip: Boolean, recebeEmail: Boolean) {
+    println("$nome, $idade anos, vip=$vip, e-mail=$recebeEmail")
+}
+
+fun main() {
+    cadastrar("Bia", 30, true, false)
+    cadastrar(nome = "Caio", idade = 25, vip = false, recebeEmail = true)
+    cadastrar("Dona Rosa", 70, vip = true, recebeEmail = true)
+}
+</pre>
+
+<pre class="term">$ kotlinc legivel.kt -include-runtime -d legivel.jar
+$ java -jar legivel.jar
+Bia, 30 anos, vip=true, e-mail=false
+Caio, 25 anos, vip=false, e-mail=true
+Dona Rosa, 70 anos, vip=true, e-mail=true
+</pre>
+
+<dl class="anatomy">
+  <dt>cadastrar("Bia", 30, true, false)</dt><dd>Funciona, mas quem lê não sabe o que são o <code>true</code> e o <code>false</code> sem abrir a declaração. E se a Ana trocar os dois de lugar, o <code>kotlinc</code> não reclama (os dois são <code>Boolean</code>): o cadastro sai errado, em silêncio.</dd>
+  <dt>todos com nome</dt><dd>A segunda chamada se explica sozinha.</dd>
+  <dt>("Dona Rosa", 70, vip = true, recebeEmail = true)</dt><dd>O meio-termo mais comum: os argumentos óbvios sem nome, <strong>na ordem</strong>, e os confusos (geralmente os <code>Boolean</code>) com nome. Os sem nome vêm primeiro, nas posições certas.</dd>
+</dl>
+
+<div class="tip">
+<strong>Você já usou argumentos nomeados</strong>
+<p>As funções prontas do Kotlin também têm nomes nos parâmetros. Em <a href="strings-metodos.html">Métodos de String</a> apareceu o <code>ignoreCase = true</code>:</p>
+<pre class="file" data-file="prontas.kt">fun main() {
+    println("ANA".equals("ana", ignoreCase = true))
+    println("7".padStart(length = 3, padChar = '0'))
+    println("bolo-de-fubá".replace(oldValue = "-", newValue = " "))
+}
+</pre>
+<pre class="term">$ kotlinc prontas.kt -include-runtime -d prontas.jar
+$ java -jar prontas.jar
+true
+007
+bolo de fubá
+</pre>
+<p>O <code>ignoreCase</code> tem o padrão <code>false</code> (diferenciar maiúsculas), e por isso quase sempre aparece com nome quando é usado. Os nomes <code>length</code>, <code>padChar</code>, <code>oldValue</code> e <code>newValue</code> são os da documentação oficial da biblioteca do Kotlin.</p>
+</div>
+
+<hr>
+
+<h2>4. O padrão pode usar outro parâmetro</h2>
+<p>O valor padrão não precisa ser fixo. Ele pode ser uma conta, e pode usar os parâmetros que vêm <strong>antes</strong> dele:</p>
+
+<pre class="file" data-file="padraoanterior.kt">fun etiqueta(produto: String, titulo: String = produto.uppercase()) {
+    println("[$titulo] $produto")
+}
+
+fun main() {
+    etiqueta("sonho")
+    etiqueta("bolo de fubá", "OFERTA")
+}
+</pre>
+
+<pre class="term">$ kotlinc padraoanterior.kt -include-runtime -d padraoanterior.jar
+$ java -jar padraoanterior.jar
+[SONHO] sonho
+[OFERTA] bolo de fubá
+</pre>
+
+<p>Sem título, a etiqueta usa o nome do produto em maiúsculas. Com título, usa o título. O padrão é calculado <strong>na hora de cada chamada</strong>, com o produto daquela chamada.</p>
+
+<hr>
+
+<h2>5. No lugar de várias sobrecargas</h2>
+<p>Em muitas linguagens (o Java, por exemplo), para ter uma função que aceita um ou dois argumentos, você escreve duas funções com o <strong>mesmo nome</strong> e parâmetros diferentes. Isso se chama <strong>sobrecarga</strong> (<em>overload</em>, a mesma palavra do <code>conflicting overloads</code> da aula de <a href="funcoes.html">Funções</a>). O Kotlin também aceita:</p>
+
+<pre class="file" data-file="sobrecarga.kt">fun saudar(nome: String) {
+    saudar(nome, "Bom dia")
+}
+
+fun saudar(nome: String, saudacao: String) {
+    println("$saudacao, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+    saudar("Caio", "Boa tarde")
+}
+</pre>
+
+<pre class="term">$ kotlinc sobrecarga.kt -include-runtime -d sobrecarga.jar
+$ java -jar sobrecarga.jar
+Bom dia, Bia!
+Boa tarde, Caio!
+</pre>
+
+<p>As duas funções se chamam <code>saudar</code>, mas não há conflito: uma recebe um <code>String</code> e a outra, dois. O Kotlin escolhe pela quantidade de argumentos. A primeira só existe para completar o <code>"Bom dia"</code> e chamar a segunda.</p>
+<p>Em Kotlin, o jeito recomendado é <strong>uma função só</strong>, com valor padrão:</p>
+
+<pre class="file" data-file="umasaudar.kt">fun saudar(nome: String, saudacao: String = "Bom dia") {
+    println("$saudacao, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+    saudar("Caio", "Boa tarde")
+    saudar(saudacao = "Boa noite", nome = "Dona Rosa")
+}
+</pre>
+
+<pre class="term">$ kotlinc umasaudar.kt -include-runtime -d umasaudar.jar
+$ java -jar umasaudar.jar
+Bom dia, Bia!
+Boa tarde, Caio!
+Boa noite, Dona Rosa!
+</pre>
+
+<p>Mesma saída, metade do código, um lugar só para mudar o "Bom dia". De brinde, os argumentos nomeados funcionam. As Convenções de Código do Kotlin recomendam exatamente isso: prefira parâmetros com valor padrão a sobrecargas que só completam valores.</p>
+
+<div class="note">
+<strong>Quando a sobrecarga ainda faz sentido</strong>
+<p>Quando as versões fazem coisas <strong>diferentes</strong> para tipos diferentes. O <code>println</code> é assim: há um <code>println</code> para <code>Int</code>, outro para <code>String</code>, outro para <code>Double</code>… A lista apareceu numa mensagem de erro real em <a href="#errado">Quando dá errado</a> (a do <code>Math.max</code>, com quatro versões).</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A chamada "café médio sem açúcar" pode ser escrita de vários jeitos, todos com a mesma saída:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Chamada</th><th>Comentário</th></tr>
+<tr><td><code>pedirCafe("médio", false)</code></td><td>Tudo na ordem, sem nomes. Repete o padrão e esconde o que é o <code>false</code>.</td></tr>
+<tr><td><code>pedirCafe(acucar = false)</code></td><td>A melhor: só o que muda, com o nome dizendo o quê.</td></tr>
+<tr><td><code>pedirCafe("médio", acucar = false)</code></td><td>Sem nome na posição certa, com nome no confuso. Bom quando os dois são importantes.</td></tr>
+<tr><td><code>pedirCafe(acucar = false, tamanho = "médio")</code></td><td>Todos com nome, em qualquer ordem. Bom quando há muitos parâmetros.</td></tr>
+</table>
+</div>
+
+<p>E para a declaração: <strong>um parâmetro com padrão</strong> no lugar de várias sobrecargas que só completam valores; <strong>sobrecarga</strong> quando as versões trabalham com tipos diferentes.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Nome de parâmetro errado: <code>no parameter with name found</code></strong>
+<pre class="file" data-file="nomeerrado.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    println("Café $tamanho, açúcar: $acucar")
+}
+
+fun main() {
+    pedirCafe(açucar = false)
+}
+</pre>
+<pre class="term">$ kotlinc nomeerrado.kt -include-runtime -d nomeerrado.jar
+nomeerrado.kt:6:15: error: no parameter with name 'açucar' found.
+    pedirCafe(açucar = false)
+              ^^^^^^
+</pre>
+<p>"Nenhum parâmetro com o nome <code>'açucar'</code> foi encontrado." O parâmetro se chama <code>acucar</code>, sem cedilha. O nome na chamada tem de ser igual, letra por letra, ao da declaração. É mais um motivo para escrever os nomes sem acento: é fácil lembrar o nome e errar a grafia. <strong>Como consertar:</strong> <code>pedirCafe(acucar = false)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Pulou um parâmetro sem dizer o nome</strong>
+<pre class="file" data-file="pulou.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    println("Café $tamanho, açúcar: $acucar")
+}
+
+fun main() {
+    pedirCafe(false)
+}
+</pre>
+<pre class="term">$ kotlinc pulou.kt -include-runtime -d pulou.jar
+pulou.kt:6:15: error: argument type mismatch: actual type is 'Boolean', but 'String' was expected.
+    pedirCafe(false)
+              ^^^^^
+</pre>
+<p>"O tipo real é <code>'Boolean'</code>, mas era esperado <code>'String'</code>." Sem nome, o <code>false</code> foi para o <strong>primeiro</strong> parâmetro, o <code>tamanho</code>, que é texto. O valor padrão não muda a regra das posições. <strong>Como consertar:</strong> <code>pedirCafe(acucar = false)</code>, como na missão da seção 2.</p>
+</div>
+
+<div class="cenario">
+<strong>O mesmo parâmetro duas vezes: <code>argument already passed</code></strong>
+<pre class="file" data-file="duasvezes.kt">fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true) {
+    println("Café $tamanho, açúcar: $acucar")
+}
+
+fun main() {
+    pedirCafe("grande", tamanho = "pequeno")
+}
+</pre>
+<pre class="term">$ kotlinc duasvezes.kt -include-runtime -d duasvezes.jar
+duasvezes.kt:6:25: error: argument already passed for this parameter.
+    pedirCafe("grande", tamanho = "pequeno")
+                        ^^^^^^^
+</pre>
+<p>"Argumento já passado para este parâmetro." O <code>"grande"</code>, sem nome, já ocupou o <code>tamanho</code> (é o primeiro). Aí veio <code>tamanho = "pequeno"</code>, querendo a mesma vaga. <strong>Como consertar:</strong> decida o tamanho e passe uma vez só, <code>pedirCafe("grande")</code> ou <code>pedirCafe(tamanho = "pequeno")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Com nome primeiro, sem nome depois, fora de ordem</strong>
+<pre class="file" data-file="misturado.kt">fun mostrarItem(produto: String, quantidade: Int) {
+    println("$quantidade x $produto")
+}
+
+fun main() {
+    mostrarItem(produto = "pão francês", 10)
+    mostrarItem(quantidade = 10, "pão francês")
+}
+</pre>
+<pre class="term">$ kotlinc misturado.kt -include-runtime -d misturado.jar
+misturado.kt:7:5: error: no value passed for parameter 'produto'.
+    mostrarItem(quantidade = 10, "pão francês")
+    ^^^^^^^^^^^
+misturado.kt:7:34: error: mixing named and positional arguments is not allowed unless the order of the arguments matches the order of the parameters.
+    mostrarItem(quantidade = 10, "pão francês")
+                                 ^^^^^^^^^^^^^
+</pre>
+<p>Repare que a linha 6 passou: <code>produto = "pão francês"</code> está na posição do <code>produto</code>, e o <code>10</code>, na posição da <code>quantidade</code>. O problema é a linha 7. A segunda mensagem é a que explica: "misturar argumentos nomeados e posicionais (sem nome) não é permitido, a menos que a ordem dos argumentos seja a ordem dos parâmetros". O <code>"pão francês"</code> sem nome está na segunda posição, que é da <code>quantidade</code>, já ocupada. A primeira mensagem (<code>no value passed for parameter 'produto'</code>) é consequência: o <code>produto</code> ficou sem nada. <strong>Como consertar:</strong> nomes em todos (<code>mostrarItem(quantidade = 10, produto = "pão francês")</code>) ou a ordem da declaração.</p>
+</div>
+
+<div class="cenario">
+<strong>Valor padrão do tipo errado</strong>
+<pre class="file" data-file="padraotipo.kt">fun pedirPao(quantidade: Int = "dez") {
+    println("$quantidade pães")
+}
+
+fun main() {
+    pedirPao()
+}
+</pre>
+<pre class="term">$ kotlinc padraotipo.kt -include-runtime -d padraotipo.jar
+padraotipo.kt:1:30: error: initializer type mismatch: expected 'Int', actual 'String'.
+fun pedirPao(quantidade: Int = "dez") {
+                             ^
+</pre>
+<p>"O tipo do valor inicial não combina: esperado <code>'Int'</code>, veio <code>'String'</code>." O padrão é o valor inicial do parâmetro, e tem de ser do tipo dele. <strong>Como consertar:</strong> <code>quantidade: Int = 10</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Nomes em funções do Java: <code>named arguments are prohibited</code></strong>
+<pre class="file" data-file="java.kt">fun main() {
+    println(maxOf(a = 3, b = 8))
+    println(Math.max(a = 3, b = 8))
+}
+</pre>
+<pre class="term">$ kotlinc java.kt -include-runtime -d java.jar
+java.kt:3:18: error: none of the following candidates is applicable:
+
+static fun max(p0: Int, p1: Int): Int
+static fun max(p0: Long, p1: Long): Long
+static fun max(p0: Float, p1: Float): Float
+static fun max(p0: Double, p1: Double): Double
+    println(Math.max(a = 3, b = 8))
+                 ^^^
+java.kt:3:18: error: no value passed for parameter 'p0'.
+    println(Math.max(a = 3, b = 8))
+                 ^^^
+java.kt:3:18: error: no value passed for parameter 'p1'.
+    println(Math.max(a = 3, b = 8))
+                 ^^^
+java.kt:3:22: error: named arguments are prohibited for non-Kotlin functions.
+    println(Math.max(a = 3, b = 8))
+                     ^
+java.kt:3:22: error: no parameter with name 'a' found.
+    println(Math.max(a = 3, b = 8))
+                     ^
+java.kt:3:29: error: named arguments are prohibited for non-Kotlin functions.
+    println(Math.max(a = 3, b = 8))
+                            ^
+java.kt:3:29: error: no parameter with name 'b' found.
+    println(Math.max(a = 3, b = 8))
+                            ^
+</pre>
+<p>A linha 2 está certa: <code>maxOf</code> ("o maior de") é uma função do Kotlin, e os parâmetros dela se chamam <code>a</code> e <code>b</code>. Todos os erros são da linha 3. <code>Math.max</code> é uma função do <strong>Java</strong> (a biblioteca que vem com o JDK), e a mensagem que importa é <code>named arguments are prohibited for non-Kotlin functions</code>: "argumentos nomeados são proibidos em funções que não são do Kotlin". O Kotlin nem conhece os nomes dos parâmetros dela: ele os mostra como <code>p0</code> e <code>p1</code>. As outras mensagens são cascata (e mostram as 4 sobrecargas do <code>max</code>, uma para cada tipo de número). <strong>Como consertar:</strong> sem nomes, <code>Math.max(3, 8)</code>, ou use a função do Kotlin, <code>maxOf(3, 8)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Sobrecarga e padrão juntos (sem erro, mas confuso)</strong>
+<pre class="file" data-file="ambigua.kt">fun saudar(nome: String) {
+    println("Oi, $nome!")
+}
+
+fun saudar(nome: String, saudacao: String = "Bom dia") {
+    println("$saudacao, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+}
+</pre>
+<pre class="term">$ kotlinc ambigua.kt -include-runtime -d ambigua.jar
+$ java -jar ambigua.jar
+Oi, Bia!
+</pre>
+<p>As duas funções aceitam <code>saudar("Bia")</code>. O Kotlin não reclama: ele escolhe a que não precisa de valor padrão, e o "Bom dia" nunca é usado nessa chamada. Quem lê o código pode esperar o contrário. <strong>Como consertar:</strong> fique com uma só, a que tem o padrão.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>fun f(tamanho: String = "médio")</code></td><td>Parâmetro com valor padrão, usado quando a chamada não passa nada</td></tr>
+<tr><td><code>f()</code></td><td>Usa todos os padrões (só se todos os parâmetros tiverem padrão)</td></tr>
+<tr><td><code>f(acucar = false)</code></td><td>Argumento nomeado: vai para o parâmetro com esse nome, em qualquer posição</td></tr>
+<tr><td><code>f(b = 2, a = 1)</code></td><td>Com nomes, a ordem é livre</td></tr>
+<tr><td><code>f("Dona Rosa", 70, vip = true)</code></td><td>Sem nome primeiro, nas posições certas; com nome depois</td></tr>
+<tr><td><code>titulo: String = produto.uppercase()</code></td><td>O padrão pode ser uma conta com os parâmetros anteriores</td></tr>
+<tr><td>Funções do Java (<code>Math.max</code>)</td><td>Não aceitam argumentos nomeados</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o valor padrão</h3>
+<p>Complete para a quantidade valer 1 quando a chamada não disser nada:</p>
+<div class="ex-code">fun pedirPao(quantidade: Int <input data-answer="= 1|=1" aria-label="valor padrão">) { println("$quantidade pães") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete a chamada</h3>
+<p>A função é <code>fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true)</code>. Complete para pedir um café médio sem açúcar, sem escrever o tamanho:</p>
+<div class="ex-code">pedirCafe(<input data-answer="acucar = false|acucar=false" aria-label="argumento nomeado">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun desconto(preco: Double, porcentagem: Int = 10) {
+    println(preco - preco * porcentagem / 100)
+}
+
+fun main() {
+    desconto(porcentagem = 50, preco = 20.0)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="10.0" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>fun pedirCafe(tamanho: String = "médio", acucar: Boolean = true)</code>, o que acontece com <code>pedirCafe(false)</code>?</p>
+<label><input type="radio" name="q4"> Café médio sem açúcar</label>
+<label><input type="radio" name="q4"> Café false com açúcar</label>
+<label><input type="radio" name="q4"> Erro de compilação: o <code>false</code> vai para o <code>tamanho</code>, que é <code>String</code></label>
+<label><input type="radio" name="q4"> Café médio com açúcar (o <code>false</code> é ignorado)</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Em Kotlin, qual é o jeito recomendado de ter uma função que aceita a saudação ou usa "Bom dia"?</p>
+<label><input type="radio" name="q5"> Duas funções <code>saudar</code>, uma com um parâmetro e outra com dois</label>
+<label><input type="radio" name="q5"> Uma função com <code>saudacao: String = "Bom dia"</code></label>
+<label><input type="radio" name="q5"> Uma função <code>saudar</code> e outra <code>saudarBomDia</code></label>
+<label><input type="radio" name="q5"> Uma variável global com a saudação</label>
+</div>
+
+<h3>Missão final: as etiquetas da lojinha</h3>
+
+<div class="trykotlin" data-goal="semerro;;src:quantidade:\s*Int\s*=\s*1;;src:unidade:\s*String\s*=\s*&quot;un&quot;;;out:Bolo de fubá: 1 un;;out:Pão francês: 10 un;;out:Farinha: 2 kg;;out:Leite: 1 L">
+<p class="try-task"><strong>Missão:</strong> a lojinha tem três funções <code>etiqueta</code>, que só existem para completar valores. Troque as três por <strong>uma</strong> função, <code>fun etiqueta(produto: String, quantidade: Int = 1, unidade: String = "un")</code>, e acrescente no <code>main</code> a etiqueta do leite, com quantidade padrão e unidade nomeada: <code>etiqueta("Leite", unidade = "L")</code>, que deve mostrar <code>Leite: 1 L</code>.</p>
+<pre class="script" data-file="main.kt">fun etiqueta(produto: String) {
+    etiqueta(produto, 1, "un")
+}
+
+fun etiqueta(produto: String, quantidade: Int) {
+    etiqueta(produto, quantidade, "un")
+}
+
+fun etiqueta(produto: String, quantidade: Int, unidade: String) {
+    println("$produto: $quantidade $unidade")
+}
+
+fun main() {
+    etiqueta("Bolo de fubá")
+    etiqueta("Pão francês", 10)
+    etiqueta("Farinha", 2, "kg")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun etiqueta(produto: String, quantidade: Int = 1, unidade: String = "un") {
+    println("$produto: $quantidade $unidade")
+}
+
+fun main() {
+    etiqueta("Bolo de fubá")
+    etiqueta("Pão francês", 10)
+    etiqueta("Farinha", 2, "kg")
+    etiqueta("Leite", unidade = "L")
+}
+</pre>
+</div>
+
+<p>No lab, as duas versões mostraram as mesmas três primeiras etiquetas (<code>Bolo de fubá: 1 un</code>, <code>Pão francês: 10 un</code>, <code>Farinha: 2 kg</code>), e a solução mostrou também <code>Leite: 1 L</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um valor padrão (<code>tamanho: String = "médio"</code>) é usado quando a chamada não passa aquele argumento.</li>
+  <li>Um argumento nomeado (<code>acucar = false</code>) vai direto para o parâmetro com esse nome: serve para pular parâmetros, mudar a ordem e deixar a chamada fácil de ler.</li>
+  <li>Dá para misturar: os sem nome primeiro, nas posições certas; os nomeados depois.</li>
+  <li>O padrão pode usar os parâmetros anteriores e é calculado a cada chamada.</li>
+  <li>Em Kotlin, um parâmetro com padrão substitui as sobrecargas que só completam valores. Funções do Java não aceitam nomes.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
