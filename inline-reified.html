@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin inline e reified — funções copiadas no lugar da chamada | Guia Kotlin</title>
+<meta name="description" content="inline e reified em Kotlin: por que marcar uma função de ordem superior com inline, o que muda no stack trace, o return não local dentro da lambda (e o return@rotulo), noinline para guardar uma lambda, crossinline para chamá-la dentro de outra lambda, reified T com is T e T::class, filterIsInstance, e os erros reais do Kotlin 2.5 (cannot check for instance of erased type, cannot use 'T' as reified type parameter, only type parameters of inline functions can be reified, illegal usage of inline parameter).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">inline e reified</span></h1>
+
+<p class="intro">Em <a href="ordem-superior.html">Funções de Ordem Superior</a>, a Ana escreveu funções que recebem lambdas, como um <code>repetir</code> parecido com o <code>repeat</code>. Funciona, mas cada lambda entregue vira um objeto guardado na memória e chamado depois. A palavra <code>inline</code> ("em linha") pede ao <code>kotlinc</code> outra coisa: <strong>copiar</strong> o corpo da função, e o da lambda, para o lugar da chamada. Essa cópia tem duas consequências que você vai usar: o <code>return</code> dentro da lambda passa a sair da função de fora, e, com <code>reified</code>, o tipo genérico <code>T</code> deixa de ser apagado e dá para perguntar <code>is T</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que o <code>inline</code> faz com uma função de ordem superior, e como isso aparece no stack trace.</li>
+  <li>Quando o <code>inline</code> não ajuda (e o aviso real do <code>kotlinc</code>).</li>
+  <li>O <strong><code>return</code> não local</strong>: um <code>return</code> dentro da lambda que sai da função de fora; e o <code>return@repetir</code>, que sai só da lambda.</li>
+  <li><code>noinline</code>, para guardar uma lambda, e <code>crossinline</code>, para chamá-la dentro de outra lambda.</li>
+  <li><code>reified T</code>: <code>is T</code>, <code>T::class</code> e o <code>filterIsInstance</code> da biblioteca.</li>
+  <li>Os erros reais: <code>'return' is prohibited here</code>, <code>illegal usage of inline parameter</code>, <code>cannot check for instance of erased type</code>, <code>cannot use 'T' as reified type parameter</code> e outros.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. Para acompanhar, você precisa de <a href="lambdas.html">Lambdas</a>, <a href="ordem-superior.html">Funções de Ordem Superior</a> e <a href="genericos-classes.html">Classes e Funções Genéricas</a>.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete e a receita colada</h2>
+<p>A Ana tem um caderno de receitas. Num pedido de bolo, ela pode escrever "faça a cobertura: veja a página 30". Quem lê precisa ir até a página 30, ler a cobertura e voltar. Ou ela pode <strong>colar</strong> a receita da cobertura ali mesmo, no meio do pedido: dá um pouco mais de papel, mas ninguém precisa folhear.</p>
+<p>Uma função comum é o "veja a página 30": o programa pula até ela e volta. Uma função <code>inline</code> é a receita colada: o <code>kotlinc</code> copia o corpo dela no lugar de cada chamada. E, numa função que recebe uma lambda, a lambda também é colada, em vez de virar um objeto separado.</p>
+
+<hr>
+
+<h2>1. A primeira função <code>inline</code></h2>
+<p>A Ana divide 24 latas pelas prateleiras de cada caixa do estoque. A terceira caixa tem 0 prateleiras, e a conta vai dividir por zero. Primeiro, com o <code>repetir</code> comum:</p>
+
+<pre class="file" data-file="main.kt">fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun main() {
+    val estoque = listOf(12, 8, 0)
+    repetir(3) { i -&gt;
+        println("Caixa $i: ${24 / estoque[i - 1]} por prateleira")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Caixa 1: 2 por prateleira
+Caixa 2: 3 por prateleira
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at MainKt.main$lambda$0(main.kt:10)
+	at MainKt.repetir(main.kt:3)
+	at MainKt.main(main.kt:9)
+	at MainKt.main(main.kt)
+</pre>
+
+<p>O stack trace (veja <a href="erros.html">Lendo uma Mensagem de Erro</a>) mostra o caminho: o <code>main</code> (linha 9) chamou o <code>repetir</code>, que na linha 3 chamou a lambda. A lambda virou uma função separada, que o Kotlin chamou de <code>main$lambda$0</code> ("a lambda número 0 do <code>main</code>"), e foi lá, na linha 10, que a divisão falhou.</p>
+<p>Agora a mesma coisa, com uma palavra a mais antes do <code>fun</code>:</p>
+
+<pre class="file" data-file="main.kt">inline fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun main() {
+    val estoque = listOf(12, 8, 0)
+    repetir(3) { i -&gt;
+        println("Caixa $i: ${24 / estoque[i - 1]} por prateleira")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Caixa 1: 2 por prateleira
+Caixa 2: 3 por prateleira
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at MainKt.main(main.kt:10)
+	at MainKt.main(main.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>inline fun repetir</dt><dd>O <code>inline</code> pede ao <code>kotlinc</code> para copiar o corpo do <code>repetir</code> (o <code>for</code>) para dentro do <code>main</code>, no lugar da chamada, e o corpo da lambda para dentro do <code>for</code>.</dd>
+  <dt>a saída</dt><dd>É a mesma: <code>inline</code> não muda o que o programa faz.</dd>
+  <dt>at MainKt.main(main.kt:10)</dt><dd>Mas o stack trace encolheu: não há mais <code>repetir</code> nem <code>main$lambda$0</code>. Depois da cópia, a divisão está "dentro" do próprio <code>main</code>. Nenhum objeto foi criado para a lambda e nenhuma função foi chamada.</dd>
+</dl>
+
+<p>Por que isso importa? Funções como <code>repeat</code>, <code>forEach</code>, <code>map</code>, <code>filter</code> e <code>let</code> são chamadas o tempo todo, muitas vezes dentro de laços. Se cada chamada criasse um objeto para a lambda, o programa gastaria memória e tempo à toa. Por isso todas elas são <code>inline</code> na biblioteca padrão do Kotlin.</p>
+
+<h3>Quando o <code>inline</code> não ajuda</h3>
+<p>Numa função que não recebe lambda, não há objeto para economizar, e o <code>kotlinc</code> avisa:</p>
+
+<pre class="file" data-file="dobro.kt">inline fun dobro(x: Int): Int = x * 2
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+
+<pre class="term">$ kotlinc dobro.kt -include-runtime -d dobro.jar
+dobro.kt:1:1: warning: expected performance impact from inlining is insignificant. Inlining works best for functions with parameters of function types.
+inline fun dobro(x: Int): Int = x * 2
+^^^^^^
+$ java -jar dobro.jar
+42
+</pre>
+
+<p>"O ganho de desempenho esperado com o <em>inlining</em> é insignificante. O <em>inlining</em> funciona melhor em funções com parâmetros de tipo função." É um aviso: o programa roda (42). A regra prática: use <code>inline</code> em funções <strong>pequenas</strong> que recebem <strong>lambdas</strong>. Numa função grande, chamada em muitos lugares, a cópia faz o programa crescer.</p>
+
+<hr>
+
+<h2>2. O <code>return</code> não local</h2>
+<p>As mesas da padaria têm a quantidade de pessoas sentadas; 0 quer dizer mesa livre. A Ana quer a primeira mesa livre e, achando, parar de procurar. Dentro da lambda, ela escreve <code>return</code>:</p>
+
+<pre class="file" data-file="mesas.kt">inline fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun procurarMesa(pessoas: List&lt;Int&gt;): String {
+    repetir(pessoas.size) { i -&gt;
+        if (pessoas[i - 1] == 0) {
+            return "Mesa $i está livre"
+        }
+    }
+    return "Nenhuma mesa livre"
+}
+
+fun main() {
+    println(procurarMesa(listOf(4, 0, 2, 0)))
+    println(procurarMesa(listOf(4, 3)))
+}
+</pre>
+
+<pre class="term">$ kotlinc mesas.kt -include-runtime -d mesas.jar
+$ java -jar mesas.jar
+Mesa 2 está livre
+Nenhuma mesa livre
+</pre>
+
+<dl class="anatomy">
+  <dt>return "Mesa $i está livre"</dt><dd>Este <code>return</code> está dentro da lambda, mas sai da <strong>função de fora</strong>, a <code>procurarMesa</code>, e devolve o texto. Por isso se chama <strong><code>return</code> não local</strong>: ele não fica só na lambda. A mesa 4, que também está livre, nem foi olhada.</dd>
+  <dt>por que funciona</dt><dd>Com o <code>inline</code>, a lambda foi colada dentro da <code>procurarMesa</code>. Depois da cópia, o <code>return</code> é um <code>return</code> comum da <code>procurarMesa</code>.</dd>
+  <dt>return "Nenhuma mesa livre"</dt><dd>Se o <code>repetir</code> terminar sem achar, o programa chega na última linha.</dd>
+</dl>
+
+<p>Sem o <code>inline</code>, o mesmo código não compila:</p>
+
+<pre class="term">$ kotlinc mesas2.kt -include-runtime -d mesas2.jar
+mesas2.kt:10:13: error: 'return' is prohibited here.
+            return "Mesa $i está livre"
+            ^^^^^^
+</pre>
+
+<p>"<code>return</code> é proibido aqui." O <code>mesas2.kt</code> é o código da missão logo abaixo: o mesmo <code>repetir</code> e a mesma <code>procurarMesa</code>, sem a palavra <code>inline</code>. Uma lambda comum é um objeto que pode ser guardado e chamado depois, quando a <code>procurarMesa</code> já terminou; aí não haveria de onde sair. O Kotlin só deixa o <code>return</code> solto quando sabe que a lambda vai ser colada.</p>
+
+<div class="trykotlin" data-goal="semerro;;src:inline\s+fun\s+repetir;;out:Mesa 2 está livre">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: o <code>return</code> dentro da lambda é proibido. Faça o <code>repetir</code> virar <code>inline</code> e rode de novo.</p>
+<pre class="script" data-file="main.kt">fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun procurarMesa(pessoas: List&lt;Int&gt;): String {
+    repetir(pessoas.size) { i -&gt;
+        if (pessoas[i - 1] == 0) {
+            return "Mesa $i está livre"
+        }
+    }
+    return "Nenhuma mesa livre"
+}
+
+fun main() {
+    println(procurarMesa(listOf(4, 0, 2, 0)))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">inline fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun procurarMesa(pessoas: List&lt;Int&gt;): String {
+    repetir(pessoas.size) { i -&gt;
+        if (pessoas[i - 1] == 0) {
+            return "Mesa $i está livre"
+        }
+    }
+    return "Nenhuma mesa livre"
+}
+
+fun main() {
+    println(procurarMesa(listOf(4, 0, 2, 0)))
+}
+</pre>
+</div>
+
+<h3>O <code>forEach</code> também é <code>inline</code></h3>
+<p>É por isso que um <code>return</code> dentro de um <code>forEach</code> compila e sai da função:</p>
+
+<pre class="file" data-file="foreach.kt">fun primeiroNegativo(saldos: List&lt;Int&gt;): Int? {
+    saldos.forEach {
+        if (it &lt; 0) {
+            return it
+        }
+    }
+    return null
+}
+
+fun main() {
+    println(primeiroNegativo(listOf(50, -20, 10, -5)))
+    println(primeiroNegativo(listOf(50, 10)))
+}
+</pre>
+
+<pre class="term">$ kotlinc foreach.kt -include-runtime -d foreach.jar
+$ java -jar foreach.jar
+-20
+null
+</pre>
+
+<h3>Sair só da lambda: <code>return@repetir</code></h3>
+<p>Às vezes a Ana quer pular só um item e continuar. Um <code>return</code> com <strong>rótulo</strong> (o nome da função depois do <code>@</code>) sai só da lambda daquela volta, como um <code>continue</code> (<a href="break-continue.html">break, continue e Rótulos</a>):</p>
+
+<pre class="file" data-file="rotulo.kt">inline fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun main() {
+    val pessoas = listOf(4, 0, 2)
+    repetir(pessoas.size) { i -&gt;
+        if (pessoas[i - 1] == 0) {
+            return@repetir
+        }
+        println("Mesa $i: ${pessoas[i - 1]} pessoas")
+    }
+    println("Fim da ronda")
+}
+</pre>
+
+<pre class="term">$ kotlinc rotulo.kt -include-runtime -d rotulo.jar
+$ java -jar rotulo.jar
+Mesa 1: 4 pessoas
+Mesa 3: 2 pessoas
+Fim da ronda
+</pre>
+
+<p>A mesa 2 (vazia) foi pulada, o <code>repetir</code> continuou na mesa 3 e o <code>main</code> chegou no "Fim da ronda". O <code>return@repetir</code> funciona com ou sem <code>inline</code>.</p>
+
+<hr>
+
+<h2>3. <code>noinline</code>: a lambda que precisa ser guardada</h2>
+<p>Numa função <code>inline</code>, a lambda não existe como objeto: ela é colada. Então não dá para <strong>guardá-la</strong> numa lista ou numa variável. A Ana quer preparar o pedido na hora e guardar o aviso de "pronto" para depois:</p>
+
+<pre class="file" data-file="guardar.kt">val avisos = mutableListOf&lt;() -&gt; Unit&gt;()
+
+inline fun pedido(preparo: () -&gt; Unit, aviso: () -&gt; Unit) {
+    preparo()
+    avisos.add(aviso)
+}
+
+fun main() {
+    pedido({ println("Preparando o pedido da Bia") }, { println("Bia, seu pedido está pronto!") })
+}
+</pre>
+
+<pre class="term">$ kotlinc guardar.kt -include-runtime -d guardar.jar
+guardar.kt:5:16: error: illegal usage of inline parameter 'aviso: () -&gt; Unit'. Add 'noinline' modifier to the parameter declaration.
+    avisos.add(aviso)
+               ^^^^^
+</pre>
+
+<p>"Uso ilegal do parâmetro inline <code>aviso</code>. Acrescente o modificador <code>noinline</code> na declaração do parâmetro." A própria mensagem diz o conserto. O <code>noinline</code> ("não em linha") marca um parâmetro que <strong>não</strong> deve ser colado: ele continua sendo um objeto, que pode ser guardado. Os outros parâmetros continuam colados:</p>
+
+<pre class="file" data-file="noinline.kt">val avisos = mutableListOf&lt;() -&gt; Unit&gt;()
+
+inline fun pedido(preparo: () -&gt; Unit, noinline aviso: () -&gt; Unit) {
+    preparo()
+    avisos.add(aviso)
+}
+
+fun main() {
+    pedido({ println("Preparando o pedido da Bia") }, { println("Bia, seu pedido está pronto!") })
+    pedido({ println("Preparando o pedido do Caio") }, { println("Caio, seu pedido está pronto!") })
+    println("Pedidos no forno: ${avisos.size}")
+    for (aviso in avisos) {
+        aviso()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc noinline.kt -include-runtime -d noinline.jar
+$ java -jar noinline.jar
+Preparando o pedido da Bia
+Preparando o pedido do Caio
+Pedidos no forno: 2
+Bia, seu pedido está pronto!
+Caio, seu pedido está pronto!
+</pre>
+
+<dl class="anatomy">
+  <dt>preparo: () -&gt; Unit</dt><dd>Colado (é <code>inline</code>): roda na hora, dentro do <code>main</code>.</dd>
+  <dt>noinline aviso: () -&gt; Unit</dt><dd>Não colado: vira um objeto e vai para a lista <code>avisos</code>.</dd>
+  <dt>for (aviso in avisos) aviso()</dt><dd>Mais tarde, cada aviso guardado é chamado. Os dois "pronto" saíram depois do "Pedidos no forno".</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>crossinline</code>: a lambda chamada dentro de outra lambda</h2>
+<p>A Ana quer uma função que <strong>monta</strong> uma ação para depois: ela devolve uma lambda nova que mostra "Abrindo o caixa" e então roda a ação recebida. Com <code>inline</code>, dá erro:</p>
+
+<pre class="file" data-file="cross.kt">inline fun comAviso(acao: () -&gt; Unit): () -&gt; Unit {
+    return {
+        println("Abrindo o caixa")
+        acao()
+    }
+}
+
+fun main() {
+    val abrir = comAviso { println("Caixa pronto") }
+    abrir()
+}
+</pre>
+
+<pre class="term">$ kotlinc cross.kt -include-runtime -d cross.jar
+cross.kt:4:9: error: cannot inline 'acao: () -&gt; Unit' here: it might contain non-local returns. Add 'crossinline' modifier to parameter declaration 'acao: () -&gt; Unit'.
+        acao()
+        ^^^^
+</pre>
+
+<p>"Não dá para colar <code>acao</code> aqui: ela pode conter <code>return</code> não local. Acrescente o modificador <code>crossinline</code>." O problema: a <code>acao</code> é chamada dentro de uma lambda nova, que vai rodar mais tarde, quando o <code>main</code> pode já ter passado daquele ponto. Se quem chamou escrevesse um <code>return</code> dentro da <code>acao</code>, ele não teria de onde sair.</p>
+<p>O <code>crossinline</code> é um acordo: "pode colar, mas quem chama <strong>não</strong> pode usar <code>return</code> não local nessa lambda":</p>
+
+<pre class="file" data-file="cross2.kt">inline fun comAviso(crossinline acao: () -&gt; Unit): () -&gt; Unit {
+    return {
+        println("Abrindo o caixa")
+        acao()
+    }
+}
+
+fun main() {
+    val abrir = comAviso { println("Caixa pronto") }
+    println("Ainda fechado")
+    abrir()
+}
+</pre>
+
+<pre class="term">$ kotlinc cross2.kt -include-runtime -d cross2.jar
+$ java -jar cross2.jar
+Ainda fechado
+Abrindo o caixa
+Caixa pronto
+</pre>
+
+<p>O <code>comAviso</code> só montou a ação: nada saiu até o <code>abrir()</code>. E se alguém tentar um <code>return</code> dentro da lambda:</p>
+
+<pre class="file" data-file="cross3.kt">inline fun comAviso(crossinline acao: () -&gt; Unit): () -&gt; Unit {
+    return {
+        println("Abrindo o caixa")
+        acao()
+    }
+}
+
+fun main() {
+    val abrir = comAviso {
+        println("Caixa pronto")
+        return
+    }
+    abrir()
+}
+</pre>
+
+<pre class="term">$ kotlinc cross3.kt -include-runtime -d cross3.jar
+cross3.kt:11:9: error: 'return' is prohibited here.
+        return
+        ^^^^^^
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Parâmetro de uma função <code>inline</code></th><th>A lambda é colada?</th><th><code>return</code> não local dentro dela?</th><th>Quando usar</th></tr>
+<tr><td><code>acao: () -&gt; Unit</code></td><td>Sim</td><td>Pode</td><td>O normal: a função chama a lambda direto.</td></tr>
+<tr><td><code>noinline acao: () -&gt; Unit</code></td><td>Não (vira objeto)</td><td>Não pode</td><td>A função guarda a lambda ou a passa para uma função que não é <code>inline</code>.</td></tr>
+<tr><td><code>crossinline acao: () -&gt; Unit</code></td><td>Sim</td><td>Não pode</td><td>A função chama a lambda dentro de outra lambda ou objeto.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>5. <code>reified</code>: o tipo que não é apagado</h2>
+<p>Em <a href="genericos.html">Genéricos</a> você viu que, na JVM, os tipos genéricos são <strong>apagados</strong> depois de compilados. Numa função <code>fun &lt;T&gt;</code>, o <code>T</code> só existe enquanto o <code>kotlinc</code> confere o código; com o programa rodando, ninguém sabe mais o que ele era. Por isso esta função, que conta os itens de um tipo numa caixa misturada, não compila:</p>
+
+<pre class="file" data-file="contar.kt">fun &lt;T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    println(contar&lt;String&gt;(caixa))
+}
+</pre>
+
+<pre class="term">$ kotlinc contar.kt -include-runtime -d contar.jar
+contar.kt:2:32: error: cannot check for instance of erased type 'T (of fun &lt;T&gt; contar)'.
+    return itens.count { it is T }
+                               ^
+</pre>
+
+<p>"Não dá para conferir se é uma instância do tipo apagado <code>T</code> (o <code>T</code> da <code>fun &lt;T&gt; contar</code>)." Para responder <code>it is T</code> com o programa rodando, seria preciso saber o que é <code>T</code>, e ele foi apagado.</p>
+<p>Numa função <code>inline</code>, o corpo é colado no lugar da chamada. Em <code>contar&lt;String&gt;(caixa)</code>, o <code>kotlinc</code> sabe que <code>T</code> é <code>String</code>, e pode colar o corpo já com <code>String</code> no lugar de <code>T</code>. A palavra <code>reified</code> ("tornado concreto") pede exatamente isso:</p>
+
+<pre class="file" data-file="reified.kt">inline fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    println("Textos: ${contar&lt;String&gt;(caixa)}")
+    println("Inteiros: ${contar&lt;Int&gt;(caixa)}")
+    println("Decimais: ${contar&lt;Double&gt;(caixa)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc reified.kt -include-runtime -d reified.jar
+$ java -jar reified.jar
+Textos: 2
+Inteiros: 2
+Decimais: 1
+</pre>
+
+<dl class="anatomy">
+  <dt>inline fun</dt><dd>Obrigatório: só uma função colada pode ter um tipo concreto em cada chamada.</dd>
+  <dt>&lt;reified T&gt;</dt><dd>O <code>T</code> deixa de ser apagado: dentro da função, ele vale como um tipo de verdade.</dd>
+  <dt>it is T</dt><dd>Agora pode: em <code>contar&lt;String&gt;</code>, vira <code>it is String</code>; em <code>contar&lt;Int&gt;</code>, <code>it is Int</code> (<a href="is-as.html">is e as</a>).</dd>
+  <dt>contar&lt;String&gt;(caixa)</dt><dd>O tipo vai entre <code>&lt; &gt;</code> na chamada. Na caixa há 2 textos (caderno, lápis), 2 inteiros (12, 7) e 1 decimal (3.5).</dd>
+</dl>
+
+<h3>Devolvendo um <code>T</code></h3>
+<p>Com <code>reified</code>, o <code>is T</code> também faz a conversão inteligente (<em>smart cast</em>): depois do <code>if (item is T)</code>, o <code>item</code> já é um <code>T</code> e pode ser devolvido. A biblioteca padrão tem uma função pronta assim, o <code>filterIsInstance</code>:</p>
+
+<pre class="file" data-file="primeiro.kt">inline fun &lt;reified T&gt; primeiroDoTipo(itens: List&lt;Any&gt;): T? {
+    for (item in itens) {
+        if (item is T) {
+            return item
+        }
+    }
+    return null
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    val decimal: Double? = primeiroDoTipo&lt;Double&gt;(caixa)
+    println(decimal)
+    val texto = primeiroDoTipo&lt;String&gt;(caixa)
+    println(texto?.uppercase())
+    println(primeiroDoTipo&lt;Boolean&gt;(caixa))
+    println(caixa.filterIsInstance&lt;String&gt;())
+    println(caixa.filterIsInstance&lt;Int&gt;().sum())
+}
+</pre>
+
+<pre class="term">$ kotlinc primeiro.kt -include-runtime -d primeiro.jar
+$ java -jar primeiro.jar
+3.5
+CADERNO
+null
+[caderno, lápis]
+19
+</pre>
+
+<dl class="anatomy">
+  <dt>T?</dt><dd>A função devolve um <code>T</code> ou <code>null</code>, se não houver nenhum item do tipo (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+  <dt>primeiroDoTipo&lt;String&gt;(caixa)</dt><dd>Devolve um <code>String?</code>: por isso dá para usar o <code>?.uppercase()</code> de texto. Não houve nenhuma conversão com <code>as</code>.</dd>
+  <dt>primeiroDoTipo&lt;Boolean&gt;</dt><dd>Não há nenhum <code>Boolean</code> na caixa: <code>null</code>.</dd>
+  <dt>filterIsInstance&lt;String&gt;()</dt><dd>A versão pronta, da biblioteca: uma <code>inline fun &lt;reified R&gt;</code> que devolve a lista só com os itens do tipo pedido. Com <code>&lt;Int&gt;</code>, devolveu <code>[12, 7]</code>, e o <code>sum()</code> deu 19.</dd>
+</dl>
+
+<h3><code>T::class</code></h3>
+<p>O <code>::class</code> dá a classe de um valor (você viu <code>x::class</code> em <a href="any-unit-nothing.html">Any, Unit e Nothing</a>). Com um <code>T</code> comum, nem compila:</p>
+
+<pre class="file" data-file="classe.kt">fun &lt;T&gt; nomeDoTipo(): String? {
+    return T::class.simpleName
+}
+
+fun main() {
+    println(nomeDoTipo&lt;String&gt;())
+}
+</pre>
+
+<pre class="term">$ kotlinc classe.kt -include-runtime -d classe.jar
+classe.kt:2:12: error: cannot use 'T' as reified type parameter. Use a class instead.
+    return T::class.simpleName
+           ^^^^^^^^
+</pre>
+
+<p>"Não dá para usar <code>T</code> como parâmetro de tipo <code>reified</code>. Use uma classe no lugar." O <code>T::class</code> precisa de um tipo concreto, e o <code>T</code> comum é apagado. Com <code>inline</code> e <code>reified</code>:</p>
+
+<pre class="file" data-file="classe2.kt">inline fun &lt;reified T&gt; nomeDoTipo(): String? {
+    return T::class.simpleName
+}
+
+inline fun &lt;reified T&gt; descrever(valor: Any) {
+    if (valor is T) {
+        println("$valor é ${nomeDoTipo&lt;T&gt;()}")
+    } else {
+        println("$valor não é ${nomeDoTipo&lt;T&gt;()}")
+    }
+}
+
+fun main() {
+    println(nomeDoTipo&lt;String&gt;())
+    println(nomeDoTipo&lt;Int&gt;())
+    descrever&lt;Int&gt;(12)
+    descrever&lt;String&gt;(3.5)
+}
+</pre>
+
+<pre class="term">$ kotlinc classe2.kt -include-runtime -d classe2.jar
+$ java -jar classe2.jar
+String
+Int
+12 é Int
+3.5 não é String
+</pre>
+
+<dl class="anatomy">
+  <dt>T::class.simpleName</dt><dd>A classe do <code>T</code> e o nome curto dela (<em>simple name</em>): <code>String</code>, <code>Int</code>. É um <code>String?</code> porque algumas classes (as anônimas) não têm nome.</dd>
+  <dt>nomeDoTipo&lt;T&gt;()</dt><dd>Uma função <code>reified</code> pode passar o seu <code>T</code> para outra função <code>reified</code>: o tipo concreto segue adiante.</dd>
+</dl>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> acrescente <code>true</code> e <code>'A'</code> à <code>caixa</code> e mostre também <code>contar&lt;Boolean&gt;(caixa)</code> e <code>contar&lt;Char&gt;(caixa)</code>.</p>
+<pre class="script" data-file="main.kt">inline fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    println("Textos: ${contar&lt;String&gt;(caixa)}")
+    println("Inteiros: ${contar&lt;Int&gt;(caixa)}")
+    println("Decimais: ${contar&lt;Double&gt;(caixa)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Para "pegar só os textos de uma lista misturada", há três caminhos:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>A função pronta</td><td><code>caixa.filterIsInstance&lt;String&gt;()</code></td><td>Sempre que ela resolver: já é <code>inline</code> e <code>reified</code>, e qualquer pessoa que lê o código conhece.</td></tr>
+<tr><td>A sua função <code>reified</code></td><td><code>inline fun &lt;reified T&gt; contar(…)</code></td><td>Quando você precisa do <code>is T</code> ou do <code>T::class</code> numa regra sua, usada com vários tipos.</td></tr>
+<tr><td>Um <code>filter</code> com o tipo escrito</td><td><code>caixa.filter { it is String }</code></td><td>Quando o tipo é um só e fixo. O resultado continua sendo <code>List&lt;Any&gt;</code>; o <code>filterIsInstance</code> já devolve <code>List&lt;String&gt;</code>.</td></tr>
+</table>
+</div>
+
+<p>E para o <code>inline</code> em geral: deixe para funções pequenas que recebem lambdas. Num programa comum, você vai <strong>usar</strong> muito mais funções <code>inline</code> da biblioteca (<code>forEach</code>, <code>map</code>, <code>let</code>, <code>repeat</code>) do que escrever as suas.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>reified</code> sem <code>inline</code></strong>
+<pre class="file" data-file="seminline.kt">fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    println(contar&lt;String&gt;(listOf("a", 1)))
+}
+</pre>
+<pre class="term">$ kotlinc seminline.kt -include-runtime -d seminline.jar
+seminline.kt:1:6: error: only type parameters of inline functions can be reified.
+fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+     ^^^^^^^
+</pre>
+<p>"Só parâmetros de tipo de funções <code>inline</code> podem ser <code>reified</code>." O tipo só fica concreto porque o corpo é colado em cada chamada; sem <code>inline</code>, não há cópia. <strong>Como consertar:</strong> <code>inline fun &lt;reified T&gt; contar(…)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou sem dizer o tipo</strong>
+<pre class="file" data-file="inferido.kt">inline fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12)
+    println(contar(caixa))
+}
+</pre>
+<pre class="term">$ kotlinc inferido.kt -include-runtime -d inferido.jar
+inferido.kt:7:13: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    println(contar(caixa))
+            ^^^^^^
+</pre>
+<p>"Não dá para deduzir o tipo do parâmetro <code>T</code>. Especifique-o explicitamente." Nada na chamada diz o que é <code>T</code>: ele não aparece nos parâmetros nem no retorno. <strong>Como consertar:</strong> <code>contar&lt;String&gt;(caixa)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Função <code>inline</code> pública usando algo <code>private</code></strong>
+<pre class="file" data-file="privado.kt">private val taxa = 0.1
+
+inline fun comTaxa(preco: Double, mostrar: (Double) -&gt; Unit) {
+    mostrar(preco + preco * taxa)
+}
+
+fun main() {
+    comTaxa(20.0) { println(it) }
+}
+</pre>
+<pre class="term">$ kotlinc privado.kt -include-runtime -d privado.jar
+privado.kt:4:29: error: public-API inline function cannot access non-public-API property.
+    mostrar(preco + preco * taxa)
+                            ^^^^
+</pre>
+<p>"Uma função <code>inline</code> da API pública não pode acessar uma propriedade que não é pública." O corpo de uma função <code>inline</code> é colado no código de <strong>quem chama</strong>, que pode estar em outro arquivo ou em outro projeto, onde a <code>taxa</code> privada não é visível (<a href="visibilidade.html">Visibilidade</a>). <strong>Como consertar:</strong> deixe a função também <code>private</code> (<code>private inline fun comTaxa</code>), ou tire o <code>inline</code>, se ela não precisar dele.</p>
+</div>
+
+<div class="cenario">
+<strong>Os outros erros desta aula</strong>
+<ul>
+  <li><code>'return' is prohibited here.</code>: um <code>return</code> solto numa lambda entregue a uma função que não é <code>inline</code> (seção 2), ou a um parâmetro <code>crossinline</code> (seção 4). Use <code>return@nomeDaFuncao</code>, ou faça a função ser <code>inline</code>.</li>
+  <li><code>illegal usage of inline parameter</code>: a função <code>inline</code> tenta guardar a lambda (seção 3). Marque o parâmetro com <code>noinline</code>.</li>
+  <li><code>cannot inline '…' here: it might contain non-local returns</code>: a lambda é chamada dentro de outra lambda (seção 4). Marque o parâmetro com <code>crossinline</code>.</li>
+  <li><code>cannot check for instance of erased type 'T'</code> e <code>cannot use 'T' as reified type parameter</code>: falta o <code>inline</code> e o <code>reified</code> (seção 5).</li>
+  <li><code>warning: expected performance impact from inlining is insignificant</code>: <code>inline</code> numa função sem lambda (seção 1). Tire o <code>inline</code>.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>inline fun f(acao: () -&gt; Unit)</code></td><td>O corpo da função e o da lambda são copiados no lugar da chamada</td></tr>
+<tr><td><code>return</code> dentro da lambda</td><td>Com <code>inline</code>: sai da função de fora (<code>return</code> não local)</td></tr>
+<tr><td><code>return@f</code></td><td>Sai só da lambda, nesta volta</td></tr>
+<tr><td><code>noinline acao: () -&gt; Unit</code></td><td>Este parâmetro não é colado: pode ser guardado</td></tr>
+<tr><td><code>crossinline acao: () -&gt; Unit</code></td><td>Colado, mas sem <code>return</code> não local: pode ser chamado dentro de outra lambda</td></tr>
+<tr><td><code>inline fun &lt;reified T&gt; f()</code></td><td><code>T</code> concreto em cada chamada</td></tr>
+<tr><td><code>x is T</code>, <code>T::class</code></td><td>Só com <code>reified</code></td></tr>
+<tr><td><code>f&lt;String&gt;()</code></td><td>O tipo dito na chamada</td></tr>
+<tr><td><code>lista.filterIsInstance&lt;String&gt;()</code></td><td>A função pronta: só os itens do tipo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra que falta</h3>
+<p>Complete para que o <code>is T</code> compile:</p>
+<div class="ex-code">inline fun &lt;<input data-answer="reified" aria-label="modificador do parâmetro de tipo"> T&gt; temAlgum(itens: List&lt;Any&gt;): Boolean = itens.any { it is T }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Guardar a lambda</h3>
+<p>Complete para que a função <code>inline</code> possa guardar o <code>aviso</code> numa lista:</p>
+<div class="ex-code">inline fun pedido(preparo: () -&gt; Unit, <input data-answer="noinline" aria-label="modificador do parâmetro"> aviso: () -&gt; Unit)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val caixa: List&lt;Any&gt; = listOf("pão", 2, "leite", 5, 1.5)
+    println(caixa.filterIsInstance&lt;Int&gt;().sum())
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="7" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Dentro de uma lambda entregue a uma função <code>inline</code>, um <code>return</code> sem rótulo…</p>
+<label><input type="radio" name="q4"> sai só da lambda e continua na próxima volta.</label>
+<label><input type="radio" name="q4"> sai da função que escreveu a lambda (a de fora).</label>
+<label><input type="radio" name="q4"> é sempre proibido.</label>
+<label><input type="radio" name="q4"> encerra o programa.</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. A função <code>inline</code> devolve uma lambda nova que chama a <code>acao</code> recebida. O <code>kotlinc</code> pede qual modificador na <code>acao</code>?</p>
+<label><input type="radio" name="q5"> <code>noinline</code></label>
+<label><input type="radio" name="q5"> <code>reified</code></label>
+<label><input type="radio" name="q5"> <code>crossinline</code></label>
+<label><input type="radio" name="q5"> <code>tailrec</code></label>
+</div>
+
+<h3>Missão final: contando os tipos da caixa</h3>
+
+<div class="trykotlin" data-goal="semerro;;src:reified;;out:Textos: 2;;out:Inteiros: 2;;out:Decimais: 1">
+<p class="try-task"><strong>Missão:</strong> a função <code>contar</code> não compila (rode para ver o <code>cannot check for instance of erased type</code>). Faça dela uma função <code>inline</code> com <code>reified T</code>. O <code>main</code> não muda.</p>
+<pre class="script" data-file="main.kt">fun &lt;T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    println("Textos: ${contar&lt;String&gt;(caixa)}")
+    println("Inteiros: ${contar&lt;Int&gt;(caixa)}")
+    println("Decimais: ${contar&lt;Double&gt;(caixa)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">inline fun &lt;reified T&gt; contar(itens: List&lt;Any&gt;): Int {
+    return itens.count { it is T }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf("caderno", 12, "lápis", 3.5, 7)
+    println("Textos: ${contar&lt;String&gt;(caixa)}")
+    println("Inteiros: ${contar&lt;Int&gt;(caixa)}")
+    println("Decimais: ${contar&lt;Double&gt;(caixa)}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Textos: 2</code>, <code>Inteiros: 2</code> e <code>Decimais: 1</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>inline</code> copia o corpo da função, e o das lambdas que ela recebe, para o lugar da chamada: nenhum objeto é criado para a lambda. O stack trace fica mais curto.</li>
+  <li>Use <code>inline</code> em funções pequenas que recebem lambdas; sem lambda, o <code>kotlinc</code> avisa que o ganho é insignificante.</li>
+  <li>Numa lambda entregue a uma função <code>inline</code>, <code>return</code> sai da função de fora (não local); <code>return@nome</code> sai só da lambda. Sem <code>inline</code>: <code>'return' is prohibited here</code>.</li>
+  <li><code>noinline</code>: o parâmetro não é colado e pode ser guardado. <code>crossinline</code>: é colado, pode ser chamado dentro de outra lambda, e quem chama não pode usar <code>return</code> não local.</li>
+  <li><code>inline fun &lt;reified T&gt;</code> deixa o <code>T</code> concreto: <code>is T</code> e <code>T::class</code> funcionam. <code>reified</code> só existe em função <code>inline</code>. A biblioteca usa isso no <code>filterIsInstance&lt;T&gt;()</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
