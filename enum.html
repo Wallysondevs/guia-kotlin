@@ -133,7 +133,7 @@ $ echo $?
   <dt>valueOf("GRANDE") → GRANDE</dt><dd>O texto é igual ao nome de um valor: deu certo.</dd>
   <dt>IllegalArgumentException</dt><dd>"Exceção de argumento inválido." O texto <code>"grande"</code>, em minúsculas, não é o nome de nenhum valor: o <code>valueOf</code> compara letra por letra, com maiúsculas e minúsculas.</dd>
   <dt>No enum constant Tamanho.grande</dt><dd>"Não existe a constante de enum <code>Tamanho.grande</code>." A mensagem mostra o texto que veio, para você ver o que estava errado.</dd>
-  <dt>at java.base/java.lang.Enum.valueOf(Enum.java:293)</dt><dd>O erro nasceu dentro do Java, no <code>valueOf</code> de todos os enums.</dd>
+  <dt>at java.base/…Enum.valueOf(…)</dt><dd>A primeira linha <code>at</code> mostra onde o erro nasceu: dentro do Java, no <code>valueOf</code> que todos os enums têm (o da classe <code>Enum</code>, linha 293 do arquivo <code>Enum.java</code>).</dd>
   <dt>at ValueofKt.main(valueof.kt:8)</dt><dd>E quem chamou foi a linha 8 do seu programa. O <code>Fim</code> não apareceu: o programa terminou com código 1.</dd>
 </dl>
 
