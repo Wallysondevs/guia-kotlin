@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Métodos de String — trim, contains, substring, replace, split | Guia Kotlin</title>
+<meta name="description" content="Os métodos de String do Kotlin para quem nunca programou: uppercase e lowercase, replaceFirstChar, trim, contains, startsWith, indexOf, substring, take e drop, substringBefore e substringAfter, replace, split, padStart e padEnd, reversed, e os erros reais do Kotlin 2.5 (toUpperCase depreciado, substring fora do texto, indexOf -1, valor de retorno ignorado).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Métodos de String</span></h1>
+
+<p class="intro">A cliente digitou o nome com espaços sobrando, o e-mail veio com maiúsculas, a lista de compras chegou numa linha só, separada por vírgulas. Para arrumar textos assim, toda <code>String</code> sabe fazer várias coisas: são os seus <strong>métodos</strong>, que você chama com um ponto, <code>texto.metodo()</code>. Você já viu alguns (<code>uppercase()</code>, <code>repeat()</code>, <code>isBlank()</code>). Nesta aula estão os que você mais vai usar no dia a dia.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Maiúsculas e minúsculas: <code>uppercase()</code>, <code>lowercase()</code>, <code>replaceFirstChar</code> e a comparação com <code>ignoreCase</code>.</li>
+  <li>Limpar espaços: <code>trim()</code>, <code>trimStart()</code> e <code>trimEnd()</code>.</li>
+  <li>Procurar: <code>contains()</code>, <code>startsWith()</code>, <code>endsWith()</code>, <code>indexOf()</code> e <code>in</code>.</li>
+  <li>Pegar pedaços: <code>substring()</code>, <code>take()</code>, <code>drop()</code>, <code>substringBefore()</code> e <code>substringAfter()</code>.</li>
+  <li>Trocar e dividir: <code>replace()</code>, <code>removePrefix()</code> e <code>split()</code>.</li>
+  <li>Alinhar: <code>padStart()</code>, <code>padEnd()</code>; e virar: <code>reversed()</code>.</li>
+  <li>Os erros reais: <code>toUpperCase()</code> depreciado, <code>substring</code> fora do texto, o <code>-1</code> do <code>indexOf</code> e o resultado que ninguém guardou.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: pedir uma cópia arrumada</h2>
+<p>Pense numa ficha de cliente escrita a caneta. Você não pode apagar nem riscar a ficha, mas pode pedir à moça do balcão: "me faça uma cópia <strong>em maiúsculas</strong>", "uma cópia <strong>sem os espaços</strong>", "só o pedaço <strong>antes do @</strong>". Cada método de <code>String</code> é um desses pedidos. A ficha original fica igual (a <code>String</code> é imutável, como você viu em <a href="strings.html">Strings</a>), e o método <strong>devolve</strong> um texto novo, que você mostra ou guarda numa variável.</p>
+
+<hr>
+
+<h2>1. Maiúsculas e minúsculas</h2>
+
+<pre class="file" data-file="caixa.kt">fun main() {
+    val nome = "Ana Souza"
+    println(nome.uppercase())
+    println(nome.lowercase())
+    println("ana".replaceFirstChar { it.uppercase() })
+    println("ANA" == "ana")
+    println("ANA".equals("ana", ignoreCase = true))
+    println(nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc caixa.kt -include-runtime -d caixa.jar
+$ java -jar caixa.jar
+ANA SOUZA
+ana souza
+Ana
+false
+true
+Ana Souza
+</pre>
+
+<dl class="anatomy">
+  <dt>uppercase() / lowercase()</dt><dd>"Caixa alta" e "caixa baixa": uma cópia toda em maiúsculas ou toda em minúsculas. Acentos funcionam (<code>"café".uppercase()</code> dá <code>CAFÉ</code>).</dd>
+  <dt>replaceFirstChar { it.uppercase() }</dt><dd>"Trocar o primeiro caractere": devolve uma cópia com só a <strong>primeira</strong> letra em maiúscula. Dentro das chaves vai a receita da troca; o <code>it</code> ("ele") é a primeira letra. As chaves com <code>it</code> são uma <strong>lambda</strong>, que tem aula própria (<a href="lambdas.html">Lambdas</a>); por enquanto, copie a receita como está.</dd>
+  <dt>"ANA" == "ana"</dt><dd><code>false</code>: o <code>==</code> diferencia maiúsculas de minúsculas.</dd>
+  <dt>equals("ana", ignoreCase = true)</dt><dd>Compara <strong>ignorando</strong> maiúsculas e minúsculas (<em>ignore case</em>). O <code>ignoreCase = true</code> é um <strong>argumento nomeado</strong> (<a href="argumentos-nomeados.html">Argumentos Nomeados</a>): vários métodos desta aula aceitam esse mesmo ajuste.</dd>
+  <dt>println(nome)</dt><dd>A prova: depois de tudo isso, <code>nome</code> continua <code>Ana Souza</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Limpando espaços: <code>trim()</code></h2>
+
+<pre class="file" data-file="limpar.kt">fun main() {
+    val digitado = "   pão de queijo  "
+    println("[$digitado]")
+    println("[${digitado.trim()}]")
+    println("[${digitado.trimStart()}]")
+    println("[${digitado.trimEnd()}]")
+    println(digitado.length)
+    println(digitado.trim().length)
+}
+</pre>
+
+<pre class="term">$ kotlinc limpar.kt -include-runtime -d limpar.jar
+$ java -jar limpar.jar
+[   pão de queijo  ]
+[pão de queijo]
+[pão de queijo  ]
+[   pão de queijo]
+18
+13
+</pre>
+
+<dl class="anatomy">
+  <dt>trim()</dt><dd>"Aparar": tira os espaços (e tabulações e quebras de linha) do <strong>começo e do fim</strong>. Os espaços do meio, entre as palavras, ficam.</dd>
+  <dt>trimStart() / trimEnd()</dt><dd>Só do começo / só do fim.</dd>
+  <dt>18 e 13</dt><dd>Os 5 espaços das pontas (3 + 2) saíram.</dd>
+</dl>
+
+<p>O <code>trim()</code> é o primeiro método a usar em tudo o que uma pessoa digita (<a href="readln.html">Lendo o Teclado</a>): um espaço sem querer no fim já faz <code>"ana " == "ana"</code> dar <code>false</code>.</p>
+
+<div class="trykotlin" data-goal="out:[Bia];;src:trim\(\)">
+<p class="try-task"><strong>Missão:</strong> a cliente digitou <code>"   bia  "</code>. Guarde em <code>nome</code> o texto sem os espaços das pontas e com a primeira letra maiúscula, encadeando <code>trim()</code> e <code>replaceFirstChar { it.uppercase() }</code>. Deve sair <code>[Bia]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val digitado = "   bia  "
+    val nome = digitado
+    println("[$nome]")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val digitado = "   bia  "
+    val nome = digitado.trim().replaceFirstChar { it.uppercase() }
+    println("[$nome]")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Procurando dentro do texto</h2>
+
+<pre class="file" data-file="procurar.kt">fun main() {
+    val frase = "Hoje tem pão de queijo e pão doce"
+    println(frase.contains("queijo"))
+    println(frase.contains("QUEIJO"))
+    println(frase.contains("QUEIJO", ignoreCase = true))
+    println(frase.startsWith("Hoje"))
+    println(frase.endsWith("doce"))
+    println(frase.indexOf("pão"))
+    println(frase.lastIndexOf("pão"))
+    println(frase.indexOf("bolo"))
+    println("queijo" in frase)
+}
+</pre>
+
+<pre class="term">$ kotlinc procurar.kt -include-runtime -d procurar.jar
+$ java -jar procurar.jar
+true
+false
+true
+true
+true
+9
+25
+-1
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>contains("queijo")</dt><dd>"Contém?": <code>true</code> se o pedaço aparece em qualquer lugar do texto. Com <code>ignoreCase = true</code>, maiúsculas não importam.</dd>
+  <dt>startsWith / endsWith</dt><dd>"Começa com?" / "Termina com?".</dd>
+  <dt>indexOf("pão")</dt><dd>"Índice de": a <strong>posição</strong> onde o pedaço aparece pela primeira vez, contando do zero. <code>H</code>-<code>o</code>-<code>j</code>-<code>e</code>, espaço, <code>t</code>-<code>e</code>-<code>m</code>, espaço: o <code>p</code> de <code>pão</code> está na posição 9.</dd>
+  <dt>lastIndexOf("pão")</dt><dd>A posição da <strong>última</strong> vez: 25.</dd>
+  <dt>indexOf("bolo") → -1</dt><dd>Quando não acha, o <code>indexOf</code> devolve <code>-1</code>, uma posição que não existe. Cuidado com ele (veja em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>"queijo" in frase</dt><dd>O mesmo que <code>frase.contains("queijo")</code>, escrito como se lê: "queijo <strong>em</strong> frase?".</dd>
+</dl>
+
+<hr>
+
+<h2>4. Pegando pedaços</h2>
+
+<pre class="file" data-file="pedacos.kt">fun main() {
+    val produto = "Pão de queijo"
+    println(produto.substring(0, 3))
+    println(produto.substring(7))
+    println(produto.take(3))
+    println(produto.drop(7))
+    println(produto.takeLast(6))
+    println(produto.dropLast(7))
+    val email = "ana.souza@padaria.com"
+    println(email.substringBefore("@"))
+    println(email.substringAfter("@"))
+    println(email.substringAfterLast("."))
+}
+</pre>
+
+<pre class="term">$ kotlinc pedacos.kt -include-runtime -d pedacos.jar
+$ java -jar pedacos.jar
+Pão
+queijo
+Pão
+queijo
+queijo
+Pão de
+ana.souza
+padaria.com
+com
+</pre>
+
+<dl class="anatomy">
+  <dt>substring(0, 3)</dt><dd>"Subtexto": do índice 0 <strong>até antes</strong> do 3, ou seja, as posições 0, 1 e 2: <code>Pão</code>. O fim nunca entra. Assim, o número de letras é a conta <code>3 - 0</code>.</dd>
+  <dt>substring(7)</dt><dd>Com um número só: do índice 7 até o fim, <code>queijo</code>.</dd>
+  <dt>take(3) / drop(7)</dt><dd>"Pegar" as 3 primeiras letras / "largar" as 7 primeiras e ficar com o resto. Dão o mesmo que os <code>substring</code> acima, com nomes mais fáceis de ler.</dd>
+  <dt>takeLast(6) / dropLast(7)</dt><dd>O mesmo, contando do <strong>fim</strong>: as 6 últimas letras; tudo menos as 7 últimas.</dd>
+  <dt>substringBefore("@") / substringAfter("@")</dt><dd>O pedaço <strong>antes</strong> e o <strong>depois</strong> da primeira <code>@</code>. Não precisa calcular posição nenhuma.</dd>
+  <dt>substringAfterLast(".")</dt><dd>O pedaço depois do <strong>último</strong> ponto: bom para pegar a extensão de um arquivo.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Trocando pedaços</h2>
+
+<pre class="file" data-file="trocar.kt">fun main() {
+    val aviso = "Hoje tem pão. Amanhã tem pão."
+    println(aviso.replace("pão", "bolo"))
+    println(aviso.replace("PÃO", "bolo"))
+    println(aviso.replace("PÃO", "bolo", ignoreCase = true))
+    println(aviso.replaceFirst("pão", "bolo"))
+    println("R$ 4,50".removePrefix("R$ "))
+    println("foto.png".removeSuffix(".png"))
+    println("4,50".replace(",", "."))
+    println(aviso)
+}
+</pre>
+
+<pre class="term">$ kotlinc trocar.kt -include-runtime -d trocar.jar
+$ java -jar trocar.jar
+Hoje tem bolo. Amanhã tem bolo.
+Hoje tem pão. Amanhã tem pão.
+Hoje tem bolo. Amanhã tem bolo.
+Hoje tem bolo. Amanhã tem pão.
+4,50
+foto
+4.50
+Hoje tem pão. Amanhã tem pão.
+</pre>
+
+<dl class="anatomy">
+  <dt>replace("pão", "bolo")</dt><dd>"Substituir": troca <strong>todas</strong> as vezes que <code>pão</code> aparece.</dd>
+  <dt>replace("PÃO", "bolo")</dt><dd>Não achou nada para trocar (maiúsculas): devolveu o texto igual, sem erro.</dd>
+  <dt>replaceFirst</dt><dd>Troca só a <strong>primeira</strong> vez.</dd>
+  <dt>removePrefix / removeSuffix</dt><dd>Tira um pedaço do começo / do fim, <strong>se</strong> ele estiver lá.</dd>
+  <dt>"4,50".replace(",", ".")</dt><dd>O truque para o <code>toDouble()</code> aceitar vírgula (<a href="readln.html">Lendo o Teclado</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>6. Dividindo: <code>split()</code></h2>
+<p>A lista de compras chegou numa linha só: <code>"pão,leite,café"</code>. O <code>split</code> ("dividir") corta o texto em cada vírgula e devolve uma <strong>lista</strong> com os pedaços (as listas têm aula própria, <a href="listas.html">Listas</a>):</p>
+
+<pre class="file" data-file="dividir.kt">fun main() {
+    val compras = "pão,leite,café"
+    val itens = compras.split(",")
+    println(itens)
+    println(itens[0])
+    println(itens.size)
+    val frase = "Ana  Souza"
+    println(frase.split(" "))
+    println("pão, leite, café".split(", "))
+}
+</pre>
+
+<pre class="term">$ kotlinc dividir.kt -include-runtime -d dividir.jar
+$ java -jar dividir.jar
+[pão, leite, café]
+pão
+3
+[Ana, , Souza]
+[pão, leite, café]
+</pre>
+
+<dl class="anatomy">
+  <dt>split(",")</dt><dd>A lista <code>[pão, leite, café]</code>. Os colchetes e as vírgulas com espaço são o jeito de o <code>println</code> mostrar uma lista. As vírgulas do texto original <strong>não</strong> entram nos pedaços.</dd>
+  <dt>itens[0] e itens.size</dt><dd>O primeiro pedaço (contando do zero, como nas letras) e quantos pedaços há.</dd>
+  <dt>[Ana, , Souza]</dt><dd>Com <strong>dois</strong> espaços entre os nomes, o <code>split(" ")</code> achou um pedaço <strong>vazio</strong> entre eles. Não é erro, mas surpreende.</dd>
+  <dt>split(", ")</dt><dd>O separador pode ter mais de uma letra: aqui, vírgula e espaço.</dd>
+</dl>
+
+<hr>
+
+<h2>7. Alinhando e virando</h2>
+
+<pre class="file" data-file="alinhar.kt">fun main() {
+    println("7".padStart(3, '0'))
+    println("42".padStart(5))
+    println("Pão".padEnd(10, '.') + "R$ 0,80")
+    println("Leite".padEnd(10, '.') + "R$ 5,50")
+    println("Café".reversed())
+    println("arara".reversed() == "arara")
+}
+</pre>
+
+<pre class="term">$ kotlinc alinhar.kt -include-runtime -d alinhar.jar
+$ java -jar alinhar.jar
+007
+   42
+Pão.......R$ 0,80
+Leite.....R$ 5,50
+éfaC
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>padStart(3, '0')</dt><dd>"Preencher no começo": completa o texto até ter 3 letras, pondo <code>'0'</code> na frente. Bom para números de pedido (<code>007</code>).</dd>
+  <dt>padStart(5)</dt><dd>Sem o segundo valor, preenche com espaços: o número fica alinhado à direita.</dd>
+  <dt>padEnd(10, '.')</dt><dd>"Preencher no fim": completa com pontos até 10 letras. Os preços ficaram alinhados numa coluna. (Para alinhar números com casas decimais, o <a href="format.html">format</a> faz melhor.)</dd>
+  <dt>reversed()</dt><dd>"Invertido": o texto de trás para frente. <code>arara</code> é igual ao contrário (um <strong>palíndromo</strong>).</dd>
+</dl>
+
+<hr>
+
+<h2>8. Encadeando, e guardando o resultado</h2>
+<p>Como todo método devolve um texto novo, dá para chamar outro método nele, numa fila: é o <strong>encadeamento</strong>. Mas lembre: se ninguém guardar o resultado, ele se perde.</p>
+
+<pre class="file" data-file="encadear.kt">fun main() {
+    val digitado = "   ana souza  "
+    val limpo = digitado.trim().replaceFirstChar { it.uppercase() }
+    println("[$limpo]")
+    var nome = "ana"
+    nome.uppercase()
+    println(nome)
+    nome = nome.uppercase()
+    println(nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc encadear.kt -include-runtime -d encadear.jar
+encadear.kt:6:10: warning: unused return value of 'uppercase'.
+    nome.uppercase()
+         ^^^^^^^^^
+$ java -jar encadear.jar
+[Ana souza]
+ana
+ANA
+</pre>
+
+<dl class="anatomy">
+  <dt>digitado.trim().replaceFirstChar { … }</dt><dd>Lido da esquerda para a direita: primeiro tira os espaços, depois, <strong>no resultado</strong>, põe a primeira letra em maiúscula.</dd>
+  <dt>warning: unused return value of 'uppercase'.</dt><dd>"Valor de retorno não usado de <code>uppercase</code>." Na linha 6, o <code>uppercase()</code> fez a cópia em maiúsculas e ninguém a guardou. O Kotlin 2.5 percebe e avisa (é um aviso, o programa roda).</dd>
+  <dt>ana (a segunda linha da saída)</dt><dd>A prova: a linha 6 não mudou nada.</dd>
+  <dt>nome = nome.uppercase()</dt><dd>O certo: guardar a cópia de volta na variável (por isso ela é <code>var</code>). Agora sai <code>ANA</code>.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O usuário do e-mail, de dois jeitos:</p>
+<pre class="file" data-file="formas.kt">val email = "ana.souza@padaria.com"
+val u1 = email.substring(0, email.indexOf("@"))   // calculando a posição
+val u2 = email.substringBefore("@")               // pelo nome (preferido)
+</pre>
+<p>O primeiro jeito para o programa se não houver <code>@</code> (veja em <a href="#errado">Quando dá errado</a>); o segundo devolve o texto inteiro. A lista completa dos métodos está em <a href="ref-string.html">Funções de String</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th></tr>
+<tr><td>Comparar sem ligar para maiúsculas</td><td><code>a.equals(b, ignoreCase = true)</code></td></tr>
+<tr><td>Primeira letra maiúscula</td><td><code>replaceFirstChar { it.uppercase() }</code></td></tr>
+<tr><td>As primeiras / últimas letras</td><td><code>take(n)</code> / <code>takeLast(n)</code></td></tr>
+<tr><td>O pedaço antes / depois de um sinal</td><td><code>substringBefore</code> / <code>substringAfter</code></td></tr>
+<tr><td>Um pedaço por posição</td><td><code>substring(inicio, fim)</code> (o fim não entra)</td></tr>
+<tr><td>Saber se tem um pedaço</td><td><code>"x" in texto</code> ou <code>contains</code></td></tr>
+<tr><td>Saber onde está</td><td><code>indexOf</code> (e conferir o <code>-1</code>)</td></tr>
+<tr><td>Cortar em vários pedaços</td><td><code>split(",")</code></td></tr>
+<tr><td>Completar até um tamanho</td><td><code>padStart</code> / <code>padEnd</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>toUpperCase()</code> dos tutoriais antigos</strong>
+<pre class="file" data-file="e_upper.kt">fun main() {
+    println("ana".toUpperCase())
+}
+</pre>
+<pre class="term">$ kotlinc e_upper.kt -include-runtime -d e_upper.jar
+e_upper.kt:2:19: error: 'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.
+    println("ana".toUpperCase())
+                  ^^^^^^^^^^^
+</pre>
+<p>"A função <code>toUpperCase()</code> está depreciada. Use <code>uppercase()</code>." Repare que é um <code>error</code>, não um <code>warning</code>: no Kotlin 2.5, ela <strong>não compila mais</strong>. O mesmo vale para <code>toLowerCase()</code>. <strong>Como consertar:</strong> <code>"ana".uppercase()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>capitalize()</code>: ainda compila, com aviso</strong>
+<pre class="file" data-file="e_capital.kt">fun main() {
+    println("ana".capitalize())
+}
+</pre>
+<pre class="term">$ kotlinc e_capital.kt -include-runtime -d e_capital.jar
+e_capital.kt:2:19: warning: 'fun String.capitalize(): String' is deprecated. Use replaceFirstChar instead.
+    println("ana".capitalize())
+                  ^^^^^^^^^^
+$ java -jar e_capital.jar
+Ana
+</pre>
+<p>Aqui é só um <code>warning</code>: compilou e mostrou <code>Ana</code>. Mas a função está marcada para sair, e um dia vai virar erro, como o <code>toUpperCase()</code>. <strong>Como consertar:</strong> <code>"ana".replaceFirstChar { it.uppercase() }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um método que não existe</strong>
+<pre class="file" data-file="e_nomemetodo.kt">fun main() {
+    println("ana".upper())
+}
+</pre>
+<pre class="term">$ kotlinc e_nomemetodo.kt -include-runtime -d e_nomemetodo.jar
+e_nomemetodo.kt:2:19: error: unresolved reference 'upper' on receiver of type 'String'.
+    println("ana".upper())
+                  ^^^^^
+</pre>
+<p>"Referência não resolvida: <code>upper</code> num valor do tipo <code>String</code>." O nome certo é <code>uppercase</code> (<code>upper()</code> é do Python). Quando não lembrar o nome, consulte <a href="ref-string.html">Funções de String</a>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>substring</code> além do fim do texto</strong>
+<pre class="file" data-file="main.kt">fun main() {
+    val produto = "Café"
+    println(produto.substring(0, 10))
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.StringIndexOutOfBoundsException: Range [0, 10) out of bounds for length 4
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:55)
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:52)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:213)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:210)
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:98)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckFromToIndex(Preconditions.java:112)
+	at java.base/jdk.internal.util.Preconditions.checkFromToIndex(Preconditions.java:349)
+	at java.base/java.lang.String.checkBoundsBeginEnd(String.java:4937)
+	at java.base/java.lang.String.substring(String.java:2899)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.StringIndexOutOfBoundsException: Range [0, 10) out of bounds for length 4</dt><dd>"Índice fora dos limites: o intervalo de 0 até antes de 10 não cabe num texto de comprimento 4." O <code>[0, 10)</code> é a notação da matemática: o <code>[</code> quer dizer "o 0 entra" e o <code>)</code>, "o 10 não entra".</dd>
+  <dt>at java.lang.String.substring(String.java:2899)</dt><dd>O <code>substring</code> do Kotlin é o do Java, e o erro foi descoberto lá dentro.</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>A linha do seu programa.</dd>
+</dl>
+<p><strong>Como consertar:</strong> <code>produto.take(10)</code> pega <strong>até</strong> 10 letras e não reclama se o texto for menor.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>-1</code> do <code>indexOf</code></strong>
+<pre class="file" data-file="email.kt">fun main() {
+    val email = "ana.padaria.com"
+    val arroba = email.indexOf("@")
+    println(arroba)
+    println(email.substring(0, arroba))
+}
+</pre>
+<pre class="term">$ kotlinc email.kt -include-runtime -d email.jar
+$ java -jar email.jar
+-1
+Exception in thread "main" java.lang.StringIndexOutOfBoundsException: Range [0, -1) out of bounds for length 15
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:55)
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:52)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:213)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:210)
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:98)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckFromToIndex(Preconditions.java:112)
+	at java.base/jdk.internal.util.Preconditions.checkFromToIndex(Preconditions.java:349)
+	at java.base/java.lang.String.checkBoundsBeginEnd(String.java:4937)
+	at java.base/java.lang.String.substring(String.java:2899)
+	at EmailKt.main(email.kt:5)
+	at EmailKt.main(email.kt)
+
+</pre>
+<p>O e-mail veio sem <code>@</code>. O <code>indexOf</code> devolveu <code>-1</code> ("não achei"), e o <code>substring(0, -1)</code> pediu um pedaço que termina antes de começar: <code>Range [0, -1)</code>. <strong>Como consertar:</strong> confira antes (<code>if ("@" in email)</code>) ou use <code>substringBefore("@")</code>, que não para o programa. Mas atenção: sem <code>@</code>, ele devolve o texto <strong>inteiro</strong>:</p>
+<pre class="file" data-file="e_before.kt">fun main() {
+    val email = "ana.padaria.com"
+    println(email.substringBefore("@"))
+    println(email.substringAfter("@"))
+}
+</pre>
+<pre class="term">$ kotlinc e_before.kt -include-runtime -d e_before.jar
+$ java -jar e_before.jar
+ana.padaria.com
+ana.padaria.com
+</pre>
+</div>
+
+<div class="cenario">
+<strong>Chamou o método e não guardou</strong>
+<p>Você viu na seção 8: <code>nome.uppercase()</code> sozinho numa linha não muda <code>nome</code>, e o <code>kotlinc</code> avisa com <code>warning: unused return value of 'uppercase'.</code> Quando um texto "não muda", procure a linha que chamou o método sem guardar o resultado: escreva <code>nome = nome.uppercase()</code> (com <code>var</code>) ou crie uma variável nova, <code>val maiusculo = nome.uppercase()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Método</th><th>O que devolve</th><th>Exemplo</th></tr>
+<tr><td><code>uppercase()</code>, <code>lowercase()</code></td><td>Cópia em maiúsculas / minúsculas</td><td><code>"Ana".uppercase()</code> → <code>ANA</code></td></tr>
+<tr><td><code>replaceFirstChar { it.uppercase() }</code></td><td>Primeira letra maiúscula</td><td><code>"ana"</code> → <code>Ana</code></td></tr>
+<tr><td><code>equals(b, ignoreCase = true)</code></td><td>Iguais, ignorando maiúsculas?</td><td><code>"ANA".equals("ana", ignoreCase = true)</code> → <code>true</code></td></tr>
+<tr><td><code>trim()</code>, <code>trimStart()</code>, <code>trimEnd()</code></td><td>Sem os espaços das pontas</td><td><code>"  a  ".trim()</code> → <code>a</code></td></tr>
+<tr><td><code>contains(x)</code>, <code>x in t</code></td><td>Tem o pedaço?</td><td><code>"pão" in "pão doce"</code> → <code>true</code></td></tr>
+<tr><td><code>startsWith(x)</code>, <code>endsWith(x)</code></td><td>Começa / termina com?</td><td><code>"foto.png".endsWith(".png")</code> → <code>true</code></td></tr>
+<tr><td><code>indexOf(x)</code>, <code>lastIndexOf(x)</code></td><td>Posição (ou <code>-1</code>)</td><td><code>"pão".indexOf("ã")</code> → <code>1</code></td></tr>
+<tr><td><code>substring(i, f)</code>, <code>substring(i)</code></td><td>Pedaço de <code>i</code> até antes de <code>f</code></td><td><code>"Pão de".substring(0, 3)</code> → <code>Pão</code></td></tr>
+<tr><td><code>take(n)</code>, <code>drop(n)</code>, <code>takeLast(n)</code>, <code>dropLast(n)</code></td><td>As <code>n</code> primeiras / o resto / as últimas / menos as últimas</td><td><code>"Pão de".take(3)</code> → <code>Pão</code></td></tr>
+<tr><td><code>substringBefore(x)</code>, <code>substringAfter(x)</code></td><td>Antes / depois do primeiro <code>x</code></td><td><code>"a@b".substringAfter("@")</code> → <code>b</code></td></tr>
+<tr><td><code>replace(a, b)</code>, <code>replaceFirst(a, b)</code></td><td>Troca todos / o primeiro</td><td><code>"4,50".replace(",", ".")</code> → <code>4.50</code></td></tr>
+<tr><td><code>removePrefix(x)</code>, <code>removeSuffix(x)</code></td><td>Sem o começo / o fim, se houver</td><td><code>"foto.png".removeSuffix(".png")</code> → <code>foto</code></td></tr>
+<tr><td><code>split(x)</code></td><td>Lista dos pedaços</td><td><code>"a,b".split(",")</code> → <code>[a, b]</code></td></tr>
+<tr><td><code>padStart(n, c)</code>, <code>padEnd(n, c)</code></td><td>Completa até <code>n</code> letras</td><td><code>"7".padStart(3, '0')</code> → <code>007</code></td></tr>
+<tr><td><code>reversed()</code></td><td>De trás para frente</td><td><code>"Café".reversed()</code> → <code>éfaC</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>error: 'fun String.toUpperCase(): String' is deprecated.</code></td><td>Nome antigo: use <code>uppercase()</code></td></tr>
+<tr><td><code>warning: 'fun String.capitalize(): String' is deprecated.</code></td><td>Use <code>replaceFirstChar { it.uppercase() }</code></td></tr>
+<tr><td><code>unresolved reference 'upper' on receiver of type 'String'.</code></td><td>Nome de método errado</td></tr>
+<tr><td><code>StringIndexOutOfBoundsException: Range [0, 10) out of bounds</code></td><td><code>substring</code> além do fim: use <code>take</code></td></tr>
+<tr><td><code>Range [0, -1) out of bounds</code></td><td>O <code>indexOf</code> não achou e deu <code>-1</code></td></tr>
+<tr><td><code>warning: unused return value of 'uppercase'.</code></td><td>O resultado não foi guardado</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para tirar os espaços das pontas de <code>digitado</code>:</p>
+<div class="ex-code">val limpo = digitado.<input data-answer="trim()" aria-label="método que tira espaços"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que mostra <code>println("Pão de queijo".substring(4, 6))</code>?</p>
+<div class="ex-code"><input data-answer="de" aria-label="saída do substring"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Complete</h3>
+<p>Complete para pegar o domínio do e-mail (o que vem depois da <code>@</code>):</p>
+<div class="ex-code">val dominio = email.<input data-answer="substringAfter" aria-label="nome do método">("@")</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que <code>"pão".indexOf("x")</code> devolve?</p>
+<label><input type="radio" name="q4"> <code>0</code></label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> <code>-1</code></label>
+<label><input type="radio" name="q4"> Uma exceção</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Depois de <code>var nome = "ana"</code> e <code>nome.uppercase()</code>, quanto vale <code>nome</code>?</p>
+<label><input type="radio" name="q5"> <code>ANA</code></label>
+<label><input type="radio" name="q5"> <code>ana</code></label>
+<label><input type="radio" name="q5"> <code>Ana</code></label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. O que mostra <code>println("a,b,c".split(","))</code>?</p>
+<label><input type="radio" name="q6"> <code>[a, b, c]</code></label>
+<label><input type="radio" name="q6"> <code>abc</code></label>
+<label><input type="radio" name="q6"> <code>a,b,c</code></label>
+<label><input type="radio" name="q6"> <code>3</code></label>
+</div>
+
+<h3>Missão final: arrumando o e-mail</h3>
+
+<div class="trykotlin" data-goal="out:Usuário: bia.lima;;out:Domínio: padaria.com">
+<p class="try-task"><strong>Missão:</strong> a cliente digitou o e-mail com espaços e maiúsculas: <code>"  Bia.Lima@Padaria.com "</code>. Guarde numa variável o e-mail limpo (<code>trim()</code>) e em minúsculas (<code>lowercase()</code>), e mostre o usuário (antes da <code>@</code>) e o domínio (depois da <code>@</code>). Deve sair <code>Usuário: bia.lima</code> e <code>Domínio: padaria.com</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val email = "  Bia.Lima@Padaria.com "
+    println("Usuário: $email")
+    println("Domínio: $email")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val email = "  Bia.Lima@Padaria.com "
+    val limpo = email.trim().lowercase()
+    println("Usuário: ${limpo.substringBefore("@")}")
+    println("Domínio: ${limpo.substringAfter("@")}")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original (<code>memail0.kt</code>) e a solução (<code>memail1.kt</code>) mostraram:</p>
+<pre class="term">$ kotlinc memail0.kt -include-runtime -d memail0.jar
+$ java -jar memail0.jar
+Usuário:   Bia.Lima@Padaria.com 
+Domínio:   Bia.Lima@Padaria.com 
+$ kotlinc memail1.kt -include-runtime -d memail1.jar
+$ java -jar memail1.jar
+Usuário: bia.lima
+Domínio: padaria.com
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Métodos de <code>String</code> se chamam com ponto, <code>texto.metodo()</code>, e <strong>devolvem um texto novo</strong>: o original não muda. Guarde o resultado.</li>
+  <li><code>uppercase()</code>, <code>lowercase()</code> e <code>replaceFirstChar { it.uppercase() }</code> mexem nas maiúsculas; <code>ignoreCase = true</code> compara sem elas.</li>
+  <li><code>trim()</code> tira os espaços das pontas: use em tudo o que a pessoa digita.</li>
+  <li><code>contains</code>, <code>startsWith</code>, <code>endsWith</code> e <code>in</code> procuram; <code>indexOf</code> diz onde (ou <code>-1</code>).</li>
+  <li><code>substring(i, f)</code> pega de <code>i</code> até antes de <code>f</code>; <code>take</code>, <code>drop</code>, <code>substringBefore</code> e <code>substringAfter</code> são mais seguros.</li>
+  <li><code>replace</code> troca, <code>split</code> divide numa lista, <code>padStart</code>/<code>padEnd</code> alinham.</li>
+  <li><code>toUpperCase()</code> e <code>toLowerCase()</code> não compilam mais no Kotlin 2.5; <code>capitalize()</code> ainda compila, com aviso.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
