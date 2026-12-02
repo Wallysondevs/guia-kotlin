@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin when com Intervalos, Tipos e Sem Argumento — in, is e condições livres | Guia Kotlin</title>
+<meta name="description" content="O when avançado do Kotlin para quem nunca programou: faixas de valores com in 7..10 e !in, listas com in, tipos com is e o smart cast, o when sem argumento com perguntas livres, as condições de guarda (is Int if …), when (val x = …), a exaustividade, e os erros reais do Kotlin 2.5 (when não exaustivo, in sem argumento, vírgula em vez de ||, guarda sem argumento e is que nunca é verdade).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">when com Intervalos, Tipos e Sem Argumento</span></h1>
+
+<p class="intro">Na aula <a href="when.html">when</a>, cada ramo comparava o valor com um valor fixo: <code>1 -&gt;</code>, <code>"sábado" -&gt;</code>. Só que a professora da Ana não quer um ramo para cada nota de 0 a 10: ela quer "de 9 a 10 é ótimo, de 7 a 8 é bom". E nem toda escolha depende de um valor só: "se estiver frio, leve casaco; se estiver chovendo, leve guarda-chuva". Nesta aula o <code>when</code> ganha os truques que resolvem isso: <strong>faixas</strong> com <code>in</code>, <strong>tipos</strong> com <code>is</code>, o <code>when</code> <strong>sem argumento</strong>, que aceita qualquer pergunta, e as <strong>condições de guarda</strong>, um <code>if</code> extra dentro do ramo.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Ramos com faixas: <code>in 9..10 -&gt;</code>, <code>!in 0..120 -&gt;</code> e <code>in listaDeDoces -&gt;</code>.</li>
+  <li>Ramos com tipos: <code>is Int -&gt;</code>, <code>is String -&gt;</code>, e o <em>smart cast</em> dentro do ramo.</li>
+  <li>O <code>when</code> sem argumento: <code>when { temperatura &lt; 15 -&gt; … }</code>, e por que a ordem dos ramos importa.</li>
+  <li>As condições de guarda: <code>is Int if pedido &gt; 100 -&gt;</code> <span class="versao">Kotlin 2.2</span>.</li>
+  <li>Guardar o valor do argumento: <code>when (val sobra = pessoas % 5)</code>.</li>
+  <li>Quando o <code>when</code> é <strong>exaustivo</strong> sem <code>else</code> (com <code>Boolean</code>) e quando não é (faixas e tipos), com o erro real.</li>
+  <li>Os erros reais: <code>in</code> sem argumento, vírgula onde vai <code>||</code>, guarda no lugar errado e o <code>is</code> que nunca pode ser verdade.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a régua das notas</h2>
+<p>Na sala dos professores tem uma régua colada na parede: "de 0 a 4: precisa estudar mais; de 5 a 6: regular; de 7 a 8: bom; de 9 a 10: ótimo". A professora não decora um conceito para cada nota. Ela olha <strong>em que faixa</strong> a nota cai. O <code>when</code> com <code>in</code> é essa régua. E o porteiro da escola, que deixa entrar "quem tem crachá <strong>ou</strong> quem está acompanhado de um adulto", faz perguntas diferentes em cada caso: esse é o <code>when</code> sem argumento.</p>
+
+<hr>
+
+<h2>1. Faixas de valores com <code>in</code></h2>
+
+<pre class="file" data-file="notas.kt">fun main() {
+    val nota = 7
+    when (nota) {
+        in 9..10 -&gt; println("Ótimo")
+        in 7..8 -&gt; println("Bom")
+        in 5..6 -&gt; println("Regular")
+        in 0..4 -&gt; println("Precisa estudar mais")
+        else -&gt; println("Nota inválida: $nota")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+Bom
+</pre>
+
+<dl class="anatomy">
+  <dt>in 7..8 -&gt;</dt><dd>"Se a nota estiver <strong>em</strong> (<code>in</code>) 7 até 8, então…". O <code>7..8</code> é um <a href="intervalos.html">intervalo</a>: todos os inteiros de 7 a 8, com as duas pontas incluídas.</dd>
+  <dt>Bom</dt><dd>A nota 7 não está em <code>9..10</code>, mas está em <code>7..8</code>: esse ramo rodou, e o <code>when</code> terminou ali.</dd>
+  <dt>else -&gt; println("Nota inválida: $nota")</dt><dd>Uma nota 11 ou -1 não cai em faixa nenhuma e vem para cá.</dd>
+</dl>
+
+<h3>Fora da faixa (<code>!in</code>) e dentro de uma lista</h3>
+<p>O <code>!in</code> ("não está em") é o contrário do <code>in</code>. E o <code>in</code> também funciona com uma <a href="listas.html">lista</a>: "o produto está nesta lista?".</p>
+
+<pre class="file" data-file="lista.kt">fun main() {
+    val produto = "sonho"
+    val doces = listOf("sonho", "bolo", "brigadeiro")
+    when (produto) {
+        in doces -&gt; println("$produto: vitrine de doces")
+        "pão", "baguete" -&gt; println("$produto: cesta de pães")
+        else -&gt; println("$produto: pergunte no balcão")
+    }
+    val idade = 150
+    when (idade) {
+        !in 0..120 -&gt; println("Idade inválida: $idade")
+        in 0..17 -&gt; println("Menor de idade")
+        else -&gt; println("Maior de idade")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc lista.kt -include-runtime -d lista.jar
+$ java -jar lista.jar
+sonho: vitrine de doces
+Idade inválida: 150
+</pre>
+
+<p>O sonho está na lista de doces. No mesmo <code>when</code>, um ramo usa <code>in</code> e o outro usa valores com vírgula: dá para misturar. No segundo <code>when</code>, 150 não está em <code>0..120</code>, e o <code>!in</code> pegou a idade impossível antes dos outros ramos.</p>
+
+<div class="trykotlin" data-goal="out:Nota 8: Bom;;src:in\s+7">
+<p class="try-task"><strong>Missão:</strong> a régua só conhece a faixa do "Ótimo", e a nota 8 saiu "sem conceito". Acrescente os ramos <code>in 7..8 -&gt; "Bom"</code> e <code>in 5..6 -&gt; "Regular"</code> antes do <code>else</code>. A saída deve ser <code>Nota 8: Bom</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 8
+    val conceito = when (nota) {
+        in 9..10 -&gt; "Ótimo"
+        else -&gt; "sem conceito"
+    }
+    println("Nota $nota: $conceito")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 8
+    val conceito = when (nota) {
+        in 9..10 -&gt; "Ótimo"
+        in 7..8 -&gt; "Bom"
+        in 5..6 -&gt; "Regular"
+        else -&gt; "sem conceito"
+    }
+    println("Nota $nota: $conceito")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Tipos com <code>is</code></h2>
+<p>Uma variável do tipo <code>Any</code> ("qualquer um") pode guardar um número, um texto, um <code>true</code>… O <code>is</code> ("é") pergunta o <strong>tipo</strong> do valor (você o viu em <a href="is-as.html">is, as e Smart Cast</a>). No <code>when</code>, cada ramo pode perguntar um tipo. Aqui ele está dentro de uma função, <code>descrever</code>, que recebe um valor e devolve um texto (funções são o assunto de <a href="funcoes.html">Funções</a>):</p>
+
+<pre class="file" data-file="tipos.kt">fun descrever(x: Any): String {
+    return when (x) {
+        is Int -&gt; "o número $x, que dobrado dá ${x * 2}"
+        is String -&gt; "o texto \"$x\", com ${x.length} letras"
+        is Boolean -&gt; if (x) "sim" else "não"
+        else -&gt; "outra coisa"
+    }
+}
+
+fun main() {
+    println(descrever(21))
+    println(descrever("pão"))
+    println(descrever(true))
+    println(descrever(2.5))
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+o número 21, que dobrado dá 42
+o texto "pão", com 3 letras
+sim
+outra coisa
+</pre>
+
+<dl class="anatomy">
+  <dt>is Int -&gt; … x * 2</dt><dd>"Se <code>x</code> <strong>é</strong> um <code>Int</code>, então…". Dentro desse ramo, o Kotlin já sabe que <code>x</code> é um número e deixa fazer conta com ele. Isso é o <strong>smart cast</strong> ("conversão esperta"): você não precisa converter nada.</dd>
+  <dt>is String -&gt; … x.length</dt><dd>No ramo do texto, <code>x</code> é tratado como <code>String</code>, e o <code>.length</code> funciona. Fora do <code>when</code>, num <code>Any</code>, o <code>.length</code> seria recusado.</dd>
+  <dt>2.5 → outra coisa</dt><dd>Um <code>Double</code> não é <code>Int</code>, nem <code>String</code>, nem <code>Boolean</code>: caiu no <code>else</code>.</dd>
+</dl>
+
+<p>Também existe o <code>!is</code> ("não é"): <code>!is String -&gt; "não é texto"</code>.</p>
+
+<hr>
+
+<h2>3. O <code>when</code> sem argumento: perguntas livres</h2>
+<p>Tire os parênteses depois do <code>when</code>, e cada ramo pode fazer <strong>a pergunta que quiser</strong>, desde que a resposta seja <code>true</code> ou <code>false</code>:</p>
+
+<pre class="file" data-file="semarg.kt">fun main() {
+    val temperatura = 12
+    val chovendo = true
+    when {
+        temperatura &lt; 15 -&gt; println("Leve um casaco")
+        chovendo -&gt; println("Leve o guarda-chuva")
+        else -&gt; println("Pode ir de camiseta")
+    }
+    val total = 85.0
+    val cliente = "fiel"
+    val frete = when {
+        total &gt;= 100.0 -&gt; 0.0
+        cliente == "fiel" -&gt; 5.0
+        else -&gt; 12.0
+    }
+    println("Frete: R$ $frete")
+}
+</pre>
+
+<pre class="term">$ kotlinc semarg.kt -include-runtime -d semarg.jar
+$ java -jar semarg.jar
+Leve um casaco
+Frete: R$ 5.0
+</pre>
+
+<dl class="anatomy">
+  <dt>when { … }</dt><dd>Sem argumento. Cada ramo é uma condição completa, como a de um <code>if</code>.</dd>
+  <dt>temperatura &lt; 15 -&gt;</dt><dd>A primeira pergunta. Deu <code>true</code> (12 é menor que 15), e esse ramo rodou.</dd>
+  <dt>chovendo -&gt;</dt><dd>Também era <code>true</code>, mas <strong>não rodou</strong>: o <code>when</code> para no <strong>primeiro</strong> ramo verdadeiro. Por isso a ordem dos ramos importa (a missão abaixo mostra o conserto).</dd>
+  <dt>val frete = when { … }</dt><dd>Sem argumento, o <code>when</code> também é expressão. O total (85) não chegou a 100, mas a cliente é fiel: frete de 5.0 (o <code>println</code> de um <code>Double</code> usa ponto; para vírgula e duas casas, veja <a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<p>Esse <code>when</code> é o jeito do Kotlin de escrever uma fileira de <code>if … else if … else</code>: cada ramo é um <code>if</code>, e o <code>else</code> é o último <code>else</code>. Quando as perguntas são sobre coisas diferentes, ele é mais fácil de ler do que os <code>if</code> encadeados.</p>
+
+<div class="trykotlin" data-goal="out:Leve casaco e guarda-chuva;;src:&amp;&amp;">
+<p class="try-task"><strong>Missão:</strong> está frio <strong>e</strong> chovendo, mas o programa só manda levar o casaco. Acrescente, como <strong>primeiro</strong> ramo, <code>temperatura &lt; 15 &amp;&amp; chovendo -&gt; println("Leve casaco e guarda-chuva")</code>. (Depois, experimente pôr esse ramo por último e veja o que muda.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val temperatura = 12
+    val chovendo = true
+    when {
+        temperatura &lt; 15 -&gt; println("Leve um casaco")
+        chovendo -&gt; println("Leve o guarda-chuva")
+        else -&gt; println("Pode ir de camiseta")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val temperatura = 12
+    val chovendo = true
+    when {
+        temperatura &lt; 15 &amp;&amp; chovendo -&gt; println("Leve casaco e guarda-chuva")
+        temperatura &lt; 15 -&gt; println("Leve um casaco")
+        chovendo -&gt; println("Leve o guarda-chuva")
+        else -&gt; println("Pode ir de camiseta")
+    }
+}
+</pre>
+</div>
+
+<p>O <code>&amp;&amp;</code> é o "e" de <a href="operadores-logicos.html">Operadores Lógicos</a>: o ramo só é verdadeiro se as duas coisas forem.</p>
+
+<hr>
+
+<h2>4. Condições de guarda: um <code>if</code> dentro do ramo <span class="versao">Kotlin 2.2</span></h2>
+<p>Às vezes o ramo certo depende do valor <strong>e</strong> de mais alguma coisa. Desde o Kotlin 2.2, um ramo de um <code>when</code> com argumento pode ter uma <strong>guarda</strong>: um <code>if</code> logo depois da condição, antes da seta. O ramo só roda se as duas partes forem verdadeiras. No Kotlin 2.5 do lab, isso funciona sem nenhuma opção extra no <code>kotlinc</code>:</p>
+
+<pre class="file" data-file="guarda.kt">fun main() {
+    val pedido: Any = 150
+    when (pedido) {
+        is Int if pedido &gt; 100 -&gt; println("Pedido grande: $pedido pães")
+        is Int -&gt; println("Pedido de $pedido pães")
+        is String if pedido.isEmpty() -&gt; println("Pedido vazio")
+        is String -&gt; println("Pedido: $pedido")
+        else -&gt; println("Pedido estranho")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc guarda.kt -include-runtime -d guarda.jar
+$ java -jar guarda.jar
+Pedido grande: 150 pães
+</pre>
+
+<dl class="anatomy">
+  <dt>is Int if pedido &gt; 100 -&gt;</dt><dd>"Se o pedido é um <code>Int</code> <strong>e</strong>, além disso, é maior que 100, então…". Na guarda, o smart cast já valeu: <code>pedido &gt; 100</code> compara um número.</dd>
+  <dt>is Int -&gt;</dt><dd>Os outros números (até 100) caem aqui. A guarda deixa o ramo mais específico em cima e o geral embaixo.</dd>
+  <dt>is String if pedido.isEmpty() -&gt;</dt><dd>A mesma ideia com texto: <code>isEmpty()</code> ("está vazio?").</dd>
+</dl>
+
+<p>A guarda também funciona com faixas. A Ana tirou 8, mas faltou 12 vezes:</p>
+
+<pre class="file" data-file="guarda2.kt">fun main() {
+    val nota = 8
+    val faltas = 12
+    when (nota) {
+        in 7..10 if faltas &gt; 10 -&gt; println("Nota boa, mas reprovada por faltas")
+        in 7..10 -&gt; println("Aprovada")
+        else -&gt; println("Recuperação")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc guarda2.kt -include-runtime -d guarda2.jar
+$ java -jar guarda2.jar
+Nota boa, mas reprovada por faltas
+</pre>
+
+<hr>
+
+<h2>5. Guardar o argumento: <code>when (val …)</code></h2>
+<p>Quando o argumento é uma conta e você quer usar o resultado dentro dos ramos, declare a variável dentro dos parênteses:</p>
+
+<pre class="file" data-file="valsujeito.kt">fun main() {
+    val pessoas = 17
+    when (val sobra = pessoas % 5) {
+        0 -&gt; println("Grupos de 5 certinhos")
+        else -&gt; println("Sobram $sobra pessoas")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc valsujeito.kt -include-runtime -d valsujeito.jar
+$ java -jar valsujeito.jar
+Sobram 2 pessoas
+</pre>
+
+<p>A turma de 17 pessoas, em grupos de 5, deixa 2 de fora (<code>17 % 5</code> é o resto da divisão, de <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>). A variável <code>sobra</code> só existe dentro desse <code>when</code>: fora dele, o nome não é conhecido. Isso evita uma variável a mais "solta" no programa.</p>
+
+<hr>
+
+<h2>6. Exaustivo: quando o <code>else</code> pode faltar</h2>
+<p>Como expressão, o <code>when</code> precisa cobrir <strong>todos</strong> os valores possíveis. Normalmente isso exige o <code>else</code>. Mas um <code>Boolean</code> só tem dois valores, e o Kotlin sabe disso:</p>
+
+<pre class="file" data-file="booleano.kt">fun main() {
+    val aberta = true
+    val placa = when (aberta) {
+        true -&gt; "ABERTO"
+        false -&gt; "FECHADO"
+    }
+    println(placa)
+}
+</pre>
+
+<pre class="term">$ kotlinc booleano.kt -include-runtime -d booleano.jar
+$ java -jar booleano.jar
+ABERTO
+</pre>
+
+<p>Sem <code>else</code>, e compilou: <code>true</code> e <code>false</code> cobrem tudo. O mesmo vale para os <a href="enum.html">enums</a> e as classes <a href="sealed.html">sealed</a>, que têm uma lista fechada de valores. Já com faixas de números, o Kotlin <strong>não</strong> faz a conta de que <code>0..6</code> e <code>7..10</code> cobrem todas as notas (um <code>Int</code> pode ser -5 ou 1000), e o <code>else</code> continua obrigatório. É o primeiro erro da próxima seção.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>"De 9 a 10 é ótimo" pode ser escrito com <code>in</code> ou com o <code>when</code> sem argumento e comparações:</p>
+
+<pre class="file" data-file="formas.kt">val conceito1 = when (nota) {
+    in 9..10 -&gt; "Ótimo"
+    else -&gt; "Outro"
+}
+val conceito2 = when {
+    nota &gt;= 9 &amp;&amp; nota &lt;= 10 -&gt; "Ótimo"
+    else -&gt; "Outro"
+}
+</pre>
+<p>(É um trecho, para ler.) Os dois dão o mesmo resultado. O primeiro é mais curto quando todos os ramos olham o mesmo valor; o segundo é o caminho quando cada ramo pergunta uma coisa diferente.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Um valor contra valores fixos</td><td><code>when (x) { 1 -&gt; …; 2, 3 -&gt; … }</code> (<a href="when.html">when</a>)</td></tr>
+<tr><td>Um valor contra faixas ou listas</td><td><code>when (x) { in 7..8 -&gt; …; !in lista -&gt; … }</code></td></tr>
+<tr><td>Um valor de tipo variado (<code>Any</code>)</td><td><code>when (x) { is Int -&gt; …; is String -&gt; … }</code></td></tr>
+<tr><td>O valor e mais uma condição</td><td>Guarda: <code>is Int if x &gt; 100 -&gt; …</code></td></tr>
+<tr><td>Perguntas sobre coisas diferentes</td><td><code>when { frio -&gt; …; chovendo -&gt; … }</code></td></tr>
+<tr><td>Uma pergunta só, de sim ou não</td><td><code>if</code> e <code>else</code> (<a href="if-else.html">if e else</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Faixas que "cobrem tudo", mas sem <code>else</code></strong>
+<pre class="file" data-file="faixas.kt">fun main() {
+    val nota = 7
+    val conceito = when (nota) {
+        in 7..10 -&gt; "Aprovada"
+        in 0..6 -&gt; "Reprovada"
+    }
+    println(conceito)
+}
+</pre>
+<pre class="term">$ kotlinc faixas.kt -include-runtime -d faixas.jar
+faixas.kt:3:20: error: 'when' expression must be exhaustive. Add an 'else' branch.
+    val conceito = when (nota) {
+                   ^^^^
+</pre>
+<p>"A expressão <code>when</code> precisa ser exaustiva. Acrescente um ramo <code>else</code>." Para você, as notas vão de 0 a 10; para o Kotlin, <code>nota</code> é um <code>Int</code> qualquer, e uma nota 11 ficaria sem conceito. <strong>Como consertar:</strong> troque o último ramo por <code>else -&gt; "Reprovada"</code>, ou acrescente um <code>else -&gt; "Nota inválida"</code>. O mesmo erro aparece num <code>when (x)</code> com <code>x: Any</code> que só tem ramos <code>is Int</code> e <code>is String</code>: há muitos outros tipos.</p>
+</div>
+
+<div class="cenario">
+<strong><code>in</code> num <code>when</code> sem argumento</strong>
+<pre class="file" data-file="inabsemarg.kt">fun main() {
+    val nota = 7
+    when {
+        in 7..10 -&gt; println("Aprovada")
+        else -&gt; println("Reprovada")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc inabsemarg.kt -include-runtime -d inabsemarg.jar
+inabsemarg.kt:4:9: error: condition of type 'Boolean' expected.
+        in 7..10 -&gt; println("Aprovada")
+        ^^^^^^^^
+</pre>
+<p>"Esperava uma condição do tipo <code>'Boolean'</code>." Sem argumento, o <code>in 7..10</code> fica incompleto: <strong>o que</strong> está em 7..10? <strong>Como consertar:</strong> ponha o argumento, <code>when (nota) { in 7..10 -&gt; … }</code>, ou escreva a pergunta inteira, <code>nota in 7..10 -&gt; …</code>. Pelo mesmo motivo, um ramo <code>nota -&gt;</code> sozinho dá <code>condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.</code></p>
+</div>
+
+<div class="cenario">
+<strong>Vírgula num <code>when</code> sem argumento</strong>
+<pre class="file" data-file="virgulasemarg.kt">fun main() {
+    val chovendo = false
+    val frio = true
+    when {
+        chovendo, frio -&gt; println("Fique em casa")
+        else -&gt; println("Saia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc virgulasemarg.kt -include-runtime -d virgulasemarg.jar
+virgulasemarg.kt:5:17: error: use '||' instead of commas in conditions of 'when' without a subject.
+        chovendo, frio -&gt; println("Fique em casa")
+                ^
+</pre>
+<p>"Use <code>||</code> em vez de vírgulas nas condições de um <code>when</code> sem argumento (<em>subject</em>)." A vírgula do <a href="when.html">when</a> é para listar valores; nas perguntas livres, o "ou" se escreve <code>||</code>. <strong>Como consertar:</strong> <code>chovendo || frio -&gt; …</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guarda num <code>when</code> sem argumento</strong>
+<pre class="file" data-file="guardasemarg.kt">fun main() {
+    val nota = 7
+    when {
+        nota &gt;= 7 if nota &lt; 9 -&gt; println("Bom")
+        else -&gt; println("Outro")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc guardasemarg.kt -include-runtime -d guardasemarg.jar
+guardasemarg.kt:4:19: error: guard statements are only allowed in 'when' with subject.
+        nota &gt;= 7 if nota &lt; 9 -&gt; println("Bom")
+                  ^^^^^^^^^^^
+</pre>
+<p>"Guardas só são permitidas em <code>when</code> com argumento." Sem argumento, o ramo já é uma condição livre, e a guarda não acrescenta nada. <strong>Como consertar:</strong> junte as duas com "e": <code>nota &gt;= 7 &amp;&amp; nota &lt; 9 -&gt; …</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guarda num ramo com vírgula</strong>
+<pre class="file" data-file="guardavirgula.kt">fun main() {
+    val x: Any = 5
+    when (x) {
+        is Int, is Long if x != 0 -&gt; println("número")
+        else -&gt; println("outro")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc guardavirgula.kt -include-runtime -d guardavirgula.jar
+guardavirgula.kt:4:25: error: use of comma in 'when' condition with guard statement is not allowed.
+        is Int, is Long if x != 0 -&gt; println("número")
+                        ^^^^^^^^^
+</pre>
+<p>"Não é permitido usar vírgula numa condição do <code>when</code> que tem guarda." Ficaria ambíguo: a guarda vale para os dois valores ou só para o último? <strong>Como consertar:</strong> separe em dois ramos, cada um com a sua guarda.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>is</code> que nunca pode ser verdade</strong>
+<pre class="file" data-file="istipoerrado.kt">fun main() {
+    val n = 5
+    when (n) {
+        is String -&gt; println("texto")
+        else -&gt; println("outro")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc istipoerrado.kt -include-runtime -d istipoerrado.jar
+istipoerrado.kt:4:9: error: check for instance is always 'false'.
+        is String -&gt; println("texto")
+        ^^^^^^^^^
+</pre>
+<p>"A verificação de tipo é sempre <code>'false'</code>." O <code>n</code> é um <code>Int</code> e nunca vai ser um <code>String</code>, e o Kotlin recusa um ramo que nunca roda. O <code>is</code> faz sentido quando a variável pode ter vários tipos, como <code>Any</code>. <strong>Como consertar:</strong> declare <code>val n: Any = 5</code>, ou apague o ramo.</p>
+</div>
+
+<div class="cenario">
+<strong>A faixa larga em cima (sem erro nenhum)</strong>
+<p>Este é traiçoeiro, porque compila e roda. A Ana tirou 9 e esperava "com louvor":</p>
+<pre class="file" data-file="ordem.kt">fun main() {
+    val nota = 9
+    val conceito = when (nota) {
+        in 5..10 -&gt; "Aprovada"
+        in 9..10 -&gt; "Aprovada com louvor"
+        else -&gt; "Reprovada"
+    }
+    println(conceito)
+}
+</pre>
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+Aprovada
+</pre>
+<p>O 9 está em <code>5..10</code>, que vem primeiro, e o <code>when</code> parou ali. O ramo do louvor nunca vai rodar, e o Kotlin não avisa (ele só avisa quando o <strong>mesmo valor</strong> se repete, como em <a href="when.html">when</a>). <strong>Como consertar:</strong> do mais específico para o mais geral: <code>in 9..10</code> em cima, <code>in 5..8</code> (ou <code>in 5..10</code>) embaixo.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Ramo</th><th>Combina quando…</th><th>Onde vale</th></tr>
+<tr><td><code>in 7..10 -&gt;</code></td><td>o valor está no intervalo</td><td><code>when (x)</code></td></tr>
+<tr><td><code>!in 0..120 -&gt;</code></td><td>o valor está fora do intervalo</td><td><code>when (x)</code></td></tr>
+<tr><td><code>in lista -&gt;</code></td><td>o valor está na lista</td><td><code>when (x)</code></td></tr>
+<tr><td><code>is String -&gt;</code></td><td>o valor é desse tipo (e vira desse tipo dentro do ramo)</td><td><code>when (x)</code></td></tr>
+<tr><td><code>!is String -&gt;</code></td><td>o valor não é desse tipo</td><td><code>when (x)</code></td></tr>
+<tr><td><code>is Int if x &gt; 100 -&gt;</code></td><td>a condição e a guarda são verdadeiras (sem vírgula no ramo)</td><td><code>when (x)</code>, Kotlin 2.2+</td></tr>
+<tr><td><code>condição -&gt;</code></td><td>a condição dá <code>true</code>; "ou" com <code>||</code>, "e" com <code>&amp;&amp;</code></td><td><code>when { }</code></td></tr>
+<tr><td><code>when (val v = conta) { … }</code></td><td>como <code>when (x)</code>, e <code>v</code> pode ser usada nos ramos</td><td>—</td></tr>
+<tr><td>Sem <code>else</code> numa expressão</td><td>só se os ramos cobrem tudo: <code>Boolean</code>, enum, sealed</td><td>—</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A faixa</h3>
+<p>Complete o ramo das notas de 7 a 10:</p>
+<div class="ex-code"><input data-answer="in" aria-label="palavra que testa a faixa"> 7..10 -&gt; "Aprovada"</div>
+</div>
+
+<div class="exercise">
+<h3>2. O tipo</h3>
+<p>Complete o ramo que só roda quando <code>x</code> é um texto:</p>
+<div class="ex-code"><input data-answer="is" aria-label="palavra que testa o tipo"> String -&gt; println(x.length)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val nota = 9
+    val conceito = when (nota) {
+        in 5..10 -&gt; "Aprovada"
+        in 9..10 -&gt; "Aprovada com louvor"
+        else -&gt; "Reprovada"
+    }
+    println(conceito)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="Aprovada" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Num <code>when</code> sem argumento, como se escreve "se estiver chovendo ou frio"?</p>
+<label><input type="radio" name="q4"> <code>chovendo, frio -&gt;</code></label>
+<label><input type="radio" name="q4"> <code>in chovendo, frio -&gt;</code></label>
+<label><input type="radio" name="q4"> <code>chovendo || frio -&gt;</code></label>
+<label><input type="radio" name="q4"> <code>chovendo if frio -&gt;</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual destas expressões compila <strong>sem</strong> <code>else</code>?</p>
+<label><input type="radio" name="q5"> <code>val p = when (aberta) { true -&gt; "ABERTO"; false -&gt; "FECHADO" }</code>, com <code>aberta: Boolean</code></label>
+<label><input type="radio" name="q5"> <code>val c = when (nota) { in 0..6 -&gt; "R"; in 7..10 -&gt; "A" }</code>, com <code>nota: Int</code></label>
+<label><input type="radio" name="q5"> <code>val t = when (x) { is Int -&gt; "n"; is String -&gt; "t" }</code>, com <code>x: Any</code></label>
+<label><input type="radio" name="q5"> Nenhuma: toda expressão <code>when</code> precisa de <code>else</code></label>
+</div>
+
+<h3>Missão final: o pedido em branco</h3>
+
+<div class="trykotlin" data-goal="out:Pedido vazio;;src:is\s+String\s+if">
+<p class="try-task"><strong>Missão:</strong> o site da padaria mandou um pedido em branco, e o programa mostrou só <code>Pedido: </code>. Acrescente, <strong>antes</strong> do ramo <code>is String</code>, um ramo com guarda: <code>is String if pedido.isBlank() -&gt; println("Pedido vazio")</code>. (O <code>isBlank()</code> responde "está em branco?", e vale também para um texto só com espaços.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedido: Any = "   "
+    when (pedido) {
+        is Int if pedido &gt; 100 -&gt; println("Pedido grande: $pedido pães")
+        is Int -&gt; println("Pedido de $pedido pães")
+        is String -&gt; println("Pedido: ${pedido.trim()}")
+        else -&gt; println("Pedido estranho")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pedido: Any = "   "
+    when (pedido) {
+        is Int if pedido &gt; 100 -&gt; println("Pedido grande: $pedido pães")
+        is Int -&gt; println("Pedido de $pedido pães")
+        is String if pedido.isBlank() -&gt; println("Pedido vazio")
+        is String -&gt; println("Pedido: ${pedido.trim()}")
+        else -&gt; println("Pedido estranho")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>in 7..10 -&gt;</code> testa uma faixa, <code>!in</code> testa "fora dela", e <code>in lista -&gt;</code> testa se o valor está na lista.</li>
+  <li><code>is String -&gt;</code> testa o tipo, e dentro do ramo o valor já é tratado como <code>String</code> (smart cast).</li>
+  <li><code>when { … }</code> sem argumento aceita qualquer condição em cada ramo; o "ou" é <code>||</code> e o "e" é <code>&amp;&amp;</code>. Roda só o <strong>primeiro</strong> ramo verdadeiro: o mais específico vai em cima.</li>
+  <li>A guarda <code>is Int if x &gt; 100 -&gt;</code> junta a condição do ramo com mais uma pergunta (Kotlin 2.2+, só em <code>when</code> com argumento e sem vírgula).</li>
+  <li>Como expressão, o <code>when</code> precisa ser exaustivo: sem <code>else</code>, só com <code>Boolean</code>, enum ou sealed. Com faixas e tipos, ponha o <code>else</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
