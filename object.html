@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin object (Singletons e Objetos Anônimos) — o objeto único | Guia Kotlin</title>
+<meta name="description" content="A palavra object do Kotlin para quem nunca programou: o singleton (object Loja), sempre o mesmo objeto (===), a inicialização preguiçosa no primeiro uso, object que implementa interface, objetos anônimos (object : Desconto { }), object sem tipo, data object, e os erros reais do Kotlin 2.5 (objects cannot have constructors; unresolved reference ao chamar Loja(); objeto anônimo que não implementa o membro abstrato).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">object (Singletons e Objetos Anônimos)</span></h1>
+
+<p class="intro">Uma classe é uma fôrma: com a classe <code>Bolo</code>, a Ana faz quantos bolos quiser. Mas algumas coisas da lojinha existem <strong>uma vez só</strong>: o caixa, o cardápio, as configurações da loja. Não faz sentido ter dois caixas com saldos diferentes. Para isso o Kotlin tem a palavra <code>object</code>: ela cria a classe e o seu único objeto, de uma vez, com um nome. E a mesma palavra serve para criar um objeto rápido, sem nome, no meio do código: o <strong>objeto anônimo</strong>. Nesta aula você vai ver os dois usos e os erros reais de quem trata um <code>object</code> como classe.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O <code>object</code> com nome (o <em>singleton</em>, "o único"): <code>object Loja { … }</code> e o uso com <code>Loja.nome</code>.</li>
+  <li>Que todo mundo que usa o <code>object</code> usa o <strong>mesmo</strong> objeto.</li>
+  <li>Que o <code>object</code> só é montado na primeira vez em que é usado.</li>
+  <li><code>object</code> que assina uma interface, e objetos anônimos: <code>object : Desconto { … }</code>.</li>
+  <li>O que aparece no <code>println</code> de um <code>object</code>, e o <code>data object</code>.</li>
+  <li>Os erros reais: <code>objects cannot have constructors</code>, o <code>Loja()</code> com parênteses e o objeto anônimo que esqueceu uma função.</li>
+</ul>
+</div>
+
+<p>Esta aula usa <a href="classes.html">Classes</a> e <a href="interfaces.html">Interfaces</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o caixa da loja</h2>
+<p>Na lojinha há um caixa só. A Ana vende um pão e põe o dinheiro no caixa; a Bia, que ajuda à tarde, vende um café e põe o dinheiro <strong>no mesmo caixa</strong>. No fim do dia, o saldo tem as duas vendas. Ninguém "cria" um caixa novo para cada venda: o caixa já existe, e todos falam dele pelo nome.</p>
+<ul>
+  <li>Uma <code>class</code> é uma fôrma: cada <code>Bolo(…)</code> cria um bolo novo.</li>
+  <li>Um <code>object</code> é a coisa única: já existe, tem nome, e você usa direto, sem criar.</li>
+</ul>
+
+<hr>
+
+<h2>1. O primeiro <code>object</code></h2>
+
+<pre class="file" data-file="loja.kt">object Loja {
+    val nome = "Lojinha da Ana"
+    var pedidos = 0
+
+    fun novoPedido(cliente: String) {
+        pedidos++
+        println("Pedido $pedidos: $cliente")
+    }
+}
+
+fun main() {
+    println(Loja.nome)
+    Loja.novoPedido("Bia")
+    Loja.novoPedido("Caio")
+    println("Total de pedidos: ${Loja.pedidos}")
+}
+</pre>
+
+<pre class="term">$ kotlinc loja.kt -include-runtime -d loja.jar
+$ java -jar loja.jar
+Lojinha da Ana
+Pedido 1: Bia
+Pedido 2: Caio
+Total de pedidos: 2
+</pre>
+
+<dl class="anatomy">
+  <dt>object Loja { … }</dt><dd>Declara a loja: uma classe com um único objeto, chamado <code>Loja</code>. Dentro das chaves vai o mesmo que numa classe: propriedades e funções.</dd>
+  <dt>val nome / var pedidos</dt><dd>Propriedades da loja. O <code>pedidos</code> é <code>var</code> porque muda a cada pedido.</dd>
+  <dt>Loja.nome, Loja.novoPedido("Bia")</dt><dd>O uso é pelo nome do <code>object</code>, direto, <strong>sem</strong> parênteses depois de <code>Loja</code>: não há nada para criar.</dd>
+  <dt>Pedido 1, Pedido 2</dt><dd>O contador continuou de um pedido para o outro, porque os dois falaram com a mesma loja.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Sempre o mesmo objeto</h2>
+<p>Qualquer parte do programa que fala do <code>object</code> fala do <strong>mesmo</strong>. Uma função de vender e o <code>main</code> mexem no mesmo caixa:</p>
+
+<pre class="file" data-file="caixa.kt">object Caixa {
+    var saldo = 0.0
+}
+
+fun vender(valor: Double) {
+    Caixa.saldo += valor
+}
+
+fun main() {
+    vender(10.0)
+    vender(5.5)
+    val a = Caixa
+    val b = Caixa
+    println(a === b)
+    println(Caixa.saldo)
+    println(b.saldo)
+}
+</pre>
+
+<pre class="term">$ kotlinc caixa.kt -include-runtime -d caixa.jar
+$ java -jar caixa.jar
+true
+15.5
+15.5
+</pre>
+
+<dl class="anatomy">
+  <dt>Caixa.saldo += valor</dt><dd>A função <code>vender</code> não recebeu o caixa como parâmetro: ela usa o <code>Caixa</code> pelo nome, de qualquer lugar.</dd>
+  <dt>val a = Caixa</dt><dd>Guardar o <code>object</code> numa variável não cria uma cópia: a variável aponta para o caixa.</dd>
+  <dt>a === b → true</dt><dd>O <code>===</code> pergunta "é o mesmo objeto?" (de <a href="operadores-comparacao.html">Comparação</a>). É: só existe um caixa.</dd>
+  <dt>15.5</dt><dd>As duas vendas (10,0 + 5,5) estão no saldo, visto por <code>Caixa</code> ou por <code>b</code>.</dd>
+</dl>
+
+<div class="warning">
+<strong>Cuidado com o "de qualquer lugar"</strong>
+<p>Um <code>object</code> com <code>var</code> é uma informação que todas as partes do programa podem mudar. Isso é ótimo para o que é único de verdade (o caixa, o cardápio), mas vira bagunça quando é usado como "gaveta geral": fica difícil descobrir quem mudou o quê. Prefira <code>val</code> dentro do <code>object</code> e passe os dados como parâmetros quando puder.</p>
+</div>
+
+<hr>
+
+<h2>3. Montado no primeiro uso</h2>
+<p>O <code>object</code> não é montado quando o programa começa, e sim na <strong>primeira vez</strong> em que alguém o usa. Um bloco <code>init</code> mostra o momento:</p>
+
+<pre class="file" data-file="preguica.kt">object Cardapio {
+    init {
+        println("(carregando o cardápio...)")
+    }
+
+    val itens = listOf("pão", "café", "bolo")
+}
+
+fun main() {
+    println("Abrindo a loja")
+    println(Cardapio.itens.size)
+    println(Cardapio.itens.first())
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc preguica.kt -include-runtime -d preguica.jar
+$ java -jar preguica.jar
+Abrindo a loja
+(carregando o cardápio...)
+3
+pão
+Fim
+</pre>
+
+<p>O "carregando" apareceu <strong>depois</strong> de "Abrindo a loja", no primeiro <code>Cardapio.itens</code>, e uma vez só: no segundo uso, o cardápio já estava pronto. Isso se chama <strong>inicialização preguiçosa</strong> (em inglês, <em>lazy</em>): o trabalho de montar só acontece se e quando precisar. Se o programa nunca usar o cardápio, ele nunca é montado. (O <code>by lazy</code>, de <a href="lateinit-lazy.html">lateinit e by lazy</a>, faz o mesmo com uma propriedade.)</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Visitas: 3">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> chama <code>Contador.registrar()</code> três vezes, mas o <code>object</code> ainda não tem essa função (rode e veja o erro). Escreva dentro do <code>Contador</code> a função <code>fun registrar() { visitas++ }</code>, para sair <code>Visitas: 3</code>.</p>
+<pre class="script" data-file="main.kt">object Contador {
+    var visitas = 0
+}
+
+fun main() {
+    Contador.registrar()
+    Contador.registrar()
+    Contador.registrar()
+    println("Visitas: ${Contador.visitas}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">object Contador {
+    var visitas = 0
+
+    fun registrar() {
+        visitas++
+    }
+}
+
+fun main() {
+    Contador.registrar()
+    Contador.registrar()
+    Contador.registrar()
+    println("Visitas: ${Contador.visitas}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Um <code>object</code> que assina uma interface</h2>
+<p>Um <code>object</code> pode ter mãe e assinar <a href="interfaces.html">interfaces</a>, como uma classe. Assim ele entra onde a interface é pedida:</p>
+
+<pre class="file" data-file="avisador.kt">interface Avisador {
+    fun avisar(mensagem: String)
+}
+
+object AvisoNaTela : Avisador {
+    override fun avisar(mensagem: String) {
+        println("AVISO: $mensagem")
+    }
+}
+
+fun fecharCaixa(avisador: Avisador) {
+    avisador.avisar("caixa fechado")
+}
+
+fun main() {
+    fecharCaixa(AvisoNaTela)
+}
+</pre>
+
+<pre class="term">$ kotlinc avisador.kt -include-runtime -d avisador.jar
+$ java -jar avisador.jar
+AVISO: caixa fechado
+</pre>
+
+<p>A função <code>fecharCaixa</code> pede qualquer <code>Avisador</code>. O <code>AvisoNaTela</code> é um, e vai como argumento pelo nome, sem parênteses. Um aviso na tela não precisa de dados próprios, então uma classe com vários objetos não faria sentido: um só basta.</p>
+
+<hr>
+
+<h2>5. Objetos anônimos: <code>object : Interface { }</code></h2>
+<p>Às vezes você precisa de um objeto que assina uma interface só para um uso, ali no meio do código, e criar uma classe com nome seria exagero. A <strong>expressão</strong> <code>object : Desconto { … }</code> cria esse objeto na hora, sem nome de classe (por isso "anônimo"):</p>
+
+<pre class="file" data-file="anonimo.kt">interface Desconto {
+    fun aplicar(preco: Double): Double
+}
+
+fun main() {
+    val metade = object : Desconto {
+        override fun aplicar(preco: Double): Double = preco / 2
+    }
+    val menosDois = object : Desconto {
+        override fun aplicar(preco: Double) = preco - 2.0
+    }
+    println(metade.aplicar(25.0))
+    println(menosDois.aplicar(25.0))
+    val descontos: List&lt;Desconto&gt; = listOf(metade, menosDois)
+    for (d in descontos) {
+        println(d.aplicar(10.0))
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc anonimo.kt -include-runtime -d anonimo.jar
+$ java -jar anonimo.jar
+12.5
+23.0
+5.0
+8.0
+</pre>
+
+<dl class="anatomy">
+  <dt>val metade = object : Desconto { … }</dt><dd>Cria um objeto que assina <code>Desconto</code> e o guarda na variável <code>metade</code>. Diferente do <code>object Loja</code>, aqui não há nome depois de <code>object</code>: vem direto o dois-pontos.</dd>
+  <dt>override fun aplicar(…) = preco / 2</dt><dd>O objeto cumpre o contrato como uma classe cumpriria. 25,0 pela metade dá 12,5.</dd>
+  <dt>listOf(metade, menosDois)</dt><dd>Os dois são <code>Desconto</code>, então cabem numa <code>List&lt;Desconto&gt;</code>. Sobre 10,0: 5,0 e 8,0.</dd>
+</dl>
+
+<p>Cada vez que a linha <code>object : Desconto { … }</code> roda, ela cria um objeto <strong>novo</strong>: a expressão anônima não é única como o <code>object Loja</code>. Ela também enxerga as variáveis de fora (como uma <a href="closures.html">closure</a>) e pode mudá-las:</p>
+
+<pre class="file" data-file="contador.kt">interface Avisador {
+    fun avisar(mensagem: String)
+}
+
+fun main() {
+    var avisos = 0
+    val contaAvisos = object : Avisador {
+        override fun avisar(mensagem: String) {
+            avisos++
+            println("($avisos) $mensagem")
+        }
+    }
+    contaAvisos.avisar("acabou o pão")
+    contaAvisos.avisar("acabou o café")
+    println("Avisos: $avisos")
+}
+</pre>
+
+<pre class="term">$ kotlinc contador.kt -include-runtime -d contador.jar
+$ java -jar contador.jar
+(1) acabou o pão
+(2) acabou o café
+Avisos: 2
+</pre>
+
+<p>E, dentro de uma função, dá até para criar um objeto sem interface nenhuma, só para agrupar valores por um momento:</p>
+
+<pre class="file" data-file="semtipo.kt">fun main() {
+    val pedido = object {
+        val cliente = "Bia"
+        val itens = 3
+    }
+    println("${pedido.cliente} levou ${pedido.itens} itens")
+}
+</pre>
+
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+$ java -jar semtipo.jar
+Bia levou 3 itens
+</pre>
+
+<p>Para guardar dados que vão circular pelo programa, uma <a href="data-class.html">data class</a> com nome é melhor: o objeto sem tipo só é útil ali dentro da função.</p>
+
+<hr>
+
+<h2>6. O que o <code>println</code> mostra</h2>
+<p>Um <code>object</code> comum herda o <code>toString()</code> de <code>Any</code> (veja <a href="override.html">Sobrescrevendo</a>): o <code>println(Loja)</code> mostra <code>Loja@</code> seguido de um código que muda de uma execução para outra. Para um nome bonito, existe o <code>data object</code> <span class="versao">Kotlin 1.9</span>, que imprime só o nome:</p>
+
+<pre class="file" data-file="imprimir.kt">object Loja
+
+data object Padaria
+
+fun main() {
+    println(Padaria)
+    println(Loja.toString().startsWith("Loja@"))
+}
+</pre>
+
+<pre class="term">$ kotlinc imprimir.kt -include-runtime -d imprimir.jar
+$ java -jar imprimir.jar
+Padaria
+true
+</pre>
+
+<p>O <code>data object</code> aparece de novo em <a href="sealed.html">Classes e Interfaces sealed</a>, onde ele é muito usado.</p>
+
+<hr>
+
+<h2 id="formas">Qual usar?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Muitas coisas do mesmo tipo, cada uma com seus dados (bolos, clientes)</td><td><code>class Bolo(…)</code> e <code>Bolo(…)</code> para criar</td></tr>
+<tr><td>Uma coisa única no programa todo (o caixa, o cardápio, as configurações)</td><td><code>object Caixa { … }</code></td></tr>
+<tr><td>Uma coisa única que precisa de um nome bonito no <code>println</code></td><td><code>data object Padaria</code></td></tr>
+<tr><td>Um objeto que assina uma interface, para um uso só, ali no código</td><td><code>object : Desconto { … }</code></td></tr>
+<tr><td>Funções e valores ligados a uma classe, sem precisar de um objeto dela</td><td><a href="companion.html">companion object</a></td></tr>
+<tr><td>Uma função solta, sem estado nenhum</td><td>Uma função de topo, fora de tudo (<code>fun vender(…)</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Construtor num <code>object</code></strong>
+<pre class="file" data-file="construtor.kt">object Loja(val nome: String)
+
+fun main() {
+    println(Loja.nome)
+}
+</pre>
+<pre class="term">$ kotlinc construtor.kt -include-runtime -d construtor.jar
+construtor.kt:1:12: error: objects cannot have constructors.
+object Loja(val nome: String)
+           ^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Objetos não podem ter construtores." Um construtor serve para criar objetos com valores diferentes, e o <code>object</code> é criado uma vez só, pelo próprio Kotlin, sem ninguém para passar valores. <strong>Como consertar:</strong> escreva o valor dentro das chaves, <code>object Loja { val nome = "Lojinha da Ana" }</code>. Se você precisa de várias lojas com nomes diferentes, é uma <code>class</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Parênteses depois do nome</strong>
+<pre class="file" data-file="chamar.kt">object Loja {
+    val nome = "Lojinha da Ana"
+}
+
+fun main() {
+    val l = Loja()
+    println(l.nome)
+}
+</pre>
+<pre class="term">$ kotlinc chamar.kt -include-runtime -d chamar.jar
+chamar.kt:6:13: error: unresolved reference 'Loja'.
+    val l = Loja()
+            ^^^^
+chamar.kt:7:15: error: unresolved reference 'nome'.
+    println(l.nome)
+              ^^^^
+</pre>
+<p>"Referência não encontrada: <code>'Loja'</code>." A mensagem confunde, porque a <code>Loja</code> existe. O que não existe é uma <strong>função</strong> ou construtor <code>Loja()</code> para chamar com parênteses. O segundo erro é a cascata: como o <code>l</code> não foi criado, o <code>nome</code> também não é encontrado. <strong>Como consertar:</strong> <code>val l = Loja</code>, sem parênteses (ou use <code>Loja.nome</code> direto).</p>
+</div>
+
+<div class="cenario">
+<strong>Objeto anônimo que não cumpriu o contrato</strong>
+<pre class="file" data-file="faltou.kt">interface Desconto {
+    fun aplicar(preco: Double): Double
+}
+
+fun main() {
+    val nada = object : Desconto {
+    }
+    println(nada.aplicar(10.0))
+}
+</pre>
+<pre class="term">$ kotlinc faltou.kt -include-runtime -d faltou.jar
+faltou.kt:6:16: error: class '&lt;anonymous&gt;' is not abstract and does not implement abstract member:
+fun aplicar(preco: Double): Double
+    val nada = object : Desconto {
+               ^^^^^^
+</pre>
+<p>O mesmo erro de uma classe que esqueceu o contrato (<a href="interfaces.html">Interfaces</a>), só que a classe se chama <code>'&lt;anonymous&gt;'</code> ("anônima"), porque ela não tem nome. <strong>Como consertar:</strong> escreva <code>override fun aplicar(preco: Double): Double = …</code> dentro das chaves.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>object Loja { val nome = "…" }</code></td><td>Uma classe com um único objeto, chamado <code>Loja</code></td></tr>
+<tr><td><code>Loja.nome</code>, <code>Loja.novoPedido("Bia")</code></td><td>Usa o <code>object</code> pelo nome, sem parênteses</td></tr>
+<tr><td><code>object AvisoNaTela : Avisador { … }</code></td><td><code>object</code> com nome que assina uma interface</td></tr>
+<tr><td><code>val d = object : Desconto { … }</code></td><td>Objeto anônimo, novo a cada vez que a linha roda</td></tr>
+<tr><td><code>val p = object { val x = 1 }</code></td><td>Objeto sem tipo, só para usar dentro da função</td></tr>
+<tr><td><code>data object Padaria</code></td><td><code>object</code> que imprime só o nome</td></tr>
+<tr><td><code>init { … }</code> dentro do <code>object</code></td><td>Roda uma vez, no primeiro uso</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O caixa único</h3>
+<p>Complete para criar o caixa único da loja:</p>
+<div class="ex-code"><input data-answer="object" aria-label="palavra do objeto único"> Caixa { var saldo = 0.0 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Use o caixa</h3>
+<p>Complete para somar 10.0 ao saldo do <code>Caixa</code>:</p>
+<div class="ex-code"><input data-answer="Caixa.saldo" aria-label="propriedade do objeto"> += 10.0</div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas vezes?</h3>
+<p>Um <code>object Cardapio</code> tem um <code>init</code> com <code>println("carregando")</code>. O <code>main</code> usa <code>Cardapio.itens</code> cinco vezes. Quantas vezes aparece "carregando"?</p>
+<div class="ex-code"><input data-answer="1|uma" aria-label="número de vezes"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>object Caixa</code>, o que mostra <code>println(Caixa === Caixa)</code>?</p>
+<label><input type="radio" name="q4"> <code>false</code>, porque cada uso cria um caixa</label>
+<label><input type="radio" name="q4"> <code>true</code>, porque só existe um caixa</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> <code>Caixa@</code> e um código</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual linha cria um objeto anônimo que assina a interface <code>Desconto</code>?</p>
+<label><input type="radio" name="q5"> <code>val d = Desconto()</code></label>
+<label><input type="radio" name="q5"> <code>object Desconto { }</code></label>
+<label><input type="radio" name="q5"> <code>val d = object : Desconto { override fun aplicar(preco: Double) = preco }</code></label>
+<label><input type="radio" name="q5"> <code>val d = object(Desconto)</code></label>
+</div>
+
+<h3>Missão final: o desconto de 10%</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:45.0;;src:object\s*:\s*Desconto">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> usa um <code>dezPorCento</code> que ainda não existe. Crie-o como objeto anônimo, <code>val dezPorCento = object : Desconto { … }</code>, com um <code>aplicar</code> que devolve <code>preco - preco / 10</code>. Sobre 50,0, a saída deve ser <code>45.0</code>.</p>
+<pre class="script" data-file="main.kt">interface Desconto {
+    fun aplicar(preco: Double): Double
+}
+
+fun main() {
+    // crie o dezPorCento aqui
+    println(dezPorCento.aplicar(50.0))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">interface Desconto {
+    fun aplicar(preco: Double): Double
+}
+
+fun main() {
+    val dezPorCento = object : Desconto {
+        override fun aplicar(preco: Double): Double = preco - preco / 10
+    }
+    println(dezPorCento.aplicar(50.0))
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>45.0</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>object Nome { … }</code> cria uma classe e o seu único objeto (o <em>singleton</em>). Use pelo nome, sem parênteses: <code>Loja.nome</code>.</li>
+  <li>Todos os usos falam do mesmo objeto (<code>===</code> dá <code>true</code>). Ele é montado no primeiro uso (inicialização preguiçosa), uma vez só.</li>
+  <li>Um <code>object</code> pode ter mãe e assinar interfaces, e vai como argumento pelo nome.</li>
+  <li><code>object : Interface { … }</code> cria um objeto anônimo na hora, novo a cada vez, que enxerga as variáveis de fora.</li>
+  <li><code>object</code> não tem construtor (<code>objects cannot have constructors</code>); <code>Loja()</code> com parênteses dá <code>unresolved reference</code>. O <code>data object</code> imprime só o nome.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
