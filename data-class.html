@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Data Classes — classes feitas para guardar dados | Guia Kotlin</title>
+<meta name="description" content="Data classes em Kotlin para quem nunca programou: data class Produto(val nome: String, val preco: Double), o toString pronto, equals e hashCode por valor, copy, component1/component2 e a desestruturação, o que fica de fora (propriedades do corpo), por que preferir val, e os erros reais do Kotlin 2.5 (data class must have at least one primary constructor parameter, must only have property parameters, component3, open incompatible with data).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Data Classes</span></h1>
+
+<p class="intro">Muitas classes só existem para <strong>guardar dados</strong>: um produto (nome e preço), uma aluna (nome e nota), um item do pedido. Para essas classes, a Ana quase sempre quer as mesmas coisas: mostrar o objeto com <code>println</code> de um jeito legível, comparar dois objetos pelos valores e fazer uma cópia com um campo trocado. Escrever tudo isso à mão dá trabalho. Com uma palavra a mais, <code>data</code> ("dados"), o Kotlin escreve essas partes sozinho. Nesta aula você vê o que uma <code>data class</code> ganha, o que fica de fora, e os erros reais de quando ela é declarada do jeito errado.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como declarar uma <code>data class</code> e o que muda em relação a uma classe comum.</li>
+  <li>O <code>toString</code> pronto: <code>Produto(nome=Pão francês, preco=0.75)</code>.</li>
+  <li><code>equals</code> e <code>hashCode</code> pelos valores: <code>==</code> compara o conteúdo.</li>
+  <li><code>copy</code>: uma cópia com um ou mais campos trocados.</li>
+  <li><code>component1()</code>, <code>component2()</code> e a desestruturação <code>val (nome, preco) = produto</code>.</li>
+  <li>Que só as propriedades do construtor contam, e por que preferir <code>val</code>.</li>
+  <li>Os erros reais: <code>data class</code> sem parâmetro, parâmetro sem <code>val</code>, desestruturar demais, <code>open data class</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a etiqueta de preço</h2>
+<p>Uma etiqueta de preço na vitrine tem dois dados: o nome e o preço. Duas etiquetas com "Café, R$ 4,50" são <strong>iguais</strong>, mesmo que sejam dois pedaços de papel diferentes. Para fazer a etiqueta da promoção, a Ana não escreve tudo de novo: copia a etiqueta e troca só o preço. E qualquer um que olha a etiqueta lê o que ela diz, sem decifrar nada.</p>
+<p>A <code>data class</code> é uma classe-etiqueta: o que importa nela são os dados, e o Kotlin já sabe mostrar, comparar e copiar.</p>
+
+<hr>
+
+<h2>1. A primeira <code>data class</code></h2>
+
+<pre class="file" data-file="comparar.kt">class ProdutoComum(val nome: String, val preco: Double)
+
+data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val comum = ProdutoComum("Pão francês", 0.75)
+    val pao = Produto("Pão francês", 0.75)
+    println(comum)
+    println(pao)
+    println("Pão: $pao")
+}
+</pre>
+
+<pre class="term">$ kotlinc comparar.kt -include-runtime -d comparar.jar
+$ java -jar comparar.jar
+ProdutoComum@3d4eac69
+Produto(nome=Pão francês, preco=0.75)
+Pão: Produto(nome=Pão francês, preco=0.75)
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Produto(…)</dt><dd>A mesma classe de sempre, com a palavra <code>data</code> na frente. As propriedades vão no construtor primário, com <code>val</code> (ou <code>var</code>).</dd>
+  <dt>ProdutoComum@3d4eac69</dt><dd>A classe comum mostra o nome e um número sem significado (visto em <a href="classes.html">Classes</a>).</dd>
+  <dt>Produto(nome=Pão francês, preco=0.75)</dt><dd>A data class mostra o nome da classe e cada propriedade do construtor, na ordem, como <code>nome=valor</code>. Esse texto vem do método <code>toString()</code>, que o Kotlin escreveu sozinho.</dd>
+  <dt>"Pão: $pao"</dt><dd>O template também usa o <code>toString()</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Produto(nome=Sonho, preco=6.0)">
+<p class="try-task"><strong>Missão:</strong> rode e veja o <code>Produto@…</code>. Agora transforme a classe numa data class (escreva <code>data</code> antes de <code>class</code>) para o <code>println</code> mostrar <code>Produto(nome=Sonho, preco=6.0)</code>.</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println(sonho)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val sonho = Produto("Sonho", 6.0)
+    println(sonho)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>equals</code> e <code>hashCode</code>: iguais pelo conteúdo</h2>
+<p>Numa classe comum, <code>==</code> só dá <code>true</code> quando as duas variáveis apontam para o <strong>mesmo</strong> objeto. Numa data class, <code>==</code> compara os <strong>valores</strong>, como as etiquetas:</p>
+
+<pre class="file" data-file="iguais.kt">class ProdutoComum(val nome: String, val preco: Double)
+
+data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val c1 = ProdutoComum("Café", 4.5)
+    val c2 = ProdutoComum("Café", 4.5)
+    println(c1 == c2)
+
+    val p1 = Produto("Café", 4.5)
+    val p2 = Produto("Café", 4.5)
+    val p3 = Produto("Café", 5.0)
+    println(p1 == p2)
+    println(p1 == p3)
+    println(p1 === p2)
+    println(p1.hashCode() == p2.hashCode())
+    println(listOf(p1, p3).contains(Produto("Café", 5.0)))
+    println(setOf(p1, p2, p3).size)
+}
+</pre>
+
+<pre class="term">$ kotlinc iguais.kt -include-runtime -d iguais.jar
+$ java -jar iguais.jar
+false
+true
+false
+false
+true
+true
+2
+</pre>
+
+<dl class="anatomy">
+  <dt>c1 == c2 → false</dt><dd>Classe comum: dois objetos diferentes, mesmo com os mesmos valores.</dd>
+  <dt>p1 == p2 → true</dt><dd>Data class: mesmo nome e mesmo preço, então são iguais. O <code>==</code> chama o método <code>equals</code>, que o Kotlin escreveu comparando propriedade por propriedade.</dd>
+  <dt>p1 == p3 → false</dt><dd>O preço é diferente.</dd>
+  <dt>p1 === p2 → false</dt><dd>O <code>===</code> (três sinais) pergunta "é o mesmo objeto?". Continuam sendo dois objetos; só o conteúdo é igual. (Mais em <a href="tostring-equals.html">toString, equals e hashCode</a>.)</dd>
+  <dt>hashCode() iguais → true</dt><dd>O <code>hashCode</code> é um número que resume o objeto. Objetos iguais pelo <code>equals</code> têm o mesmo <code>hashCode</code>: a data class garante isso.</dd>
+  <dt>contains → true</dt><dd>As funções das coleções usam o <code>equals</code>: um <code>Produto("Café", 5.0)</code> novinho foi achado na lista.</dd>
+  <dt>setOf(p1, p2, p3).size → 2</dt><dd>Um <a href="sets.html">conjunto</a> não guarda repetidos, e <code>p1</code> e <code>p2</code> são iguais. Sobraram dois.</dd>
+</dl>
+
+<hr>
+
+<h2>3. <code>copy</code>: a cópia com um campo trocado</h2>
+<p>A Ana quer a etiqueta de promoção do bolo: igual à original, com outro preço. O <code>copy</code> faz um objeto <strong>novo</strong> e deixa trocar os campos que você nomear:</p>
+
+<pre class="file" data-file="copiar.kt">data class Produto(val nome: String, val preco: Double, val categoria: String = "padaria")
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    val promocao = bolo.copy(preco = 20.0)
+    val outro = bolo.copy(nome = "Bolo de fubá", preco = 18.0)
+    val igual = bolo.copy()
+    println(bolo)
+    println(promocao)
+    println(outro)
+    println(igual == bolo)
+}
+</pre>
+
+<pre class="term">$ kotlinc copiar.kt -include-runtime -d copiar.jar
+$ java -jar copiar.jar
+Produto(nome=Bolo de cenoura, preco=25.0, categoria=padaria)
+Produto(nome=Bolo de cenoura, preco=20.0, categoria=padaria)
+Produto(nome=Bolo de fubá, preco=18.0, categoria=padaria)
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>bolo.copy(preco = 20.0)</dt><dd>Um <code>Produto</code> novo, com tudo do <code>bolo</code> menos o preço. Os nomes dos parâmetros do <code>copy</code> são os das propriedades (como os <a href="argumentos-nomeados.html">argumentos nomeados</a>).</dd>
+  <dt>bolo continua 25.0</dt><dd>O original não muda: o <code>copy</code> não mexe nele. Com propriedades <code>val</code>, esse é o jeito de "mudar" um dado: criar outro objeto.</dd>
+  <dt>copy(nome = …, preco = …)</dt><dd>Pode trocar quantos campos quiser.</dd>
+  <dt>copy() → igual == bolo</dt><dd>Sem trocar nada, a cópia é igual ao original (pelo <code>==</code>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Produto(nome=Pão francês, preco=0.6);;src:copy\(">
+<p class="try-task"><strong>Missão:</strong> crie a etiqueta da promoção do pão com <code>copy</code>: <code>val promocao = pao.copy(preco = 0.6)</code>, e mostre-a com <code>println(promocao)</code>. A saída deve ter <code>Produto(nome=Pão francês, preco=0.6)</code>.</p>
+<pre class="script" data-file="main.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao)
+    val promocao = pao.copy(preco = 0.6)
+    println(promocao)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. <code>componentN</code> e a desestruturação</h2>
+<p>A data class também ganha uma função para cada propriedade do construtor, na ordem: <code>component1()</code> devolve a primeira, <code>component2()</code> a segunda… Elas permitem <strong>desestruturar</strong>: abrir o objeto em variáveis separadas numa linha só, como já foi feito com o <code>Pair</code> em <a href="pair-desestruturacao.html">Pair, Triple e Desestruturação</a>.</p>
+
+<pre class="file" data-file="desestruturar.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val cafe = Produto("Café", 4.5)
+    val (nome, preco) = cafe
+    println("$nome custa $preco")
+    println(cafe.component1())
+    println(cafe.component2())
+
+    val (_, valor) = cafe
+    println(valor)
+
+    val vitrine = listOf(Produto("Pão francês", 0.75), Produto("Sonho", 6.0))
+    for ((n, p) in vitrine) {
+        println("- $n: R$ $p")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc desestruturar.kt -include-runtime -d desestruturar.jar
+$ java -jar desestruturar.jar
+Café custa 4.5
+Café
+4.5
+4.5
+- Pão francês: R$ 0.75
+- Sonho: R$ 6.0
+</pre>
+
+<dl class="anatomy">
+  <dt>val (nome, preco) = cafe</dt><dd>Cria duas variáveis de uma vez: <code>nome</code> recebe <code>cafe.component1()</code> e <code>preco</code> recebe <code>cafe.component2()</code>. Os parênteses em volta dos nomes são obrigatórios.</dd>
+  <dt>cafe.component1()</dt><dd>Pode chamar direto, mas quase ninguém faz: a desestruturação é mais clara.</dd>
+  <dt>val (_, valor) = cafe</dt><dd>O <code>_</code> ("sublinhado") diz "esta parte eu não quero". Só o preço virou variável.</dd>
+  <dt>for ((n, p) in vitrine)</dt><dd>Desestruturar dentro do <a href="for.html"><code>for</code></a>: cada produto da lista é aberto em <code>n</code> e <code>p</code>.</dd>
+</dl>
+
+<div class="warning">
+<strong>A desestruturação vai pela ordem, não pelo nome</strong>
+<p><code>val (preco, nome) = cafe</code> põe o <strong>nome</strong> na variável <code>preco</code>, sem erro e sem aviso: a primeira variável recebe a primeira propriedade, não importa como você a chamou. Veja em <a href="#errado">Quando dá errado</a>.</p>
+</div>
+
+<hr>
+
+<h2>5. Só o construtor primário conta</h2>
+<p>O <code>toString</code>, o <code>equals</code>, o <code>hashCode</code>, o <code>copy</code> e os <code>componentN</code> usam <strong>só</strong> as propriedades do construtor primário. Uma propriedade escrita no corpo da classe fica de fora:</p>
+
+<pre class="file" data-file="corpo.kt">data class Produto(val nome: String, val preco: Double) {
+    var vendidos = 0
+}
+
+fun main() {
+    val a = Produto("Café", 4.5)
+    val b = Produto("Café", 4.5)
+    a.vendidos = 10
+    println(a)
+    println(a == b)
+    println(a.copy().vendidos)
+}
+</pre>
+
+<pre class="term">$ kotlinc corpo.kt -include-runtime -d corpo.jar
+$ java -jar corpo.jar
+Produto(nome=Café, preco=4.5)
+true
+0
+</pre>
+
+<p>O <code>vendidos = 10</code> não aparece no <code>println</code>, não impediu <code>a == b</code> (o <code>b</code> tem 0) e não foi levado pelo <code>copy</code> (a cópia nasceu com 0). Às vezes é isso mesmo que a Ana quer (o contador de vendas não faz parte da "etiqueta"); quando não for, ponha a propriedade no construtor.</p>
+
+<h3>Prefira <code>val</code> nas data classes</h3>
+<p>Uma data class pode ter <code>var</code>, mas o igual-pelo-conteúdo e o conteúdo que muda não combinam bem. Num conjunto, o objeto é guardado num lugar escolhido pelo <code>hashCode</code>; se o conteúdo muda, o <code>hashCode</code> muda, e o conjunto não o acha mais:</p>
+
+<pre class="file" data-file="mutavel.kt">data class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val bolo = Produto("Bolo", 25.0)
+    val vitrine = mutableSetOf(bolo)
+    println(vitrine.contains(bolo))
+    bolo.preco = 20.0
+    println(vitrine.contains(bolo))
+    println(vitrine)
+}
+</pre>
+
+<pre class="term">$ kotlinc mutavel.kt -include-runtime -d mutavel.jar
+$ java -jar mutavel.jar
+true
+false
+[Produto(nome=Bolo, preco=20.0)]
+</pre>
+
+<p>O bolo <strong>está</strong> na vitrine (a última linha mostra), mas o <code>contains</code> diz que não. Com <code>val</code> e <code>copy</code>, isso não acontece: o objeto guardado nunca muda.</p>
+
+<hr>
+
+<h2 id="formas">Classe comum ou data class?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th>Classe comum</th><th>Data class</th></tr>
+<tr><td><code>println(x)</code></td><td><code>Produto@3d4eac69</code></td><td><code>Produto(nome=Café, preco=4.5)</code></td></tr>
+<tr><td><code>a == b</code></td><td><code>true</code> só se for o mesmo objeto</td><td><code>true</code> se os valores forem iguais</td></tr>
+<tr><td><code>copy(…)</code></td><td>Não existe</td><td>Existe</td></tr>
+<tr><td><code>val (a, b) = x</code></td><td>Erro (não tem <code>componentN</code>)</td><td>Funciona</td></tr>
+<tr><td>Bom para</td><td>Objetos com comportamento e identidade: uma conta bancária, um jogo, uma conexão</td><td>Dados: produto, aluna, item, coordenada, resposta de um site</td></tr>
+</table>
+</div>
+<p>Também dá para escrever o <code>toString</code>, o <code>equals</code> e o <code>hashCode</code> à mão, numa classe comum: é o assunto de <a href="tostring-equals.html">toString, equals e hashCode</a>. Para guardar só dois ou três valores sem dar nome à classe, existem o <code>Pair</code> e o <code>Triple</code>; quando os dados têm significado (nome, preço), a data class deixa o código mais claro (<code>produto.preco</code> em vez de <code>par.second</code>).</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Data class sem nenhum dado</strong>
+<pre class="file" data-file="vazia.kt">data class Vazia()
+
+fun main() {
+    println(Vazia())
+}
+</pre>
+<pre class="term">$ kotlinc vazia.kt -include-runtime -d vazia.jar
+vazia.kt:1:17: error: data class must have at least one primary constructor parameter.
+data class Vazia()
+                ^^
+</pre>
+<p>"Uma data class precisa ter pelo menos um parâmetro no construtor primário." Sem dados, não há o que mostrar nem comparar. <strong>Como consertar:</strong> ponha os dados no construtor; se a classe não guarda nada mesmo, use uma classe comum ou um <a href="object.html"><code>object</code></a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Parâmetro sem <code>val</code> nem <code>var</code></strong>
+<pre class="file" data-file="semval.kt">data class Produto(val nome: String, preco: Double)
+
+fun main() {
+    println(Produto("Pão", 0.75))
+}
+</pre>
+<pre class="term">$ kotlinc semval.kt -include-runtime -d semval.jar
+semval.kt:1:38: error: primary constructor of data class must only have property ('val' / 'var') parameters.
+data class Produto(val nome: String, preco: Double)
+                                     ^^^^^^^^^^^^^
+</pre>
+<p>"O construtor primário de uma data class só pode ter parâmetros que são propriedades (<code>'val'</code> / <code>'var'</code>)." O parâmetro simples de <a href="construtores.html">Construtor Primário e init</a> não é permitido aqui: o <code>copy</code> e o <code>toString</code> precisam de todos os parâmetros guardados. <strong>Como consertar:</strong> <code>val preco: Double</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Desestruturar mais do que existe</strong>
+<pre class="file" data-file="tres.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val (nome, preco, categoria) = Produto("Café", 4.5)
+    println(nome)
+}
+</pre>
+<pre class="term">$ kotlinc tres.kt -include-runtime -d tres.jar
+tres.kt:4:36: error: destructuring of type 'Produto' requires operator function 'component3()'.
+    val (nome, preco, categoria) = Produto("Café", 4.5)
+                                   ^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Desestruturar o tipo <code>'Produto'</code> exige a função <code>'component3()'</code>." O produto só tem duas propriedades, então só existem <code>component1</code> e <code>component2</code>. <strong>Como consertar:</strong> use duas variáveis, ou acrescente a <code>categoria</code> à data class. (Com uma classe comum, o mesmo erro aparece já com <code>component1()</code>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Nome errado no <code>copy</code></strong>
+<pre class="file" data-file="copiaerro.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val cafe = Produto("Café", 4.5)
+    val caro = cafe.copy(valor = 5.0)
+    println(caro)
+}
+</pre>
+<pre class="term">$ kotlinc copiaerro.kt -include-runtime -d copiaerro.jar
+copiaerro.kt:5:26: error: no parameter with name 'valor' found.
+    val caro = cafe.copy(valor = 5.0)
+                         ^^^^^
+</pre>
+<p>"Nenhum parâmetro com o nome <code>'valor'</code>." Os nomes do <code>copy</code> são os das propriedades. <strong>Como consertar:</strong> <code>cafe.copy(preco = 5.0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>open data class</code></strong>
+<pre class="file" data-file="aberta.kt">open data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    println(Produto("Café", 4.5))
+}
+</pre>
+<pre class="term">$ kotlinc aberta.kt -include-runtime -d aberta.jar
+aberta.kt:1:1: error: modifier 'open' is incompatible with 'data'.
+open data class Produto(val nome: String, val preco: Double)
+^^^^
+aberta.kt:1:6: error: modifier 'data' is incompatible with 'open'.
+open data class Produto(val nome: String, val preco: Double)
+     ^^^^
+</pre>
+<p>"O modificador <code>'open'</code> é incompatível com <code>'data'</code>" (e o contrário). Uma data class não pode ser mãe de outras classes (<a href="heranca.html">Herança</a>): o <code>equals</code> e o <code>copy</code> prontos não saberiam lidar com as filhas. <strong>Como consertar:</strong> tire o <code>open</code>. Se você precisa de vários tipos de produto, a data class pode ser filha de uma <a href="interfaces.html">interface</a> ou de uma <a href="sealed.html">classe sealed</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>As variáveis na ordem trocada (sem erro nenhum)</strong>
+<pre class="file" data-file="ordem.kt">data class Produto(val nome: String, val preco: Double)
+
+fun main() {
+    val (preco, nome) = Produto("Café", 4.5)
+    println("Nome: $nome")
+    println("Preço: $preco")
+}
+</pre>
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+Nome: 4.5
+Preço: Café
+$ echo $?
+0
+</pre>
+<p>Compilou, rodou, terminou com código 0, e a saída está trocada. A desestruturação usa a <strong>posição</strong>: a primeira variável (que a Ana chamou de <code>preco</code>) recebeu o <code>component1()</code>, o nome. <strong>Como evitar:</strong> escreva as variáveis na mesma ordem do construtor; quando a classe tiver muitos campos, prefira <code>produto.preco</code> à desestruturação.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>data class Produto(val nome: String, val preco: Double)</code></td><td>Declara a data class (pelo menos um parâmetro, todos com <code>val</code>/<code>var</code>)</td></tr>
+<tr><td><code>println(p)</code></td><td><code>Produto(nome=…, preco=…)</code></td></tr>
+<tr><td><code>p1 == p2</code></td><td>Compara os valores (o <code>equals</code> pronto)</td></tr>
+<tr><td><code>p1 === p2</code></td><td>É o mesmo objeto?</td></tr>
+<tr><td><code>p.copy(preco = 20.0)</code></td><td>Objeto novo com o campo trocado; o original não muda</td></tr>
+<tr><td><code>p.component1()</code></td><td>A primeira propriedade do construtor</td></tr>
+<tr><td><code>val (nome, preco) = p</code></td><td>Desestrutura, pela ordem</td></tr>
+<tr><td><code>val (_, preco) = p</code></td><td>Ignora uma parte</td></tr>
+<tr><td><code>for ((n, p) in lista)</code></td><td>Desestrutura cada elemento</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra que falta</h3>
+<p>Complete para que <code>println</code> mostre <code>Aluna(nome=Bia, nota=8.5)</code>:</p>
+<div class="ex-code"><input data-answer="data" aria-label="palavra que falta"> class Aluna(val nome: String, val nota: Double)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Iguais?</h3>
+<p>Com <code>data class Ponto(val x: Int, val y: Int)</code>, o que mostra <code>println(Ponto(1, 2) == Ponto(1, 2))</code>?</p>
+<div class="ex-code">Mostra <input data-answer="true" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A cópia</h3>
+<p>Complete para criar a Bia com nota 9.0, a partir de <code>val bia = Aluna("Bia", 8.5)</code>:</p>
+<div class="ex-code">val melhor = bia.<input data-answer="copy(nota = 9.0)|copy(nota=9.0)" aria-label="chamada do copy"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Uma data class tem <code>var vendidos = 0</code> no <strong>corpo</strong>. O que acontece com essa propriedade no <code>println</code> e no <code>==</code>?</p>
+<label><input type="radio" name="q4"> Aparece no <code>println</code> e conta no <code>==</code></label>
+<label><input type="radio" name="q4"> Fica de fora dos dois: só o construtor primário conta</label>
+<label><input type="radio" name="q4"> Dá erro de compilação</label>
+<label><input type="radio" name="q4"> Aparece no <code>println</code>, mas não conta no <code>==</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Com <code>data class Produto(val nome: String, val preco: Double)</code>, o que a variável <code>a</code> recebe em <code>val (a, b) = Produto("Café", 4.5)</code>?</p>
+<label><input type="radio" name="q5"> <code>"Café"</code></label>
+<label><input type="radio" name="q5"> <code>4.5</code></label>
+<label><input type="radio" name="q5"> O objeto inteiro</label>
+<label><input type="radio" name="q5"> Nada: dá erro</label>
+</div>
+
+<h3>Missão final: o boletim da turma</h3>
+
+<div class="trykotlin" data-goal="out:Bia: 8.5;;out:Caio: 7.0;;out:Repetidas: 1">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: o <code>for ((nome, nota) in turma)</code> precisa das funções <code>component1()</code> e <code>component2()</code>, que a classe comum <code>Aluna</code> não tem. Transforme-a numa data class. A saída deve mostrar <code>Bia: 8.5</code>, <code>Caio: 7.0</code> e, como a Bia foi lançada duas vezes com a mesma nota, <code>Repetidas: 1</code> (a lista tem 3 alunas e o conjunto, 2).</p>
+<pre class="script" data-file="main.kt">class Aluna(val nome: String, val nota: Double)
+
+fun main() {
+    val turma = listOf(Aluna("Bia", 8.5), Aluna("Caio", 7.0), Aluna("Bia", 8.5))
+    for ((nome, nota) in turma.toSet()) {
+        println("$nome: $nota")
+    }
+    println("Repetidas: ${turma.size - turma.toSet().size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Aluna(val nome: String, val nota: Double)
+
+fun main() {
+    val turma = listOf(Aluna("Bia", 8.5), Aluna("Caio", 7.0), Aluna("Bia", 8.5))
+    for ((nome, nota) in turma.toSet()) {
+        println("$nome: $nota")
+    }
+    println("Repetidas: ${turma.size - turma.toSet().size}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>data class</code> é uma classe para guardar dados: o Kotlin escreve sozinho o <code>toString</code>, o <code>equals</code>, o <code>hashCode</code>, o <code>copy</code> e os <code>componentN</code>.</li>
+  <li><code>println</code> mostra <code>Produto(nome=…, preco=…)</code>; <code>==</code> compara os valores; <code>===</code> continua perguntando se é o mesmo objeto.</li>
+  <li><code>copy(preco = 20.0)</code> cria um objeto novo com o campo trocado.</li>
+  <li><code>val (nome, preco) = p</code> desestrutura pela <strong>ordem</strong> do construtor, não pelo nome.</li>
+  <li>Só as propriedades do construtor primário contam; prefira <code>val</code>.</li>
+  <li>Regras: pelo menos um parâmetro, todos com <code>val</code>/<code>var</code>, e nada de <code>open</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
