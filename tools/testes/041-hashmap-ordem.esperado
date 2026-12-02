@@ -1,0 +1,8 @@
+{banana=6, pera=4, uva=3, kiwi=4, abacaxi=7, maçã=4, laranja=7}
+{banana=6, abacaxi=7, uva=3, maçã=4, pera=4, laranja=7, kiwi=4}
+{17=c, 2=b, 100=d, 30=a}
+[a, z, b, m]
+[1, 50, 3, 20]
+[z, a, m]
+banana
+[exit 0]

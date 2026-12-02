@@ -1,0 +1,4 @@
+main.kt:3:24: error: initializer type mismatch: expected 'Int', actual 'Long'.
+    val pequeno: Int = grande
+                       ^^^^^^
+[exit 1]

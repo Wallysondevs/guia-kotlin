@@ -1,0 +1,5 @@
+main.kt:3:17: warning: check for instance is always 'true'.
+    val r = if (x is Int) "inteiro" else "outro"
+                ^^^^^^^^
+inteiro
+[exit 0]

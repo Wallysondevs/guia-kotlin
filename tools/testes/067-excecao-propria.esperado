@@ -1,0 +1,6 @@
+Erro: faltam R$ 15.0 (15.0)
+Exception in thread "main" SaldoInsuficienteException: faltam R$ 3.0
+	at MainKt.sacar(main.kt:4)
+	at MainKt.main(main.kt:14)
+	at MainKt.main(main.kt)
+[exit 1]

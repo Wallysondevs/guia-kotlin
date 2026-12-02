@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalArgumentException: Failed requirement.
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+[exit 1]

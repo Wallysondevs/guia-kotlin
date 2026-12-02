@@ -1,0 +1,4 @@
+main.kt:6:9: error: 'som' hides member of supertype 'Animal' and needs an 'override' modifier.
+    fun som() = "miau"
+        ^^^
+[exit 1]

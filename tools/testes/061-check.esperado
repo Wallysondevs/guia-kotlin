@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalStateException: Check failed.
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+[exit 1]

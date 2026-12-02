@@ -1,0 +1,7 @@
+main.kt:4:13: error: no value passed for parameter 'nome'.
+    println(saudar(pessoa = "Ana"))
+            ^^^^^^
+main.kt:4:20: error: no parameter with name 'pessoa' found.
+    println(saudar(pessoa = "Ana"))
+                   ^^^^^^
+[exit 1]

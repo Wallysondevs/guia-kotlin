@@ -1,0 +1,4 @@
+main.kt:3:1: error: missing return statement.
+}
+^
+[exit 1]

@@ -1,0 +1,15 @@
+fun main() {
+    for (i in 1..3) println("volta $i")
+    for (i in 0 until 10 step 4) print("$i ")
+    println()
+    val frutas = listOf("maçã", "banana", "uva")
+    for (f in frutas) println(f)
+    for ((i, f) in frutas.withIndex()) println("$i: $f")
+    for (i in frutas.indices) println("${i + 1}. ${frutas[i]}")
+    for (c in "Oi!") print("[$c]")
+    println()
+    for (i in 5 downTo 1) print(i)
+    println()
+    val mapa = mapOf("a" to 1, "b" to 2)
+    for ((k, v) in mapa) println("$k=$v")
+}

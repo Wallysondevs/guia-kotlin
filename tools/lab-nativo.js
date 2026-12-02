@@ -92,6 +92,7 @@ function rodarLote(lista) {
       ...(r.conferir || []).map((n) => "  if [ -f " + q(n) + " ]; then base64 -w0 " + q(n) + " > " + d + "/arq-" + b64(n).replace(/\//g, "_") + "; else echo -n '@@NADA@@' > " + d + "/arq-" + b64(n).replace(/\//g, "_") + "; fi"),
       "  cd /tmp",
       "fi",
+      "rm -rf " + d + "/f",
     );
   });
   sh.push(

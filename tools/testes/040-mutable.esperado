@@ -1,0 +1,20 @@
+[café, pão, leite, ovos]
+[café, pão, ovos]
+[pão francês, ovos]
+4
+2
+[ovos, queijo]
+true
+false
+true
+[1, 2, 3]
+{ana=30, bia=25, caio=40}
+30
+null
+0
+18
+[bia, caio, dani]
+[25, 40, 18]
+[bia=25, caio=40, dani=18]
+bia:25 caio:40 dani:18 
+[exit 0]

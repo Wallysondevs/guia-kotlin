@@ -1,0 +1,18 @@
+fun main() {
+    println((1..5).toList())
+    println((1 until 5).toList())
+    println((1..<5).toList())
+    println((10 downTo 1 step 3).toList())
+    println(('a'..'e').toList())
+    println(1..10)
+    println(1..10 step 2)
+    println(10 downTo 1)
+    println(5 in 1..10)
+    println(11 !in 1..10)
+    println((1..10).count())
+    println((1..100).sum())
+    println((1..0).toList())
+    println((0..20 step 5).last)
+    println(IntRange(3, 6))
+    println((1..5).reversed())
+}

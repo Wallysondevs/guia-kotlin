@@ -1,0 +1,4 @@
+main.kt:3:13: error: variable 'x' must be initialized.
+    println(x)
+            ^
+[exit 1]

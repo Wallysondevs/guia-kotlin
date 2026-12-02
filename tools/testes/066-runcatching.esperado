@@ -1,0 +1,13 @@
+Success(42)
+Failure(java.lang.NumberFormatException: For input string: "x")
+42
+null
+-1
+true
+For input string: "x"
+deu certo: 42
+falhou: NumberFormatException
+Success(84)
+Success(0)
+Success(1)
+[exit 0]

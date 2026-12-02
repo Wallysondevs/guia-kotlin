@@ -1,0 +1,4 @@
+main.kt:2:19: error: 'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.
+    println("ana".toUpperCase())
+                  ^^^^^^^^^^^
+[exit 1]

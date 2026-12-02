@@ -1,0 +1,10 @@
+main.kt:27:13: warning: check for instance is always 'true'.
+    println(bichos[0] is Animal)
+            ^^^^^^^^^^^^^^^^^^^
+Rex faz au au
+Mimi faz miau, ...
+Genérico faz ...
+Quadrado com área 9.0
+true
+false
+[exit 0]

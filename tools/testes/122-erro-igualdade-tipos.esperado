@@ -1,0 +1,4 @@
+main.kt:3:13: error: operator '==' cannot be applied to 'Int' and 'String'.
+    println(n == "1")
+            ^^^^^^^^
+[exit 1]

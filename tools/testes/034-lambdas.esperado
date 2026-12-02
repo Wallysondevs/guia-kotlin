@@ -1,0 +1,16 @@
+main.kt:19:5: warning: unused return value of 'invoke'.
+    inc(); inc()
+    ^^^
+main.kt:19:12: warning: unused return value of 'invoke'.
+    inc(); inc()
+           ^^^
+8
+5
+6
+10
+[1, 4, 9, 16]
+[2, 4]
+oi!
+2
+6
+[exit 0]

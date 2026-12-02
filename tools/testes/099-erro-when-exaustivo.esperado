@@ -1,0 +1,4 @@
+main.kt:5:16: error: 'when' expression must be exhaustive. Add the 'AZUL' branch or an 'else' branch.
+    val nome = when (c) {
+               ^^^^
+[exit 1]

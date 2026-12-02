@@ -1,0 +1,4 @@
+main.kt:3:17: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(nome.length)
+                ^
+[exit 1]

@@ -1,0 +1,12 @@
+main.kt:2:13: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val a = readLine()
+            ^^^^^^^^
+main.kt:3:13: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val b = readLine()
+            ^^^^^^^^
+main.kt:4:13: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val c = readLine()
+            ^^^^^^^^
+[um] [dois] [null]
+12
+[exit 0]

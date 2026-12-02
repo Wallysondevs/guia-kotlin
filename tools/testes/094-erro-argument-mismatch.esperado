@@ -1,0 +1,4 @@
+main.kt:4:19: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    println(dobro("4"))
+                  ^^^
+[exit 1]

@@ -1,0 +1,4 @@
+main.kt:2:18: error: initializer type mismatch: expected 'Int', actual 'Unit'.
+    val x: Int = println("oi")
+                 ^^^^^^^
+[exit 1]

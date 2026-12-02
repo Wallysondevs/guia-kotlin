@@ -1,0 +1,5 @@
+antes
+Exception in thread "main" java.lang.NullPointerException
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+[exit 1]

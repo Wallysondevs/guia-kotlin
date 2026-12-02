@@ -1,0 +1,4 @@
+main.kt:2:24: error: null cannot be a value of a non-null type 'String'.
+    val nome: String = null
+                       ^^^^
+[exit 1]

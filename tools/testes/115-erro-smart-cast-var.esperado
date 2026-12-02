@@ -1,0 +1,4 @@
+main.kt:6:17: error: smart cast to 'String' is impossible, because 'conteudo' is a mutable property that could be mutated concurrently.
+        println(c.conteudo.length)
+                ^^^^^^^^^^
+[exit 1]

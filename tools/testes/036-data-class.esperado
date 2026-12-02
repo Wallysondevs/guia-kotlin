@@ -1,0 +1,10 @@
+Pessoa(nome=Ana, idade=30)
+true
+false
+Pessoa(nome=Ana, idade=31)
+Ana tem 30
+Ana
+true
+[Pessoa(nome=Bia, idade=25), Pessoa(nome=Ana, idade=30), Pessoa(nome=Caio, idade=40)]
+Caio
+[exit 0]

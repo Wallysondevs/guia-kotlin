@@ -1,0 +1,4 @@
+main.kt:3:20: error: const 'val' initializer must be a constant value.
+const val LIMITE = calcular()
+                   ^^^^^^^^^^
+[exit 1]

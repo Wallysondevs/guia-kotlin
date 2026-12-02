@@ -1,0 +1,4 @@
+main.kt:6:5: error: 'som' in 'Animal' is final and cannot be overridden.
+    override fun som() = "miau"
+    ^^^^^^^^
+[exit 1]

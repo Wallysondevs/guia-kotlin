@@ -1,0 +1,6 @@
+item 1
+Exception in thread "main" java.lang.IllegalStateException: id negativo: -2
+	at MainKt.buscar(main.kt:2)
+	at MainKt.main(main.kt:8)
+	at MainKt.main(main.kt)
+[exit 1]

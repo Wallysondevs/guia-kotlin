@@ -1,0 +1,11 @@
+main.kt:2:9: error: conflicting declarations:
+local val x: Int
+local val x: Int
+    val x = 1
+        ^
+main.kt:3:9: error: conflicting declarations:
+local val x: Int
+local val x: Int
+    val x = 2
+        ^
+[exit 1]

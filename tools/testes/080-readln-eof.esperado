@@ -1,0 +1,6 @@
+vou ler
+Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+[exit 1]

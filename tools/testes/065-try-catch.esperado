@@ -1,0 +1,15 @@
+main.kt:15:9: warning: unused return value of 'get'.
+        listOf(1)[3]
+        ^^^^^^^^^^^^
+main.kt:26:17: warning: division by zero.
+        val a = 10 / 0
+                ^^^^^^
+Erro: For input string: "abc"
+sempre roda
+12
+-1
+Index: 3, Size: 1
+IndexOutOfBoundsException
+java.lang.IllegalStateException: estado ruim
+java.lang.ArithmeticException: / by zero
+[exit 0]

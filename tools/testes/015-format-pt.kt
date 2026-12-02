@@ -1,0 +1,15 @@
+fun main() {
+    println("%.2f".format(3.14159))
+    println("%.1f".format(2.25))
+    println("%.0f".format(2.5))
+    println("[%5.2f]".format(3.14159))
+    println("[%-8s]".format("Ana"))
+    println("[%8s]".format("Ana"))
+    println("%08.3f".format(3.14159))
+    println("%e".format(12345.678))
+    println(String.format("%.3f", 2.0 / 3))
+    println("%s tem %d anos".format("Bia", 30))
+    println("%.2f".format(1.005))
+    println("%b".format(true))
+    println("%c".format('K'))
+}

@@ -1,0 +1,4 @@
+main.kt:4:1: error: syntax error: Expecting an expression.
+}
+^
+[exit 1]

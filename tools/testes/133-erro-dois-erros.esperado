@@ -1,0 +1,28 @@
+main.kt:2:16: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val a: Int = "um"
+               ^
+main.kt:3:19: error: initializer type mismatch: expected 'String', actual 'Int'.
+    val b: String = 2
+                  ^
+main.kt:4:15: error: none of the following candidates is applicable:
+
+fun plus(other: Byte): Int:
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun plus(other: Short): Int:
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun plus(other: Int): Int:
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun plus(other: Long): Long:
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun plus(other: Float): Float:
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+
+fun plus(other: Double): Double:
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+    println(a + b)
+              ^
+[exit 1]

@@ -1,0 +1,6 @@
+30
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 3
+	at java.base/java.util.Arrays$ArrayList.get(Arrays.java:4225)
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+[exit 1]

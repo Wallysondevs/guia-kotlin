@@ -1,0 +1,7 @@
+5
+Infinity
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at MainKt.dividir(main.kt:2)
+	at MainKt.main(main.kt:8)
+	at MainKt.main(main.kt)
+[exit 1]

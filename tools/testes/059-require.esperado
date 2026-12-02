@@ -1,0 +1,6 @@
+70.0
+Exception in thread "main" java.lang.IllegalArgumentException: valor inválido: -5.0
+	at MainKt.sacar(main.kt:2)
+	at MainKt.main(main.kt:8)
+	at MainKt.main(main.kt)
+[exit 1]

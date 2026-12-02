@@ -1,0 +1,6 @@
+main.kt:3:17: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println(nome!!.length)
+                ^^
+3
+4
+[exit 0]

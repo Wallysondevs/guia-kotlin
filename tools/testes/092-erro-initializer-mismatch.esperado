@@ -1,0 +1,4 @@
+main.kt:2:20: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val idade: Int = "trinta"
+                   ^
+[exit 1]

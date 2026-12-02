@@ -1,0 +1,4 @@
+main.kt:4:9: error: 'val' cannot be reassigned.
+        soma += i
+        ^^^^
+[exit 1]

@@ -1,0 +1,4 @@
+main.kt:4:13: error: no value passed for parameter 'idade'.
+    val p = Pessoa("Ana")
+            ^^^^^^
+[exit 1]

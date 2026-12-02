@@ -1,0 +1,23 @@
+fun main() {
+    val s = "Kotlin é legal"
+    println(s.length)
+    println(s.uppercase())
+    println(s.lowercase())
+    println(s.substring(0, 6))
+    println(s.substring(7))
+    println(s.indexOf("legal"))
+    println(s.indexOf("x"))
+    println(s.contains("é"))
+    println(s.startsWith("Kot"))
+    println(s.endsWith("!"))
+    println(s.replace("legal", "ótimo"))
+    println("  espaços  ".trim() + "|")
+    println(s.split(" "))
+    println(s.reversed())
+    println(s.first())
+    println(s.last())
+    println(s[3])
+    println(s.isEmpty())
+    println("".isBlank())
+    println(s.count { it == 'l' })
+}

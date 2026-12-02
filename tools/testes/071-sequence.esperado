@@ -1,0 +1,20 @@
+main.kt:21:48: warning: unused return value of 'filter'.
+    lista.map { println("lista map $it"); it }.filter { println("lista filter $it"); true }
+                                               ^^^^^^
+map 1
+filter 2
+map 2
+filter 4
+map 3
+filter 6
+6
+[1, 2, 4, 8, 16, 32, 64, 128]
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+[49, 196, 441]
+lista map 1
+lista map 2
+lista map 3
+lista filter 1
+lista filter 2
+lista filter 3
+[exit 0]

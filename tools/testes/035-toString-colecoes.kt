@@ -1,0 +1,21 @@
+data class Ponto(val x: Int, val y: Int)
+
+fun main() {
+    println(listOf(1, 2, 3))
+    println(emptyList<Int>())
+    println(listOf("a", "b"))
+    println(listOf(listOf(1, 2), listOf(3)))
+    println(setOf(3, 1, 3, 2))
+    println(mapOf("a" to 1, "b" to 2))
+    println(mapOf(1 to listOf("x"), 2 to emptyList()))
+    println(1 to "um")
+    println(Triple(1, 'b', "c"))
+    println(Pair(Ponto(1, 2), null))
+    println(arrayOf(1, 2, 3).contentToString())
+    println(intArrayOf(4, 5).contentToString())
+    println(listOf(1.0, 2.5, null))
+    println(mutableListOf('a', 'b'))
+    println(listOf(Ponto(0, 0)))
+    println(mapOf<String, Int>())
+    println(Ponto(3, 4))
+}

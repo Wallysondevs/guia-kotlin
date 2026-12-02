@@ -1,0 +1,6 @@
+Exception in thread "main" kotlin.UninitializedPropertyAccessException: lateinit property titulo has not been initialized
+	at Tela.getTitulo(main.kt:2)
+	at Tela.mostrar(main.kt:3)
+	at MainKt.main(main.kt:8)
+	at MainKt.main(main.kt)
+[exit 1]

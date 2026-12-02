@@ -1,0 +1,4 @@
+main.kt:3:13: error: 'if' must have both main and 'else' branches when used as an expression.
+    val r = if (n > 3) "grande"
+            ^^
+[exit 1]

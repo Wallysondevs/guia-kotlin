@@ -1,0 +1,4 @@
+main.kt:4:25: error: too many arguments for 'fun quadrado(x: Int): Int'.
+    println(quadrado(2, 3))
+                        ^
+[exit 1]

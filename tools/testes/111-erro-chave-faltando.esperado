@@ -1,0 +1,4 @@
+main.kt:5:2: error: syntax error: Expecting '}'.
+}
+ ^
+[exit 1]

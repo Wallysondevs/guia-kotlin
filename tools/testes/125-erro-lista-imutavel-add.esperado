@@ -1,0 +1,4 @@
+main.kt:3:11: error: unresolved reference 'add' on receiver of type 'List<Int>'.
+    lista.add(3)
+          ^^^
+[exit 1]

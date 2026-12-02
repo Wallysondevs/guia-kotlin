@@ -1,0 +1,4 @@
+main.kt:2:13: error: unresolved reference 'sqrt'.
+    println(sqrt(16.0))
+            ^^^^
+[exit 1]

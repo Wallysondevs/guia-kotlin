@@ -1,0 +1,9 @@
+Exception in thread "main" java.io.FileNotFoundException: nao-existe.txt (Arquivo ou diretório inexistente)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:185)
+	at java.base/java.io.FileInputStream.<init>(FileInputStream.java:139)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText(FileReadWrite.kt:135)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText$default(FileReadWrite.kt:135)
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+[exit 1]

@@ -1,0 +1,15 @@
+true
+Ana;9.5
+Bia;7.0
+
+[Ana;9.5, Bia;7.0]
+linha: Ana;9.5
+linha: Bia;7.0
+16
+notas.txt
+txt
+[]
+true
+false
+false
+[exit 0]

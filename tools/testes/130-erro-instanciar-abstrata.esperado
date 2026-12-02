@@ -1,0 +1,4 @@
+main.kt:6:13: error: cannot create an instance of an abstract class.
+    val f = Forma()
+            ^^^^^^^
+[exit 1]

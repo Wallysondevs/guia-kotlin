@@ -1,0 +1,7 @@
+main.kt:2:26: error: syntax error: Expecting '"'.
+    println("Olá, mundo!)
+                         ^
+main.kt:2:26: error: syntax error: Expecting ')'.
+    println("Olá, mundo!)
+                         ^
+[exit 1]

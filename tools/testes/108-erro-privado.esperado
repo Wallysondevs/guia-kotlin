@@ -1,0 +1,4 @@
+main.kt:6:21: error: cannot access 'val senha: String': it is private in 'Cofre'.
+    println(Cofre().senha)
+                    ^^^^^
+[exit 1]

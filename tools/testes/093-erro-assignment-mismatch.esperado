@@ -1,0 +1,4 @@
+main.kt:3:11: error: assignment type mismatch: actual type is 'String', but 'Int' was expected.
+    total = "dez"
+          ^
+[exit 1]

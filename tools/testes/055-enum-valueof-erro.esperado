@@ -1,0 +1,7 @@
+VERDE
+Exception in thread "main" java.lang.IllegalArgumentException: No enum constant Cor.ROXO
+	at java.base/java.lang.Enum.valueOf(Enum.java:293)
+	at Cor.valueOf(main.kt)
+	at MainKt.main(main.kt:5)
+	at MainKt.main(main.kt)
+[exit 1]

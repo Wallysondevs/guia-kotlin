@@ -1,0 +1,4 @@
+main.kt:3:15: error: unresolved reference 'tamanho' on receiver of type 'String'.
+    println(s.tamanho())
+              ^^^^^^^
+[exit 1]

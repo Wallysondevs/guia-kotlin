@@ -1,0 +1,4 @@
+main.kt:2:18: error: syntax error: Expecting ')'.
+    println("Olá"
+                 ^
+[exit 1]

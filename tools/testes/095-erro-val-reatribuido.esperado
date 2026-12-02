@@ -1,0 +1,4 @@
+main.kt:3:5: error: 'val' cannot be reassigned.
+    nome = "Bia"
+    ^^^^
+[exit 1]

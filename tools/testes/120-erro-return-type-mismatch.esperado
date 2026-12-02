@@ -1,0 +1,4 @@
+main.kt:1:20: error: return type mismatch: expected 'Int', actual 'String'.
+fun idade(): Int = "trinta"
+                   ^^^^^^^^
+[exit 1]

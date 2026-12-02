@@ -1,0 +1,5 @@
+main.kt:5:1: error: class 'Quadrado' is not abstract and does not implement abstract member:
+fun area(): Double
+class Quadrado(val lado: Double) : Forma
+^^^^^^^^^^^^^^
+[exit 1]

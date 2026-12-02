@@ -1,0 +1,28 @@
+import kotlin.math.*
+
+fun main() {
+    println(sqrt(16.0))
+    println(sqrt(2.0))
+    println(2.0.pow(10))
+    println(abs(-7))
+    println(abs(-7.5))
+    println(max(3, 9))
+    println(min(2.5, 1.5))
+    println(round(2.5))
+    println(round(3.5))
+    println(floor(2.7))
+    println(ceil(2.1))
+    println(PI)
+    println(E)
+    println(2.567.roundToInt())
+    println((2.567 * 100).roundToInt() / 100.0)
+    println(truncate(-2.7))
+    println(sign(-3.0))
+    println(hypot(3.0, 4.0))
+    println(ln(E))
+    println(log10(1000.0))
+    println(cbrt(27.0))
+    println(sin(PI / 2))
+    println(10.0.pow(-2))
+    println(Int.MAX_VALUE.toDouble())
+}
