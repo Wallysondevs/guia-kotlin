@@ -69,7 +69,8 @@
       return;
     }
     // genéricos: MutableList<Int> não é MutableList<Number>; List<Int> não é List<String>
-    if (e && (e.k === "id" || (e.k === "chamada" && e.cal.k === "id" && e.targs)) && this.genericoConflita(de, para)) {
+    var soLiterais = e && e.k === "chamada" && e.cal.k === "id" && !e.lambda && e.args.length && /^(listOf|setOf|mutableListOf|mutableSetOf|arrayListOf)$/.test(e.cal.nome) && e.args.every(function (a) { return a.e.k === e.args[0].e.k && /^(num|str|bool|char)$/.test(a.e.k) && (a.e.k !== "num" || a.e.tipo === e.args[0].e.tipo); });
+    if (e && (e.k === "id" || soLiterais || (e.k === "chamada" && e.cal.k === "id" && e.targs)) && this.genericoConflita(de, para)) {
       var msg2 = oque === "initializer" ? "initializer type mismatch: expected '" + K.nomeT(para) + "', actual '" + K.nomeT(de) + "'."
         : oque === "assignment" ? "assignment type mismatch: actual type is '" + K.nomeT(de) + "', but '" + K.nomeT(para) + "' was expected."
         : oque === "return" ? "return type mismatch: expected '" + K.nomeT(para) + "', actual '" + K.nomeT(de) + "'."
@@ -300,6 +301,11 @@
       if (ra.t && rb.t && /^(Array|IntArray|DoubleArray|LongArray|CharArray|BooleanArray|FloatArray|ByteArray|ShortArray)$/.test(ra.t.n) && /Array$/.test(rb.t.n)) this.aviso("'" + op + "' on arrays compares only references. Replace '" + op + "' with 'contentEquals' to compare the arrays' contents or use '" + op + "=' to remove the warning.", e.po, e.po + op.length);
       if (ra.t && rb.t && K.PRIMITIVOS[ra.t.n] && K.PRIMITIVOS[rb.t.n] && ra.t.n !== rb.t.n && ra.t.n !== "Null" && rb.t.n !== "Null" && !(K.NUMERICOS[ra.t.n] && K.NUMERICOS[rb.t.n] && false)) {
         this.erro("operator '" + op + "' cannot be applied to '" + K.nomeT(ra.t) + "' and '" + K.nomeT(rb.t) + "'.", e.p, e.f);
+      } else if (ra.t && rb.t && !ra.t.nul && !rb.t.nul) {
+        // classe do programa × String/número (nenhum é subtipo do outro)
+        var ca = this.classes[ra.t.n], cb = this.classes[rb.t.n];
+        var inc = (ca && ca.kind !== "interface" && K.PRIMITIVOS[rb.t.n] && rb.t.n !== "Unit") || (cb && cb.kind !== "interface" && K.PRIMITIVOS[ra.t.n] && ra.t.n !== "Unit");
+        if (inc) this.erro("operator '" + op + "' cannot be applied to '" + K.nomeT(ra.t) + "' and '" + K.nomeT(rb.t) + "'.", e.p, e.f);
       }
       if (rb.j === "null") return R("(" + ra.j + " " + (neg ? "!=" : "==") + " null)", T("Boolean"));
       if (ra.j === "null") return R("(" + rb.j + " " + (neg ? "!=" : "==") + " null)", T("Boolean"));
@@ -501,6 +507,7 @@
     if (est) return est;
     var r = this.expr(e.e, esc);
     var t = r.t;
+    if (t && t.n === "$erro") { this.erro("unresolved reference '" + e.nome + "'.", e.pn, e.f); return R("null", T("$erro")); }
     if (t && t.nul && !e.seguro && t.n !== "Null") {
       if (!this.temSmartCast(e.e, esc) && !this.smartMembroNulo(e.e, t, esc)) { var pd = e.pn - 1; while (pd > 0 && this.arqAtual.src[pd] !== ".") pd--; this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pd, pd + 1); }
     }
@@ -525,6 +532,7 @@
         if (m === null && info.kind !== "interface" && !(info.ifaces.length)) this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", e.pn, e.f);
         acesso = function (x) { return "$R.gp(" + x + ", " + q(nome) + ")"; };
       } else acesso = function (x) { return "$R.gp(" + x + ", " + q(nome) + ")"; };
+      if (info.enum && !m && !/^(name|ordinal|entries|declaringJavaClass|hashCode|toString|equals|javaClass)$/.test(nome) && !this.extProps[nome] && !this.exts[nome]) this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", e.pn, e.f);
       if (nome === "name" && info.enum) tr = T("String");
       if (nome === "ordinal" && info.enum) tr = T("Int");
     } else if (this.extProps[nome] && !this.propRt(t, nome)) {
@@ -826,6 +834,7 @@
     var self = this;
     d.supers.forEach(function (s) {
       var c = self.classes[s.tipo.n];
+      if (c && c.sealed && c.kind === "interface") self.erro("anonymous object cannot extend a sealed interface.", s.tipo.p, s.tipo.f);
       if (c) { if (c.kind === "interface") info.ifaces.push(c); else { info.base = c; info.superArgs = s.args; } }
       else { info.baseRt = s.tipo.n; info.superArgs = s.args; }
     });

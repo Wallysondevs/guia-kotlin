@@ -237,10 +237,22 @@
     out.push((s.mut ? "let " : "const ") + nj + " = " + r.j + ";");
     esc.def(s.nome, info);
   };
+  // val (a, b, c) = x: a classe tem de ter component1()…componentN()
+  G.conferirComponentes = function (t, n, e) {
+    var info = t && !t.nul && this.classes[t.n];
+    if (!info || info.kind === "interface") return;
+    var nData = info.data ? (info.decl.prim || []).filter(function (p) { return p.prop; }).length : 0;
+    for (var i = 1; i <= n; i++) {
+      if (i <= nData) continue;
+      if (this.membro(info, "component" + i) || (this.exts["component" + i])) continue;
+      this.erro("destructuring of type '" + K.nomeT(t) + "' requires operator function 'component" + i + "()'.", e.p, e.f);
+    }
+  };
   G.destrLocal = function (s, esc, out) {
     var self = this;
     this.linhaDe(s, out);
     var r = this.expr(s.init, esc);
+    this.conferirComponentes(r.t, s.nomes.length, s.init);
     var t = this.temp(esc);
     out.push(t + " = " + r.j + ";");
     s.nomes.forEach(function (n, i) {
@@ -690,6 +702,7 @@
     var x = "$x" + laco.id;
     var pre2 = [];
     var vjs = [];
+    if (s.vars) this.conferirComponentes(tEl, s.vars.length, it);
     if (s.vars) {
       s.vars.forEach(function (v, i) {
         if (v.nome === "_") return;

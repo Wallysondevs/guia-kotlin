@@ -261,7 +261,8 @@
     B.MutableList = function (n, f) { var r = []; for (var i = 0; i < n; i++) r.push(f(i)); return r; };
     B.setOf = function () { return setDe(args(arguments), false); };
     B.emptySet = function () { return setDe([], false); };
-    B.mutableSetOf = B.linkedSetOf = B.LinkedHashSet = function () { var a = args(arguments); if (a.length === 1 && a[0] && typeof a[0] === "object" && !(a[0] instanceof Ch) && !(a[0] instanceof D)) return setDe(els(a[0]), false); return setDe(a, false); };
+    B.mutableSetOf = B.linkedSetOf = function () { return setDe(args(arguments), false); };
+    B.LinkedHashSet = function () { var a = args(arguments); if (a.length === 1 && a[0] && typeof a[0] === "object" && !(a[0] instanceof Ch) && !(a[0] instanceof D)) return setDe(els(a[0]), false); return setDe(a, false); };
     B.hashSetOf = function () { return setDe(args(arguments), true); };
     B.HashSet = function (x) { if (x && typeof x === "object") { var e = els(x); var s = novoSet(true, Math.max(e.length, 12)); s.mp.cap = Math.max(16, capacidade(Math.floor(e.length / 0.75) + 1)); e.forEach(function (y) { s.add(y); }); return s; } return novoSet(true); };
     B.sortedSetOf = function () { return setDe(args(arguments).slice().sort(cmp), false); };

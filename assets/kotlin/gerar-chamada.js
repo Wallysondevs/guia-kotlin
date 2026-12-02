@@ -316,10 +316,10 @@
       var lj0 = this.lambda(e.lambda || e.args[0].e, esc, { params: tipos0, label: info.nome });
       return R("$R.sam(" + info.js + ", " + q("m_" + jsId(mAbs || "invoke")) + ", " + lj0.j + ")", T(info.nome));
     }
-    if (info.kind === "interface") { this.erro("interface 'interface " + info.nome + " : " + (info.ifaces.length ? info.ifaces.map(function (i) { return i.nome; }).join(", ") : "Any") + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.kind === "interface") { this.erro("interface 'interface " + info.nome + " : " + (info.ifaces.length ? info.ifaces.map(function (i) { return i.nome; }).join(", ") : "Any") + "' does not have constructors.", e.cal.p, e.cal.f); return R("null", T("$erro")); }
     if (info.sealed && info.kind !== "interface" && !this.dentroDaClasse(esc, info)) { this.erro("cannot access 'constructor(" + (info.decl.prim || []).map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is protected in '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null"); }
     if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.p, e.f); return R("null"); }
-    if (info.objeto) { this.erro("unresolved reference '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.objeto) { this.erro("unresolved reference '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null", T("$erro")); }
     if (info.enum) {
       this.erro("cannot access 'constructor(" + (info.decl.prim || []).map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is private in '" + info.nome + "'.", e.cal.p, e.cal.f);
       this.erro("enum types cannot be instantiated.", e.p, e.f); return R("null");
@@ -567,6 +567,8 @@
     }
     var r = prontoRecv || this.expr(f.e, esc);
     var t = r.t;
+    // receptor que já deu erro (Interface(), Objeto()): o kotlinc não acha nenhum membro
+    if (t && t.n === "$erro") { this.erro("unresolved reference '" + nome + "'.", f.pn, f.f); return R("null", T("$erro")); }
     if (t && t.nul && !f.seguro && t.n !== "Null" && !this.extAceitaNulo(nome) && !this.temSmartCast(f.e, esc) && !this.smartMembroNulo(f.e, t, esc)) {
       var pDot = f.pn - 1;
       while (pDot > 0 && this.arqAtual.src[pDot] !== ".") pDot--;
@@ -583,6 +585,10 @@
     var out;
     var info2 = t && t.n && this.classes[t.n];
     var mm = info2 ? this.membro(info2, nome) : null;
+    if (info2 && info2.data && nome === "copy" && !mm) {
+      var nomesP = (info2.decl.prim || []).map(function (p) { return p.nome; });
+      e.args.forEach(function (a) { if (a.nome && nomesP.indexOf(a.nome) < 0) self.erro("no parameter with name '" + a.nome + "' found.", a.p, a.p + a.nome.length); });
+    }
     // app.bloco() com  bloco: Application.() -> Unit  (função com receptor guardada numa variável)
     var vf = !mm ? esc.busca(nome) : null;
     if (vf && vf.k === "var" && vf.t && vf.t.fn && vf.t.fn.recv) {

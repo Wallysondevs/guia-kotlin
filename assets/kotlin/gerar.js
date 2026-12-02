@@ -479,6 +479,14 @@
         if (!usaField && !(m.set && m.set.decl)) self.erro("initializer is prohibited here because this property has no backing field.", m.init.p, m.init.f);
       }
     });
+    if (info.data && d.prim) d.prim.forEach(function (p) { if (!p.prop && !p.vararg) self.erro("primary constructor of data class must only have property ('val' / 'var') parameters.", p.pn, p.tipo && p.tipo.f ? p.tipo.f : p.fn); });
+    if (info.data) ["open", "abstract", "sealed", "inner"].forEach(function (md) {
+      if (!d.mods[md]) return;
+      var srcO = self.arqAtual.src, ko = srcO.indexOf(md, d.p), kd = srcO.indexOf("data", d.p);
+      if (ko < 0 || kd < 0) return;
+      if (ko < kd) { self.erro("modifier '" + md + "' is incompatible with 'data'.", ko, ko + md.length); self.erro("modifier 'data' is incompatible with '" + md + "'.", kd, kd + 4); }
+      else { self.erro("modifier 'data' is incompatible with '" + md + "'.", kd, kd + 4); self.erro("modifier '" + md + "' is incompatible with 'data'.", ko, ko + md.length); }
+    });
     if (info.data && d.prim && !d.prim.length) {
       var srcD = this.arqAtual.src, pa = srcD.indexOf("(", d.fn), pf = srcD.indexOf(")", pa);
       if (pa >= 0 && pf > pa) this.erro("data class must have at least one primary constructor parameter.", pa, pf + 1);
@@ -762,7 +770,19 @@
           busca(i.base); (i.ifaces || []).forEach(busca);
         })(info.base);
         if (!achou) (info.ifaces || []).forEach(function (i) { if (!achou) { var ms = i.metodos[n]; var c = ms && ms.filter(function (x) { return x.params.length === m.params.length; })[0]; if (c) { achou = c; dono = i; } } });
-        if (!achou && Object.prototype.hasOwnProperty.call(DE_ANY, n) && DE_ANY[n] === m.params.length && !m.mods.override) {
+        var assinAny = Object.prototype.hasOwnProperty.call(DE_ANY, n) && DE_ANY[n] === m.params.length && (n !== "equals" || (m.params[0].tipo && m.params[0].tipo.n === "Any" && m.params[0].tipo.nul));
+        if (!achou && Object.prototype.hasOwnProperty.call(DE_ANY, n) && m.mods.override && !assinAny && !info.baseRt) {
+          var srcE = self.arqAtual.src, poE = srcE.indexOf("override", m.p);
+          if (poE < 0 || poE > m.pn) poE = m.p;
+          self.erro("'" + n + "' overrides nothing. Potential signatures for overriding:\n" + (n === "equals" ? "fun equals(other: Any?): Boolean" : n === "hashCode" ? "fun hashCode(): Int" : "fun toString(): String"), poE, poE + 8);
+          return;
+        }
+        if (!achou && assinAny && m.mods.override && m.ret && !m.mods.$x) {
+          var retAny = { equals: "Boolean", hashCode: "Int", toString: "String" }[n];
+          var rt0 = self.tipoDecl(m.ret);
+          if (rt0 && K.nomeT(rt0) !== retAny) self.erro("return type of '" + self.assinatura(m, null) + "' is not a subtype of the return type of the overridden member 'fun " + n + "(" + (n === "equals" ? "other: Any?" : "") + "): " + retAny + "' defined in 'kotlin.Any'.", m.ret.p, m.ret.f);
+        }
+        if (!achou && assinAny && !m.mods.override) {
           self.erro("'" + n + "' hides member of supertype 'Any' and needs an 'override' modifier.", m.pn, m.fn); return;
         }
         if (!achou) {
@@ -777,6 +797,10 @@
           return;
         }
         if (achou.mods.private) return;
+        if (m.mods.override && m.ret && achou.ret) {
+          var rf = self.tipoDecl(m.ret), rm = self.tipoDecl(achou.ret);
+          if (rf && rm && !K.atribuivel(rf, rm, self.classes) && rf.n.length > 1 && rm.n.length > 1) self.erro("return type of '" + self.assinatura(m, null) + "' is not a subtype of the return type of the overridden member '" + self.assinatura(achou, null) + "' defined in '" + dono.nome + "'.", m.ret.p, m.ret.f);
+        }
         var abrivel = !achou.mods.final && (dono.kind === "interface" || achou.mods.open || achou.mods.abstract || achou.mods.override);
         if (!m.mods.override) self.erro("'" + n + "' hides member of supertype '" + dono.nome + "' and needs an 'override' modifier.", m.pn, m.fn);
         else if (m.mods.override && !abrivel) {
