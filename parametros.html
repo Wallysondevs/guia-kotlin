@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Parâmetros e Retorno — funções que recebem e devolvem valores | Guia Kotlin</title>
+<meta name="description" content="Parâmetros e retorno em Kotlin para quem nunca programou: fun saudar(nome: String), vários parâmetros, o tipo obrigatório, o tipo de retorno, return, o return que sai no meio, Unit e kotlin.Unit, mostrar × devolver, parâmetros que são val, e os erros reais do Kotlin 2.5 (no value passed for parameter, too many arguments, argument type mismatch, missing return statement, return type mismatch, 'val' cannot be reassigned).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Parâmetros e Retorno</span></h1>
+
+<p class="intro">Na aula de <a href="funcoes.html">Funções</a>, as funções faziam sempre a mesma coisa: o cabeçalho era sempre o mesmo, a linha de tracinhos também. Uma função fica muito mais útil quando você pode <strong>dar</strong> informações a ela ("cumprimente <em>a Bia</em>") e <strong>receber</strong> uma resposta de volta ("quanto dá 10 pães a R$ 0,75?"). O que entra são os <strong>parâmetros</strong>; o que sai é o <strong>retorno</strong>. Nesta aula você vai ver os dois, o tipo especial <code>Unit</code> das funções que não devolvem nada e os erros que o <code>kotlinc</code> mostra quando os valores não combinam.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como declarar parâmetros, sempre com o tipo: <code>fun saudar(nome: String)</code>.</li>
+  <li>A diferença entre <strong>parâmetro</strong> (na declaração) e <strong>argumento</strong> (na chamada).</li>
+  <li>Funções com vários parâmetros, e por que a ordem importa.</li>
+  <li>Como devolver um valor com <code>return</code> e o <strong>tipo de retorno</strong> (<code>: Double</code>).</li>
+  <li>O <code>return</code> que sai da função no meio.</li>
+  <li>O que é <code>Unit</code>, e a diferença entre <strong>mostrar</strong> um valor e <strong>devolver</strong> um valor.</li>
+  <li>Os erros reais: argumento faltando, sobrando, de tipo errado, <code>Int</code> no lugar de <code>Double</code>, <code>return</code> faltando e parâmetro que não pode mudar.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o moedor de café</h2>
+<p>Na padaria da Ana tem um moedor de café. Você <strong>coloca</strong> os grãos em cima, ele trabalha, e <strong>sai</strong> o pó embaixo. O moedor é o mesmo todo dia, mas o resultado depende do que você põe: 100 g de grãos dão 100 g de pó, 250 g dão 250 g. E ele só aceita grãos de café: se alguém tentar moer feijão, ele trava.</p>
+<p>Uma função com parâmetros e retorno é esse moedor:</p>
+<ul>
+  <li>os <strong>parâmetros</strong> são a boca de cima: o que a função precisa receber, e de que tipo (só grãos de café, só <code>String</code>, só <code>Int</code>);</li>
+  <li>o <strong>corpo</strong> é o trabalho;</li>
+  <li>o <strong>retorno</strong> é o que sai embaixo, e também tem um tipo certo.</li>
+</ul>
+
+<hr>
+
+<h2>1. Um parâmetro</h2>
+<p>A Ana quer cumprimentar cada cliente pelo nome. Em vez de uma função por cliente, uma função só, que recebe o nome:</p>
+
+<pre class="file" data-file="saudar.kt">fun saudar(nome: String) {
+    println("Olá, $nome! O pão está quentinho.")
+}
+
+fun main() {
+    saudar("Bia")
+    saudar("Caio")
+    val cliente = "Dona Rosa"
+    saudar(cliente)
+}
+</pre>
+
+<pre class="term">$ kotlinc saudar.kt -include-runtime -d saudar.jar
+$ java -jar saudar.jar
+Olá, Bia! O pão está quentinho.
+Olá, Caio! O pão está quentinho.
+Olá, Dona Rosa! O pão está quentinho.
+</pre>
+
+<dl class="anatomy">
+  <dt>nome: String</dt><dd>O <strong>parâmetro</strong>: um nome (<code>nome</code>), dois-pontos e o tipo (<code>String</code>). Dentro do corpo, <code>nome</code> funciona como uma variável comum, que você usa no template <code>$nome</code>.</dd>
+  <dt>o tipo é obrigatório</dt><dd>Numa variável, o Kotlin descobre o tipo sozinho (<code>val cliente = "Dona Rosa"</code>). Num parâmetro, <strong>não</strong>: você sempre escreve o tipo. Sem ele, dá erro (veja <a href="#errado">Quando dá errado</a>). É a função dizendo para todo mundo o que ela aceita.</dd>
+  <dt>saudar("Bia")</dt><dd>O valor entre os parênteses da chamada é o <strong>argumento</strong>. Nesta chamada, <code>nome</code> vale <code>"Bia"</code>; na seguinte, <code>"Caio"</code>. Cada chamada começa de novo, com o seu próprio valor.</dd>
+  <dt>saudar(cliente)</dt><dd>O argumento pode ser uma variável (ou uma conta, ou outra chamada). O Kotlin calcula o valor dela, <code>"Dona Rosa"</code>, e é esse valor que entra no <code>nome</code>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Parâmetro ou argumento?</strong>
+<p>Os dois nomes aparecem nas mensagens de erro, então vale separar: o <strong>parâmetro</strong> é a vaga, na declaração (<code>nome: String</code>); o <strong>argumento</strong> é o valor que ocupa a vaga, na chamada (<code>"Bia"</code>). Em inglês: <em>parameter</em> e <em>argument</em>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Olá, Bia!;;out:Olá, Caio!">
+<p class="try-task"><strong>Missão:</strong> esta função só sabe cumprimentar a Ana. Dê a ela um parâmetro <code>nome: String</code>, use <code>$nome</code> no texto e chame <code>saudar("Bia")</code> e <code>saudar("Caio")</code> no <code>main</code>.</p>
+<pre class="script" data-file="main.kt">fun saudar() {
+    println("Olá, Ana!")
+}
+
+fun main() {
+    saudar()
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun saudar(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+    saudar("Caio")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Vários parâmetros</h2>
+<p>Para escrever um item da nota, a função precisa de duas informações: o produto e a quantidade. Os parâmetros vão separados por vírgula, cada um com o seu tipo:</p>
+
+<pre class="file" data-file="item.kt">fun mostrarItem(produto: String, quantidade: Int) {
+    println("$quantidade x $produto")
+}
+
+fun main() {
+    mostrarItem("pão francês", 10)
+    mostrarItem("sonho", 2)
+}
+</pre>
+
+<pre class="term">$ kotlinc item.kt -include-runtime -d item.jar
+$ java -jar item.jar
+10 x pão francês
+2 x sonho
+</pre>
+
+<dl class="anatomy">
+  <dt>(produto: String, quantidade: Int)</dt><dd>Dois parâmetros de tipos diferentes. Cada um tem o seu tipo, mesmo que fossem iguais (<code>(a: Int, b: Int)</code>, nunca <code>(a, b: Int)</code>).</dd>
+  <dt>mostrarItem("pão francês", 10)</dt><dd>Os argumentos entram <strong>na ordem</strong>: o primeiro vai para o primeiro parâmetro (<code>produto</code>), o segundo para o segundo (<code>quantidade</code>). Trocar a ordem, <code>mostrarItem(10, "pão francês")</code>, dá erro de tipo, como você vai ver em <a href="#errado">Quando dá errado</a>.</dd>
+</dl>
+
+<p>Quando a função tem muitos parâmetros, fica difícil lembrar a ordem. O Kotlin deixa você escrever o nome de cada um na chamada (<code>mostrarItem(quantidade = 10, produto = "pão francês")</code>) e dar valores padrão: é o assunto de <a href="argumentos-nomeados.html">Valores Padrão e Argumentos Nomeados</a>.</p>
+
+<hr>
+
+<h2>3. Devolvendo um valor: <code>return</code></h2>
+<p>Até aqui, as funções <strong>mostravam</strong> coisas na tela. Agora a Ana quer uma função que <strong>calcule</strong> o total de um item e entregue o número de volta, para ela usar como quiser: guardar, somar com outro, mostrar.</p>
+
+<pre class="file" data-file="total.kt">fun total(preco: Double, quantidade: Int): Double {
+    return preco * quantidade
+}
+
+fun main() {
+    val paes = total(0.75, 10)
+    println("Pães: $paes")
+    println("Sonhos: ${total(6.0, 2)}")
+    val conta = total(0.75, 10) + total(6.0, 2)
+    println("Conta: $conta")
+}
+</pre>
+
+<pre class="term">$ kotlinc total.kt -include-runtime -d total.jar
+$ java -jar total.jar
+Pães: 7.5
+Sonhos: 12.0
+Conta: 19.5
+</pre>
+
+<dl class="anatomy">
+  <dt>): Double</dt><dd>O <strong>tipo de retorno</strong>, depois dos parênteses: "esta função devolve um <code>Double</code>". É a promessa que a função faz para quem a chama.</dd>
+  <dt>return preco * quantidade</dt><dd><code>return</code> quer dizer "devolver": calcula <code>preco * quantidade</code> e entrega o resultado para quem chamou. A função termina ali.</dd>
+  <dt>val paes = total(0.75, 10)</dt><dd>A chamada <strong>vira</strong> o valor devolvido: é como se estivesse escrito <code>val paes = 7.5</code>.</dd>
+  <dt>${total(6.0, 2)}</dt><dd>A chamada pode ir direto dentro do template, com <code>${ }</code>, como em <a href="templates.html">String Templates</a>.</dd>
+  <dt>total(0.75, 10) + total(6.0, 2)</dt><dd>E pode entrar numa conta: <code>7.5 + 12.0</code> dá <code>19.5</code>.</dd>
+  <dt>7.5 e 12.0</dt><dd>O <code>println</code> de um <code>Double</code> usa <strong>ponto</strong> e mostra pelo menos uma casa (<code>12.0</code>). Para escrever <code>R$ 7,50</code> com vírgula, use o <code>format</code> (<a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: 7.5">
+<p class="try-task"><strong>Missão:</strong> a função promete um <code>Double</code>, mas o corpo está vazio, e o programa não compila (rode para ver o erro). Escreva no corpo a linha que devolve o preço vezes a quantidade: <code>return preco * quantidade</code>.</p>
+<pre class="script" data-file="main.kt">fun total(preco: Double, quantidade: Int): Double {
+}
+
+fun main() {
+    println("Total: ${total(0.75, 10)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun total(preco: Double, quantidade: Int): Double {
+    return preco * quantidade
+}
+
+fun main() {
+    println("Total: ${total(0.75, 10)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. O <code>return</code> que sai no meio</h2>
+<p>O <code>return</code> não precisa ser a última linha. Assim que ele roda, a função acaba, e o resto do corpo é pulado. Isso serve para decidir a resposta com um <a href="if-else.html">if</a>:</p>
+
+<pre class="file" data-file="situacao.kt">fun situacao(nota: Double): String {
+    if (nota &gt;= 7.0) {
+        return "Aprovada"
+    }
+    return "Recuperação"
+}
+
+fun main() {
+    println("Bia: ${situacao(8.5)}")
+    println("Caio: ${situacao(5.5)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc situacao.kt -include-runtime -d situacao.jar
+$ java -jar situacao.jar
+Bia: Aprovada
+Caio: Recuperação
+</pre>
+
+<ol class="passo">
+  <li>Com <code>8.5</code>, a condição <code>nota &gt;= 7.0</code> é verdadeira: o <code>return "Aprovada"</code> roda e a função acaba ali. A linha do <code>"Recuperação"</code> nem é vista.</li>
+  <li>Com <code>5.5</code>, a condição é falsa: o programa pula o bloco do <code>if</code>, chega no <code>return "Recuperação"</code> e devolve esse texto.</li>
+</ol>
+
+<p>Uma função que não devolve nada também pode sair no meio, com um <code>return</code> sozinho, sem valor:</p>
+
+<pre class="file" data-file="returnunit.kt">fun avisar(paes: Int) {
+    if (paes == 0) {
+        println("Acabou o pão!")
+        return
+    }
+    println("Ainda tem $paes pães.")
+}
+
+fun main() {
+    avisar(12)
+    avisar(0)
+}
+</pre>
+
+<pre class="term">$ kotlinc returnunit.kt -include-runtime -d returnunit.jar
+$ java -jar returnunit.jar
+Ainda tem 12 pães.
+Acabou o pão!
+</pre>
+
+<p>Com <code>0</code>, a função mostrou o aviso e saiu no <code>return</code>: o "Ainda tem 0 pães." não apareceu.</p>
+
+<hr>
+
+<h2>5. <code>Unit</code>: quando a função não devolve nada</h2>
+<p>E as funções sem tipo de retorno, como <code>saudar</code> e <code>mostrarItem</code>? Para o Kotlin, elas devolvem <code>Unit</code>, um tipo que tem um único valor e quer dizer "nada de interessante". Escrever <code>: Unit</code> ou não escrever dá no mesmo:</p>
+
+<pre class="file" data-file="unit.kt">fun cabecalho(): Unit {
+    println("Padaria Pão Quentinho")
+}
+
+fun linha() {
+    println("----------")
+}
+
+fun main() {
+    cabecalho()
+    val resultado = linha()
+    println(resultado)
+}
+</pre>
+
+<pre class="term">$ kotlinc unit.kt -include-runtime -d unit.jar
+$ java -jar unit.jar
+Padaria Pão Quentinho
+----------
+kotlin.Unit
+</pre>
+
+<dl class="anatomy">
+  <dt>fun cabecalho(): Unit</dt><dd>O tipo de retorno escrito por extenso. Funciona, mas ninguém escreve assim: o costume do Kotlin é <strong>omitir</strong> o <code>: Unit</code>, como em <code>fun linha()</code>.</dd>
+  <dt>val resultado = linha()</dt><dd>Dá para guardar o "retorno" de uma função <code>Unit</code>, mesmo sem utilidade. O <code>linha()</code> rodou (mostrou os tracinhos) e devolveu o valor <code>Unit</code>.</dd>
+  <dt>kotlin.Unit</dt><dd>É assim que o <code>println</code> mostra esse valor: <code>kotlin.Unit</code>, o nome completo do tipo. Se um dia você vir <code>kotlin.Unit</code> na tela sem querer, é quase sempre o caso da próxima seção.</dd>
+</dl>
+
+<div class="note">
+<strong>De onde veio o <code>Unit</code> das mensagens</strong>
+<p>Nas mensagens de erro, o Kotlin escreve as funções com o tipo de retorno, mesmo quando você não o escreveu: <code>fun saudar(nome: String): Unit</code>. Agora você sabe ler: "a função <code>saudar</code>, que recebe um <code>String</code> e não devolve nada". (O <code>Unit</code> tem mais detalhes em <a href="any-unit-nothing.html">Any, Unit e Nothing</a>.)</p>
+</div>
+
+<hr>
+
+<h2>6. Mostrar não é devolver</h2>
+<p>O engano mais comum de quem começa: escrever uma função que <strong>mostra</strong> o resultado com <code>println</code>, quando o que se queria era <strong>devolver</strong> o resultado com <code>return</code>. Na tela, as duas parecem iguais. Veja a diferença quando a chamada é usada dentro de outro texto:</p>
+
+<pre class="file" data-file="mostrarxdevolver.kt">fun dobroMostrando(x: Int) {
+    println(x * 2)
+}
+
+fun dobroDevolvendo(x: Int): Int {
+    return x * 2
+}
+
+fun main() {
+    println("Mostrando: ${dobroMostrando(21)}")
+    println("Devolvendo: ${dobroDevolvendo(21)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc mostrarxdevolver.kt -include-runtime -d mostrarxdevolver.jar
+$ java -jar mostrarxdevolver.jar
+42
+Mostrando: kotlin.Unit
+Devolvendo: 42
+</pre>
+
+<ol class="passo">
+  <li>Para montar o texto <code>"Mostrando: ${…}"</code>, o Kotlin primeiro chama <code>dobroMostrando(21)</code>. A função mostra <code>42</code> numa linha sozinha e devolve <code>Unit</code>.</li>
+  <li>O texto fica <code>"Mostrando: kotlin.Unit"</code>, e só então o <code>println</code> de fora o mostra.</li>
+  <li>A <code>dobroDevolvendo(21)</code> não mostra nada: ela entrega o <code>42</code>, que vai para dentro do texto. É isso que a Ana queria.</li>
+</ol>
+
+<p>Regra prática: se a função <strong>calcula</strong> alguma coisa, devolva com <code>return</code> e deixe quem chamou decidir o que fazer com o valor (mostrar, guardar, somar). Use <code>println</code> dentro da função só quando mostrar na tela for o trabalho dela, como no <code>cabecalho</code>.</p>
+
+<hr>
+
+<h2>7. Parâmetros não mudam</h2>
+<p>Um parâmetro é como um <code>val</code>: recebe o valor na chamada e fica com ele até o fim. Se a Ana quer uma versão modificada, ela cria uma variável nova:</p>
+
+<pre class="file" data-file="parametroval.kt">fun saudar(nome: String) {
+    val nomeGrande = nome.uppercase()
+    println("Olá, $nomeGrande!")
+}
+</pre>
+
+<p>(É só um trecho, para ler.) Tentar escrever <code>nome = nome.uppercase()</code> dá o erro <code>'val' cannot be reassigned</code>, mostrado em <a href="#errado">Quando dá errado</a>. Isso protege você: dentro da função, o <code>nome</code> sempre é o que chegou.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A Ana quer mostrar "Pães: 7.5". Ela pode pôr o <code>println</code> dentro da função ou devolver o valor e mostrar fora:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>A função mostra</td><td><code>fun mostrarTotal(p: Double, q: Int) { println("Pães: ${p * q}") }</code></td><td>Quando mostrar na tela é o trabalho da função (nota, cabeçalho, aviso).</td></tr>
+<tr><td>A função devolve</td><td><code>fun total(p: Double, q: Int): Double { return p * q }</code> e <code>println("Pães: ${total(0.75, 10)}")</code></td><td>Quando a função calcula um valor. É o jeito mais útil: o valor pode ser somado, comparado, guardado e mostrado.</td></tr>
+<tr><td>Uma expressão só</td><td><code>fun total(p: Double, q: Int) = p * q</code></td><td>Quando o corpo é uma única conta: veja <a href="funcao-expressao.html">Funções de Uma Expressão (=)</a>.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Parâmetro sem tipo</strong>
+<pre class="file" data-file="semtipo.kt">fun saudar(nome) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+}
+</pre>
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+semtipo.kt:1:12: error: an explicit type is required on a value parameter.
+fun saudar(nome) {
+           ^^^^
+</pre>
+<p>"É necessário um tipo explícito num parâmetro." Os <code>^^^^</code> apontam o <code>nome</code>, que ficou sem tipo. <strong>Como consertar:</strong> <code>fun saudar(nome: String)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Argumento faltando: <code>no value passed for parameter</code></strong>
+<pre class="file" data-file="faltando.kt">fun mostrarItem(produto: String, quantidade: Int) {
+    println("$quantidade x $produto")
+}
+
+fun main() {
+    mostrarItem("pão francês")
+}
+</pre>
+<pre class="term">$ kotlinc faltando.kt -include-runtime -d faltando.jar
+faltando.kt:6:5: error: no value passed for parameter 'quantidade'.
+    mostrarItem("pão francês")
+    ^^^^^^^^^^^
+</pre>
+<p>"Nenhum valor passado para o parâmetro <code>'quantidade'</code>." A função pede dois valores e a chamada deu um só. A mensagem diz exatamente qual faltou. <strong>Como consertar:</strong> <code>mostrarItem("pão francês", 10)</code>, ou dê um valor padrão ao parâmetro (<a href="argumentos-nomeados.html">Valores Padrão</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Argumento sobrando: <code>too many arguments</code></strong>
+<pre class="file" data-file="sobrando.kt">fun saudar(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Bia", "Caio")
+}
+</pre>
+<pre class="term">$ kotlinc sobrando.kt -include-runtime -d sobrando.jar
+sobrando.kt:6:19: error: too many arguments for 'fun saudar(nome: String): Unit'.
+    saudar("Bia", "Caio")
+                  ^^^^^^
+</pre>
+<p>"Argumentos demais para <code>fun saudar(nome: String): Unit</code>." A mensagem mostra a função inteira, para você conferir quantos parâmetros ela tem (um), e os <code>^^^^^^</code> apontam o argumento que sobrou, <code>"Caio"</code>. <strong>Como consertar:</strong> uma chamada para cada cliente, <code>saudar("Bia")</code> e <code>saudar("Caio")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Argumentos fora de ordem: <code>argument type mismatch</code></strong>
+<pre class="file" data-file="tipoerrado.kt">fun mostrarItem(produto: String, quantidade: Int) {
+    println("$quantidade x $produto")
+}
+
+fun main() {
+    mostrarItem(10, "pão francês")
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:6:17: error: argument type mismatch: actual type is 'Int', but 'String' was expected.
+    mostrarItem(10, "pão francês")
+                ^^
+tipoerrado.kt:6:21: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    mostrarItem(10, "pão francês")
+                    ^^^^^^^^^^^^^
+</pre>
+<p>"Tipo do argumento não combina: o tipo real é <code>'Int'</code>, mas era esperado <code>'String'</code>." Um erro para cada argumento: o <code>10</code> caiu na vaga do <code>produto</code> (que espera texto), e o <code>"pão francês"</code> na vaga da <code>quantidade</code> (que espera número). <strong>Como consertar:</strong> a ordem da declaração, <code>mostrarItem("pão francês", 10)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>Int</code> onde se espera <code>Double</code></strong>
+<pre class="file" data-file="intdouble.kt">fun total(preco: Double, quantidade: Int): Double {
+    return preco * quantidade
+}
+
+fun main() {
+    println(total(6, 2))
+}
+</pre>
+<pre class="term">$ kotlinc intdouble.kt -include-runtime -d intdouble.jar
+intdouble.kt:6:19: error: argument type mismatch: actual type is 'Int', but 'Double' was expected.
+    println(total(6, 2))
+                  ^
+</pre>
+<p>Este pega muita gente. O sonho custa 6 reais, e a Ana escreveu <code>6</code>. Para o Kotlin, <code>6</code> é um <code>Int</code>, e ele <strong>não</strong> transforma um <code>Int</code> em <code>Double</code> sozinho, nem quando a conversão parece óbvia. <strong>Como consertar:</strong> escreva o número como decimal, <code>total(6.0, 2)</code>, ou converta uma variável com <code>.toDouble()</code> (<a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>return</code>: <code>missing return statement</code></strong>
+<pre class="file" data-file="semreturn.kt">fun total(preco: Double, quantidade: Int): Double {
+    preco * quantidade
+}
+
+fun main() {
+    println(total(0.75, 10))
+}
+</pre>
+<pre class="term">$ kotlinc semreturn.kt -include-runtime -d semreturn.jar
+semreturn.kt:3:1: error: missing return statement.
+}
+^
+</pre>
+<p>"Falta a instrução <code>return</code>." A conta está lá, mas ninguém a devolve: o resultado é calculado e jogado fora. A função prometeu um <code>Double</code> e chegou ao <code>}</code> (linha 3, que é para onde o <code>^</code> aponta) sem entregar nada. <strong>Como consertar:</strong> <code>return preco * quantidade</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>return</code> só num dos caminhos</strong>
+<pre class="file" data-file="returnmeio.kt">fun situacao(nota: Double): String {
+    if (nota &gt;= 7.0) {
+        return "Aprovada"
+    }
+}
+
+fun main() {
+    println(situacao(8.5))
+}
+</pre>
+<pre class="term">$ kotlinc returnmeio.kt -include-runtime -d returnmeio.jar
+returnmeio.kt:5:1: error: missing return statement.
+}
+^
+</pre>
+<p>A mesma mensagem, e não adianta a nota da chamada ser <code>8.5</code>: o <code>kotlinc</code> confere <strong>todos</strong> os caminhos possíveis antes de rodar. Se a nota fosse <code>5.0</code>, o <code>if</code> seria pulado e a função chegaria ao fim sem resposta. <strong>Como consertar:</strong> um <code>return</code> para o outro caso, depois do <code>if</code> (<code>return "Recuperação"</code>), como na seção 4.</p>
+</div>
+
+<div class="cenario">
+<strong>Devolveu um valor de outro tipo: <code>return type mismatch</code></strong>
+<pre class="file" data-file="returnerrado.kt">fun total(preco: Double, quantidade: Int): Int {
+    return preco * quantidade
+}
+
+fun main() {
+    println(total(0.75, 10))
+}
+</pre>
+<pre class="term">$ kotlinc returnerrado.kt -include-runtime -d returnerrado.jar
+returnerrado.kt:2:12: error: return type mismatch: expected 'Int', actual 'Double'.
+    return preco * quantidade
+           ^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>'Int'</code>, veio <code>'Double'</code>." A função promete <code>Int</code>, mas <code>Double</code> vezes <code>Int</code> dá <code>Double</code>. <strong>Como consertar:</strong> prometa o tipo certo, <code>): Double</code>.</p>
+<p>O mesmo acontece se a função não tem tipo de retorno (é <code>Unit</code>) e você tenta devolver um valor:</p>
+<pre class="term">$ kotlinc returnvalorunit.kt -include-runtime -d returnvalorunit.jar
+returnvalorunit.kt:2:12: error: return type mismatch: expected 'Unit', actual 'Double'.
+    return preco * quantidade
+           ^^^^^^^^^^^^^^^^^^
+</pre>
+<p>Aqui a declaração era <code>fun total(preco: Double, quantidade: Int) {</code>, sem o <code>: Double</code>. Sem tipo de retorno, a função é <code>Unit</code> e não pode devolver número. <strong>Como consertar:</strong> acrescente <code>: Double</code> depois dos parênteses.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou mudar o parâmetro: <code>'val' cannot be reassigned</code></strong>
+<pre class="file" data-file="reatribuir.kt">fun saudar(nome: String) {
+    nome = nome.uppercase()
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Bia")
+}
+</pre>
+<pre class="term">$ kotlinc reatribuir.kt -include-runtime -d reatribuir.jar
+reatribuir.kt:2:5: error: 'val' cannot be reassigned.
+    nome = nome.uppercase()
+    ^^^^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." A mensagem chama o parâmetro de <code>val</code>, porque é isso que ele é. <strong>Como consertar:</strong> crie uma variável nova, <code>val nomeGrande = nome.uppercase()</code>, como na seção 7.</p>
+</div>
+
+<div class="cenario">
+<strong>Fez conta com o "nada" de uma função <code>Unit</code></strong>
+<pre class="file" data-file="usarunit.kt">fun dobroMostrando(x: Int) {
+    println(x * 2)
+}
+
+fun main() {
+    val n = dobroMostrando(21) + 1
+    println(n)
+}
+</pre>
+<pre class="term">$ kotlinc usarunit.kt -include-runtime -d usarunit.jar
+usarunit.kt:6:32: error: unresolved reference 'plus' for operator '+' on receiver of type 'Unit'.
+    val n = dobroMostrando(21) + 1
+                               ^
+</pre>
+<p>"Não achei o <code>plus</code> (a soma) do operador <code>+</code> para um valor do tipo <code>'Unit'</code>." A função <strong>mostra</strong> o dobro, mas devolve <code>Unit</code>, e <code>Unit</code> não se soma com nada. É o "mostrar não é devolver" da seção 6, agora pego pelo <code>kotlinc</code>. <strong>Como consertar:</strong> faça a função devolver, <code>fun dobro(x: Int): Int { return x * 2 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Duas armadilhas sem erro nenhum</strong>
+<p>Estes dois programas compilam e rodam sem nenhum aviso do <code>kotlinc</code> 2.5, mas não fazem o que a Ana queria:</p>
+<pre class="file" data-file="inalcancavel.kt">fun total(preco: Double, quantidade: Int): Double {
+    return preco * quantidade
+    println("Conta feita!")
+}
+
+fun main() {
+    println(total(0.75, 10))
+}
+</pre>
+<pre class="term">$ kotlinc inalcancavel.kt -include-runtime -d inalcancavel.jar
+$ java -jar inalcancavel.jar
+7.5
+</pre>
+<p>O "Conta feita!" nunca aparece: o <code>return</code> termina a função, e o que vem depois dele não roda nunca. <strong>Como consertar:</strong> o <code>println</code> vai antes do <code>return</code>.</p>
+<pre class="file" data-file="ignorado.kt">fun total(preco: Double, quantidade: Int): Double {
+    return preco * quantidade
+}
+
+fun main() {
+    total(0.75, 10)
+    println("Fim.")
+}
+</pre>
+<pre class="term">$ kotlinc ignorado.kt -include-runtime -d ignorado.jar
+$ java -jar ignorado.jar
+Fim.
+</pre>
+<p>A função calculou <code>7.5</code> e devolveu, mas ninguém guardou nem mostrou o valor: ele se perdeu. Devolver não é mostrar. <strong>Como consertar:</strong> <code>println(total(0.75, 10))</code> ou <code>val conta = total(0.75, 10)</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>fun saudar(nome: String) { … }</code></td><td>Um parâmetro, com o tipo obrigatório; não devolve nada (<code>Unit</code>)</td></tr>
+<tr><td><code>fun mostrarItem(produto: String, quantidade: Int)</code></td><td>Vários parâmetros, separados por vírgula, cada um com o seu tipo</td></tr>
+<tr><td><code>saudar("Bia")</code></td><td>Chamada com um argumento; os argumentos entram na ordem dos parâmetros</td></tr>
+<tr><td><code>fun total(…): Double { return … }</code></td><td>Tipo de retorno depois dos parênteses; <code>return</code> devolve o valor e termina a função</td></tr>
+<tr><td><code>return</code> sozinho</td><td>Sai de uma função <code>Unit</code> no meio</td></tr>
+<tr><td><code>: Unit</code></td><td>"Não devolve nada de interessante"; costuma ser omitido. O valor aparece como <code>kotlin.Unit</code></td></tr>
+<tr><td><code>val x = total(0.75, 10)</code></td><td>A chamada vira o valor devolvido</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o parâmetro</h3>
+<p>Complete para a função receber a quantidade de pães, um número inteiro:</p>
+<div class="ex-code">fun assar(quantidade: <input data-answer="Int" aria-label="tipo do parâmetro">) { println("Assando $quantidade pães") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete o retorno</h3>
+<p>Complete a palavra que devolve o resultado:</p>
+<div class="ex-code">fun dobro(x: Int): Int { <input data-answer="return" aria-label="palavra que devolve o valor"> x * 2 }</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun triplo(x: Int): Int {
+    return x * 3
+}
+
+fun main() {
+    println(triplo(2) + triplo(3))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="15" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. A função é <code>fun total(preco: Double, quantidade: Int): Double</code>. Qual chamada compila?</p>
+<label><input type="radio" name="q4"> <code>total(6, 2)</code></label>
+<label><input type="radio" name="q4"> <code>total(2, 6.0)</code></label>
+<label><input type="radio" name="q4"> <code>total(6.0, 2)</code></label>
+<label><input type="radio" name="q4"> <code>total(6.0)</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Uma função sem tipo de retorno, <code>fun aviso() { println("Oi") }</code>. O que mostra <code>println(aviso())</code>?</p>
+<label><input type="radio" name="q5"> Só <code>Oi</code></label>
+<label><input type="radio" name="q5"> <code>Oi</code> e, na linha de baixo, <code>kotlin.Unit</code></label>
+<label><input type="radio" name="q5"> Erro de compilação</label>
+<label><input type="radio" name="q5"> Uma linha em branco</label>
+</div>
+
+<h3>Missão final: o boletim da turma</h3>
+
+<div class="trykotlin" data-goal="out:Bia: 8.5 Aprovada;;out:Caio: 5.5 Recuperação">
+<p class="try-task"><strong>Missão:</strong> rode e veja o problema: aparecem <code>Aprovada</code> soltos e <code>kotlin.Unit</code> no boletim. A função <code>situacao</code> <strong>mostra</strong> a situação, quando deveria <strong>devolver</strong>. Faça ela devolver um <code>String</code> (<code>: String</code> e <code>return</code> no lugar de <code>println</code>), para o boletim sair <code>Bia: 8.5 Aprovada</code> e <code>Caio: 5.5 Recuperação</code>.</p>
+<pre class="script" data-file="main.kt">fun media(n1: Double, n2: Double): Double {
+    return (n1 + n2) / 2
+}
+
+fun situacao(media: Double) {
+    if (media &gt;= 7.0) {
+        println("Aprovada")
+    } else {
+        println("Recuperação")
+    }
+}
+
+fun main() {
+    val bia = media(8.0, 9.0)
+    println("Bia: $bia ${situacao(bia)}")
+    val caio = media(6.0, 5.0)
+    println("Caio: $caio ${situacao(caio)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun media(n1: Double, n2: Double): Double {
+    return (n1 + n2) / 2
+}
+
+fun situacao(media: Double): String {
+    if (media &gt;= 7.0) {
+        return "Aprovada"
+    } else {
+        return "Recuperação"
+    }
+}
+
+fun main() {
+    val bia = media(8.0, 9.0)
+    println("Bia: $bia ${situacao(bia)}")
+    val caio = media(6.0, 5.0)
+    println("Caio: $caio ${situacao(caio)}")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>Aprovada</code>, <code>Bia: 8.5 kotlin.Unit</code>, <code>Recuperação</code> e <code>Caio: 5.5 kotlin.Unit</code>, o mesmo caso da seção 6.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Parâmetros são as entradas da função: <code>fun saudar(nome: String)</code>. O tipo é <strong>obrigatório</strong>. Na chamada, os argumentos entram na ordem dos parâmetros.</li>
+  <li>O tipo de retorno vem depois dos parênteses (<code>): Double</code>), e o <code>return</code> devolve o valor e termina a função. A chamada vira o valor devolvido.</li>
+  <li>Uma função sem tipo de retorno devolve <code>Unit</code> ("nada de interessante"), que aparece como <code>kotlin.Unit</code>.</li>
+  <li>Mostrar (<code>println</code>) não é devolver (<code>return</code>): funções que calculam devem devolver.</li>
+  <li>O <code>kotlinc</code> confere tudo antes de rodar: argumento faltando ou sobrando, tipo errado (inclusive <code>Int</code> no lugar de <code>Double</code>), <code>return</code> faltando em algum caminho, parâmetro que tenta mudar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
