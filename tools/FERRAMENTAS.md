@@ -100,8 +100,8 @@ timeout 1800 node tools/diferencial.js --sdk [nome…]   # refaz os .esperado no
   (stdout + stderr na ordem), e na última linha `[exit N]` (o do `kotlinc` se não compilou; senão, o do `java`).
 - Opcionais: `.stdin` (a entrada; sem ele, vazia), `.args` (uma linha, como no bash), `.corte` (guarda só as
   N primeiras linhas e `[...]`; usado no `StackOverflowError`, que tem 1024 linhas).
-- No editor, o diferencial compara o mesmo texto: `r.compilacao` (as mensagens do kotlinc, se o motor as
-  devolver à parte) + `r.saida` + `[exit N]`. Resumo no fim: `N iguais, N diferentes`, por tipo.
+- No editor, o diferencial compara o mesmo texto: `r.kotlinc` (as mensagens do kotlinc que o motor devolve)
+  + `r.saida` + `[exit N]`. Resumo no fim: `N iguais, N diferentes`, por tipo.
 
 Os testes 001–090 são programas que rodam (ou lançam exceção) e os 091–134 são erros e avisos do `kotlinc`.
 

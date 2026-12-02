@@ -188,10 +188,17 @@ function diferencas(a, b) {
   return r;
 }
 
+// As mensagens do kotlinc no editor: r.kotlinc (texto); r.compilacao = true quando não compilou
+function kotlincDoEditor(editor) {
+  if (typeof editor.kotlinc === "string") return editor.kotlinc;
+  if (typeof editor.compilacao === "string") return editor.compilacao;
+  return editor.compilacao ? String(editor.traceback || "") : "";
+}
 // A saída do programa no editor, sem as mensagens do kotlinc (se o motor as puser junto)
 function saidaPrograma(editor) {
   let s = String(editor.saida || "");
-  if (editor.compilacao && s.startsWith(editor.compilacao)) s = s.slice(editor.compilacao.length);
+  const k = kotlincDoEditor(editor);
+  if (k && s.startsWith(k)) s = s.slice(k.length);
   return s;
 }
 
@@ -204,7 +211,7 @@ function comparar(editor, lab, fonte) {
     if (d.length) motivos.push("saída diferente: " + d.slice(0, 4).join(" | ").slice(0, 200));
   } else {
     // erro de compilação: compara os cabeçalhos "main.kt:L:C: error: …"
-    const ed = diagnosticos(String(editor.traceback || "") + "\n" + String(editor.compilacao || "") + "\n" + String(editor.saida || ""), "error");
+    const ed = diagnosticos(kotlincDoEditor(editor) + "\n" + String(editor.traceback || ""), "error");
     const edU = Array.from(new Set(ed));
     d = diferencas(edU.join("\n"), lab.erros.join("\n"));
     if (d.length) motivos.push("erros de compilação diferentes: " + d.slice(0, 4).join(" | ").slice(0, 200));
@@ -215,4 +222,4 @@ function comparar(editor, lab, fonte) {
   return { motivo: motivos.join("; "), esperado: classificar(d, fonte), linhas: d };
 }
 
-module.exports = { rodar, rodarLote, comparar, diferencas, classificar, diagnosticos, problema, jarCoroutines, LAB, LIBS };
+module.exports = { rodar, rodarLote, comparar, diferencas, classificar, diagnosticos, kotlincDoEditor, problema, jarCoroutines, LAB, LIBS };

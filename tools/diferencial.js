@@ -3,6 +3,8 @@
 //
 //   timeout 600 node tools/diferencial.js              compara o editor com tools/testes/*.esperado
 //   timeout 600 node tools/diferencial.js -v           idem, mostrando o diff inteiro de cada teste
+//   timeout 600 node tools/diferencial.js -q           só os diferentes (e o resumo)
+//   timeout 600 node tools/diferencial.js --estrito    compara também as linhas internas do stack trace
 //   timeout 600 node tools/diferencial.js 003 erro-    só os testes cujo nome contém "003" ou "erro-"
 //   timeout 1800 node tools/diferencial.js --sdk [nome…]   (re)gera os .esperado rodando no lab
 //
@@ -24,7 +26,13 @@ const PASTA = path.join(__dirname, "testes");
 const args = process.argv.slice(2);
 const sdk = args.includes("--sdk");
 const verbose = args.includes("-v");
+// o stack trace pode ser aproximado (CONTRIBUINDO §4): sem --estrito, as linhas internas da biblioteca
+// ("\tat java.base/…", "\tat kotlin.…", "\tat kotlinx.…", "\t... 3 more") ficam de fora da comparação
+const estrito = args.includes("--estrito");
+const RE_INTERNA = /^\t(at (java\.base\/|java\.|jdk\.|sun\.|kotlin\.|kotlinx\.)|\.\.\. \d+ more)/;
+const normalizar = (t) => (estrito ? t : t.split("\n").filter((l) => !RE_INTERNA.test(l)).join("\n"));
 const so = args.filter((a) => !a.startsWith("-"));
+const quietoOk = args.includes("-q");
 // um teste é NNN-assunto.kt (vira main.kt) ou uma pasta NNN-assunto/ com várias abas (main.kt primeiro;
 // as .kt são compiladas juntas; as outras ficam na pasta da Ana, como as abas de dados da caixa)
 const nomes = fs.readdirSync(PASTA).filter((f) => f.endsWith(".kt") || (/^\d{3}-/.test(f) && fs.statSync(path.join(PASTA, f)).isDirectory()))
@@ -89,16 +97,19 @@ const comEnter = (s) => (s && !s.endsWith("\n") ? s + "\n" : s);
   let ok = 0, ruins = 0, sem = 0;
   const porTipo = { "erro de compilação": 0, "exceção": 0, "saída": 0, "código de saída": 0, "interrompido": 0 };
   for (const n of nomes) {
-    const real = ler(n, ".esperado");
+    const realCru = ler(n, ".esperado");
+    const real = realCru === null ? null : normalizar(realCru);
     if (real === null) { console.log("??  " + n + ": sem .esperado (rode com --sdk)"); sem++; continue; }
     let r;
     try { r = await m.rodar(pedido(n), { tempo: 10000 }); }
     catch (e) { r = { interrompido: true, motivo: "falha", msg: String(e && e.message || e) }; }
     const corte = /\n\[\.\.\.\]\n\[exit [^\]]*\]\n$/.test(real) ? +(ler(n, ".corte") || 0) : 0;
-    const comp = r.compilacao ? comEnter(r.compilacao) : "";
-    const editor = r.interrompido ? "(interrompido: " + r.motivo + (r.msg ? ": " + String(r.msg).split("\n")[0] : "") + ")\n[exit tempo]\n"
+    const k = typeof r.kotlinc === "string" ? r.kotlinc : typeof r.compilacao === "string" ? r.compilacao : "";
+    const comp = k ? comEnter(k) : "";
+    const editorCru = r.interrompido ? "(interrompido: " + r.motivo + (r.msg ? ": " + String(r.msg).split("\n")[0] : "") + ")\n[exit tempo]\n"
       : comp + cortar(comEnter(r.saida || ""), corte) + "[exit " + r.exit + "]\n";
-    if (editor === real) { ok++; console.log("ok  " + n); continue; }
+    const editor = normalizar(editorCru);
+    if (editor === real) { ok++; if (!quietoOk) console.log("ok  " + n); continue; }
     ruins++;
     const tipo = r.interrompido ? "interrompido" : /: error: /.test(real) ? "erro de compilação" : /^Exception in thread/m.test(real) ? "exceção" : editor.replace(/\[exit.*\n$/, "") === real.replace(/\[exit.*\n$/, "") ? "código de saída" : "saída";
     porTipo[tipo]++;
@@ -113,6 +124,7 @@ const comEnter = (s) => (s && !s.endsWith("\n") ? s + "\n" : s);
   }
   await m.fechar();
   console.log("\n" + ok + " iguais, " + ruins + " diferentes" + (sem ? ", " + sem + " sem .esperado" : "") + " (de " + nomes.length + ")" +
+    (estrito ? "" : " (sem as linhas internas do stack trace; --estrito compara tudo)") +
     (ruins ? "\ndiferentes por tipo: " + Object.entries(porTipo).filter((x) => x[1]).map((x) => x[0] + " " + x[1]).join(", ") : ""));
   process.exitCode = ruins ? 1 : 0;
 })().catch((e) => { console.error(e.stack || e); process.exitCode = 2; });
