@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin is, as e Smart Cast — perguntar o tipo e usar o valor | Guia Kotlin</title>
+<meta name="description" content="Os operadores is, !is, as e as? do Kotlin para quem nunca programou: perguntar o tipo de um valor Any, o smart cast (o Kotlin entende sozinho depois do is), a ClassCastException real do as, o as? que devolve null, por que o as não converte números nem textos, o as com null e o smart cast que não funciona numa propriedade var de classe, com as mensagens reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">is, as e Smart Cast</span></h1>
+
+<p class="intro">Até aqui, cada variável da Ana tinha um tipo certo: <code>String</code>, <code>Int</code>, <code>Double</code>. Às vezes, porém, um valor chega como "qualquer coisa": uma célula de planilha que pode ter um texto ou um número, uma etiqueta que pode ser um nome ou um código. Nesses casos, o programa precisa <strong>perguntar</strong> o tipo antes de usar o valor. O Kotlin tem três ferramentas para isso: <code>is</code> ("é um?") pergunta, <code>as</code> ("como") afirma o tipo, e <code>as?</code> tenta, devolvendo <code>null</code> se não der. E, depois de um <code>is</code>, o Kotlin entende sozinho o tipo do valor: é o <strong>smart cast</strong>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O tipo <code>Any</code> ("qualquer coisa") e o <code>is</code> / <code>!is</code>, que perguntam o tipo e respondem <code>true</code> ou <code>false</code>.</li>
+  <li>O <strong>smart cast</strong>: dentro de um <code>if (x is String)</code>, o <code>x</code> já é usado como <code>String</code>.</li>
+  <li>O <code>as</code>, que afirma o tipo, e a <code>ClassCastException</code> real quando a afirmação é falsa.</li>
+  <li>O <code>as?</code>, que devolve <code>null</code> em vez de quebrar, e a dupla <code>(x as? Int) ?: 0</code>.</li>
+  <li>Por que o <code>as</code> <strong>não converte</strong> (<code>"12" as Int</code> quebra) e o que acontece com o <code>null</code>.</li>
+  <li>O smart cast que <strong>não</strong> funciona numa propriedade <code>var</code> de uma classe, com a mensagem real, e como contornar.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as caixas da mudança</h2>
+<p>Depois da mudança, a Ana tem caixas sem etiqueta. Dentro de uma pode haver livros, pratos ou roupas. Antes de guardar o conteúdo, ela <strong>olha</strong>: "isto é um prato?". Se for, vai para o armário da cozinha. Isso é o <code>is</code>.</p>
+<p>Às vezes, ela tem pressa e cola a etiqueta sem olhar: "isto é prato". Se acertou, ótimo. Se errou, descobre só na hora de guardar, com os livros no armário de pratos. Isso é o <code>as</code>. E há o jeito prudente: "se for prato, guardo na cozinha; se não for, deixo a caixa de lado". Isso é o <code>as?</code>.</p>
+<p>A caixa sem etiqueta, no Kotlin, é o tipo <code>Any</code> ("qualquer coisa"): uma variável <code>Any</code> aceita texto, número, <code>Boolean</code>, lista… (mais sobre ele em <a href="any-unit-nothing.html">Any, Unit e Nothing</a>).</p>
+
+<hr>
+
+<h2>1. <code>is</code> e <code>!is</code>: "é um?"</h2>
+
+<pre class="file" data-file="is.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    val quantidade: Any = 12
+    val preco: Any = 4.5
+    println(etiqueta is String)
+    println(etiqueta is Int)
+    println(quantidade is Int)
+    println(preco is Double)
+    println(preco !is String)
+}
+</pre>
+
+<pre class="term">$ kotlinc is.kt -include-runtime -d is.jar
+$ java -jar is.jar
+true
+false
+true
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>val etiqueta: Any = "pão de queijo"</dt><dd>A variável é do tipo <code>Any</code>: para o compilador, é "uma coisa qualquer". O valor guardado lá dentro, porém, é um texto, e ele sabe disso enquanto o programa roda.</dd>
+  <dt>etiqueta is String → true</dt><dd><code>is</code> ("é") pergunta se o valor é do tipo escrito à direita. É um texto: <code>true</code>.</dd>
+  <dt>etiqueta is Int → false</dt><dd>Não é um número inteiro.</dd>
+  <dt>quantidade is Int, preco is Double → true</dt><dd><code>12</code> é um <code>Int</code> e <code>4.5</code> é um <code>Double</code>, como na aula <a href="tipos.html">Os Tipos Básicos</a>.</dd>
+  <dt>preco !is String → true</dt><dd><code>!is</code> ("não é") é o contrário do <code>is</code>, com o <code>!</code> de "não" dos <a href="operadores-logicos.html">operadores lógicos</a>. O preço não é um texto: <code>true</code>.</dd>
+</dl>
+
+<p>Como toda pergunta de sim ou não, o resultado do <code>is</code> é um <code>Boolean</code>, que se usa com <code>if</code>, <code>&amp;&amp;</code>, <code>||</code>…</p>
+
+<hr>
+
+<h2>2. Smart cast: depois do <code>is</code>, o Kotlin entende</h2>
+<p>Uma variável <code>Any</code> não deixa fazer quase nada. A Ana quer contar as letras da etiqueta:</p>
+
+<pre class="file" data-file="semis.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    println(etiqueta.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc semis.kt -include-runtime -d semis.jar
+semis.kt:3:22: error: unresolved reference 'length' on receiver of type 'Any'.
+    println(etiqueta.length)
+                     ^^^^^^
+</pre>
+
+<p>"Referência não resolvida: <code>'length'</code> num valor do tipo <code>'Any'</code>." Nem toda "coisa qualquer" tem tamanho (um número não tem), então o compilador recusa. A saída é perguntar antes:</p>
+
+<pre class="file" data-file="smart.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    if (etiqueta is String) {
+        println(etiqueta.length)
+        println(etiqueta.uppercase())
+    }
+    println(etiqueta is String &amp;&amp; etiqueta.length &gt; 5)
+}
+</pre>
+
+<pre class="term">$ kotlinc smart.kt -include-runtime -d smart.jar
+$ java -jar smart.jar
+13
+PÃO DE QUEIJO
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>if (etiqueta is String) { … }</dt><dd>"Se a etiqueta for um texto, faça o que está entre as chaves" (o <code>if</code> tem a sua aula: <a href="if-else.html">if e else</a>).</dd>
+  <dt>etiqueta.length → 13</dt><dd>Dentro das chaves, o Kotlin já sabe que a etiqueta é um <code>String</code> e libera o <code>.length</code> e o <code>.uppercase()</code>, sem você escrever mais nada. Esse é o <strong>smart cast</strong> ("conversão esperta"): o compilador viu o <code>is</code> e mudou o tipo da variável por conta própria naquele trecho.</dd>
+  <dt>etiqueta is String &amp;&amp; etiqueta.length &gt; 5</dt><dd>O smart cast também vale à direita de um <code>&amp;&amp;</code>: o lado direito só roda se o esquerdo for <code>true</code> (o curto-circuito de <a href="operadores-logicos.html">Operadores Lógicos</a>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:4;;src:\bis\s+String">
+<p class="try-task"><strong>Missão:</strong> o programa não compila (<code>unresolved reference 'length' on receiver of type 'Any'</code>). Ponha o <code>println</code> dentro de um <code>if (etiqueta is String) { … }</code> para o smart cast liberar o <code>.length</code>, e o programa mostrar <code>4</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val etiqueta: Any = "Bibi"
+    println(etiqueta.length)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val etiqueta: Any = "Bibi"
+    if (etiqueta is String) {
+        println(etiqueta.length)
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>4</code>.</p>
+
+<h3>Com <code>!is</code>: sair cedo</h3>
+<p>O smart cast também funciona "pelo avesso": se a função para quando o valor <strong>não</strong> é texto, as linhas de baixo sabem que ele é. O <code>return</code> ("voltar") encerra a função ali (funções são o assunto de <a href="funcoes.html">Funções</a>):</p>
+
+<pre class="file" data-file="descrever.kt">fun descrever(valor: Any) {
+    if (valor !is String) {
+        println("$valor não é um texto")
+        return
+    }
+    println("\"$valor\" tem ${valor.length} letras")
+}
+
+fun main() {
+    descrever("Bibi")
+    descrever(42)
+    descrever(4.5)
+}
+</pre>
+
+<pre class="term">$ kotlinc descrever.kt -include-runtime -d descrever.jar
+$ java -jar descrever.jar
+"Bibi" tem 4 letras
+42 não é um texto
+4.5 não é um texto
+</pre>
+
+<p>Na linha 6, <code>valor.length</code> compila: quem não era texto já saiu pelo <code>return</code>. (O <code>\"</code> põe aspas dentro do texto, como em <a href="strings.html">Strings</a>.)</p>
+
+<div class="note">
+<strong>E se a variável mudar?</strong>
+<p>Com uma variável local <code>var</code>, o Kotlin acompanha as mudanças: se, dentro do <code>if (etiqueta is String)</code>, você fizer <code>etiqueta = 12</code>, a linha seguinte já trata a etiqueta como <code>Int</code>, e um <code>etiqueta.length</code> ali deu no lab <code>error: unresolved reference 'length' on receiver of type 'Int'.</code> O caso em que o smart cast não funciona de jeito nenhum está na <a href="#classe">seção 6</a>.</p>
+</div>
+
+<hr>
+
+<h2>3. <code>as</code>: "trate como"</h2>
+<p>O <code>as</code> ("como") afirma o tipo, sem perguntar: "trate a etiqueta como um texto". Se estiver certo, o resultado já tem o tipo novo:</p>
+
+<pre class="file" data-file="as.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    val texto: String = etiqueta as String
+    println(texto.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc as.kt -include-runtime -d as.jar
+$ java -jar as.jar
+13
+</pre>
+
+<p>Essa operação se chama <strong>cast</strong> (em inglês, algo como "moldar"): mudar o tipo pelo qual o programa enxerga um valor. O valor em si não muda. E se a afirmação estiver errada?</p>
+
+<pre class="file" data-file="cce.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    println("Lendo a quantidade...")
+    val quantidade = etiqueta as Int
+    println(quantidade + 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc cce.kt -include-runtime -d cce.jar
+$ java -jar cce.jar
+Lendo a quantidade...
+Exception in thread "main" java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+	at CceKt.main(cce.kt:4)
+	at CceKt.main(cce.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>java.lang.ClassCastException</dt><dd>"Exceção de cast de classe": o valor não era do tipo afirmado. O compilador aceitou o <code>as</code> (uma <code>Any</code> <strong>poderia</strong> ser um <code>Int</code>), e o problema só apareceu ao rodar.</dd>
+  <dt>class java.lang.String cannot be cast to class java.lang.Integer</dt><dd>"A classe <code>String</code> não pode ser tratada como a classe <code>Integer</code>." Na JVM, o <code>String</code> do Kotlin é o <code>java.lang.String</code>, e um <code>Int</code> guardado numa <code>Any</code> vira um <code>java.lang.Integer</code> (veja <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>).</dd>
+  <dt>(java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')</dt><dd>Um detalhe interno da JVM sobre onde as duas classes moram; pode ignorar.</dd>
+  <dt>at CceKt.main(cce.kt:4)</dt><dd>A linha do <code>as Int</code>. O <code>println(quantidade + 1)</code> nunca rodou, e o programa terminou com código 1.</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>as?</code>: "se for, ótimo; se não, <code>null</code>"</h2>
+<p>O <code>as?</code> é o <strong>cast seguro</strong>: se o valor for do tipo, devolve o valor; se não for, devolve <code>null</code> em vez de quebrar. Por isso, o resultado é anulável (<code>Int?</code>), e combina com o <a href="elvis.html">Elvis</a>:</p>
+
+<pre class="file" data-file="asq.kt">fun main() {
+    val etiqueta: Any = "pão de queijo"
+    val quantidade: Any = 12
+    val a: Int? = etiqueta as? Int
+    val b: Int? = quantidade as? Int
+    println(a)
+    println(b)
+    println((etiqueta as? Int) ?: 0)
+}
+</pre>
+
+<pre class="term">$ kotlinc asq.kt -include-runtime -d asq.jar
+$ java -jar asq.jar
+null
+12
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>etiqueta as? Int → null</dt><dd>A etiqueta é texto, não <code>Int</code>: o resultado é <code>null</code>, e o programa segue.</dd>
+  <dt>quantidade as? Int → 12</dt><dd>A quantidade é mesmo um <code>Int</code>: o resultado é ela.</dd>
+  <dt>(etiqueta as? Int) ?: 0 → 0</dt><dd>"Se for número, ele; senão, 0." Os parênteses deixam claro o que vem primeiro.</dd>
+</dl>
+
+<p>É a mesma família do <code>?.</code> (<a href="chamada-segura.html">Chamada Segura</a>): o <code>?</code> no operador quer dizer "se não der, <code>null</code>".</p>
+
+<hr>
+
+<h2>5. O <code>as</code> não converte</h2>
+<p>Quem começa costuma achar que <code>as Double</code> transforma um número em decimal, ou que <code>"12" as Int</code> transforma o texto em número. Não transforma: o <code>as</code> só muda o <strong>rótulo</strong>, e o valor tem de já ser daquele tipo.</p>
+
+<pre class="file" data-file="naoconverte.kt">fun main() {
+    val quantidade: Any = 12
+    println(quantidade is Int)
+    println(quantidade is Long)
+    println(quantidade is Double)
+    val dobro = (quantidade as Int).toDouble() * 2
+    println(dobro)
+    val errado = quantidade as Double
+    println(errado)
+}
+</pre>
+
+<pre class="term">$ kotlinc naoconverte.kt -include-runtime -d naoconverte.jar
+naoconverte.kt:8:29: warning: this cast can never succeed. Use 'toDouble' to perform numeric conversion.
+    val errado = quantidade as Double
+                            ^^^^^^^^^
+$ java -jar naoconverte.jar
+true
+false
+false
+24.0
+Exception in thread "main" java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.Double (java.lang.Integer and java.lang.Double are in module java.base of loader 'bootstrap')
+	at NaoconverteKt.main(naoconverte.kt:8)
+	at NaoconverteKt.main(naoconverte.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>quantidade is Long → false, is Double → false</dt><dd>Um <code>12</code> é <code>Int</code>, e só <code>Int</code>. Para o <code>is</code>, os tipos de número não se misturam.</dd>
+  <dt>(quantidade as Int).toDouble() * 2 → 24.0</dt><dd>O jeito certo: primeiro o <code>as Int</code> (ele <strong>é</strong> um <code>Int</code>), depois a conversão de verdade, <code>toDouble()</code> (aula <a href="conversao.html">Conversão de Tipos</a>).</dd>
+  <dt>warning: this cast can never succeed. Use 'toDouble' to perform numeric conversion.</dt><dd>O próprio <code>kotlinc</code> percebeu o engano: "este cast nunca vai dar certo; use <code>toDouble</code> para converter o número". É um <strong>aviso</strong>: compilou, e o programa quebrou ao rodar, na linha 8, com <code>Integer cannot be cast to class java.lang.Double</code>.</dd>
+</dl>
+
+<h3>E com <code>null</code>?</h3>
+
+<pre class="file" data-file="asnull.kt">fun main() {
+    val apelido: Any? = null
+    val a = apelido as? String
+    println(a)
+    val b = apelido as String?
+    println(b)
+    val c = apelido as String
+    println(c)
+}
+</pre>
+
+<pre class="term">$ kotlinc asnull.kt -include-runtime -d asnull.jar
+$ java -jar asnull.jar
+null
+null
+Exception in thread "main" java.lang.NullPointerException: null cannot be cast to non-null type kotlin.String
+	at AsnullKt.main(asnull.kt:7)
+	at AsnullKt.main(asnull.kt)
+</pre>
+
+<p>O <code>as? String</code> devolve <code>null</code>, como sempre que não dá. O <code>as String?</code> (com <code>?</code> no tipo) aceita o <code>null</code>, porque <code>String?</code> é "texto ou nulo". Já o <code>as String</code> (sem <code>?</code>) quebra, com uma <code>NullPointerException</code> que, desta vez, tem mensagem: "<code>null</code> não pode ser tratado como o tipo não nulo <code>kotlin.String</code>".</p>
+
+<hr>
+
+<h2 id="classe">6. Quando o smart cast não funciona: <code>var</code> dentro de uma classe</h2>
+<p>As classes são do Nível 2 (<a href="classes.html">Classes</a>), mas este caso aparece cedo e a mensagem assusta, então vale conhecer. Uma <strong>classe</strong> é um molde para criar objetos com dados dentro; aqui, um pedido da padaria tem uma observação, que pode ser um texto ("sem cebola") ou qualquer outra coisa. A <code>var</code> na frente diz que a observação pode mudar depois:</p>
+
+<pre class="file" data-file="classe.kt">class Pedido(var observacao: Any)
+
+fun main() {
+    val pedido = Pedido("sem cebola")
+    if (pedido.observacao is String) {
+        println(pedido.observacao.length)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc classe.kt -include-runtime -d classe.jar
+classe.kt:6:17: error: smart cast to 'String' is impossible, because 'observacao' is a mutable property that could be mutated concurrently.
+        println(pedido.observacao.length)
+                ^^^^^^^^^^^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>smart cast to 'String' is impossible</dt><dd>"O smart cast para <code>'String'</code> é impossível": o <code>is</code> da linha 5 não valeu para a linha 6.</dd>
+  <dt>because 'observacao' is a mutable property</dt><dd>"Porque <code>'observacao'</code> é uma propriedade mutável" (uma <code>var</code> de um objeto).</dd>
+  <dt>that could be mutated concurrently</dt><dd>"Que poderia ser mudada ao mesmo tempo": entre a pergunta (linha 5) e o uso (linha 6), outra parte do programa, rodando em paralelo (as <a href="coroutines.html">coroutines</a> e as threads fazem isso), poderia trocar a observação por um número. Com uma variável local, o Kotlin vê todas as mudanças; com a propriedade de um objeto, não, e ele prefere não arriscar.</dd>
+</dl>
+
+<p>Duas saídas, as duas testadas no lab (mostraram <code>10</code>, as letras de "sem cebola"):</p>
+
+<pre class="file" data-file="classe2.kt">class Pedido(var observacao: Any)
+
+fun main() {
+    val pedido = Pedido("sem cebola")
+    val obs = pedido.observacao
+    if (obs is String) {
+        println(obs.length)
+    }
+}
+</pre>
+
+<pre class="file" data-file="classe3.kt">class Pedido(val observacao: Any)
+
+fun main() {
+    val pedido = Pedido("sem cebola")
+    if (pedido.observacao is String) {
+        println(pedido.observacao.length)
+    }
+}
+</pre>
+
+<ul>
+  <li><strong>Copiar para um <code>val</code> local</strong> (<code>classe2.kt</code>): o <code>obs</code> é uma "foto" da observação naquele momento, e ninguém mais pode mudá-la. É a saída mais comum.</li>
+  <li><strong>Usar <code>val</code> na classe</strong> (<code>classe3.kt</code>), se a observação não precisa mudar depois de criada: o smart cast volta a funcionar.</li>
+</ul>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Para "use a etiqueta como número, ou 0 se não for número", há várias escritas:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Se não for <code>Int</code></th><th>Quando usar</th></tr>
+<tr><td><code>if (x is Int) { … x + 1 … }</code></td><td>pula o bloco</td><td>Fazer várias coisas com o valor quando ele for do tipo (smart cast)</td></tr>
+<tr><td><code>if (x !is Int) return</code></td><td>sai da função</td><td>Sem o tipo certo, a função não tem o que fazer</td></tr>
+<tr><td><code>(x as? Int) ?: 0</code></td><td>usa o 0</td><td>Um valor padrão, numa linha</td></tr>
+<tr><td><code>x as Int</code></td><td><code>ClassCastException</code></td><td>Só quando o valor <strong>tem</strong> de ser daquele tipo, e outro tipo é um defeito do programa</td></tr>
+<tr><td><code>when (x) { is Int -&gt; … ; is String -&gt; … }</code></td><td>outro ramo</td><td>Vários tipos possíveis, cada um com o seu tratamento (aula <a href="when-avancado.html">when com Intervalos, Tipos e Sem Argumento</a>)</td></tr>
+<tr><td><code>texto.toInt()</code>, <code>texto.toIntOrNull()</code></td><td>—</td><td>Quando o valor é um <strong>texto</strong> com dígitos: isso é conversão, não cast (<a href="conversao.html">Conversão de Tipos</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>"12" as Int: querendo converter com o <code>as</code></strong>
+<pre class="file" data-file="texto12.kt">fun main() {
+    val digitado = "12"
+    val n = digitado as Int
+    println(n)
+}
+</pre>
+<pre class="term">$ kotlinc texto12.kt -include-runtime -d texto12.jar
+texto12.kt:3:22: warning: this cast can never succeed.
+    val n = digitado as Int
+                     ^^
+$ java -jar texto12.jar
+Exception in thread "main" java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+	at Texto12Kt.main(texto12.kt:3)
+	at Texto12Kt.main(texto12.kt)
+</pre>
+<p>O <code>kotlinc</code> avisou ("este cast nunca vai dar certo"), mas compilou; ao rodar, veio a <code>ClassCastException</code>. Um texto com dígitos continua sendo um texto. <strong>Como consertar:</strong> <code>digitado.toInt()</code>, ou <code>digitado.toIntOrNull()</code> se o texto puder não ser número.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma pergunta que nunca pode ser verdade</strong>
+<pre class="file" data-file="incompat.kt">fun main() {
+    val idade = 30
+    println(idade is String)
+}
+</pre>
+<pre class="term">$ kotlinc incompat.kt -include-runtime -d incompat.jar
+incompat.kt:3:13: error: check for instance is always 'false'.
+    println(idade is String)
+            ^^^^^^^^^^^^^^^
+</pre>
+<p>"A verificação de tipo é sempre <code>'false'</code>." A <code>idade</code> é um <code>Int</code> (não uma <code>Any</code>), e um <code>Int</code> nunca é um texto. Aqui o Kotlin 2.5 trata como <strong>erro</strong>, não aviso. <strong>Como consertar:</strong> o <code>is</code> serve para valores de tipo largo (<code>Any</code>, <code>Any?</code>, e as classes do Nível 2); se o tipo já é conhecido, não há o que perguntar.</p>
+</div>
+
+<div class="cenario">
+<strong>Avisos: perguntar o óbvio</strong>
+<pre class="file" data-file="sempre.kt">fun main() {
+    val nome = "Ana"
+    println(nome is String)
+    val t = nome as String
+    println(t)
+}
+</pre>
+<pre class="term">$ kotlinc sempre.kt -include-runtime -d sempre.jar
+sempre.kt:3:13: warning: check for instance is always 'true'.
+    println(nome is String)
+            ^^^^^^^^^^^^^^
+sempre.kt:4:18: warning: cast is redundant.
+    val t = nome as String
+                 ^^^^^^^^^
+$ java -jar sempre.jar
+true
+Ana
+</pre>
+<p>Dois <strong>avisos</strong> (compilou e rodou): "a verificação é sempre <code>'true'</code>" e "o cast é redundante" (sobra). O <code>nome</code> já é <code>String</code>. <strong>Como consertar:</strong> apague o <code>is</code> e o <code>as</code>; eles não acrescentam nada.</p>
+</div>
+
+<div class="cenario">
+<strong>O mesmo erro de classe, com <code>!= null</code></strong>
+<pre class="file" data-file="classenulo.kt">class Cliente(var apelido: String?)
+
+fun main() {
+    val cliente = Cliente("Bibi")
+    if (cliente.apelido != null) {
+        println(cliente.apelido.length)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc classenulo.kt -include-runtime -d classenulo.jar
+classenulo.kt:6:17: error: smart cast to 'String' is impossible, because 'apelido' is a mutable property that could be mutated concurrently.
+        println(cliente.apelido.length)
+                ^^^^^^^^^^^^^^^
+</pre>
+<p>O <code>if (x != null)</code> de <a href="tipos-anulaveis.html">Tipos Anuláveis</a> também é um smart cast (de <code>String?</code> para <code>String</code>), e esbarra na mesma regra da <a href="#classe">seção 6</a>. <strong>Como consertar:</strong> copie para um <code>val</code> local (<code>val apelido = cliente.apelido</code>) ou use a chamada segura: <code>cliente.apelido?.length</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Lê-se</th><th>Resultado</th><th>Se não for do tipo</th></tr>
+<tr><td><code>x is String</code></td><td>"x é um texto?"</td><td><code>Boolean</code>; depois dele, smart cast</td><td><code>false</code></td></tr>
+<tr><td><code>x !is String</code></td><td>"x não é um texto?"</td><td><code>Boolean</code></td><td><code>true</code></td></tr>
+<tr><td><code>x as String</code></td><td>"trate x como texto"</td><td><code>String</code></td><td><code>ClassCastException</code> (com <code>null</code>: <code>NullPointerException</code>)</td></tr>
+<tr><td><code>x as String?</code></td><td>"texto ou nulo"</td><td><code>String?</code></td><td><code>ClassCastException</code> (o <code>null</code> passa)</td></tr>
+<tr><td><code>x as? String</code></td><td>"se for texto"</td><td><code>String?</code></td><td><code>null</code></td></tr>
+<tr><td><code>(x as? Int) ?: 0</code></td><td>"o número, ou 0"</td><td><code>Int</code></td><td><code>0</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>unresolved reference 'length' on receiver of type 'Any'.</code></td><td>Usou um valor <code>Any</code> sem perguntar o tipo: <code>if (x is String)</code></td></tr>
+<tr><td><code>ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer</code></td><td><code>as Int</code> num texto (ou noutro tipo)</td></tr>
+<tr><td><code>warning: this cast can never succeed.</code></td><td><code>as</code> entre tipos que nunca combinam; para números e textos, use <code>toInt()</code>, <code>toDouble()</code></td></tr>
+<tr><td><code>smart cast to 'String' is impossible, because '…' is a mutable property…</code></td><td><code>var</code> de classe: copie para um <code>val</code> local</td></tr>
+<tr><td><code>check for instance is always 'false'.</code> / <code>'true'.</code></td><td><code>is</code> num valor cujo tipo já é conhecido</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para o bloco rodar só quando o valor for um texto:</p>
+<div class="ex-code">if (valor <input data-answer="is" aria-label="operador de tipo"> String) { println(valor.length) }</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<p>Com <code>val x: Any = 3.5</code>, o que mostra <code>println(x as? Int)</code>?</p>
+<div class="ex-code"><input data-answer="null" aria-label="saída"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Complete o cast seguro</h3>
+<p>Complete para a quantidade ser 0 quando a célula não for um <code>Int</code>:</p>
+<div class="ex-code">val quantidade = (celula <input data-answer="as?" aria-label="cast seguro"> Int) ?: 0</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>val celula: Any = "doze"</code>, o que acontece em <code>val n = celula as Int</code>?</p>
+<label><input type="radio" name="q4"> <code>n</code> vale 12</label>
+<label><input type="radio" name="q4"> <code>n</code> vale <code>null</code></label>
+<label><input type="radio" name="q4"> Compila, e ao rodar dá <code>ClassCastException</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual é o jeito certo de transformar o texto <code>"12"</code> no número 12?</p>
+<label><input type="radio" name="q5"> <code>"12" as Int</code></label>
+<label><input type="radio" name="q5"> <code>"12".toInt()</code></label>
+<label><input type="radio" name="q5"> <code>"12" is Int</code></label>
+<label><input type="radio" name="q5"> <code>"12" as? Int</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. O smart cast falhou numa propriedade <code>var</code> de uma classe. Qual é a saída mais comum?</p>
+<label><input type="radio" name="q6"> Copiar a propriedade para um <code>val</code> local e perguntar o tipo dele</label>
+<label><input type="radio" name="q6"> Trocar o <code>is</code> por <code>!is</code></label>
+<label><input type="radio" name="q6"> Escrever o <code>is</code> duas vezes</label>
+<label><input type="radio" name="q6"> Trocar o tipo da propriedade para <code>Any</code></label>
+</div>
+
+<h3>Missão final: a célula da planilha</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Quantidade: 0;;src:as\?">
+<p class="try-task"><strong>Missão:</strong> a Ana leu uma célula da planilha de estoque, e alguém escreveu "doze" por extenso. O <code>as Int</code> quebra o programa com <code>ClassCastException</code>. Troque por um cast seguro com Elvis, <code>(celula as? Int) ?: 0</code>, para o programa mostrar <code>Quantidade: 0</code> sem quebrar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val celula: Any = "doze"
+    val quantidade = celula as Int
+    println("Quantidade: $quantidade")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val celula: Any = "doze"
+    val quantidade = (celula as? Int) ?: 0
+    println("Quantidade: $quantidade")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial parou com <code>java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer</code> na linha 3, e a solução mostrou <code>Quantidade: 0</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>Any</code> é "qualquer coisa": aceita qualquer valor, mas não deixa usar quase nada dele sem perguntar o tipo.</li>
+  <li><code>x is String</code> pergunta ("é um texto?") e <code>x !is String</code> pergunta o contrário. A resposta é um <code>Boolean</code>.</li>
+  <li>Depois de um <code>is</code> (no <code>if</code>, à direita de um <code>&amp;&amp;</code> ou depois de um <code>!is … return</code>), o Kotlin trata o valor como do tipo perguntado: o <strong>smart cast</strong>.</li>
+  <li><code>x as Int</code> afirma o tipo; se estiver errado, <code>ClassCastException</code>. <code>x as? Int</code> devolve <code>null</code> em vez de quebrar; com Elvis: <code>(x as? Int) ?: 0</code>.</li>
+  <li>O <code>as</code> não converte: para transformar texto em número ou <code>Int</code> em <code>Double</code>, use <code>toInt()</code>, <code>toDouble()</code>.</li>
+  <li>O smart cast não funciona numa propriedade <code>var</code> de uma classe (<code>could be mutated concurrently</code>): copie para um <code>val</code> local.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
