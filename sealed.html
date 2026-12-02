@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Classes e Interfaces sealed — uma família fechada | Guia Kotlin</title>
+<meta name="description" content="sealed class e sealed interface em Kotlin para quem nunca programou: uma família fechada de casos com dados diferentes (Sucesso, Falha, Cancelado), when exaustivo sem else, o erro real quando falta um caso, a armadilha do else, data object, sealed class com construtor e filhas aninhadas, onde as filhas podem ficar, e os erros reais do Kotlin 2.5 ('when' expression must be exhaustive; constructor is protected; anonymous object cannot extend a sealed interface).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Classes e Interfaces sealed</span></h1>
+
+<p class="intro">Quando a cliente paga no cartão, a maquininha da lojinha responde uma de três coisas: <strong>aprovado</strong> (com o total pago), <strong>recusado</strong> (com o motivo) ou <strong>cancelado</strong> (a cliente desistiu, sem mais nada). Um <a href="enum.html">enum</a> não serve, porque cada caso tem dados <strong>diferentes</strong>. Uma <a href="interfaces.html">interface</a> comum também não, porque qualquer pessoa poderia inventar um quarto caso em outro lugar do programa, e o Kotlin nunca saberia se você tratou todos. A solução é a palavra <code>sealed</code> ("lacrada"): uma família de classes <strong>fechada</strong>, em que o compilador conhece todas as filhas. Com ela, o <code>when</code> dispensa o <code>else</code> e avisa quando um caso foi esquecido. Nesta aula você vai modelar o resultado da maquininha e ver os erros reais que a família lacrada produz.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Declarar uma <code>sealed interface</code> e as suas filhas, cada uma com os seus dados (<code>data class</code> e <code>data object</code>).</li>
+  <li>O <code>when</code> exaustivo sem <code>else</code>, e o erro real quando falta um caso.</li>
+  <li>Por que o <code>else</code> esconde casos novos.</li>
+  <li><code>sealed class</code> com construtor e filhas dentro dela (<code>Pagamento.Pix</code>).</li>
+  <li>O que o <code>data object</code> muda no <code>println</code>, e onde as filhas podem ser declaradas.</li>
+  <li>Os erros reais: <code>'when' expression must be exhaustive</code>, o construtor <code>protected</code> e o objeto anônimo que não pode entrar na família.</li>
+</ul>
+</div>
+
+<p>Esta aula junta <a href="interfaces.html">Interfaces</a>, <a href="abstract.html">Classes Abstratas</a>, <a href="data-class.html">Data Classes</a> e o <a href="when-avancado.html">when com tipos</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o envelope lacrado da maquininha</h2>
+<p>Imagine que a maquininha entrega a resposta num envelope lacrado, e que o fabricante garante: dentro há sempre um destes três cartões, e nunca outro.</p>
+<ul>
+  <li>o cartão verde, <em>Aprovado</em>, com o valor escrito;</li>
+  <li>o cartão vermelho, <em>Recusado</em>, com o motivo;</li>
+  <li>o cartão cinza, <em>Cancelado</em>, em branco.</li>
+</ul>
+<p>Quem abre o envelope pode se preparar para os três casos e ter certeza de que não falta nenhum. Uma família <code>sealed</code> é essa garantia: a mãe é lacrada, as filhas são conhecidas, e o compilador confere se você tratou todas.</p>
+
+<hr>
+
+<h2>1. A primeira família lacrada</h2>
+
+<pre class="file" data-file="resultado.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago: R$ " + "%.2f".format(r.total)
+    is Falha -&gt; "Recusado: ${r.motivo}"
+    Cancelado -&gt; "A cliente desistiu"
+}
+
+fun main() {
+    val resultados = listOf(Sucesso(25.0), Falha("cartão vencido"), Cancelado)
+    for (r in resultados) {
+        println(mensagem(r))
+    }
+    println(Cancelado)
+    println(resultados[0])
+}
+</pre>
+
+<pre class="term">$ kotlinc resultado.kt -include-runtime -d resultado.jar
+$ java -jar resultado.jar
+Pago: R$ 25,00
+Recusado: cartão vencido
+A cliente desistiu
+Cancelado
+Sucesso(total=25.0)
+</pre>
+
+<dl class="anatomy">
+  <dt>sealed interface Resultado</dt><dd>A mãe lacrada. Ela não precisa de corpo: o importante é a família. Todo <code>Resultado</code> é, obrigatoriamente, uma das filhas declaradas no programa.</dd>
+  <dt>data class Sucesso(val total: Double) : Resultado</dt><dd>Uma filha com um dado: o total. É uma <a href="data-class.html">data class</a>, que ganha de graça um <code>toString</code> legível (<code>Sucesso(total=25.0)</code>).</dd>
+  <dt>data class Falha(val motivo: String)</dt><dd>Outra filha, com um dado de outro tipo: o motivo. Num enum, todos os valores teriam de ter os mesmos dados.</dd>
+  <dt>data object Cancelado : Resultado</dt><dd>Uma filha sem dados. Como todo "cancelado" é igual, basta um objeto único (o <a href="object.html">object</a>). O <code>data</code> faz o <code>println(Cancelado)</code> mostrar só <code>Cancelado</code>.</dd>
+  <dt>when (r) { is Sucesso -&gt; … }</dt><dd>Para as classes, o teste é <code>is</code>, e dentro do ramo o <code>r</code> já é um <code>Sucesso</code> (o <em>smart cast</em>), com o <code>r.total</code> à mão.</dd>
+  <dt>Cancelado -&gt; …</dt><dd>Para o objeto, basta o nome (também valeria <code>is Cancelado</code>).</dd>
+  <dt>Sem else</dt><dd>Os três casos estão no <code>when</code>, e o Kotlin sabe que não há um quarto: o <code>when</code> é <strong>exaustivo</strong>, como o de <a href="enum.html">Enum Classes</a>.</dd>
+  <dt>R$ 25,00</dt><dd>A vírgula vem do <code>"%.2f".format</code>, que segue o português do Brasil da máquina da Ana (<a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:A cliente desistiu">
+<p class="try-task"><strong>Missão:</strong> o <code>when</code> esqueceu o <code>Cancelado</code> (rode e leia o erro). Acrescente o ramo <code>Cancelado -&gt; "A cliente desistiu"</code>, sem usar <code>else</code>.</p>
+<pre class="script" data-file="main.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago: R$ " + "%.2f".format(r.total)
+    is Falha -&gt; "Recusado: ${r.motivo}"
+}
+
+fun main() {
+    val resultados = listOf(Sucesso(25.0), Falha("cartão vencido"), Cancelado)
+    for (r in resultados) {
+        println(mensagem(r))
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago: R$ " + "%.2f".format(r.total)
+    is Falha -&gt; "Recusado: ${r.motivo}"
+    Cancelado -&gt; "A cliente desistiu"
+}
+
+fun main() {
+    val resultados = listOf(Sucesso(25.0), Falha("cartão vencido"), Cancelado)
+    for (r in resultados) {
+        println(mensagem(r))
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O erro que protege você</h2>
+<p>O esquecimento da missão, num arquivo <code>faltacaso.kt</code> (as mesmas declarações, com um <code>main</code> que só chama <code>mensagem(Cancelado)</code>), deu no lab:</p>
+
+<pre class="term">$ kotlinc faltacaso.kt -include-runtime -d faltacaso.jar
+faltacaso.kt:9:38: error: 'when' expression must be exhaustive. Add the 'Cancelado' branch or an 'else' branch.
+fun mensagem(r: Resultado): String = when (r) {
+                                     ^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>'when' expression must be exhaustive.</dt><dd>"A expressão <code>when</code> precisa ser exaustiva", isto é, cobrir todos os casos possíveis de um <code>Resultado</code>.</dd>
+  <dt>Add the 'Cancelado' branch or an 'else' branch.</dt><dd>"Acrescente o ramo <code>'Cancelado'</code> ou um ramo <code>else</code>." O Kotlin diz qual filha ficou de fora: ele conhece a família inteira porque ela é lacrada.</dd>
+  <dt>^^^^</dt><dd>O <code>^</code> marca o <code>when</code> incompleto, na linha 9.</dd>
+</dl>
+
+<p>Isso vale também para o <code>when</code> que não devolve valor (cada ramo só faz um <code>println</code>). Com <code>val r: Resultado = Cancelado</code> e só o ramo <code>is Sucesso -&gt; println("Pago")</code>, o Kotlin 2.5 deu <code>statement.kt:9:5: error: 'when' expression must be exhaustive. Add the 'Cancelado' branch or an 'else' branch.</code>: com uma família lacrada, todo <code>when</code> sobre ela precisa cobrir todos os casos.</p>
+
+<h3>A armadilha do <code>else</code></h3>
+<p>Seria mais rápido pôr um <code>else</code> e esquecer o assunto? Veja o que acontece quando a maquininha ganha um caso novo, <code>Pendente</code>, e o <code>when</code> antigo tinha um <code>else</code>:</p>
+
+<pre class="file" data-file="comelse.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+data object Pendente : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago"
+    is Falha -&gt; "Recusado: ${r.motivo}"
+    else -&gt; "A cliente desistiu"
+}
+
+fun main() {
+    println(mensagem(Pendente))
+}
+</pre>
+
+<pre class="term">$ kotlinc comelse.kt -include-runtime -d comelse.jar
+$ java -jar comelse.jar
+A cliente desistiu
+</pre>
+
+<p>Compilou sem erro nem aviso, e mentiu: o pagamento está pendente, não cancelado. O <code>else</code> engoliu o caso novo. Sem o <code>else</code>, o Kotlin teria apontado esse <code>when</code> na hora com <code>Add the 'Pendente' branch</code>. <strong>Regra prática:</strong> com <code>sealed</code> (e com <a href="enum.html">enum</a>), escreva um ramo para cada caso e deixe o <code>else</code> de fora.</p>
+
+<hr>
+
+<h2>3. <code>sealed class</code>: com construtor e filhas dentro</h2>
+<p>Se todas as filhas dividem um dado, a mãe pode ser uma <code>sealed class</code>, com construtor, como uma <a href="abstract.html">classe abstrata</a>. E as filhas podem ser declaradas <strong>dentro</strong> dela, o que deixa a família agrupada:</p>
+
+<pre class="file" data-file="pagamento.kt">sealed class Pagamento(val valor: Double) {
+    class Pix(valor: Double) : Pagamento(valor)
+    class Cartao(valor: Double, val parcelas: Int) : Pagamento(valor)
+    class Dinheiro(valor: Double, val recebido: Double) : Pagamento(valor)
+}
+
+fun descrever(p: Pagamento): String = when (p) {
+    is Pagamento.Pix -&gt; "Pix de ${p.valor}"
+    is Pagamento.Cartao -&gt; "Cartão em ${p.parcelas}x de ${p.valor / p.parcelas}"
+    is Pagamento.Dinheiro -&gt; "Dinheiro, troco de ${p.recebido - p.valor}"
+}
+
+fun main() {
+    val hoje = listOf(
+        Pagamento.Pix(12.0),
+        Pagamento.Cartao(60.0, 3),
+        Pagamento.Dinheiro(7.5, 10.0),
+    )
+    for (p in hoje) {
+        println(descrever(p))
+    }
+    println("Recebido: ${hoje.sumOf { it.valor }}")
+}
+</pre>
+
+<pre class="term">$ kotlinc pagamento.kt -include-runtime -d pagamento.jar
+$ java -jar pagamento.jar
+Pix de 12.0
+Cartão em 3x de 20.0
+Dinheiro, troco de 2.5
+Recebido: 79.5
+</pre>
+
+<dl class="anatomy">
+  <dt>sealed class Pagamento(val valor: Double)</dt><dd>A mãe lacrada, com o dado que todas as filhas têm: o valor. Uma <code>sealed class</code> já é abstrata: não vira objeto sozinha.</dd>
+  <dt>class Pix(valor: Double) : Pagamento(valor)</dt><dd>Uma filha declarada dentro das chaves da mãe, que passa o valor ao construtor dela, como em <a href="heranca.html">Herança</a>.</dd>
+  <dt>Pagamento.Pix(12.0)</dt><dd>De fora, a filha aninhada se chama pelo nome completo, com o da mãe na frente.</dd>
+  <dt>is Pagamento.Cartao -&gt; … p.parcelas</dt><dd>Dentro do ramo, o <code>p</code> é um cartão, com as parcelas; fora dele, só o <code>valor</code> (de todos) é visível.</dd>
+  <dt>hoje.sumOf { it.valor }</dt><dd>O valor está na mãe, então a soma vale para qualquer pagamento: 12,0 + 60,0 + 7,5 = 79,5. (Os números saíram com ponto porque foram direto para o texto, sem <code>format</code>.)</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>data object</code> e <code>object</code> comum</h2>
+<p>Na seção 1, o <code>println(Cancelado)</code> mostrou <code>Cancelado</code>. Isso é obra do <code>data</code>. Com um <code>object</code> comum, o <code>println</code> mostraria o nome, um <code>@</code> e um código que muda a cada execução (o <code>toString</code> herdado de <code>Any</code>; veja <a href="object.html">object</a>). No lab, para um <code>object Cancelado : Resultado</code> sem <code>data</code>, o teste <code>Cancelado.toString().startsWith("Cancelado@")</code> deu <code>true</code>.</p>
+<p>Por isso, nas famílias lacradas, o costume é: <strong><code>data class</code></strong> para os casos com dados e <strong><code>data object</code></strong> para os casos sem dados. <span class="versao">Kotlin 1.9</span></p>
+
+<hr>
+
+<h2>5. Onde as filhas podem morar</h2>
+<p>O lacre não obriga a família a ficar num arquivo só. As filhas de uma <code>sealed</code> podem estar em outros arquivos, desde que no mesmo <a href="pacotes.html">pacote</a> e no mesmo <em>módulo</em> (o conjunto de arquivos que o <code>kotlinc</code> compila junto). Com a mãe em <code>modelo.kt</code> e uma filha em <code>extra.kt</code>:</p>
+
+<pre class="file" data-file="modelo.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+</pre>
+
+<pre class="file" data-file="extra.kt">data object Cancelado : Resultado
+
+fun main() {
+    val lista: List&lt;Resultado&gt; = listOf(Sucesso(3.0), Cancelado)
+    println(lista)
+}
+</pre>
+
+<pre class="term">$ kotlinc modelo.kt extra.kt -include-runtime -d dois.jar
+$ java -jar dois.jar
+[Sucesso(total=3.0), Cancelado]
+</pre>
+
+<p>Os dois arquivos foram compilados juntos (mais em <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>). O que fica de fora do lacre é código de <strong>outro</strong> módulo (uma biblioteca que use a sua, por exemplo): esse não consegue acrescentar filhas. Assim o compilador sempre conhece a família inteira.</p>
+
+<hr>
+
+<h2 id="formas">enum, sealed ou abstract?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Poucos valores fixos, todos com os mesmos dados (tamanhos do café)</td><td><a href="enum.html"><code>enum class</code></a></td></tr>
+<tr><td>Poucos casos fixos, cada um com dados diferentes (aprovado com total, recusado com motivo)</td><td><code>sealed interface</code> + <code>data class</code> / <code>data object</code></td></tr>
+<tr><td>Casos fixos que dividem um dado ou um construtor (todo pagamento tem valor)</td><td><code>sealed class</code></td></tr>
+<tr><td>Uma família aberta, que outras partes do programa (ou outras bibliotecas) podem ampliar</td><td><a href="abstract.html"><code>abstract class</code></a> ou <a href="interfaces.html">interface</a> comum</td></tr>
+<tr><td>Um <code>when</code> que precisa tratar todos os casos e avisar quando surgir um novo</td><td><code>enum</code> ou <code>sealed</code>, sem <code>else</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Tentou criar a mãe lacrada</strong>
+<pre class="file" data-file="criar.kt">sealed class Pagamento(val valor: Double) {
+    class Pix(valor: Double) : Pagamento(valor)
+}
+
+fun main() {
+    val p = Pagamento(10.0)
+    println(p.valor)
+}
+</pre>
+<pre class="term">$ kotlinc criar.kt -include-runtime -d criar.jar
+criar.kt:6:13: error: cannot access 'constructor(valor: Double): Pagamento': it is protected in 'Pagamento'.
+    val p = Pagamento(10.0)
+            ^^^^^^^^^
+</pre>
+<p>"Não é possível acessar o construtor de <code>Pagamento</code>: ele é <code>protected</code> em <code>'Pagamento'</code>." O construtor de uma <code>sealed class</code> é sempre <em>protegido</em> (<code>protected</code>): só as filhas podem chamá-lo, no <code>: Pagamento(valor)</code>. Um "pagamento" que não é Pix, cartão nem dinheiro quebraria o lacre. <strong>Como consertar:</strong> crie uma das filhas, <code>Pagamento.Pix(10.0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um objeto anônimo tentou entrar na família</strong>
+<pre class="file" data-file="outroenum.kt">sealed interface Resultado
+
+data object Cancelado : Resultado
+
+fun main() {
+    val r: Resultado = object : Resultado {}
+    println(r == Cancelado)
+}
+</pre>
+<pre class="term">$ kotlinc outroenum.kt -include-runtime -d outroenum.jar
+outroenum.kt:6:33: error: anonymous object cannot extend a sealed interface.
+    val r: Resultado = object : Resultado {}
+                                ^^^^^^^^^
+</pre>
+<p>"Um objeto anônimo não pode estender uma interface lacrada." O <code>object : Interface { }</code> de <a href="object.html">object</a> funciona com interfaces comuns, mas um caso sem nome, criado no meio do <code>main</code>, seria uma filha que o <code>when</code> não teria como tratar. <strong>Como consertar:</strong> declare o caso novo com nome, no topo do arquivo (<code>data object Pendente : Resultado</code>), e acrescente o ramo dele nos <code>when</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Faltou um caso no <code>when</code></strong>
+<p>É o erro da seção 2: <code>'when' expression must be exhaustive. Add the 'Cancelado' branch or an 'else' branch.</code> <strong>Como consertar:</strong> o ramo do caso que falta, e não um <code>else</code> (que esconde os casos futuros).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>sealed interface Resultado</code></td><td>Mãe lacrada sem dados: as filhas são só as declaradas no módulo</td></tr>
+<tr><td><code>sealed class Pagamento(val valor: Double)</code></td><td>Mãe lacrada com construtor (que é <code>protected</code>)</td></tr>
+<tr><td><code>data class Sucesso(val total: Double) : Resultado</code></td><td>Caso com dados</td></tr>
+<tr><td><code>data object Cancelado : Resultado</code></td><td>Caso sem dados; o <code>println</code> mostra só o nome</td></tr>
+<tr><td><code>class Pix(valor: Double) : Pagamento(valor)</code> dentro da mãe</td><td>Filha aninhada: <code>Pagamento.Pix(12.0)</code></td></tr>
+<tr><td><code>when (r) { is Sucesso -&gt; …; Cancelado -&gt; … }</code></td><td><code>when</code> exaustivo: sem <code>else</code> se cobrir todos</td></tr>
+<tr><td><code>is Pagamento.Cartao -&gt; p.parcelas</code></td><td>Smart cast: no ramo, o objeto já é da filha</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Lacre a família</h3>
+<p>Complete para que só as filhas declaradas no módulo possam ser um <code>Resultado</code>:</p>
+<div class="ex-code"><input data-answer="sealed" aria-label="palavra do lacre"> interface Resultado</div>
+</div>
+
+<div class="exercise">
+<h3>2. O caso sem dados</h3>
+<p>Complete para declarar o caso <code>Cancelado</code>, sem dados, que aparece como <code>Cancelado</code> no <code>println</code>:</p>
+<div class="ex-code"><input data-answer="data object" aria-label="as duas palavras do caso sem dados"> Cancelado : Resultado</div>
+</div>
+
+<div class="exercise">
+<h3>3. O ramo que falta</h3>
+<p>O <code>kotlinc</code> disse <code>Add the 'Falha' branch or an 'else' branch.</code>. Complete o ramo que falta, que testa se <code>r</code> é uma <code>Falha</code>:</p>
+<div class="ex-code"><input data-answer="is Falha" aria-label="teste do ramo"> -&gt; "Recusado: ${r.motivo}"</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Por que um <code>enum</code> não serve para o resultado da maquininha (aprovado com total, recusado com motivo, cancelado)?</p>
+<label><input type="radio" name="q4"> Porque um enum não funciona no <code>when</code></label>
+<label><input type="radio" name="q4"> Porque os valores de um enum têm todos os mesmos dados, e aqui cada caso tem dados diferentes</label>
+<label><input type="radio" name="q4"> Porque um enum só aceita dois valores</label>
+<label><input type="radio" name="q4"> Porque um enum não pode ter propriedades</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Um <code>when</code> sobre um <code>Resultado</code> lacrado tem <code>else</code>. A Ana cria um caso novo, <code>Pendente</code>. O que acontece?</p>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> dá erro apontando o <code>when</code></label>
+<label><input type="radio" name="q5"> O programa lança uma exceção quando chega um <code>Pendente</code></label>
+<label><input type="radio" name="q5"> Compila sem aviso, e o <code>Pendente</code> cai no <code>else</code></label>
+<label><input type="radio" name="q5"> O <code>Pendente</code> é recusado por ser novo</label>
+</div>
+
+<h3>Missão final: o pagamento pendente</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Aguardando há 5 min;;src:data\s+class\s+Pendente">
+<p class="try-task"><strong>Missão:</strong> a maquininha ganhou um caso novo: o pagamento pendente, que diz há quantos minutos está esperando. O <code>main</code> já usa <code>Pendente(5)</code> (rode e veja o erro). Declare <code>data class Pendente(val minutos: Int) : Resultado</code> e acrescente no <code>when</code> o ramo <code>is Pendente -&gt; "Aguardando há ${r.minutos} min"</code>, sem <code>else</code>.</p>
+<pre class="script" data-file="main.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago: R$ " + "%.2f".format(r.total)
+    is Falha -&gt; "Recusado: ${r.motivo}"
+    Cancelado -&gt; "A cliente desistiu"
+}
+
+fun main() {
+    val resultados = listOf(Sucesso(25.0), Pendente(5), Cancelado)
+    for (r in resultados) {
+        println(mensagem(r))
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">sealed interface Resultado
+
+data class Sucesso(val total: Double) : Resultado
+
+data class Falha(val motivo: String) : Resultado
+
+data object Cancelado : Resultado
+
+data class Pendente(val minutos: Int) : Resultado
+
+fun mensagem(r: Resultado): String = when (r) {
+    is Sucesso -&gt; "Pago: R$ " + "%.2f".format(r.total)
+    is Falha -&gt; "Recusado: ${r.motivo}"
+    Cancelado -&gt; "A cliente desistiu"
+    is Pendente -&gt; "Aguardando há ${r.minutos} min"
+}
+
+fun main() {
+    val resultados = listOf(Sucesso(25.0), Pendente(5), Cancelado)
+    for (r in resultados) {
+        println(mensagem(r))
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Pago: R$ 25,00</code>, <code>Aguardando há 5 min</code> e <code>A cliente desistiu</code>. Se você declarar o <code>Pendente</code> e esquecer o ramo, o <code>kotlinc</code> responde com o <code>Add the 'Pendente' branch</code>: o lacre trabalhando a seu favor.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>sealed</code> ("lacrada") cria uma família fechada: só as filhas declaradas no mesmo pacote e módulo podem ser da mãe, e o compilador conhece todas.</li>
+  <li>Cada filha pode ter dados diferentes: <code>data class</code> para os casos com dados, <code>data object</code> para os sem dados (o <code>println</code> mostra só o nome).</li>
+  <li>O <code>when</code> sobre uma família lacrada dispensa o <code>else</code>; se faltar um caso, o erro diz qual: <code>Add the 'Cancelado' branch or an 'else' branch</code>.</li>
+  <li>Evite o <code>else</code> com <code>sealed</code>: ele esconde os casos novos.</li>
+  <li><code>sealed class</code> tem construtor (sempre <code>protected</code>) e pode guardar as filhas dentro dela (<code>Pagamento.Pix</code>). Objeto anônimo não entra numa família lacrada.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
