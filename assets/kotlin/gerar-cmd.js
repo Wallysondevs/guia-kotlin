@@ -477,16 +477,16 @@
     e.ramos.forEach(function (r) { r.conds.forEach(function (c) { conds.push(c); }); });
     if (t.n === "Boolean") {
       var falta = ["true", "false"].filter(function (b) { return !conds.some(function (c) { return c.k === "expr" && c.e.k === "bool" && String(c.e.v) === b; }); });
-      return "the necessary '" + falta.join("', '") + "' branch" + (falta.length > 1 ? "es" : "") + " or an 'else' branch instead";
+      return "the '" + falta.join("', '") + "' branch" + (falta.length > 1 ? "es" : "") + " or an 'else' branch";
     }
     if (info && info.enum) {
       var nomes = (info.decl.entradas || []).map(function (x) { return x.nome; }).filter(function (n) { return !conds.some(function (c) { return c.k === "expr" && ((c.e.k === "membro" && c.e.nome === n) || (c.e.k === "id" && c.e.nome === n)); }); });
-      return "the necessary '" + nomes.map(function (n) { return info.nome + "." + n; }).join("', '") + "' branch" + (nomes.length > 1 ? "es" : "") + " or an 'else' branch instead";
+      return "the '" + nomes.join("', '") + "' branch" + (nomes.length > 1 ? "es" : "") + " or an 'else' branch";
     }
     if (info && info.sealed) {
       var subs = Object.keys(this.classes).map(function (k) { return self.classes[k]; }).filter(function (c, i, arr) { return arr.indexOf(c) === i && (c.base === info || c.ifaces.indexOf(info) >= 0); });
       var f = subs.filter(function (s) { return !conds.some(function (c) { return (c.k === "is" && !c.neg && K.subtipo(s, c.tipo.n)) || (c.k === "expr" && s.objeto && ((c.e.k === "id" && c.e.nome === s.nome) || (c.e.k === "membro" && c.e.nome === s.nome))); }); });
-      return "the necessary '" + f.map(function (s) { return (s.objeto ? "" : "is ") + s.nomeQ; }).join("', '") + "' branch" + (f.length > 1 ? "es" : "") + " or an 'else' branch instead";
+      return "the '" + f.map(function (s) { return (s.objeto ? "" : "is ") + s.nomeQ; }).join("', '") + "' branch" + (f.length > 1 ? "es" : "") + " or an 'else' branch";
     }
     return "an 'else' branch";
   };
@@ -559,14 +559,16 @@
       return;
     }
     // break / continue
+    // Kotlin 2.2+: break/continue dentro da lambda de uma função inline (forEach, repeat…) valem para o laço de fora
     var laco = null;
     for (var y = esc; y; y = y.pai) {
       if (y.laco && (!e.label || y.laco.label === e.label)) { laco = y.laco; break; }
-      if (y.fnAqui && y.fnAqui.lambda && !e.label) break;
+      if (y.fnAqui && y.fnAqui.lambda && !(y.fnAqui.label && INLINE_SALTO[y.fnAqui.label]) && !(e.label && y.fnAqui.label !== e.label)) break;
+      if (y.fnAqui && !y.fnAqui.lambda) break;
     }
     if (!laco) {
-      if (e.label) this.erro("unresolved label.", e.p, e.f);
-      else this.erro("'" + e.k + "' and 'continue' are only allowed inside a loop.".replace("'" + e.k + "' and 'continue'", e.k === "break" ? "'break' and 'continue'" : "'break' and 'continue'"), e.p, e.f);
+      if (e.label) this.erro("label does not denote a reachable loop.", e.p, e.f);
+      else this.erro("'break' and 'continue' are only allowed inside loops.", e.p, e.f);
       return;
     }
     var mesmo = laco.fn === esc.fn && laco.iife === esc.fn.iife;
@@ -574,6 +576,8 @@
     else { laco.precisaSinal = true; out.push("throw new $R." + (e.k === "break" ? "Brk" : "Cont") + "(" + laco.id + ");"); }
   };
 
+  var INLINE_SALTO = Object.create(null);
+  "forEach forEachIndexed repeat let also run apply with takeIf takeUnless map mapIndexed filter onEach use any all none find first last count sumOf flatMap mapNotNull withIndex".split(" ").forEach(function (n) { INLINE_SALTO[n] = 1; });
   /* ---------- laços ---------- */
   G.novoLaco = function (s, esc) {
     var id = ++this.seq;

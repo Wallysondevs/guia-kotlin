@@ -855,6 +855,7 @@
       }
     }
     if (t.t === "op" && t.v === ")") this.erro("syntax error: Expecting an element.");
+    if (t.t === "op" && t.v === "}") this.erro("syntax error: Expecting an expression.");
     this.erro("syntax error: Expecting an element.");
   };
   P.strNo = function (t) {

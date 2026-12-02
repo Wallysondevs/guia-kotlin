@@ -278,7 +278,7 @@
       return R("$R.sam(" + info.js + ", " + q("m_" + jsId(mAbs || "invoke")) + ", " + lj0.j + ")", T(info.nome));
     }
     if (info.kind === "interface") { this.erro("interface '" + info.nome + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
-    if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.p, e.f); return R("null"); }
     if (info.objeto) { this.erro("expression '" + info.nome + "' of type '" + info.nome + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
     if (info.enum) { this.erro("enum types cannot be instantiated.", e.cal.p, e.cal.f); return R("null"); }
     var d = info.decl;
@@ -364,12 +364,14 @@
       if (ult < 0 || (preenchido[ult] && ult !== vaIdx)) { if (!erroFeito) self.erro("too many arguments for '" + nomeFn + "'.", e.lambda.p, e.lambda.f); erroFeito = true; }
       else { pos[ult] = { e: e.lambda, lambda: true }; preenchido[ult] = true; }
     }
-    if (!erroFeito) {
+    var algumNome = argsTodos.some(function (a) { return a.nome && !params.some(function (p) { return p.nome === a.nome; }); });
+    if (!erroFeito || algumNome) {
+      var faltou = false;
       params.forEach(function (p, k) {
-        if (!preenchido[k] && !p.def && !p.vararg) {
-          var fim = self.arqAtual.src.lastIndexOf(")", e.f) ;
-          var pp = e.f - 1;
-          self.erro("no value passed for parameter '" + p.nome + "'.", pp, pp + 1);
+        if (!preenchido[k] && !p.def && !p.vararg && !faltou) {
+          var c0 = e.cal, p0 = c0.k === "membro" ? c0.pn : c0.p, f0 = c0.k === "membro" ? c0.pn + c0.nome.length : c0.f;
+          self.erro("no value passed for parameter '" + p.nome + "'.", p0, f0);
+          faltou = true;
         }
       });
     }
@@ -492,6 +494,11 @@
       this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pDot, pDot + 1);
     }
     this.membroEmAny(f.e, t, nome, f.pn, f.pn + nome.length, esc, true);
+    var DEPREC = { toUpperCase: ["String", "uppercase()"], toLowerCase: ["String", "lowercase()"] };
+    if (DEPREC[nome] && !e.args.length && t && t.n === "String" && !this.exts[nome]) this.erro("'fun String." + nome + "(): String' is deprecated. Use " + DEPREC[nome][1] + " instead.", f.pn, f.pn + nome.length);
+    // List/Set/Map imutáveis não têm add/remove/put…
+    if (t && /^(List|Set|Map)$/.test(t.n) && !t.nul && /^(add|addAll|remove|removeAt|removeAll|removeIf|clear|put|putAll|set|sort|shuffle|retainAll|addFirst|addLast|removeFirst|removeLast)$/.test(nome) && !this.exts[nome])
+      this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", f.pn, f.pn + nome.length);
     var recvJ = r.j, tmp = null;
     if (f.seguro) { tmp = this.temp(esc); recvJ = tmp; }
     var out;
@@ -508,7 +515,7 @@
     }
     if (mm && mm.k === "metodo") {
       var privado = mm.d.every(function (d) { return d.mods.private; });
-      if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + nome + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);
+      if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + this.assinatura(mm.d[0], null) + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);
       out = this.chamarDecl(mm.d, function () { return recvJ + ".m_" + jsId(nome); }, e, esc, null, true);
     } else if (mm && mm.k === "prop") {
       out = this.chamarValor(R(recvJ + ".p_" + jsId(nome), this.tipoDecl(mm.d.tipo)), e, esc);

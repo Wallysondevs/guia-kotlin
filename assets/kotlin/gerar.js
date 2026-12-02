@@ -649,7 +649,9 @@
         var oque = info.objeto ? "Object '" + info.nome + "'" : "Class '" + info.nome + "'";
         var assin = a.k === "fun" ? "fun " + a.nome + "(" + a.d.params.map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + (a.d.ret ? K.nomeT(a.d.ret) : "Unit")
           : (a.d.mut ? "var " : "val ") + a.nome + ": " + K.nomeT(a.d.tipo);
-        self.erro(oque.charAt(0).toLowerCase() + oque.slice(1) + " is not abstract and does not implement abstract member '" + assin + "'.", d.pn, d.fn);
+        if (info.$abstratoFeito) return; info.$abstratoFeito = true;
+        var ini = d.p; var srcA = self.arqAtual.src; var kc = srcA.indexOf(info.objeto ? "object" : "class", d.p); if (kc >= 0 && kc < d.pn) ini = kc;
+        self.erro(oque.charAt(0).toLowerCase() + oque.slice(1) + " is not abstract and does not implement abstract member:\n" + assin, ini, d.fn);
       }
     });
   };

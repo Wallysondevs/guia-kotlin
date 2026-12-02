@@ -24,7 +24,7 @@
     if (esperado && e.k === "num" && e.tipo === "Int" && !esperado.nul !== undefined) {
       var n = esperado.n;
       if (n === "Long") return R(String(e.v) + "n", T("Long"));
-      if (n === "Byte" || n === "Short") return R("(" + String(e.v) + ")", T(n));
+      if (n === "Byte" || n === "Short") { var lim0 = n === "Byte" ? 128 : 32768; return R("(" + String(e.v) + ")", e.v >= -lim0 && e.v < lim0 ? T(n) : T("Int")); }
       if (n === "Double" || n === "Float") return this.expr(e, esc); // o kotlinc reclama (conferirTipo)
     }
     if (esperado && e.k === "lambda") return this.lambda(e, esc, { tipoFn: esperado.fn ? esperado : null });
@@ -43,7 +43,12 @@
   // confere se o tipo cabe (só quando os dois são conhecidos e simples)
   G.conferirTipo = function (de, para, e, oque) {
     if (!de || !para) return;
-    if (e && e.k === "num" && e.tipo === "Int" && (para.n === "Long" || para.n === "Byte" || para.n === "Short")) return;
+    if (e && e.k === "num" && e.tipo === "Int" && para.n === "Long") return;
+    if (e && e.k === "num" && e.tipo === "Int" && (para.n === "Byte" || para.n === "Short")) {
+      var lim = para.n === "Byte" ? 128 : 32768;
+      if (e.v >= -lim && e.v < lim) return;
+      de = T("Int");
+    }
     if (de.n === "Null" && !para.nul) {
       if (K.PRIMITIVOS[para.n] || this.classes[para.n]) this.erro("null cannot be a value of a non-null type '" + K.nomeT(para) + "'.", e.p, e.f);
       return;
@@ -53,7 +58,14 @@
         : oque === "assignment" ? "assignment type mismatch: actual type is '" + K.nomeT(de) + "', but '" + K.nomeT(para) + "' was expected."
         : oque === "return" ? "return type mismatch: expected '" + K.nomeT(para) + "', actual '" + K.nomeT(de) + "'."
         : "argument type mismatch: actual type is '" + K.nomeT(de) + "', but '" + K.nomeT(para) + "' was expected.";
-      this.erro(msg, e.p, e.f);
+      var pp = e.p, pf = e.f;
+      if ((oque === "initializer" || oque === "assignment") && /^(num|str|bool|char)$/.test(e.k)) {
+        // o kotlin 2.5 aponta o "=" quando o valor é um literal
+        var src = this.arqAtual.src, k = e.p - 1;
+        while (k > 0 && /\s/.test(src[k])) k--;
+        if (src[k] === "=") { pp = k; pf = k + 1; }
+      } else if (e.k === "chamada" && e.cal.k === "id") { pp = e.cal.p; pf = e.cal.f; }
+      this.erro(msg, pp, pf);
     }
   };
   // tipo de uma expressão sem gerar código duas vezes (gera e descarta)
@@ -298,7 +310,10 @@
     if (ta && tb && K.PRIMITIVOS[ta.n] && K.PRIMITIVOS[tb.n] && !tr && ta.n !== "String" && e) {
       var nomeOp = NOMES_OP[op];
       if (!(ta.n === "Char" || tb.n === "Char")) {}
-      if (ta.n === "Boolean" || tb.n === "Boolean" || (ta.n === "Char" && tb.n !== "Int") || (K.NUMERICOS[ta.n] && tb.n === "String")) {
+      if (ta.n === "Int" && !ta.nul && tb.n === "String" && /^[-+*\/%]$/.test(op)) {
+        var nomeO = NOMES_OP[op], cs = [["Int", "Int"], ["Byte", "Int"], ["Short", "Int"], ["Long", "Long"], ["Float", "Float"], ["Double", "Double"]];
+        this.erro("none of the following candidates is applicable:\n" + cs.map(function (c) { return "\nfun " + nomeO + "(other: " + c[0] + "): " + c[1] + ":\n  Argument type mismatch: actual type is 'String', but '" + c[0] + "' was expected."; }).join("\n"), e.po, e.po + 1);
+      } else if (ta.n === "Boolean" || tb.n === "Boolean" || (ta.n === "Char" && tb.n !== "Int") || (K.NUMERICOS[ta.n] && tb.n === "String")) {
         this.erro("unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:", e.po, e.po + 1);
       }
     }
@@ -432,7 +447,7 @@
     if (info) {
       var m = this.membro(info, nome);
       if (m && m.k === "prop") {
-        if (m.d.privado && !this.dentroDaClasse(esc, m.dono)) this.erro("cannot access '" + nome + "': it is private in '" + m.dono.nome + "'.", e.pn, e.f);
+        if (m.d.privado && !this.dentroDaClasse(esc, m.dono)) { var tp0 = this.tipoDecl(m.d.tipo) || m.d.tipoInf || (m.d.init ? this.tipoExpr(m.d.init, this.escopoTopo()) : null); this.erro("cannot access '" + (m.d.mut ? "var " : "val ") + nome + (tp0 ? ": " + K.nomeT(tp0) : "") + "': it is private in '" + m.dono.nome + "'.", e.pn, e.f); }
         tr = this.tipoDecl(m.d.tipo) || m.d.tipoInf || null;
         acesso = function (x) { return x + ".p_" + jsId(nome); };
       } else if (!m && this.extProps[nome]) {
@@ -563,6 +578,7 @@
 
   /* ---------- if / when / try como valor ---------- */
   G.e_if = function (e, esc) {
+    if (!e.b) this.erro("'if' must have both main and 'else' branches when used as an expression.", e.p, e.p + 2);
     var self = this;
     if (!e.b) {
       // if sem else como expressão: Unit
