@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Dependências (Maven Central) — usando bibliotecas de outras pessoas | Guia Kotlin</title>
+<meta name="description" content="Dependências no Gradle 9.9.3 para quem nunca programou: o Maven Central, a coordenada grupo:artefato:versão, implementation e testImplementation, a biblioteca kotlinx-datetime de exemplo, ./gradlew :app:dependencies, o cache em ~/.gradle, o catálogo libs.versions.toml e os erros reais (Unresolved reference 'kotlinx', Could not find, no repositories are defined, configuration not found).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Dependências (Maven Central)</span></h1>
+
+<p class="intro">Ninguém escreve tudo do zero. Ler e gravar JSON, trabalhar com datas, fazer coroutines: para cada uma dessas tarefas existe uma <strong>biblioteca</strong> pronta, escrita e testada por outras pessoas. Uma biblioteca que o seu projeto usa se chama <strong>dependência</strong> (o projeto "depende" dela). Com o Gradle, usar uma é uma linha no <code>build.gradle.kts</code>: ele baixa a biblioteca da internet, guarda no computador e a entrega ao compilador. Nesta aula, a Ana põe a primeira biblioteca de fora no projeto da padaria, para fazer contas com datas.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é o <strong>Maven Central</strong> e como se lê uma coordenada <code>grupo:artefato:versão</code>.</li>
+  <li>Como adicionar uma dependência com <code>implementation("…")</code> e o que muda com <code>testImplementation</code> e <code>runtimeOnly</code>.</li>
+  <li>Como ver a árvore de dependências com <code>./gradlew :app:dependencies</code> (e o que são as dependências "de tabela").</li>
+  <li>Onde o Gradle guarda o que baixa, e como usar o catálogo <code>libs.versions.toml</code>.</li>
+  <li>Os erros reais: biblioteca usada sem a dependência, versão que não existe, projeto sem <code>repositories</code> e o <code>dependencies</code> na pasta errada.</li>
+</ul>
+</div>
+
+<p>Tudo nesta aula rodou no projeto <code>padaria</code> da Ana (usuária <code>ana</code>, computador <code>notebook</code>), criado em <a href="gradle.html">Projetos com Gradle</a>, com o <code>app/build.gradle.kts</code> da aula <a href="build-gradle-kts.html">O build.gradle.kts</a>, o <strong>Gradle 9.9.3</strong>, o <strong>Kotlin 2.5.0</strong> e internet ligada. As caixas "Experimente" desta aula não baixam bibliotecas: elas praticam a parte do Kotlin que não precisa delas.</p>
+
+<hr>
+
+<h2>A ideia: o atacadista e o código do produto</h2>
+<p>A padaria da Ana não fabrica a própria farinha: compra de um <strong>atacadista</strong>, que tem milhares de produtos. Para pedir sem confusão, cada produto tem um código com três partes: o <strong>fabricante</strong>, o <strong>produto</strong> e a <strong>embalagem</strong>. "Moinho Bom Grão, farinha de trigo tipo 1, saco de 25 kg." Com esse código, o pedido chega sempre igual, não importa quem pede.</p>
+<p>No mundo Kotlin e Java, o atacadista é o <strong>Maven Central</strong> (<code>repo1.maven.org</code>), o maior repositório público de bibliotecas, de graça. E o código do produto é a <strong>coordenada</strong>:</p>
+
+<pre class="file" data-file="coordenada">org.jetbrains.kotlinx:kotlinx-datetime:0.8.0
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Parte</th><th>Nome</th><th>No exemplo</th><th>Na padaria</th></tr>
+<tr><td>1ª</td><td><strong>grupo</strong> (<em>group</em>)</td><td><code>org.jetbrains.kotlinx</code>: a JetBrains, a empresa que criou o Kotlin (o endereço do site ao contrário, como os <a href="pacotes.html">pacotes</a>)</td><td>O fabricante</td></tr>
+<tr><td>2ª</td><td><strong>artefato</strong> (<em>artifact</em>)</td><td><code>kotlinx-datetime</code>: a biblioteca de datas</td><td>O produto</td></tr>
+<tr><td>3ª</td><td><strong>versão</strong></td><td><code>0.8.0</code></td><td>A embalagem</td></tr>
+</table>
+</div>
+
+<p>Para descobrir a coordenada e a versão mais nova de uma biblioteca, procure no site do Maven Central (<code>central.sonatype.com</code>) ou na página da própria biblioteca. A <code>kotlinx-datetime</code> 0.8.0 era a mais nova em dezembro de 2026.</p>
+
+<div class="trykotlin" data-goal="out:Versão: 0.8.0;;src:partes\[2\]">
+<p class="try-task"><strong>Missão:</strong> a coordenada é um texto com as partes separadas por <code>:</code>. O programa já mostra o grupo e o artefato com <a href="strings-metodos.html"><code>split</code></a>. Acrescente a linha <code>Versão: 0.8.0</code>, usando <code>partes[2]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val coordenada = "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0"
+    val partes = coordenada.split(":")
+    println("Grupo: ${partes[0]}")
+    println("Artefato: ${partes[1]}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val coordenada = "org.jetbrains.kotlinx:kotlinx-datetime:0.8.0"
+    val partes = coordenada.split(":")
+    println("Grupo: ${partes[0]}")
+    println("Artefato: ${partes[1]}")
+    println("Versão: ${partes[2]}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>1. O programa que precisa de uma biblioteca</h2>
+<p>A Ana quer saber quantos dias faltam do pedido até o Natal e quando vence o boleto, 30 dias depois do pedido. Ela escreveu o <code>App.kt</code> com a biblioteca <code>kotlinx-datetime</code>:</p>
+
+<pre class="file" data-file="app/src/main/kotlin/org/example/App.kt">package org.example
+
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
+
+fun main() {
+    val pedido = LocalDate(2026, 12, 2)
+    val natal = LocalDate(2026, 12, 25)
+    val vencimento = pedido.plus(DatePeriod(days = 30))
+    println("Pedido feito em $pedido")
+    println("Faltam ${pedido.daysUntil(natal)} dias para o Natal")
+    println("O boleto vence em $vencimento")
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlinx.datetime.…</dt><dd>Os <a href="pacotes.html"><code>import</code></a> trazem as peças da biblioteca: <code>LocalDate</code> (uma data, sem hora), <code>DatePeriod</code> (um período: dias, meses, anos) e as funções <code>daysUntil</code> ("dias até") e <code>plus</code> ("mais").</dd>
+  <dt>LocalDate(2026, 12, 2)</dt><dd>A data do pedido: ano, mês, dia. Datas fixas, para o resultado ser sempre o mesmo.</dd>
+  <dt>pedido.plus(DatePeriod(days = 30))</dt><dd>A data 30 dias depois. A biblioteca sabe que dezembro tem 31 dias e vira o ano sozinha.</dd>
+</dl>
+
+<p>Antes de pôr a dependência no build, a Ana tentou rodar:</p>
+
+<pre class="term">$ ./gradlew run
+Reusing configuration cache.
+
+&gt; Task :app:compileKotlin FAILED
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:3:8 Unresolved reference 'kotlinx'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:4:8 Unresolved reference 'kotlinx'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:5:8 Unresolved reference 'kotlinx'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:6:8 Unresolved reference 'kotlinx'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:9:18 Unresolved reference 'LocalDate'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:10:17 Unresolved reference 'LocalDate'.
+e: file:///home/ana/padaria/app/src/main/kotlin/org/example/App.kt:11:34 Unresolved reference 'DatePeriod'.
+
+[Incubating] Problems report is available at: file:///home/ana/padaria/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+&gt; A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   &gt; Kotlin compiler: UNRESOLVED_IMPORT
+       Kotlin compiler error
+         Unresolved reference 'kotlinx'.
+         Location: /home/ana/padaria/app/src/main/kotlin/org/example/App.kt:3
+
+* Try:
+&gt; Run with --stacktrace option to get the stack trace.
+&gt; Run with --info or --debug option to get more log output.
+&gt; Run with --scan to get full insights from a Build Scan (powered by Develocity).
+&gt; Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+1 actionable task: 1 executed
+Configuration cache entry reused.
+</pre>
+
+<p>Sete erros, todos com a mesma causa. Os quatro primeiros, nas linhas 3 a 6 (os <code>import</code>): <code>Unresolved reference 'kotlinx'</code>, "não sei o que é <code>kotlinx</code>". O compilador não conhece nenhum pacote com esse nome, porque a biblioteca não está no projeto. Os outros três (<code>LocalDate</code>, <code>DatePeriod</code>) são cascata: sem o <code>import</code>, esses nomes também ficam desconhecidos. No resumo do Gradle, o tipo do erro é <code>UNRESOLVED_IMPORT</code>, "import não resolvido". O mesmo aconteceria com o <code>kotlinc</code> na mão: a biblioteca padrão do Kotlin não tem <code>kotlinx.datetime</code>.</p>
+
+<hr>
+
+<h2>2. Adicionando a dependência</h2>
+<p>A Ana acrescenta uma linha no bloco <code>dependencies</code> do <code>app/build.gradle.kts</code>:</p>
+
+<pre class="file" data-file="app/build.gradle.kts">dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+    testImplementation(kotlin("test"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+</pre>
+
+<pre class="term">$ ./gradlew run
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+
+&gt; Task :app:run
+Pedido feito em 2026-12-02
+Faltam 23 dias para o Natal
+O boleto vence em 2027-01-01
+
+BUILD SUCCESSFUL in 7s
+2 actionable tasks: 2 executed
+Configuration cache entry stored.
+</pre>
+
+<dl class="anatomy">
+  <dt>implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")</dt><dd>"O programa usa esta biblioteca." O Gradle a procura nos repositórios do bloco <code>repositories</code> (o Maven Central), baixa, e põe no caminho do compilador e do programa.</dd>
+  <dt>Calculating task graph … 'app/build.gradle.kts' has changed</dt><dd>O build mudou, então o Gradle refez a configuração e baixou a biblioteca (é a parte silenciosa dos 7 segundos).</dd>
+  <dt>Pedido feito em 2026-12-02</dt><dd>Uma <code>LocalDate</code> no <a href="templates.html">template</a> aparece no formato internacional, ano-mês-dia.</dd>
+  <dt>Faltam 23 dias … vence em 2027-01-01</dt><dd>De 2 a 25 de dezembro, 23 dias. E 2 de dezembro mais 30 dias cai em 1º de janeiro do ano seguinte.</dd>
+</dl>
+
+<p>Só isso: uma linha. No próximo build, nada é baixado de novo: o Gradle guarda tudo (seção 5).</p>
+
+<div class="tip">
+<strong>A dependência das coroutines</strong>
+<p>As aulas de <a href="coroutines.html">Coroutines</a> usam a biblioteca <code>kotlinx-coroutines-core</code>, que também não vem com o Kotlin. Num projeto Gradle, ela entra do mesmo jeito: <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>.</p>
+</div>
+
+<hr>
+
+<h2>3. Para que a biblioteca serve: <code>implementation</code>, <code>testImplementation</code>…</h2>
+<p>A palavra antes dos parênteses (a <strong>configuração</strong>) diz <strong>onde</strong> a biblioteca vai ser usada:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Configuração</th><th>Compila o código com ela?</th><th>Vai junto quando o programa roda?</th><th>Exemplo</th></tr>
+<tr><td><code>implementation</code></td><td>Sim (o código principal)</td><td>Sim</td><td><code>kotlinx-datetime</code>, <code>kotlinx-serialization-json</code></td></tr>
+<tr><td><code>testImplementation</code></td><td>Só o código dos testes</td><td>Só nos testes</td><td><code>kotlin("test")</code></td></tr>
+<tr><td><code>runtimeOnly</code></td><td>Não</td><td>Sim</td><td>Um "motor" que o programa usa sem citar no código (ex.: o driver de um banco de dados)</td></tr>
+<tr><td><code>testRuntimeOnly</code></td><td>Não</td><td>Só nos testes</td><td><code>junit-platform-launcher</code></td></tr>
+<tr><td><code>compileOnly</code></td><td>Sim</td><td>Não</td><td>Raro: algo que o ambiente já fornece</td></tr>
+</table>
+</div>
+<p>Na dúvida, é <code>implementation</code>. Uma biblioteca de testes no <code>implementation</code> funciona, mas vai embalada no programa à toa.</p>
+
+<hr>
+
+<h2>4. A árvore de dependências</h2>
+<p>Bibliotecas usam outras bibliotecas. Quando a Ana pede a <code>kotlinx-datetime</code>, vem junto o que ela precisa para funcionar: as <strong>dependências transitivas</strong> ("de tabela"). A tarefa <code>dependencies</code> mostra a árvore inteira. Como as dependências são do subprojeto <code>app</code>, o nome da tarefa vai com <code>:app:</code> na frente; <code>--configuration runtimeClasspath</code> pede só o que vai junto quando o programa roda:</p>
+
+<pre class="term">$ ./gradlew :app:dependencies --configuration runtimeClasspath
+Calculating task graph as no cached configuration is available for tasks: :app:dependencies --configuration runtimeClasspath
+
+&gt; Task :app:dependencies
+
+------------------------------------------------------------
+Project ':app'
+------------------------------------------------------------
+
+runtimeClasspath - Runtime classpath of 'main'.
++--- org.jetbrains.kotlin:kotlin-stdlib:2.5.0
+|    \--- org.jetbrains:annotations:13.0
+\--- org.jetbrains.kotlinx:kotlinx-datetime:0.8.0
+     \--- org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.8.0
+          \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.20 -&gt; 2.5.0 (*)
+
+(*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+BUILD SUCCESSFUL in 9s
+1 actionable task: 1 executed
+Configuration cache entry stored.
+</pre>
+
+<dl class="anatomy">
+  <dt>runtimeClasspath - Runtime classpath of 'main'.</dt><dd>"Caminho de classes na hora de rodar": tudo que vai junto quando o programa roda.</dd>
+  <dt>+--- org.jetbrains.kotlin:kotlin-stdlib:2.5.0</dt><dd>A biblioteca padrão do Kotlin (<code>println</code>, <code>listOf</code>…). A Ana não pediu: o plugin do Kotlin põe em todo projeto, na versão dele, 2.5.0. Embaixo, com <code>\---</code>, o que <strong>ela</strong> traz: <code>annotations</code>.</dd>
+  <dt>\--- org.jetbrains.kotlinx:kotlinx-datetime:0.8.0</dt><dd>A biblioteca que a Ana pediu. Ela traz a <code>kotlinx-datetime-jvm</code>, a versão da biblioteca feita para a JVM (o Kotlin roda também em outras plataformas; veja <a href="multiplataforma.html">Kotlin Multiplatform</a>).</dd>
+  <dt>kotlin-stdlib:2.1.20 -&gt; 2.5.0</dt><dd>A <code>kotlinx-datetime</code> pediu a <code>kotlin-stdlib</code> 2.1.20, mas o projeto já tem a 2.5.0. Quando duas versões da mesma biblioteca aparecem, o Gradle escolhe a <strong>mais nova</strong>, e a seta mostra a troca.</dd>
+  <dt>(*)</dt><dd>"Repetido": a <code>kotlin-stdlib</code> já apareceu lá em cima, com o que ela traz; o Gradle não desenha de novo.</dd>
+</dl>
+
+<p>Sem o <code>--configuration</code>, a tarefa mostra todas as configurações (as de compilar, as dos testes…), uma árvore para cada: uma saída bem mais comprida.</p>
+
+<hr>
+
+<h2>5. Onde o Gradle guarda o que baixa</h2>
+
+<p>O Gradle baixa cada biblioteca uma vez só e guarda numa pasta da Ana, que serve para todos os projetos dela:</p>
+
+<pre class="term">$ ls ~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx
+kotlinx-coroutines-bom       kotlinx-datetime
+kotlinx-coroutines-core-jvm  kotlinx-datetime-jvm
+</pre>
+
+<p>Ali estão as duas partes da <code>kotlinx-datetime</code> e, também, duas das coroutines, que a Ana nunca pediu: quem as usa é o próprio plugin do Kotlin, por dentro do Gradle. O <code>~</code> é a pasta pessoal (<code>/home/ana</code>) e o ponto em <code>.gradle</code> deixa a pasta escondida. Por isso:</p>
+<ul>
+  <li>depois do primeiro download, o build funciona até sem internet (a opção <code>--offline</code> manda o Gradle nem tentar);</li>
+  <li>um segundo projeto que use a mesma biblioteca, na mesma versão, não baixa nada;</li>
+  <li>a pasta cresce com o tempo. Pode ser apagada sem medo: o Gradle baixa de novo o que precisar.</li>
+</ul>
+
+<hr>
+
+<h2>6. Com o catálogo de versões</h2>
+<p>O projeto da Ana veio do <code>gradle init</code> com o catálogo <code>gradle/libs.versions.toml</code> (veja <a href="build-gradle-kts.html">O build.gradle.kts</a>). Em vez da coordenada no build, dá para anotar a biblioteca no catálogo, na seção <code>[libraries]</code>:</p>
+
+<pre class="file" data-file="gradle/libs.versions.toml">[libraries]
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version = "0.8.0" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+</pre>
+
+<p>e usar o apelido no <code>app/build.gradle.kts</code> (os traços viram pontos):</p>
+
+<pre class="file" data-file="app/build.gradle.kts">dependencies {
+    implementation(libs.kotlinx.datetime)
+}
+</pre>
+
+<pre class="term">$ ./gradlew run -q
+Pedido feito em 2026-12-02
+Faltam 23 dias para o Natal
+O boleto vence em 2027-01-01
+</pre>
+
+<p>O mesmo resultado. A vantagem do catálogo aparece em projetos com vários subprojetos: a versão fica num lugar só, e trocar de versão é mudar uma linha.</p>
+
+<hr>
+
+<h2>Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Projeto pequeno, um subprojeto</td><td><code>implementation("grupo:artefato:versão")</code> direto no <code>build.gradle.kts</code></td></tr>
+<tr><td>Projeto com vários subprojetos, ou que já tem catálogo</td><td>Anote no <code>libs.versions.toml</code> e use <code>implementation(libs.nome)</code></td></tr>
+<tr><td>Bibliotecas do próprio Kotlin (<code>kotlin-test</code>, <code>kotlin-reflect</code>)</td><td><code>kotlin("test")</code>, <code>kotlin("reflect")</code>: sem versão, o plugin do Kotlin usa a mesma dele</td></tr>
+<tr><td>Um arquivo <code>.kt</code> solto, sem Gradle</td><td>Baixe o <code>.jar</code> e use <code>kotlinc -cp biblioteca.jar</code> e <code>java -cp</code> (veja <a href="ref-cli.html">Comandos kotlinc, kotlin e gradle</a>)</td></tr>
+</table>
+</div>
+<p>Escreva sempre a versão exata (<code>0.8.0</code>). O Gradle aceita versões "abertas", como <code>0.+</code> ("a mais nova que comece com 0."), mas aí o projeto pode mudar sozinho de um dia para o outro, quando sair uma versão nova.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Uma versão que não existe</strong>
+<p>A Ana digitou <code>0.9.9</code> em vez de <code>0.8.0</code>:</p>
+<pre class="file" data-file="app/build.gradle.kts">    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.9")
+</pre>
+<pre class="term">$ ./gradlew run
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+
+1 problem was found storing the configuration cache.
+- Task `:app:compileKotlin` of type `org.jetbrains.kotlin.gradle.tasks.KotlinCompile`: error writing value of type 'org.gradle.api.internal.provider.DefaultProvider'
+
+See the complete report at file:///home/ana/padaria/build/reports/configuration-cache/e07sorf6nips6d18m3xpnlgoj/2k5citjifurt6mg54qtf9dktn/configuration-cache-report.html
+
+[Incubating] Problems report is available at: file:///home/ana/padaria/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Configuration cache state could not be cached: field `provider` of `org.gradle.internal.serialize.codecs.core.ProviderBackedFileCollectionSpec` bean found in field `element` of `java.util.Collections$SingletonList` bean found in field `elements` of `org.gradle.internal.serialize.codecs.core.ResolutionBackedFileCollectionSpec` bean found in field `__classpathSnapshot__` of `org.jetbrains.kotlin.gradle.tasks.KotlinCompile$ClasspathSnapshotProperties_Decorated` bean found in field `__classpathSnapshotProperties__` of task `:app:compileKotlin` of type `org.jetbrains.kotlin.gradle.tasks.KotlinCompile`: error writing value of type 'org.gradle.api.internal.provider.DefaultProvider'
+&gt; Could not resolve all files for configuration ':app:compileClasspath'.
+   &gt; Could not find org.jetbrains.kotlinx:kotlinx-datetime:0.9.9.
+     Searched in the following locations:
+       - https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.9.9/kotlinx-datetime-0.9.9.pom
+     Required by:
+         project ':app'
+
+* Try:
+&gt; If the artifact you are trying to retrieve can be found in the repository but without metadata in 'Maven POM' format, you need to adjust the 'metadataSources { ... }' of the repository declaration.
+&gt; Run with --stacktrace option to get the stack trace.
+&gt; Run with --info or --debug option to get more log output.
+&gt; Run with --scan to get full insights from a Build Scan (powered by Develocity).
+&gt; Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+Configuration cache entry discarded due to serialization error.
+</pre>
+<p>A saída assusta, mas quase tudo é barulho. As linhas sobre <code>configuration cache</code> ("cache de configuração", aquele que o <code>gradle init</code> ligou no <code>gradle.properties</code>) e o parágrafo comprido de <code>field … bean found in field …</code> são um efeito colateral: o Gradle não conseguiu guardar a configuração <strong>porque</strong> a biblioteca não foi achada. A causa de verdade está nas linhas com <code>&gt;</code>:</p>
+<ul>
+  <li><code>Could not resolve all files for configuration ':app:compileClasspath'.</code> — "não consegui achar todos os arquivos para compilar o <code>app</code>".</li>
+  <li><code>Could not find org.jetbrains.kotlinx:kotlinx-datetime:0.9.9.</code> — "não achei esta coordenada".</li>
+  <li><code>Searched in the following locations:</code> — "procurei aqui": o endereço do Maven Central (<code>repo.maven.apache.org</code> é outro nome dele), na pasta da versão <code>0.9.9</code>, que não existe.</li>
+</ul>
+<p><strong>Como consertar:</strong> confira a coordenada letra por letra (grupo, artefato e versão) no site do Maven Central.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem o bloco <code>repositories</code></strong>
+<p>A Ana apagou, sem querer, o bloco <code>repositories { mavenCentral() }</code>:</p>
+<pre class="term">$ ./gradlew run
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+
+1 problem was found storing the configuration cache.
+- Task `:app:compileKotlin` of type `org.jetbrains.kotlin.gradle.tasks.KotlinCompile`: error writing value of type 'org.gradle.api.internal.provider.DefaultProvider'
+
+See the complete report at file:///home/ana/padaria/build/reports/configuration-cache/e07sorf6nips6d18m3xpnlgoj/d16q07cbj6m47nzvn01xjykqm/configuration-cache-report.html
+
+[Incubating] Problems report is available at: file:///home/ana/padaria/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Configuration cache state could not be cached: … (o mesmo parágrafo do caso anterior)
+&gt; Could not resolve all files for configuration ':app:compileClasspath'.
+   &gt; Cannot resolve external dependency org.jetbrains.kotlin:kotlin-stdlib:2.5.0 because no repositories are defined.
+     Required by:
+         project ':app'
+   &gt; Cannot resolve external dependency org.jetbrains.kotlinx:kotlinx-datetime:0.8.0 because no repositories are defined.
+     Required by:
+         project ':app'
+
+* Try:
+&gt; Run with --stacktrace option to get the stack trace.
+&gt; Run with --info or --debug option to get more log output.
+&gt; Run with --scan to get full insights from a Build Scan (powered by Develocity).
+&gt; Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1s
+Configuration cache entry discarded due to serialization error.
+</pre>
+<p>(O parágrafo comprido do <code>configuration cache</code> foi cortado aqui.) "Não consigo resolver a dependência externa … porque nenhum repositório foi definido." Repare que até a <code>kotlin-stdlib</code>, a biblioteca padrão do Kotlin, falhou: o plugin do Kotlin a acrescenta sozinho em todo projeto, e ela também vem do Maven Central. <strong>Como consertar:</strong> devolva o bloco <code>repositories { mavenCentral() }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>dependencies</code> na pasta de cima</strong>
+<pre class="term">$ ./gradlew dependencies --configuration runtimeClasspath
+Calculating task graph as no cached configuration is available for tasks: dependencies --configuration runtimeClasspath
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+configuration 'runtimeClasspath' not found in configuration container for root project 'padaria'.
+
+* Try:
+&gt; Run with --stacktrace option to get the stack trace.
+&gt; Run with --info or --debug option to get more log output.
+&gt; Run with --scan to get full insights from a Build Scan (powered by Develocity).
+&gt; Get more help at https://help.gradle.org.
+
+BUILD FAILED in 655ms
+Configuration cache entry stored.
+</pre>
+<p>"A configuração <code>runtimeClasspath</code> não foi encontrada no projeto raiz <code>padaria</code>." Sem o <code>:app:</code>, a tarefa <code>dependencies</code> roda no projeto de cima (o do <code>settings.gradle.kts</code>), que não tem código nem bibliotecas: tudo está no subprojeto <code>app</code>. <strong>Como consertar:</strong> <code>./gradlew :app:dependencies --configuration runtimeClasspath</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita ou comando</th><th>O que faz</th></tr>
+<tr><td><code>implementation("grupo:artefato:versão")</code></td><td>Biblioteca do programa</td></tr>
+<tr><td><code>testImplementation("grupo:artefato:versão")</code></td><td>Biblioteca só dos testes</td></tr>
+<tr><td><code>runtimeOnly(…)</code> / <code>testRuntimeOnly(…)</code></td><td>Só na hora de rodar (o programa / os testes)</td></tr>
+<tr><td><code>implementation(libs.nome)</code></td><td>Biblioteca anotada no catálogo <code>gradle/libs.versions.toml</code></td></tr>
+<tr><td><code>kotlin("test")</code></td><td><code>org.jetbrains.kotlin:kotlin-test</code>, na versão do plugin do Kotlin</td></tr>
+<tr><td><code>repositories { mavenCentral() }</code></td><td>Baixar do Maven Central</td></tr>
+<tr><td><code>./gradlew :app:dependencies</code></td><td>A árvore de dependências do <code>app</code> (todas as configurações)</td></tr>
+<tr><td><code>./gradlew :app:dependencies --configuration runtimeClasspath</code></td><td>Só o que vai junto quando o programa roda</td></tr>
+<tr><td><code>~/.gradle/caches/modules-2/files-2.1/</code></td><td>Onde ficam os jars baixados</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O artefato</h3>
+<p>Na coordenada <code>org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0</code>, qual é o artefato?</p>
+<div class="ex-code"><input data-answer="kotlinx-coroutines-core" aria-label="artefato"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Só nos testes</h3>
+<p>Complete a linha para uma biblioteca que só os testes usam:</p>
+<div class="ex-code"><input data-answer="testImplementation" aria-label="configuração">("org.jetbrains.kotlin:kotlin-test")</div>
+</div>
+
+<div class="exercise">
+<h3>3. A árvore</h3>
+<p>Complete o comando que mostra as dependências do subprojeto <code>app</code>:</p>
+<div class="ex-code">./gradlew <input data-answer=":app:dependencies" aria-label="tarefa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O <code>App.kt</code> tem <code>import kotlinx.datetime.LocalDate</code>, mas o build não tem a dependência. O que acontece no <code>./gradlew run</code>?</p>
+<label><input type="radio" name="q4"> O Gradle baixa a biblioteca sozinho, pelo <code>import</code></label>
+<label><input type="radio" name="q4"> O programa roda e lança uma exceção na linha do <code>LocalDate</code></label>
+<label><input type="radio" name="q4"> A compilação falha com <code>Unresolved reference 'kotlinx'</code></label>
+<label><input type="radio" name="q4"> Aparece só um aviso</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Num erro de dependência com muitas linhas sobre <code>configuration cache</code>, onde está a causa?</p>
+<label><input type="radio" name="q5"> Na primeira linha da saída</label>
+<label><input type="radio" name="q5"> Nas linhas com <code>&gt;</code>, como <code>Could not find …</code></label>
+<label><input type="radio" name="q5"> No endereço do relatório HTML</label>
+<label><input type="radio" name="q5"> No <code>BUILD FAILED</code></label>
+</div>
+
+<h3>Missão final: a linha do build</h3>
+
+<div class="trykotlin" data-goal="out:implementation(&quot;org.jetbrains.kotlinx:kotlinx-datetime:0.8.0&quot;);;out:implementation(&quot;org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0&quot;)">
+<p class="try-task"><strong>Missão:</strong> a função <code>linha</code> monta a linha do <code>build.gradle.kts</code> para uma biblioteca, mas esqueceu a versão: hoje ela mostra <code>implementation("org.jetbrains.kotlinx:kotlinx-datetime")</code>. Conserte o texto para incluir <code>:$versao</code> depois do artefato, e o programa mostrar as duas linhas completas.</p>
+<pre class="script" data-file="main.kt">fun linha(grupo: String, artefato: String, versao: String): String {
+    return "implementation(\"$grupo:$artefato\")"
+}
+
+fun main() {
+    println(linha("org.jetbrains.kotlinx", "kotlinx-datetime", "0.8.0"))
+    println(linha("org.jetbrains.kotlinx", "kotlinx-coroutines-core", "1.11.0"))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun linha(grupo: String, artefato: String, versao: String): String {
+    return "implementation(\"$grupo:$artefato:$versao\")"
+}
+
+fun main() {
+    println(linha("org.jetbrains.kotlinx", "kotlinx-datetime", "0.8.0"))
+    println(linha("org.jetbrains.kotlinx", "kotlinx-coroutines-core", "1.11.0"))
+}
+</pre>
+</div>
+
+<p>O <code>\"</code> põe uma aspa dentro do texto (veja <a href="strings.html">Strings</a>).</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <strong>dependência</strong> é uma biblioteca de fora. O Gradle baixa do <strong>Maven Central</strong> (<code>repositories { mavenCentral() }</code>).</li>
+  <li>A coordenada tem três partes: <code>grupo:artefato:versão</code> (<code>org.jetbrains.kotlinx:kotlinx-datetime:0.8.0</code>).</li>
+  <li><code>implementation(…)</code> para o programa, <code>testImplementation(…)</code> para os testes; o catálogo (<code>libs.versions.toml</code>) é outra forma de anotar as mesmas coordenadas.</li>
+  <li><code>./gradlew :app:dependencies --configuration runtimeClasspath</code> mostra a árvore, com as dependências transitivas; o que foi baixado fica em <code>~/.gradle/caches</code>.</li>
+  <li>Biblioteca sem dependência dá <code>Unresolved reference</code>; coordenada errada dá <code>Could not find</code>; sem repositório, <code>no repositories are defined</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
