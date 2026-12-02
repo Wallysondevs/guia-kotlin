@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Construtores Secundários — outras formas de criar o objeto | Guia Kotlin</title>
+<meta name="description" content="Construtores secundários em Kotlin para quem nunca programou: constructor(…) : this(…), a ordem entre init e o corpo do secundário, secundários em corrente, classe sem construtor primário, quando preferir valores padrão, e os erros reais do Kotlin 2.5 (primary constructor call expected, 'val' on secondary constructor parameter is prohibited, cycle in the delegation calls chain, conflicting overloads).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Construtores Secundários</span></h1>
+
+<p class="intro">O <a href="construtores.html">construtor primário</a> é a forma principal de criar um objeto: <code>Produto("Pão francês", 0.75)</code>. Às vezes a Ana quer <strong>outras formas</strong> de criar o mesmo objeto: só com o nome, ou com o preço em centavos, ou com um item só em vez de uma lista. Para isso existem os <strong>construtores secundários</strong>, escritos com a palavra <code>constructor</code> dentro da classe. Nesta aula você vai ver como escrevê-los, a regra de ouro (todo secundário passa pelo primário) e por que, em Kotlin, os <strong>valores padrão</strong> quase sempre resolvem o mesmo problema com menos código.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como escrever um construtor secundário: <code>constructor(nome: String) : this(nome, 0.0)</code>.</li>
+  <li>O que o <code>: this(…)</code> quer dizer e por que ele é obrigatório quando há construtor primário.</li>
+  <li>A ordem: o <code>init</code> roda <strong>antes</strong> do corpo do secundário.</li>
+  <li>Secundários em corrente e classes só com secundários.</li>
+  <li>Quando preferir valores padrão, e quando o secundário vale a pena.</li>
+  <li>Os erros reais: <code>primary constructor call expected</code>, <code>val</code> no secundário, a corrente que fecha um círculo, dois construtores iguais.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: outra porta para o mesmo balcão</h2>
+<p>A padaria da Ana tem a porta da frente e uma porta lateral. Quem entra pela lateral não pula o caixa: o corredor da porta lateral leva até o <strong>mesmo balcão</strong> da porta da frente. Assim, todo cliente passa pela conferência do caixa, entre por onde entrar.</p>
+<ul>
+  <li>A porta da frente é o <strong>construtor primário</strong>.</li>
+  <li>A porta lateral é um <strong>construtor secundário</strong>: outra forma de chegar.</li>
+  <li>O corredor é o <code>: this(…)</code>: o secundário sempre leva ao primário, e o <code>init</code> (a conferência) roda para todo mundo.</li>
+</ul>
+
+<hr>
+
+<h2>1. O primeiro construtor secundário</h2>
+<p>A Ana quer cadastrar brindes só com o nome, com o preço zero:</p>
+
+<pre class="file" data-file="secundario.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String) : this(nome, 0.0)
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bala = Produto("Bala")
+    println("${pao.nome}: R$ ${pao.preco}")
+    println("${bala.nome}: R$ ${bala.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc secundario.kt -include-runtime -d secundario.jar
+$ java -jar secundario.jar
+Pão francês: R$ 0.75
+Bala: R$ 0.0
+</pre>
+
+<dl class="anatomy">
+  <dt>constructor(nome: String)</dt><dd>Um construtor secundário, dentro do corpo da classe. Começa com a palavra <code>constructor</code> e tem a sua própria lista de parâmetros: aqui, só o nome.</dd>
+  <dt>: this(nome, 0.0)</dt><dd>O corredor até o primário. <code>this(…)</code> aqui quer dizer "chame o outro construtor desta classe com estes valores". O nome passa adiante e o preço vai como <code>0.0</code>. Os dois-pontos se leem "que leva a".</dd>
+  <dt>Produto("Pão francês", 0.75)</dt><dd>Dois valores: o Kotlin usa o primário.</dd>
+  <dt>Produto("Bala")</dt><dd>Um valor só, um texto: o Kotlin escolhe o secundário, que chama o primário com <code>("Bala", 0.0)</code>.</dd>
+</dl>
+
+<p>O Kotlin escolhe o construtor pela <strong>quantidade e pelos tipos</strong> dos valores, como faz com funções de mesmo nome. Os parâmetros do secundário são parâmetros simples: não têm <code>val</code> nem <code>var</code> (as propriedades já vêm do primário).</p>
+
+<div class="trykotlin" data-goal="out:Bala: R$ 0.0;;src:constructor">
+<p class="try-task"><strong>Missão:</strong> o programa não compila, porque <code>Produto("Bala")</code> não passa o preço. Acrescente na classe um construtor secundário que receba só o nome e chame o primário com o preço <code>0.0</code>.</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, var preco: Double) {
+}
+
+fun main() {
+    val bala = Produto("Bala")
+    println("${bala.nome}: R$ ${bala.preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String) : this(nome, 0.0)
+}
+
+fun main() {
+    val bala = Produto("Bala")
+    println("${bala.nome}: R$ ${bala.preco}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Secundário com corpo: quem roda primeiro</h2>
+<p>O secundário pode ter um corpo entre chaves, com comandos. Aqui ele recebe o preço em centavos (um <code>Int</code>), converte para reais e avisa. A classe também tem um <code>init</code>:</p>
+
+<pre class="file" data-file="corpo.kt">class Produto(val nome: String, var preco: Double) {
+    init {
+        println("init: $nome por R$ $preco")
+    }
+
+    constructor(nome: String, precoEmCentavos: Int) : this(nome, precoEmCentavos / 100.0) {
+        println("secundário: recebi $precoEmCentavos centavos")
+    }
+}
+
+fun main() {
+    println("-- bolo")
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    println("-- pão")
+    val pao = Produto("Pão francês", 75)
+    println("${bolo.preco} e ${pao.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc corpo.kt -include-runtime -d corpo.jar
+$ java -jar corpo.jar
+-- bolo
+init: Bolo de cenoura por R$ 25.0
+-- pão
+init: Pão francês por R$ 0.75
+secundário: recebi 75 centavos
+25.0 e 0.75
+</pre>
+
+<dl class="anatomy">
+  <dt>Produto("Bolo de cenoura", 25.0)</dt><dd>Um <code>Double</code> no preço: o primário. Só o <code>init</code> rodou.</dd>
+  <dt>Produto("Pão francês", 75)</dt><dd>Um <code>Int</code>: o secundário. Os dois construtores têm dois parâmetros, e o tipo do segundo decide.</dd>
+  <dt>init… e depois secundário…</dt><dd>A ordem é sempre esta: primeiro o <code>: this(…)</code> leva ao primário, que monta as propriedades e roda os <code>init</code>; <strong>depois</strong> roda o corpo do secundário. Quando o corpo começa, o objeto já está pronto.</dd>
+  <dt>precoEmCentavos / 100.0</dt><dd>A conta pode ser feita dentro do <code>this(…)</code>, com os parâmetros do secundário.</dd>
+</dl>
+
+<h3>Secundários em corrente</h3>
+<p>Um secundário pode levar a outro secundário, desde que, no fim da corrente, se chegue ao primário:</p>
+
+<pre class="file" data-file="corrente.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String) : this(nome, 0.0)
+    constructor() : this("Sem nome")
+}
+
+fun main() {
+    val p = Produto()
+    println("${p.nome}: R$ ${p.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc corrente.kt -include-runtime -d corrente.jar
+$ java -jar corrente.jar
+Sem nome: R$ 0.0
+</pre>
+
+<p><code>Produto()</code> → <code>this("Sem nome")</code> → <code>this("Sem nome", 0.0)</code>, o primário. Se a corrente voltar para onde começou, sem chegar ao primário, o <code>kotlinc</code> recusa (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>3. Em Kotlin, prefira os valores padrão</h2>
+<p>O exemplo da seção 1 (um construtor só com o nome) fica mais curto com um <a href="construtores.html">valor padrão</a> no primário:</p>
+
+<pre class="file" data-file="padrao.kt">class Produto(val nome: String, var preco: Double = 0.0)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bala = Produto("Bala")
+    val cafe = Produto(preco = 4.5, nome = "Café")
+    println("${pao.nome}: R$ ${pao.preco}")
+    println("${bala.nome}: R$ ${bala.preco}")
+    println("${cafe.nome}: R$ ${cafe.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+Pão francês: R$ 0.75
+Bala: R$ 0.0
+Café: R$ 4.5
+</pre>
+
+<p>Mesmo resultado, uma linha a menos, e ainda ganhou os argumentos nomeados (<code>preco = 4.5, nome = "Café"</code>, em qualquer ordem). Com três ou quatro campos opcionais, a diferença cresce: os valores padrão cobrem todas as combinações, e com secundários seria preciso escrever um para cada. Por isso a recomendação oficial do Kotlin é: <strong>se o que muda é só "este campo pode faltar", use valor padrão.</strong></p>
+
+<h3>Quando o secundário vale a pena</h3>
+<p>Quando a outra forma de criar recebe um dado de <strong>tipo diferente</strong>, que precisa ser convertido. Um pedido guarda uma lista de itens, mas a cliente que leva uma coisa só quer escrever só ela:</p>
+
+<pre class="file" data-file="pedido.kt">class Pedido(val cliente: String, val itens: List&lt;String&gt;) {
+    constructor(cliente: String, item: String) : this(cliente, listOf(item))
+}
+
+fun main() {
+    val caio = Pedido("Caio", listOf("Pão", "Leite"))
+    val bia = Pedido("Bia", "Café")
+    println("${caio.cliente}: ${caio.itens}")
+    println("${bia.cliente}: ${bia.itens}")
+}
+</pre>
+
+<pre class="term">$ kotlinc pedido.kt -include-runtime -d pedido.jar
+$ java -jar pedido.jar
+Caio: [Pão, Leite]
+Bia: [Café]
+</pre>
+
+<p>Um valor padrão não resolveria: o problema não é um campo faltando, é um <code>String</code> no lugar de uma <code>List&lt;String&gt;</code>. O secundário converte (<code>listOf(item)</code>, de <a href="listas.html">Listas</a>) e passa adiante.</p>
+
+<h3>Uma classe só com secundários</h3>
+<p>Uma classe pode não ter construtor primário nenhum, só secundários. Aí não existe <code>: this(…)</code> (não há primário para chamar) e cada secundário dá valor às propriedades no próprio corpo:</p>
+
+<pre class="file" data-file="semprimario.kt">class Recibo {
+    val texto: String
+
+    constructor(item: String) {
+        texto = "1 item: $item"
+    }
+
+    constructor(itens: List&lt;String&gt;) {
+        texto = "${itens.size} itens: ${itens.joinToString(", ")}"
+    }
+}
+
+fun main() {
+    println(Recibo("Café").texto)
+    println(Recibo(listOf("Pão", "Leite")).texto)
+}
+</pre>
+
+<pre class="term">$ kotlinc semprimario.kt -include-runtime -d semprimario.jar
+$ java -jar semprimario.jar
+1 item: Café
+2 itens: Pão, Leite
+</pre>
+
+<dl class="anatomy">
+  <dt>class Recibo { … }</dt><dd>Sem parênteses depois do nome: sem construtor primário.</dd>
+  <dt>val texto: String</dt><dd>Uma propriedade sem valor inicial. Pode, porque <strong>todo</strong> construtor dá valor a ela; se um deles esquecer, é erro (último exemplo de <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>joinToString(", ")</dt><dd>Junta os itens num texto, separados por vírgula.</dd>
+</dl>
+
+<p>Esse estilo aparece pouco em código Kotlin novo. Ele é comum quando uma classe Kotlin estende uma classe do Java que tem vários construtores (como as exceções, em <a href="excecoes-proprias.html">Exceções Próprias</a>).</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer: qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th><th>Exemplo</th></tr>
+<tr><td>Um campo pode faltar e tem um valor comum</td><td>Valor padrão</td><td><code>class Produto(val nome: String, var preco: Double = 0.0)</code></td></tr>
+<tr><td>A criação recebe um dado de outro tipo, para converter</td><td>Construtor secundário</td><td><code>constructor(cliente: String, item: String) : this(cliente, listOf(item))</code></td></tr>
+<tr><td>O dado precisa ser ajustado antes de guardar</td><td>Parâmetro simples + propriedade calculada</td><td><code>class Produto(nomeDigitado: String) { val nome = nomeDigitado.trim() }</code></td></tr>
+<tr><td>Várias formas de criar com nomes que expliquem</td><td>Uma função num <a href="companion.html">companion object</a></td><td><code>Produto.deCentavos("Pão", 75)</code></td></tr>
+<tr><td>Classe que estende uma classe do Java com vários construtores</td><td>Só secundários</td><td>Veja <a href="excecoes-proprias.html">Exceções Próprias</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Secundário sem o caminho até o primário</strong>
+<pre class="file" data-file="semthis.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String) {
+        println("sem preço")
+    }
+}
+
+fun main() {
+    val bala = Produto("Bala")
+    println(bala.nome)
+}
+</pre>
+<pre class="term">$ kotlinc semthis.kt -include-runtime -d semthis.jar
+semthis.kt:2:5: error: primary constructor call expected.
+    constructor(nome: String) {
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Esperava a chamada do construtor primário." Se a classe tem primário, todo secundário precisa levar até ele com <code>: this(…)</code>; senão, as propriedades <code>nome</code> e <code>preco</code> ficariam sem valor. <strong>Como consertar:</strong> <code>constructor(nome: String) : this(nome, 0.0) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>val</code> no parâmetro do secundário</strong>
+<pre class="file" data-file="valsec.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(val nome: String) : this(nome, 0.0)
+}
+
+fun main() {
+    println(Produto("Bala").nome)
+}
+</pre>
+<pre class="term">$ kotlinc valsec.kt -include-runtime -d valsec.jar
+valsec.kt:2:17: error: 'val' on secondary constructor parameter is prohibited.
+    constructor(val nome: String) : this(nome, 0.0)
+                ^^^
+</pre>
+<p>"<code>'val'</code> em parâmetro de construtor secundário é proibido." Só o primário cria propriedades com <code>val</code>/<code>var</code>. <strong>Como consertar:</strong> tire o <code>val</code>; a propriedade <code>nome</code> já existe por causa do primário.</p>
+</div>
+
+<div class="cenario">
+<strong>A corrente que vira um círculo</strong>
+<pre class="file" data-file="ciclo.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String) : this(nome, 0)
+    constructor(nome: String, quantidade: Int) : this(nome)
+}
+
+fun main() {
+    println(Produto("Bala").nome)
+}
+</pre>
+<pre class="term">$ kotlinc ciclo.kt -include-runtime -d ciclo.jar
+ciclo.kt:2:33: error: there's a cycle in the delegation calls chain.
+    constructor(nome: String) : this(nome, 0)
+                                ^^^^
+ciclo.kt:3:50: error: there's a cycle in the delegation calls chain.
+    constructor(nome: String, quantidade: Int) : this(nome)
+                                                 ^^^^
+</pre>
+<p>"Há um círculo na corrente de chamadas." O <code>0</code> é um <code>Int</code>, então <code>this(nome, 0)</code> não chama o primário (que pede <code>Double</code>): chama o segundo secundário, que chama o primeiro de volta, para sempre. <strong>Como consertar:</strong> <code>this(nome, 0.0)</code>, com o <code>Double</code>, para a corrente chegar ao primário.</p>
+</div>
+
+<div class="cenario">
+<strong>Dois construtores com os mesmos parâmetros</strong>
+<pre class="file" data-file="repetido.kt">class Produto(val nome: String, var preco: Double) {
+    constructor(nome: String, preco: Double) : this(nome, preco)
+}
+
+fun main() {
+    println(Produto("Bala", 0.1).nome)
+}
+</pre>
+<pre class="term">$ kotlinc repetido.kt -include-runtime -d repetido.jar
+repetido.kt:1:14: error: conflicting overloads:
+constructor(nome: String, preco: Double): Produto
+class Produto(val nome: String, var preco: Double) {
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+repetido.kt:2:5: error: conflicting overloads:
+constructor(nome: String, preco: Double): Produto
+    constructor(nome: String, preco: Double) : this(nome, preco)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+repetido.kt:2:48: error: overload resolution ambiguity between candidates:
+constructor(nome: String, preco: Double): Produto
+constructor(nome: String, preco: Double): Produto
+    constructor(nome: String, preco: Double) : this(nome, preco)
+                                               ^^^^
+repetido.kt:6:13: error: overload resolution ambiguity between candidates:
+constructor(nome: String, preco: Double): Produto
+constructor(nome: String, preco: Double): Produto
+    println(Produto("Bala", 0.1).nome)
+            ^^^^^^^
+repetido.kt:6:34: error: unresolved reference 'nome'.
+    println(Produto("Bala", 0.1).nome)
+                                 ^^^^
+</pre>
+<p>Cinco erros por causa de uma linha. O primeiro explica tudo: "sobrecargas em conflito" (<em>overloads</em> são várias versões com o mesmo nome), e mostra a assinatura repetida, <code>constructor(nome: String, preco: Double)</code>. Com dois construtores iguais, o Kotlin não tem como escolher (<code>ambiguity</code>, "ambiguidade"), e o último erro é a cascata. <strong>Como consertar:</strong> cada construtor precisa de uma lista de parâmetros diferente (na quantidade ou nos tipos). Os nomes dos parâmetros não contam, só os tipos.</p>
+</div>
+
+<div class="cenario">
+<strong>Valor padrão e secundário que disputam a mesma chamada (sem erro nenhum)</strong>
+<p>Este compila e roda, e por isso engana:</p>
+<pre class="file" data-file="mistura.kt">class Produto(val nome: String, var preco: Double = 0.0) {
+    constructor(nome: String) : this(nome, 1.0)
+}
+
+fun main() {
+    println(Produto("Bala").preco)
+}
+</pre>
+<pre class="term">$ kotlinc mistura.kt -include-runtime -d mistura.jar
+$ java -jar mistura.jar
+1.0
+</pre>
+<p><code>Produto("Bala")</code> cabia nos dois: no primário (com o preço padrão 0.0) e no secundário. O Kotlin preferiu o secundário, que pede exatamente um texto e não precisa completar nada com o padrão, e o preço saiu <strong>1.0</strong>, não 0.0. <strong>Como evitar:</strong> não misture as duas coisas para o mesmo caso. Escolha um jeito: o valor padrão (recomendado) ou o secundário.</p>
+</div>
+
+<div class="cenario">
+<strong>Um secundário esqueceu de dar valor à propriedade</strong>
+<pre class="file" data-file="semvalor.kt">class Recibo {
+    val texto: String
+
+    constructor(item: String) {
+        texto = "1 item: $item"
+    }
+
+    constructor(itens: List&lt;String&gt;) {
+        println(itens.size)
+    }
+}
+
+fun main() {
+    println(Recibo("Café").texto)
+}
+</pre>
+<pre class="term">$ kotlinc semvalor.kt -include-runtime -d semvalor.jar
+semvalor.kt:2:5: error: property must be initialized or be abstract.
+    val texto: String
+    ^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"A propriedade precisa ser inicializada ou ser abstrata." O primeiro construtor dá valor ao <code>texto</code>, o segundo não; um recibo criado pelo segundo ficaria sem texto. O erro aponta a propriedade, e não o construtor culpado: procure o construtor que não tem a linha <code>texto = …</code>. <strong>Como consertar:</strong> dê valor à propriedade em todos os construtores.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>constructor(nome: String) : this(nome, 0.0)</code></td><td>Secundário que leva ao primário</td></tr>
+<tr><td><code>constructor(…) : this(…) { … }</code></td><td>Secundário com corpo; o corpo roda depois do primário e dos <code>init</code></td></tr>
+<tr><td><code>constructor() : this("Sem nome")</code></td><td>Leva a outro secundário (a corrente tem de chegar ao primário)</td></tr>
+<tr><td><code>class Recibo { constructor(…) { … } }</code></td><td>Classe sem primário; cada secundário dá valor às propriedades</td></tr>
+<tr><td><code>var preco: Double = 0.0</code> no primário</td><td>A alternativa recomendada quando o campo só pode faltar</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O corredor até o primário</h3>
+<p>Complete o construtor secundário, que cria um produto com preço zero:</p>
+<div class="ex-code">constructor(nome: String) : <input data-answer="this(nome, 0.0)|this(nome,0.0)" aria-label="chamada do primário"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Quem aparece primeiro?</h3>
+<p>Uma classe tem um <code>init</code> que mostra <code>A</code> e um secundário cujo corpo mostra <code>B</code>. Criando o objeto pelo secundário, qual letra aparece primeiro?</p>
+<div class="ex-code">Aparece primeiro <input data-answer="A" aria-label="letra que aparece primeiro"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A palavra do secundário</h3>
+<p>Qual palavra começa um construtor secundário?</p>
+<div class="ex-code"><input data-answer="constructor" aria-label="palavra-chave">(nome: String) : this(nome, 0.0)</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. A Ana quer que <code>Produto("Bala")</code> funcione com preço 0.0. Qual é o jeito recomendado em Kotlin?</p>
+<label><input type="radio" name="q4"> Um construtor secundário <code>constructor(nome: String) : this(nome, 0.0)</code></label>
+<label><input type="radio" name="q4"> Um valor padrão no primário: <code>var preco: Double = 0.0</code></label>
+<label><input type="radio" name="q4"> Um <code>init</code> que pergunta o preço</label>
+<label><input type="radio" name="q4"> Não dá: o preço é obrigatório</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. O que significa <code>primary constructor call expected</code>?</p>
+<label><input type="radio" name="q5"> Que a classe não pode ter construtor secundário</label>
+<label><input type="radio" name="q5"> Que faltou o <code>val</code> no parâmetro do secundário</label>
+<label><input type="radio" name="q5"> Que o secundário precisa levar ao primário com <code>: this(…)</code></label>
+<label><input type="radio" name="q5"> Que o <code>main</code> esqueceu de criar o objeto</label>
+</div>
+
+<h3>Missão final: o pedido de um item só</h3>
+
+<div class="trykotlin" data-goal="out:Bia: [Café];;out:Caio: [Pão, Leite]">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: <code>Pedido("Bia", "Café")</code> passa um texto onde o construtor pede uma lista. Acrescente na classe um construtor secundário que receba <code>cliente: String, item: String</code> e chame o primário com <code>listOf(item)</code>. A saída deve ter <code>Caio: [Pão, Leite]</code> e <code>Bia: [Café]</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido(val cliente: String, val itens: List&lt;String&gt;) {
+}
+
+fun main() {
+    val caio = Pedido("Caio", listOf("Pão", "Leite"))
+    val bia = Pedido("Bia", "Café")
+    println("${caio.cliente}: ${caio.itens}")
+    println("${bia.cliente}: ${bia.itens}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido(val cliente: String, val itens: List&lt;String&gt;) {
+    constructor(cliente: String, item: String) : this(cliente, listOf(item))
+}
+
+fun main() {
+    val caio = Pedido("Caio", listOf("Pão", "Leite"))
+    val bia = Pedido("Bia", "Café")
+    println("${caio.cliente}: ${caio.itens}")
+    println("${bia.cliente}: ${bia.itens}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um construtor secundário é outra forma de criar o objeto: <code>constructor(…)</code> dentro da classe.</li>
+  <li>Se a classe tem primário, todo secundário leva a ele com <code>: this(…)</code>, direto ou por uma corrente; o círculo é erro.</li>
+  <li>Ordem: primário e <code>init</code> primeiro, depois o corpo do secundário.</li>
+  <li>Os parâmetros do secundário não levam <code>val</code>/<code>var</code>; dois construtores não podem ter os mesmos tipos de parâmetros.</li>
+  <li>Para "este campo pode faltar", prefira um <strong>valor padrão</strong>. O secundário serve quando a outra forma recebe um dado de outro tipo.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
