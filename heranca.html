@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Herança (open) — uma classe que aproveita outra | Guia Kotlin</title>
+<meta name="description" content="Herança em Kotlin para quem nunca programou: open class, a classe filha com dois-pontos (class Bolo : Produto), a chamada do construtor da mãe, a ordem dos blocos init, a lista do tipo da mãe com is e smart cast, Any como mãe de todas, e os erros reais do Kotlin 2.5 (this type is final, so it cannot be extended; this type has a constructor; no value passed for parameter; unresolved reference on receiver; ClassCastException).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Herança (open)</span></h1>
+
+<p class="intro">Na padaria da Ana, todo produto tem nome e preço. Mas um bolo também tem sabor, e um pão tem peso. Escrever o nome e o preço de novo em cada classe seria repetir trabalho. A <strong>herança</strong> resolve isso: uma classe nova (a <strong>filha</strong>) recebe tudo o que outra (a <strong>mãe</strong>) já tem e acrescenta o que é só dela. Em Kotlin, a mãe precisa dar licença para ter filhas, com a palavra <code>open</code>. Nesta aula você vai criar a primeira família de classes da padaria e ver os erros reais de quem esquece essa licença.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é herança: uma classe filha que aproveita as propriedades e funções de uma classe mãe.</li>
+  <li>Por que as classes do Kotlin são <strong>fechadas</strong> (<code>final</code>) por padrão, e como o <code>open</code> as abre.</li>
+  <li>Como escrever a filha (<code>class Bolo(…) : Produto(…)</code>) e passar os valores para o construtor da mãe.</li>
+  <li>A ordem em que os blocos <code>init</code> da mãe e da filha rodam.</li>
+  <li>Guardar filhas diferentes numa lista do tipo da mãe e descobrir quem é quem com <code>is</code>.</li>
+  <li>Os erros reais: <code>this type is final</code>, <code>this type has a constructor</code>, <code>no value passed for parameter</code>, a propriedade que a mãe não conhece e a <code>ClassCastException</code>.</li>
+</ul>
+</div>
+
+<p>Esta aula usa o que você viu em <a href="classes.html">Classes</a> e em <a href="construtores.html">Construtor Primário e init</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a ficha de produto da padaria</h2>
+<p>A Ana tem uma ficha em branco para cada produto, com dois campos: <em>nome</em> e <em>preço</em>. Para os bolos, ela não desenha uma ficha nova do zero: pega a ficha de produto e grampeia um papel a mais, com o campo <em>sabor</em>. A ficha do bolo <strong>é</strong> uma ficha de produto (tem nome e preço) <strong>e mais</strong> um campo.</p>
+<p>Em Kotlin:</p>
+<ul>
+  <li>a ficha em branco é a classe <strong>mãe</strong> (também chamada de <em>superclasse</em> ou <em>classe base</em>): <code>Produto</code>;</li>
+  <li>a ficha com o papel grampeado é a classe <strong>filha</strong> (<em>subclasse</em>): <code>Bolo</code>;</li>
+  <li>a regra de leitura é "<strong>é um</strong>": um bolo <em>é um</em> produto. Se a frase "um X é um Y" soa errada (um cliente é um produto?), herança não é o caminho.</li>
+</ul>
+
+<hr>
+
+<h2>1. A primeira filha</h2>
+
+<pre class="file" data-file="vitrine.kt">open class Produto(val nome: String, val preco: Double) {
+    fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    val bolo = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(bolo.nome)
+    println(bolo.sabor)
+    println(bolo.etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc vitrine.kt -include-runtime -d vitrine.jar
+$ java -jar vitrine.jar
+Bolo de fubá
+fubá
+Bolo de fubá: R$ 25,00
+</pre>
+
+<dl class="anatomy">
+  <dt>open class Produto</dt><dd><code>open</code> quer dizer "aberta": esta classe aceita filhas. Sem ele, a classe é fechada (veja a seção 2).</dd>
+  <dt>class Bolo(…)</dt><dd>A filha, com o construtor dela: os três valores que alguém precisa informar para criar um bolo.</dd>
+  <dt>nome: String, preco: Double</dt><dd>Sem <code>val</code>: aqui são só <strong>parâmetros</strong> do construtor, valores que chegam e são repassados. As propriedades <code>nome</code> e <code>preco</code> já existem na mãe; o bolo as herda.</dd>
+  <dt>val sabor: String</dt><dd>Com <code>val</code>: uma propriedade nova, que só o bolo tem.</dd>
+  <dt>: Produto(nome, preco)</dt><dd>O dois-pontos se lê "é um": "Bolo é um Produto". Os parênteses <strong>chamam o construtor da mãe</strong>, entregando a ela o nome e o preço. É a mãe que guarda esses dois valores.</dd>
+  <dt>bolo.nome, bolo.etiqueta()</dt><dd>O bolo usa a propriedade e a função da mãe como se fossem dele. Ninguém escreveu <code>etiqueta</code> dentro de <code>Bolo</code>.</dd>
+  <dt>R$ 25,00</dt><dd>Vírgula, e não ponto: o <code>"%.2f".format</code> segue o idioma do computador, e a máquina da Ana está em português do Brasil (mais em <a href="format.html">Formatando Números</a>). O <code>$</code> seguido de espaço, em <code>"R$ $valor"</code>, é só o caractere <code>$</code>; o segundo <code>$</code> (colado em <code>valor</code>) é o template.</dd>
+</dl>
+
+<p>A classe <code>Bolo</code> não tem chaves <code>{ }</code>: ela não precisa de mais nada além do que está na primeira linha. Se precisar (uma função só do bolo, um <code>init</code>), as chaves vêm depois do <code>Produto(nome, preco)</code>.</p>
+
+<hr>
+
+<h2>2. Por que precisa do <code>open</code></h2>
+<p>Em muitas linguagens, qualquer classe pode ter filhas. No Kotlin, não: toda classe nasce <strong>fechada</strong> (o nome técnico é <code>final</code>, "final, a última da família"). Veja o que acontece com a mesma padaria sem o <code>open</code>:</p>
+
+<pre class="file" data-file="final.kt">class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    val bolo = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(bolo.nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc final.kt -include-runtime -d final.jar
+final.kt:3:62: error: this type is final, so it cannot be extended.
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+                                                             ^^^^^^^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>final.kt:3:62</dt><dd>Arquivo <code>final.kt</code>, linha 3, coluna 62: onde começa o <code>Produto</code> depois do dois-pontos.</dd>
+  <dt>error: this type is final, so it cannot be extended.</dt><dd>"Este tipo é final, então não pode ser estendido." <em>Estender</em> é outro nome para "herdar de". O <code>^^^^^^^</code> marca o <code>Produto</code>: a culpa não é do bolo, é da mãe que não deu licença.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>kotlinc</code> terminou com código 1 e não gerou o <code>final.jar</code>.</dd>
+</dl>
+
+<p><strong>Como consertar:</strong> escreva <code>open</code> antes de <code>class Produto</code>. A ideia por trás dessa regra: quem escreve uma classe decide se ela foi pensada para ter filhas. Uma classe aberta é uma promessa ("pode herdar de mim, eu aguento"); por isso o Kotlin pede que ela seja feita de propósito.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Bolo de fubá: R$ 25,00">
+<p class="try-task"><strong>Missão:</strong> rode e veja o erro <code>this type is final</code>. Abra a classe <code>Produto</code> para que o <code>Bolo</code> possa herdar dela, e rode de novo até aparecer a etiqueta <code>Bolo de fubá: R$ 25,00</code>.</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, val preco: Double) {
+    fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    val bolo = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(bolo.etiqueta())
+    println("Sabor: ${bolo.sabor}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">open class Produto(val nome: String, val preco: Double) {
+    fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    val bolo = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(bolo.etiqueta())
+    println("Sabor: ${bolo.sabor}")
+}
+</pre>
+</div>
+
+<h3>O <code>open</code> não passa de mãe para filha</h3>
+<p>A filha também nasce fechada. Se a Ana quiser um <code>BoloDeFesta</code> que herda de <code>Bolo</code>, o <code>Bolo</code> precisa do seu próprio <code>open</code>:</p>
+
+<pre class="file" data-file="neta.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+class BoloDeFesta(nome: String, preco: Double, sabor: String, val andares: Int) : Bolo(nome, preco, sabor)
+
+fun main() {
+    println(BoloDeFesta("Bolo da Bia", 120.0, "chocolate", 2).andares)
+}
+</pre>
+
+<pre class="term">$ kotlinc neta.kt -include-runtime -d neta.jar
+neta.kt:5:83: error: this type is final, so it cannot be extended.
+class BoloDeFesta(nome: String, preco: Double, sabor: String, val andares: Int) : Bolo(nome, preco, sabor)
+                                                                                  ^^^^
+</pre>
+
+<p>O mesmo erro, agora apontando o <code>Bolo</code>. O <code>Produto</code> é aberto, mas isso não vale para os filhos dele. <strong>Como consertar:</strong> <code>open class Bolo(…)</code>.</p>
+
+<hr>
+
+<h2>3. Quem é criado primeiro: a mãe ou a filha?</h2>
+<p>Quando a Ana cria um bolo, o Kotlin monta primeiro a parte de produto (a ficha em branco) e só depois a parte de bolo (o papel grampeado). Os blocos <code>init</code> mostram essa ordem:</p>
+
+<pre class="file" data-file="ordem.kt">open class Produto(val nome: String) {
+    init {
+        println("1. Produto criado: $nome")
+    }
+}
+
+class Bolo(nome: String, val sabor: String) : Produto(nome) {
+    init {
+        println("2. Bolo criado, sabor $sabor")
+    }
+}
+
+fun main() {
+    val bolo = Bolo("Bolo de cenoura", "cenoura")
+    println("3. Pronto: ${bolo.nome}")
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+1. Produto criado: Bolo de cenoura
+2. Bolo criado, sabor cenoura
+3. Pronto: Bolo de cenoura
+</pre>
+
+<p>O <code>Bolo(…)</code> foi chamado uma vez só, e os dois <code>init</code> rodaram: primeiro o da mãe, depois o da filha. É por isso que a filha <strong>tem</strong> de chamar o construtor da mãe no <code>: Produto(nome)</code>: sem a mãe pronta, não há onde guardar o nome.</p>
+
+<hr>
+
+<h2>4. Uma vitrine com produtos diferentes</h2>
+<p>Como todo bolo <em>é um</em> produto, uma <a href="listas.html">lista</a> do tipo <code>List&lt;Produto&gt;</code> aceita bolos, pães e produtos comuns juntos. Para saber o que cada item é de verdade, use o <code>is</code> ("é", de <a href="is-as.html">is, as e Smart Cast</a>):</p>
+
+<pre class="file" data-file="tipos.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco)
+
+fun main() {
+    val vitrine: List&lt;Produto&gt; = listOf(
+        Bolo("Bolo de fubá", 25.0, "fubá"),
+        Pao("Pão francês", 0.75, 50),
+        Produto("Café", 4.5),
+    )
+    for (p in vitrine) {
+        if (p is Bolo) {
+            println("${p.nome}: bolo sabor ${p.sabor}")
+        } else if (p is Pao) {
+            println("${p.nome}: pão de ${p.gramas} g")
+        } else {
+            println("${p.nome}: outro produto")
+        }
+    }
+    val total = vitrine.sumOf { it.preco }
+    println("Total: $total")
+    println(vitrine[0] is Produto)
+    println(vitrine[2] is Bolo)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+tipos.kt:24:13: warning: check for instance is always 'true'.
+    println(vitrine[0] is Produto)
+            ^^^^^^^^^^^^^^^^^^^^^
+$ java -jar tipos.jar
+Bolo de fubá: bolo sabor fubá
+Pão francês: pão de 50 g
+Café: outro produto
+Total: 30.25
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>List&lt;Produto&gt;</dt><dd>Uma lista de produtos. Bolos e pães entram porque <strong>são</strong> produtos. Um texto solto (<code>"Café"</code>) não entraria: ele não é um <code>Produto</code>.</dd>
+  <dt>p is Bolo</dt><dd>"O <code>p</code> é um bolo?" Dentro desse <code>if</code>, o Kotlin já trata o <code>p</code> como <code>Bolo</code> (o <em>smart cast</em>) e deixa usar o <code>p.sabor</code>.</dd>
+  <dt>vitrine.sumOf { it.preco }</dt><dd>Soma o preço de todos (de <a href="colecoes-consultas.html">sum, count, any…</a>). Funciona para qualquer item, porque todo produto tem <code>preco</code>. <code>25.0 + 0.75 + 4.5</code> dá <code>30.25</code> (o <code>println</code> de um <code>Double</code> usa ponto, sem o idioma do computador).</dd>
+  <dt>warning: check for instance is always 'true'.</dt><dd>Um <strong>aviso</strong>, não um erro: o programa compilou e rodou. "Essa verificação sempre dá <code>true</code>." A lista é de produtos, então perguntar se um item é <code>Produto</code> não faz sentido: o compilador já sabe a resposta.</dd>
+  <dt>vitrine[2] is Bolo → false</dt><dd>O café é um produto, mas não é um bolo. A herança vale num sentido só: todo bolo é produto; nem todo produto é bolo.</dd>
+</dl>
+
+<p>Com muitos tipos, o <code>when</code> com <code>is</code> (de <a href="when-avancado.html">when com Tipos</a>) fica mais limpo que a escada de <code>if</code>. Rode e troque os produtos da vitrine:</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco)
+
+fun main() {
+    val vitrine: List&lt;Produto&gt; = listOf(
+        Bolo("Bolo de fubá", 25.0, "fubá"),
+        Pao("Pão francês", 0.75, 50),
+        Produto("Café", 4.5),
+        Bolo("Bolo de cenoura", 28.0, "cenoura"),
+    )
+    for (p in vitrine) {
+        when (p) {
+            is Bolo -&gt; println("${p.nome}: bolo sabor ${p.sabor}")
+            is Pao -&gt; println("${p.nome}: pão de ${p.gramas} g")
+            else -&gt; println("${p.nome}: outro produto")
+        }
+    }
+    println("Itens na vitrine: ${vitrine.size}")
+}
+</pre>
+</div>
+
+<div class="tip">
+<strong>A mãe de todas: <code>Any</code></strong>
+<p>Toda classe do Kotlin já tem uma mãe, mesmo sem dois-pontos: a classe <code>Any</code> ("qualquer"). É dela que vêm o <code>toString()</code>, o <code>equals()</code> e o <code>hashCode()</code> que todo objeto tem (o assunto de <a href="tostring-equals.html">toString, equals e hashCode</a>). Por isso uma <code>List&lt;Any&gt;</code> aceita um cliente, um texto e um número juntos, e <code>cliente is Any</code> dá o mesmo aviso <code>check for instance is always 'true'</code>. Uma classe só pode ter <strong>uma</strong> mãe; para "ser" várias coisas ao mesmo tempo, o Kotlin tem as <a href="interfaces.html">interfaces</a>.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Herdar ou não herdar?</h2>
+<p>A herança é uma ferramenta forte, e por isso o Kotlin pede o <code>open</code>. Antes de usar, faça a pergunta do "é um":</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>O que usar</th></tr>
+<tr><td>"Um bolo <strong>é um</strong> produto": a filha tem tudo da mãe e mais alguma coisa</td><td>Herança: <code>open class Produto</code> e <code>class Bolo(…) : Produto(…)</code></td></tr>
+<tr><td>"Um pedido <strong>tem</strong> produtos": uma coisa guarda outra</td><td>Uma propriedade, sem herança: <code>class Pedido(val itens: List&lt;Produto&gt;)</code></td></tr>
+<tr><td>A filha deve fazer algo <strong>do jeito dela</strong> (uma etiqueta diferente)</td><td>Herança com <code>open fun</code> e <code>override</code>: a próxima aula, <a href="override.html">Sobrescrevendo</a></td></tr>
+<tr><td>A mãe é só um molde e nunca deve existir sozinha</td><td><a href="abstract.html">Classes Abstratas</a></td></tr>
+<tr><td>A classe precisa "ser" várias coisas (vendável e imprimível)</td><td><a href="interfaces.html">Interfaces</a></td></tr>
+<tr><td>A classe não foi pensada para ter filhas</td><td>Deixe sem <code>open</code> (o padrão)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses da mãe</strong>
+<pre class="file" data-file="semparenteses.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").nome)
+}
+</pre>
+<pre class="term">$ kotlinc semparenteses.kt -include-runtime -d semparenteses.jar
+semparenteses.kt:3:11: error: no value passed for parameter 'nome'.
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+semparenteses.kt:3:11: error: no value passed for parameter 'preco'.
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+semparenteses.kt:3:62: error: this type has a constructor, so it must be initialized here.
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto
+                                                             ^^^^^^^
+</pre>
+<p>Três erros para um esquecimento só. O último é a causa: "este tipo tem um construtor, então ele precisa ser inicializado aqui". Sem os parênteses, o Kotlin não sabe como montar a parte de produto do bolo. Os dois primeiros ("nenhum valor foi passado para o parâmetro <code>'nome'</code>", e o mesmo para <code>'preco'</code>) são a consequência: a mãe pede esses dois valores e ninguém os entregou. <strong>Como consertar:</strong> <code>: Produto(nome, preco)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Faltou um valor para a mãe</strong>
+<pre class="file" data-file="faltaarg.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome)
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").nome)
+}
+</pre>
+<pre class="term">$ kotlinc faltaarg.kt -include-runtime -d faltaarg.jar
+faltaarg.kt:3:62: error: no value passed for parameter 'preco'.
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome)
+                                                             ^^^^^^^
+</pre>
+<p>Os parênteses estão lá, mas só com o nome. O construtor da mãe é como qualquer função (veja <a href="parametros.html">Parâmetros e Retorno</a>): recebe todos os valores que pede. <strong>Como consertar:</strong> <code>: Produto(nome, preco)</code>. Se fizer sentido um preço padrão, a mãe pode ter <code>val preco: Double = 0.0</code> (<a href="argumentos-nomeados.html">Valores Padrão</a>), e aí <code>Produto(nome)</code> passa a valer.</p>
+</div>
+
+<div class="cenario" id="repetido">
+<strong>Repetiu o <code>val</code> na filha</strong>
+<pre class="file" data-file="repetido.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(val nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").nome)
+}
+</pre>
+<pre class="term">$ kotlinc repetido.kt -include-runtime -d repetido.jar
+repetido.kt:3:16: error: 'nome' hides member of supertype 'Produto' and needs an 'override' modifier.
+class Bolo(val nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+               ^^^^
+</pre>
+<p>“<code>'nome'</code> esconde um membro da mãe <code>'Produto'</code> e precisa do modificador <code>'override'</code>.” Com <code>val</code>, a filha tenta criar uma <strong>segunda</strong> propriedade <code>nome</code>, por cima da que a mãe já tem. <strong>Como consertar:</strong> tire o <code>val</code> do <code>nome</code> no <code>Bolo</code> (ele só passa o valor adiante). Trocar de propósito uma propriedade da mãe existe, com <code>open</code> e <code>override</code>, e é assunto da próxima aula, <a href="override.html">Sobrescrevendo</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Pediu à mãe uma coisa que só a filha tem</strong>
+<pre class="file" data-file="tipomae.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+fun main() {
+    val p: Produto = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(p.nome)
+    println(p.sabor)
+}
+</pre>
+<pre class="term">$ kotlinc tipomae.kt -include-runtime -d tipomae.jar
+tipomae.kt:8:15: error: unresolved reference 'sabor' on receiver of type 'Produto'.
+    println(p.sabor)
+              ^^^^^
+</pre>
+<p>"Referência não encontrada: <code>'sabor'</code>, num receptor do tipo <code>'Produto'</code>." O objeto é um bolo, mas a variável foi declarada como <code>Produto</code>, e o Kotlin só deixa usar o que <strong>todo</strong> produto tem. O <code>p.nome</code> passou; o <code>p.sabor</code>, não. <strong>Como consertar:</strong> pergunte antes, com <code>if (p is Bolo) println(p.sabor)</code> (seção 4), ou declare a variável como <code>Bolo</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Forçou o tipo errado com <code>as</code> (compila, mas quebra)</strong>
+<pre class="file" data-file="conversao.kt">open class Produto(val nome: String, val preco: Double)
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco)
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco)
+
+fun main() {
+    val p: Produto = Pao("Pão francês", 0.75, 50)
+    val b = p as Bolo
+    println(b.sabor)
+}
+</pre>
+<pre class="term">$ kotlinc conversao.kt -include-runtime -d conversao.jar
+$ java -jar conversao.jar
+Exception in thread "main" java.lang.ClassCastException: class Pao cannot be cast to class Bolo (Pao and Bolo are in unnamed module of loader 'app')
+	at ConversaoKt.main(conversao.kt:9)
+	at ConversaoKt.main(conversao.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>p as Bolo</dt><dd>O <code>as</code> diz "confie em mim, isto é um bolo". O compilador aceita, porque um <code>Produto</code> <em>pode</em> ser um bolo.</dd>
+  <dt>ClassCastException</dt><dd>"Exceção de conversão de classe", na hora de rodar: <code>class Pao cannot be cast to class Bolo</code>, "a classe Pao não pode ser convertida na classe Bolo". O objeto era um pão. Irmãs não viram uma na outra.</dd>
+  <dt>(Pao and Bolo are in unnamed module of loader 'app')</dt><dd>Um detalhe da JVM sobre onde as duas classes foram carregadas. Pode ignorar.</dd>
+  <dt>at ConversaoKt.main(conversao.kt:9)</dt><dd>A linha 9, a do <code>as</code>. O programa parou com código 1.</dd>
+</dl>
+<p><strong>Como consertar:</strong> confira com <code>is</code> antes, ou use <code>as?</code>, que devolve <code>null</code> em vez de quebrar: <code>val b = p as? Bolo</code> (veja <a href="is-as.html">is, as e Smart Cast</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class Produto(…)</code></td><td>Classe fechada (<code>final</code>, o padrão): não aceita filhas</td></tr>
+<tr><td><code>open class Produto(…)</code></td><td>Classe aberta: aceita filhas</td></tr>
+<tr><td><code>class Bolo(nome: String, …) : Produto(nome, …)</code></td><td>Bolo herda de Produto e passa os valores para o construtor da mãe</td></tr>
+<tr><td><code>class Bolo(…, val sabor: String) : Produto(…)</code></td><td>Com <code>val</code>, uma propriedade nova, só da filha</td></tr>
+<tr><td><code>open class Bolo(…) : Produto(…)</code></td><td>Filha que também aceita filhas (o <code>open</code> não é herdado)</td></tr>
+<tr><td><code>val lista: List&lt;Produto&gt; = listOf(bolo, pao)</code></td><td>Filhas diferentes juntas, pelo tipo da mãe</td></tr>
+<tr><td><code>p is Bolo</code></td><td><code>true</code> se o objeto for um bolo (ou filha de bolo)</td></tr>
+<tr><td><code>p as? Bolo</code></td><td>O bolo, ou <code>null</code> se não for bolo</td></tr>
+<tr><td><code>Any</code></td><td>A mãe de todas as classes</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Abra a classe</h3>
+<p>Complete para que a classe <code>Cliente</code> aceite filhas:</p>
+<div class="ex-code"><input data-answer="open" aria-label="palavra que abre a classe"> class Cliente(val nome: String)</div>
+</div>
+
+<div class="exercise">
+<h3>2. O sinal da herança</h3>
+<p>Complete para que <code>ClienteVip</code> herde de <code>Cliente</code>, passando o nome:</p>
+<div class="ex-code">class ClienteVip(nome: String, val desconto: Int) <input data-answer=": Cliente(nome)|:Cliente(nome)" aria-label="herança com construtor da mãe"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quem roda primeiro?</h3>
+<p>A mãe e a filha têm um <code>init</code> cada um, com <code>println("mãe")</code> e <code>println("filha")</code>. Ao criar um objeto da filha, qual palavra aparece primeiro?</p>
+<div class="ex-code">Primeiro aparece <input data-answer="mãe|mae" aria-label="palavra que aparece primeiro"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>open class Produto</code>, <code>class Bolo : Produto()</code> e <code>val p: Produto = Produto()</code>, o que dá <code>println(p is Bolo)</code>?</p>
+<label><input type="radio" name="q4"> <code>true</code>, porque Bolo é um Produto</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> <code>false</code>, porque nem todo produto é bolo</label>
+<label><input type="radio" name="q4"> Uma <code>ClassCastException</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. A Ana escreveu <code>open class Produto(…)</code>, <code>class Bolo(…) : Produto(…)</code> e <code>class BoloDeFesta(…) : Bolo(…)</code>. O que acontece?</p>
+<label><input type="radio" name="q5"> Compila: o <code>open</code> do Produto vale para a família inteira</label>
+<label><input type="radio" name="q5"> Erro <code>this type is final</code> apontando o <code>Bolo</code></label>
+<label><input type="radio" name="q5"> Erro <code>this type is final</code> apontando o <code>Produto</code></label>
+<label><input type="radio" name="q5"> Compila, mas dá exceção ao rodar</label>
+</div>
+
+<h3>Missão final: o pão da padaria</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Pão francês, 50 g, R$ 0.75;;src:class\s+Pao\s*\([^)]*\)\s*:\s*Produto\s*\(">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> já está pronto, mas a classe <code>Pao</code> não existe (rode e veja o erro). Crie <code>class Pao</code> como filha de <code>Produto</code>, com o construtor <code>(nome: String, preco: Double, val gramas: Int)</code>, passando o nome e o preço para a mãe. A saída deve ser <code>Pão francês, 50 g, R$ 0.75</code>.</p>
+<pre class="script" data-file="main.kt">open class Produto(val nome: String, val preco: Double)
+
+// crie a classe Pao aqui
+
+fun main() {
+    val pao = Pao("Pão francês", 0.75, 50)
+    println("${pao.nome}, ${pao.gramas} g, R$ ${pao.preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">open class Produto(val nome: String, val preco: Double)
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco)
+
+fun main() {
+    val pao = Pao("Pão francês", 0.75, 50)
+    println("${pao.nome}, ${pao.gramas} g, R$ ${pao.preco}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Pão francês, 50 g, R$ 0.75</code>. (Aqui o preço saiu com ponto porque foi direto para o texto, sem o <code>"%.2f".format</code>.)</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Herança: a classe filha recebe as propriedades e funções da mãe e acrescenta as suas. A regra é "é um": um bolo é um produto.</li>
+  <li>As classes do Kotlin nascem fechadas (<code>final</code>). Para ter filhas, a mãe precisa de <code>open</code>; sem ele, <code>this type is final, so it cannot be extended</code>. O <code>open</code> não passa para as filhas.</li>
+  <li>A filha escreve <code>: Mae(…)</code> e entrega à mãe os valores do construtor dela. O <code>init</code> da mãe roda antes do da filha.</li>
+  <li>Parâmetro sem <code>val</code> só passa adiante; com <code>val</code>, vira uma propriedade nova da filha.</li>
+  <li>Uma <code>List&lt;Produto&gt;</code> aceita todas as filhas; o <code>is</code> descobre quem é quem, e o <code>as</code> errado dá <code>ClassCastException</code>.</li>
+  <li>Toda classe herda de <code>Any</code>, e só pode ter uma mãe. Para mudar o que a mãe faz, a próxima aula: <a href="override.html">override e super</a>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
