@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Char — uma letra de cada vez | Guia Kotlin</title>
+<meta name="description" content="O tipo Char do Kotlin para quem nunca programou: aspas simples, pegar uma letra de uma String, o código de cada letra com code, Char(65), contas como 'a' + 1 e 'c' - 'a', isDigit e digitToInt, isLetter, uppercaseChar, e os erros reais do Kotlin 2.5 (Char vazio, emoji, Char comparado com String, toInt depreciado).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Caracteres (Char)</span></h1>
+
+<p class="intro">Uma <code>String</code> é uma fileira de letras. Cada letra dessa fileira, sozinha, é um <code>Char</code> (de <em>character</em>, "caractere": letra, dígito, espaço ou sinal). Nesta aula você vai ver como escrever um <code>Char</code>, que todo <code>Char</code> é, por dentro, um <strong>número</strong>, e como perguntar coisas a uma letra: é um dígito? É maiúscula? Que número esse dígito representa?</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como criar um <code>Char</code> com <strong>aspas simples</strong> e como pegar um de uma <code>String</code>.</li>
+  <li>O número de cada letra: <code>code</code> e <code>Char(65)</code>.</li>
+  <li>As contas com letras: <code>'a' + 1</code> e <code>'c' - 'a'</code>.</li>
+  <li>A diferença entre o caractere <code>'7'</code> e o número <code>7</code>: <code>isDigit()</code> e <code>digitToInt()</code>.</li>
+  <li>As perguntas <code>isLetter()</code>, <code>isUpperCase()</code>, <code>isWhitespace()</code> e as conversões <code>uppercaseChar()</code> e <code>lowercaseChar()</code>.</li>
+  <li>Os erros reais: o <code>Char</code> vazio, o emoji que não cabe, <code>Char == String</code> e o <code>toInt()</code> depreciado.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: as peças da placa</h2>
+<p>Volte à placa de letras da padaria da aula de <a href="strings.html">Strings</a>. A placa inteira, <em>HOJE TEM SONHO</em>, é a <code>String</code>. Cada <strong>peça</strong> que o dono encaixa, o <code>H</code>, o <code>O</code>, o espaço, é um <code>Char</code>. E, na caixa de peças, cada uma tem um <strong>número de estoque</strong> gravado atrás: o computador guarda o número, não o desenho da letra.</p>
+
+<hr>
+
+<h2>1. Criando um <code>Char</code></h2>
+
+<pre class="file" data-file="letras.kt">fun main() {
+    val inicial: Char = 'A'
+    val letra = 'ã'
+    val digito = '7'
+    val espaco = ' '
+    println(inicial)
+    println(letra)
+    println(digito)
+    println("[$espaco]")
+    val nome = "Ana"
+    val primeira = nome[0]
+    println(primeira)
+    println(primeira == 'A')
+    println(primeira == 'a')
+}
+</pre>
+
+<pre class="term">$ kotlinc letras.kt -include-runtime -d letras.jar
+$ java -jar letras.jar
+A
+ã
+7
+[ ]
+A
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>val inicial: Char = 'A'</dt><dd>Um <code>Char</code> se escreve entre <strong>aspas simples</strong>, com <strong>exatamente uma</strong> letra dentro. Aspas duplas (<code>"A"</code>) fariam uma <code>String</code> de uma letra, que é outro tipo.</dd>
+  <dt>'ã', '7', ' '</dt><dd>Letra com acento, dígito e espaço: tudo é caractere. O <code>'7'</code> é o <strong>desenho</strong> do sete, não o número 7 (seção 4).</dd>
+  <dt>"[$espaco]"</dt><dd>Os colchetes só servem para você <strong>ver</strong> o espaço na saída.</dd>
+  <dt>nome[0]</dt><dd>Pegar uma posição de uma <code>String</code> devolve um <code>Char</code>: o <code>A</code> de <code>Ana</code>.</dd>
+  <dt>primeira == 'a'</dt><dd><code>false</code>: maiúscula e minúscula são caracteres diferentes (têm números diferentes, como você vai ver agora).</dd>
+</dl>
+
+<hr>
+
+<h2>2. Todo <code>Char</code> é um número: <code>code</code></h2>
+<p>Cada caractere tem um número na tabela <strong>Unicode</strong>, o padrão que o mundo todo usa (as primeiras 128 posições são a velha tabela ASCII). A propriedade <code>code</code> mostra esse número, e <code>Char(numero)</code> faz o caminho de volta:</p>
+
+<pre class="file" data-file="codigo.kt">fun main() {
+    println('A'.code)
+    println('B'.code)
+    println('a'.code)
+    println('0'.code)
+    println(' '.code)
+    println('ç'.code)
+    println(Char(66))
+    println(Char(97))
+}
+</pre>
+
+<pre class="term">$ kotlinc codigo.kt -include-runtime -d codigo.jar
+$ java -jar codigo.jar
+65
+66
+97
+48
+32
+231
+B
+a
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Caractere</th><td><code>'0'</code> … <code>'9'</code></td><td><code>'A'</code> … <code>'Z'</code></td><td><code>'a'</code> … <code>'z'</code></td><td><code>' '</code></td><td><code>'ç'</code></td></tr>
+<tr><th><code>code</code></th><td>48 … 57</td><td>65 … 90</td><td>97 … 122</td><td>32</td><td>231</td></tr>
+</table>
+</div>
+
+<dl class="anatomy">
+  <dt>'A'.code</dt><dd>O número do <code>A</code>: 65. Sem parênteses, porque <code>code</code> é uma propriedade.</dd>
+  <dt>'0'.code</dt><dd>O caractere zero é o número 48, <strong>não</strong> 0. Guarde isso para a seção 4.</dd>
+  <dt>Char(66)</dt><dd>O caminho de volta: o caractere de número 66, o <code>B</code>.</dd>
+</dl>
+
+<p>As letras vêm em ordem: <code>A</code> é 65, <code>B</code> é 66, e assim até o <code>Z</code> (90). As minúsculas vêm <strong>depois</strong> de todas as maiúsculas, a partir de 97.</p>
+
+<hr>
+
+<h2>3. Contas com letras</h2>
+
+<pre class="file" data-file="contas.kt">fun main() {
+    println('a' + 1)
+    println('A' + 25)
+    println('e' - 2)
+    println('c' - 'a')
+    println('a' &lt; 'b')
+    println('Z' &lt; 'a')
+    val letra = 'a' + 2
+    println(letra)
+}
+</pre>
+
+<pre class="term">$ kotlinc contas.kt -include-runtime -d contas.jar
+$ java -jar contas.jar
+b
+Z
+c
+2
+true
+true
+c
+</pre>
+
+<dl class="anatomy">
+  <dt>'a' + 1</dt><dd><code>Char</code> mais um número dá <strong>outro</strong> <code>Char</code>: o que está uma posição adiante na tabela, o <code>b</code>.</dd>
+  <dt>'A' + 25</dt><dd>25 posições depois do <code>A</code>: o <code>Z</code>.</dd>
+  <dt>'e' - 2</dt><dd>Também dá para voltar: duas posições antes do <code>e</code>, o <code>c</code>.</dd>
+  <dt>'c' - 'a'</dt><dd><code>Char</code> menos <code>Char</code> dá um <strong>número</strong> (<code>Int</code>): a distância entre os dois, 2. É o jeito de saber "qual letra do alfabeto é esta" (<code>'c'</code> é a de posição 2, contando do zero).</dd>
+  <dt>'a' &lt; 'b' e 'Z' &lt; 'a'</dt><dd>Comparar caracteres compara os números. Por isso <code>'Z' &lt; 'a'</code> é <code>true</code>: 90 é menor que 97. Toda maiúscula vem "antes" de toda minúscula.</dd>
+</dl>
+
+<div class="tip">
+<strong>Somar duas letras não existe</strong>
+<p><code>'a' + 1</code> funciona, mas <code>'a' + 'b'</code> não compila (veja em <a href="#errado">Quando dá errado</a>): "a mais b" não tem sentido. Já <code>'c' - 'a'</code> tem: é a distância.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Inicial: B;;out:Código: 66">
+<p class="try-task"><strong>Missão:</strong> a cliente digitou o nome em minúsculas. Mostre a inicial em <strong>maiúscula</strong> (<code>nome[0].uppercaseChar()</code>) e, numa segunda linha, o número dela: <code>Código: 66</code> (use <code>${inicial.code}</code>).</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome = "bia"
+    val inicial = nome[0]
+    println("Inicial: $inicial")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nome = "bia"
+    val inicial = nome[0].uppercaseChar()
+    println("Inicial: $inicial")
+    println("Código: ${inicial.code}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. O caractere <code>'7'</code> e o número 7</h2>
+<p>Quando um número chega como texto (digitado no teclado, lido de um arquivo, parte de um código como <code>B7</code>), cada dígito é um <code>Char</code>. E o <code>Char</code> <code>'7'</code> vale 55 por dentro, não 7. Para pegar o valor do dígito, use <code>digitToInt()</code> ("dígito para inteiro"):</p>
+
+<pre class="file" data-file="digitos.kt">fun main() {
+    val c = '7'
+    println(c.isDigit())
+    println(c.digitToInt())
+    println(c.digitToInt() + 1)
+    println(c.code)
+    println(c.code + 1)
+    println('x'.isDigit())
+    println('x'.digitToIntOrNull())
+    println('F'.digitToInt(16))
+}
+</pre>
+
+<pre class="term">$ kotlinc digitos.kt -include-runtime -d digitos.jar
+$ java -jar digitos.jar
+true
+7
+8
+55
+56
+false
+null
+15
+</pre>
+
+<dl class="anatomy">
+  <dt>c.isDigit()</dt><dd>"É um dígito?" <code>true</code> para <code>'0'</code> a <code>'9'</code>.</dd>
+  <dt>c.digitToInt()</dt><dd>O <strong>valor</strong> do dígito: 7. Agora dá para fazer conta: <code>7 + 1 = 8</code>.</dd>
+  <dt>c.code e c.code + 1</dt><dd>O número na tabela, 55. Somar 1 dá 56, que <strong>não</strong> é o que você queria. Esse é o engano mais comum com dígitos.</dd>
+  <dt>'x'.digitToIntOrNull()</dt><dd>Se o caractere não for dígito, a versão <code>OrNull</code> ("ou nulo") devolve <code>null</code> em vez de parar o programa (o que acontece com <code>digitToInt()</code>, em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>'F'.digitToInt(16)</dt><dd>O número entre parênteses é a <strong>base</strong>: em hexadecimal (base 16), <code>F</code> vale 15. Sem ele, a base é 10.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Perguntando coisas à letra</h2>
+
+<pre class="file" data-file="testes.kt">fun main() {
+    println('a'.isLetter())
+    println('ã'.isLetter())
+    println('7'.isLetter())
+    println('7'.isLetterOrDigit())
+    println(' '.isWhitespace())
+    println('A'.isUpperCase())
+    println('a'.isLowerCase())
+    println('a'.uppercaseChar())
+    println('a'.uppercase())
+    println('Á'.lowercaseChar())
+    println('ß'.uppercase())
+    println('ß'.uppercaseChar())
+}
+</pre>
+
+<pre class="term">$ kotlinc testes.kt -include-runtime -d testes.jar
+$ java -jar testes.jar
+true
+true
+false
+true
+true
+true
+true
+A
+A
+á
+SS
+ß
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Chamada</th><th>Pergunta ou faz</th><th>Devolve</th></tr>
+<tr><td><code>isLetter()</code></td><td>É letra? (acentuadas também)</td><td><code>Boolean</code></td></tr>
+<tr><td><code>isDigit()</code></td><td>É dígito?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>isLetterOrDigit()</code></td><td>É letra ou dígito?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>isWhitespace()</code></td><td>É espaço, tabulação ou quebra de linha?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>isUpperCase()</code> / <code>isLowerCase()</code></td><td>É maiúscula? É minúscula?</td><td><code>Boolean</code></td></tr>
+<tr><td><code>uppercaseChar()</code> / <code>lowercaseChar()</code></td><td>A mesma letra em maiúscula / minúscula</td><td><code>Char</code></td></tr>
+<tr><td><code>uppercase()</code> / <code>lowercase()</code></td><td>A letra em maiúscula / minúscula</td><td><code>String</code></td></tr>
+</table>
+</div>
+
+<p>Por que existem <code>uppercaseChar()</code> e <code>uppercase()</code>? Porque algumas letras viram <strong>duas</strong> em maiúscula. O ß do alemão, em maiúscula, se escreve <code>SS</code>: isso não cabe num <code>Char</code>, então <code>uppercase()</code> devolve uma <code>String</code>. O <code>uppercaseChar()</code>, que precisa devolver um <code>Char</code>, deixa o ß como estava. Para o português, os dois dão o mesmo resultado.</p>
+
+<hr>
+
+<h2>6. <code>Char</code> e <code>String</code> juntos</h2>
+
+<pre class="file" data-file="juntar.kt">fun main() {
+    val c = 'A'
+    val s = "A"
+    println(c.toString() == s)
+    println(c + "na")
+    println("Letra: " + c)
+    println("Letra: $c")
+    println(s[0] == c)
+    println(s.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc juntar.kt -include-runtime -d juntar.jar
+$ java -jar juntar.jar
+true
+Ana
+Letra: A
+Letra: A
+true
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>c.toString() == s</dt><dd><code>'A'</code> e <code>"A"</code> são tipos diferentes. Para comparar, transforme o <code>Char</code> em <code>String</code> com <code>toString()</code> (ou pegue o <code>Char</code> da <code>String</code> com <code>s[0]</code>, como na linha 8).</dd>
+  <dt>c + "na"</dt><dd>Um <code>Char</code> seguido de <code>+</code> e um texto dá um texto: <code>Ana</code>.</dd>
+  <dt>"Letra: $c"</dt><dd>No template, o <code>Char</code> entra como qualquer outro valor (<a href="templates.html">String Templates</a>).</dd>
+</dl>
+
+<h3>Caracteres especiais</h3>
+<p>Os escapes da aula de <a href="strings.html">Strings</a> também valem entre aspas simples. Aqui o apóstrofo <strong>precisa</strong> da barra, porque ele é a moldura do <code>Char</code>:</p>
+
+<pre class="file" data-file="escapes.kt">fun main() {
+    val apostrofo = '\''
+    val barra = '\\'
+    val cedilha = '\u00E7'
+    println(apostrofo)
+    println(barra)
+    println(cedilha)
+    println("[" + '\t' + "]")
+}
+</pre>
+
+<pre class="term">$ kotlinc escapes.kt -include-runtime -d escapes.jar
+$ java -jar escapes.jar
+'
+\
+ç
+[	]
+</pre>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O valor de um dígito, de três jeitos:</p>
+<pre class="file" data-file="formas.kt">fun main() {
+    val c = '7'
+    val a = c.digitToInt()          // preferido: diz o que faz
+    val b = c.code - '0'.code       // 55 - 48: o truque antigo
+    val d = c.toString().toInt()    // dá uma volta pela String "7"
+    println("$a $b $d")
+}
+</pre>
+<p>No lab, os três deram <code>7</code>:</p>
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+7 7 7
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Valor de um dígito</td><td><code>c.digitToInt()</code></td></tr>
+<tr><td>Pode não ser dígito</td><td><code>c.digitToIntOrNull()</code>, ou <code>if (c.isDigit())</code> antes</td></tr>
+<tr><td>Número do caractere na tabela</td><td><code>c.code</code></td></tr>
+<tr><td>Caractere a partir do número</td><td><code>Char(65)</code></td></tr>
+<tr><td>Próxima letra</td><td><code>c + 1</code></td></tr>
+<tr><td>Posição da letra no alfabeto</td><td><code>c - 'a'</code></td></tr>
+<tr><td>Maiúscula de uma letra</td><td><code>uppercaseChar()</code> (fica <code>Char</code>) ou <code>uppercase()</code> (vira <code>String</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Aspas simples vazias</strong>
+<pre class="file" data-file="e_vazio.kt">fun main() {
+    val c = ''
+    println(c)
+}
+</pre>
+<pre class="term">$ kotlinc e_vazio.kt -include-runtime -d e_vazio.jar
+e_vazio.kt:2:13: error: empty character literal.
+    val c = ''
+            ^^
+</pre>
+<p>"Literal de caractere vazio." Um <code>Char</code> tem sempre <strong>exatamente um</strong> caractere; não existe "<code>Char</code> vazio" (a <code>String</code> vazia, <code>""</code>, existe). O contrário, duas letras ou mais, dá <code>too many characters in a character literal.</code>, como você viu em <a href="strings.html">Strings</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>O emoji que não cabe</strong>
+<pre class="file" data-file="e_emoji.kt">fun main() {
+    val c = '😀'
+    println(c)
+}
+</pre>
+<pre class="term">$ kotlinc e_emoji.kt -include-runtime -d e_emoji.jar
+e_emoji.kt:2:13: error: too many characters in a character literal.
+    val c = '😀'
+            ^^^^
+</pre>
+<p>Parece uma letra só, mas o Kotlin diz "caracteres demais". Na JVM, um <code>Char</code> tem 16 bits e guarda números até 65535. Os emojis têm números maiores, e por isso ocupam <strong>dois</strong> <code>Char</code> grudados. Numa <code>String</code>, cabem sem problema, mas contam como 2 no <code>length</code>:</p>
+<pre class="file" data-file="emoji.kt">fun main() {
+    val s = "😀"
+    println(s)
+    println(s.length)
+    println("pão".length)
+}
+</pre>
+<pre class="term">$ kotlinc emoji.kt -include-runtime -d emoji.jar
+$ java -jar emoji.jar
+😀
+2
+3
+</pre>
+<p><strong>Como consertar:</strong> guarde emojis em <code>String</code>: <code>val c = "😀"</code>. Letras com acento (<code>ã</code>, <code>ç</code>) cabem num <code>Char</code> normalmente.</p>
+</div>
+
+<div class="cenario">
+<strong>Comparou <code>Char</code> com <code>String</code></strong>
+<pre class="file" data-file="e_compara.kt">fun main() {
+    val c = 'A'
+    println(c == "A")
+}
+</pre>
+<pre class="term">$ kotlinc e_compara.kt -include-runtime -d e_compara.jar
+e_compara.kt:3:13: error: operator '==' cannot be applied to 'Char' and 'String'.
+    println(c == "A")
+            ^^^^^^^^
+</pre>
+<p>"O operador <code>==</code> não pode ser usado entre <code>Char</code> e <code>String</code>." Os dois nunca seriam iguais, porque são tipos diferentes, e o Kotlin prefere avisar na compilação a deixar um <code>false</code> silencioso. <strong>Como consertar:</strong> compare com o tipo certo: <code>c == 'A'</code>, ou <code>c.toString() == "A"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou uma <code>String</code> numa variável <code>Char</code></strong>
+<pre class="file" data-file="e_tipo.kt">fun main() {
+    val c: Char = "A"
+    println(c)
+}
+</pre>
+<pre class="term">$ kotlinc e_tipo.kt -include-runtime -d e_tipo.jar
+e_tipo.kt:2:17: error: initializer type mismatch: expected 'Char', actual 'String'.
+    val c: Char = "A"
+                ^
+</pre>
+<p>"O tipo do valor inicial não confere: esperado <code>Char</code>, veio <code>String</code>." As aspas duplas fizeram uma <code>String</code>. <strong>Como consertar:</strong> <code>val c: Char = 'A'</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Somou duas letras</strong>
+<pre class="file" data-file="e_somachar.kt">fun main() {
+    println('a' + 'b')
+}
+</pre>
+<pre class="term">$ kotlinc e_somachar.kt -include-runtime -d e_somachar.jar
+e_somachar.kt:2:17: error: none of the following candidates is applicable:
+
+fun plus(other: Int): Char:
+  Argument type mismatch: actual type is 'Char', but 'Int' was expected.
+
+fun Char.plus(other: String): String:
+  Argument type mismatch: actual type is 'Char', but 'String' was expected.
+    println('a' + 'b')
+                ^
+</pre>
+<p>"Nenhuma das opções serve." O <code>+</code> de um <code>Char</code> tem só duas: com um <code>Int</code> (a próxima letra, seção 3) ou com uma <code>String</code> (juntar, seção 6). Com outro <code>Char</code>, não há. <strong>Como consertar:</strong> para juntar as duas letras num texto, <code>"" + 'a' + 'b'</code> ou <code>"${'a'}${'b'}"</code>; para somar os números, <code>'a'.code + 'b'.code</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um aviso: <code>toInt()</code> está depreciado</strong>
+<pre class="file" data-file="e_toint.kt">fun main() {
+    println('7'.toInt())
+}
+</pre>
+<pre class="term">$ kotlinc e_toint.kt -include-runtime -d e_toint.jar
+e_toint.kt:2:17: warning: 'fun toInt(): Int' is deprecated. Conversion of Char to Number is deprecated. Use Char.code property instead.
+    println('7'.toInt())
+                ^^^^^
+$ java -jar e_toint.jar
+55
+</pre>
+<p>Este compila: é um <code>warning</code> (aviso), não um <code>error</code>. "A função <code>toInt()</code> está depreciada (<em>deprecated</em>, marcada para sair). A conversão de <code>Char</code> para número está depreciada. Use a propriedade <code>Char.code</code>." E repare na saída: <code>55</code>, não <code>7</code>. Em programas antigos, <code>'7'.toInt()</code> aparece muito, e quase sempre quem escreveu queria o 7. <strong>Como consertar:</strong> <code>'7'.code</code> se você quer 55; <code>'7'.digitToInt()</code> se você quer 7.</p>
+</div>
+
+<div class="cenario">
+<strong>Pediu o valor de um dígito que não é dígito</strong>
+<pre class="file" data-file="main.kt">fun main() {
+    val c = 'x'
+    println(c.digitToInt())
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.IllegalArgumentException: Char x is not a decimal digit
+	at kotlin.text.CharsKt__CharKt.digitToInt(Char.kt:23)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.IllegalArgumentException: Char x is not a decimal digit</dt><dd>"Argumento inválido: o caractere x não é um dígito decimal." Compilou, mas parou ao rodar (uma exceção).</dd>
+  <dt>at kotlin.text.CharsKt__CharKt.digitToInt(Char.kt:23)</dt><dd>O lugar dentro da biblioteca do Kotlin onde o problema foi descoberto.</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>A linha do <strong>seu</strong> programa: a 3, o <code>c.digitToInt()</code>.</dd>
+</dl>
+<p><strong>Como consertar:</strong> confira antes com <code>c.isDigit()</code>, ou use <code>c.digitToIntOrNull()</code>, que devolve <code>null</code> em vez de parar.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>'A'</code></td><td>Um <code>Char</code> (exatamente um caractere)</td><td><code>val c = 'A'</code></td></tr>
+<tr><td><code>texto[i]</code></td><td>O <code>Char</code> na posição <code>i</code></td><td><code>"Ana"[0]</code> → <code>A</code></td></tr>
+<tr><td><code>c.code</code></td><td>O número do caractere</td><td><code>'A'.code</code> → <code>65</code></td></tr>
+<tr><td><code>Char(n)</code></td><td>O caractere do número <code>n</code></td><td><code>Char(66)</code> → <code>B</code></td></tr>
+<tr><td><code>c + n</code>, <code>c - n</code></td><td>Andar <code>n</code> posições na tabela</td><td><code>'a' + 1</code> → <code>b</code></td></tr>
+<tr><td><code>c1 - c2</code></td><td>Distância (um <code>Int</code>)</td><td><code>'c' - 'a'</code> → <code>2</code></td></tr>
+<tr><td><code>c.digitToInt()</code></td><td>Valor do dígito</td><td><code>'7'.digitToInt()</code> → <code>7</code></td></tr>
+<tr><td><code>c.digitToIntOrNull()</code></td><td>Valor do dígito, ou <code>null</code></td><td><code>'x'.digitToIntOrNull()</code> → <code>null</code></td></tr>
+<tr><td><code>isDigit()</code>, <code>isLetter()</code>, <code>isWhitespace()</code></td><td>Perguntas sobre o caractere</td><td><code>'7'.isDigit()</code> → <code>true</code></td></tr>
+<tr><td><code>isUpperCase()</code>, <code>isLowerCase()</code></td><td>Maiúscula? Minúscula?</td><td><code>'A'.isUpperCase()</code> → <code>true</code></td></tr>
+<tr><td><code>uppercaseChar()</code>, <code>lowercaseChar()</code></td><td>Trocar maiúscula e minúscula</td><td><code>'a'.uppercaseChar()</code> → <code>A</code></td></tr>
+<tr><td><code>'\''</code>, <code>'\\'</code>, <code>'\t'</code>, <code>'\u00E7'</code></td><td>Apóstrofo, barra, tabulação, Unicode</td><td><code>'\u00E7'</code> → <code>ç</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>empty character literal.</code></td><td><code>''</code>: aspas simples vazias</td></tr>
+<tr><td><code>too many characters in a character literal.</code></td><td>Mais de uma letra (ou um emoji) entre aspas simples</td></tr>
+<tr><td><code>operator '==' cannot be applied to 'Char' and 'String'.</code></td><td>Comparou <code>'A'</code> com <code>"A"</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Char', actual 'String'.</code></td><td>Aspas duplas numa variável <code>Char</code></td></tr>
+<tr><td><code>warning: 'fun toInt(): Int' is deprecated.</code></td><td>Use <code>code</code> (o número) ou <code>digitToInt()</code> (o valor do dígito)</td></tr>
+<tr><td><code>IllegalArgumentException: Char x is not a decimal digit</code></td><td><code>digitToInt()</code> num caractere que não é dígito</td></tr>
+<tr><td>A conta deu 55 em vez de 7</td><td>Usou <code>code</code> (ou <code>toInt()</code>) num dígito</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar o número do caractere <code>'A'</code> (65):</p>
+<div class="ex-code">println('A'.<input data-answer="code" aria-label="propriedade do número">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que mostra <code>println('c' + 2)</code>? (só a letra)</p>
+<div class="ex-code"><input data-answer="e" aria-label="letra da saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Com <code>val c = '5'</code>, qual expressão vale o número <code>5</code>?</p>
+<label><input type="radio" name="q3"> <code>c.code</code></label>
+<label><input type="radio" name="q3"> <code>c.digitToInt()</code></label>
+<label><input type="radio" name="q3"> <code>Char(5)</code></label>
+<label><input type="radio" name="q3"> <code>c + 0</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Qual linha <strong>compila</strong>?</p>
+<label><input type="radio" name="q4"> <code>val c = ''</code></label>
+<label><input type="radio" name="q4"> <code>val c: Char = "A"</code></label>
+<label><input type="radio" name="q4"> <code>println('a' + 'b')</code></label>
+<label><input type="radio" name="q4"> <code>println('z' - 'a')</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Por que <code>'Z' &lt; 'a'</code> é <code>true</code>?</p>
+<label><input type="radio" name="q5"> Porque o número do <code>Z</code> (90) é menor que o do <code>a</code> (97)</label>
+<label><input type="radio" name="q5"> Porque o Kotlin ignora maiúsculas ao comparar</label>
+<label><input type="radio" name="q5"> Porque <code>Z</code> vem antes de <code>a</code> no alfabeto</label>
+<label><input type="radio" name="q5"> Não é: dá <code>false</code></label>
+</div>
+
+<h3>Missão final: a soma dos dígitos</h3>
+
+<div class="trykotlin" data-goal="out:Soma: 6;;src:digitToInt">
+<p class="try-task"><strong>Missão:</strong> o código da prateleira é <code>"42"</code>, e a Ana quer a soma dos dígitos (4 + 2). O programa usa <code>code</code> e mostra <code>Soma: 102</code> (52 + 50). Troque para <code>digitToInt()</code> e faça sair <code>Soma: 6</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val codigo = "42"
+    val soma = codigo[0].code + codigo[1].code
+    println("Soma: $soma")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val codigo = "42"
+    val soma = codigo[0].digitToInt() + codigo[1].digitToInt()
+    println("Soma: $soma")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original (salvo como <code>soma0.kt</code>) e a solução (<code>soma1.kt</code>) mostraram:</p>
+<pre class="term">$ kotlinc soma0.kt -include-runtime -d soma0.jar
+$ java -jar soma0.jar
+Soma: 102
+$ kotlinc soma1.kt -include-runtime -d soma1.jar
+$ java -jar soma1.jar
+Soma: 6
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>Char</code> é <strong>um</strong> caractere, entre aspas simples: <code>'A'</code>. <code>"A"</code> é uma <code>String</code>.</li>
+  <li>Pegar uma posição de uma <code>String</code> (<code>nome[0]</code>) dá um <code>Char</code>.</li>
+  <li>Todo <code>Char</code> tem um número: <code>'A'.code</code> é 65; <code>Char(65)</code> é <code>'A'</code>.</li>
+  <li><code>Char + Int</code> anda na tabela (<code>'a' + 1</code> é <code>'b'</code>); <code>Char - Char</code> dá a distância.</li>
+  <li>O caractere <code>'7'</code> vale 55 por dentro; o valor 7 vem de <code>digitToInt()</code>.</li>
+  <li><code>isDigit()</code>, <code>isLetter()</code>, <code>isUpperCase()</code> perguntam; <code>uppercaseChar()</code> e <code>lowercaseChar()</code> trocam.</li>
+  <li>Um emoji não cabe num <code>Char</code>: use <code>String</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
