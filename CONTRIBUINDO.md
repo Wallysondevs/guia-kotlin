@@ -69,6 +69,7 @@ Olá, Ana!
 </pre>
 ```
 - Para mostrar o código de saída, acrescente `$ echo $?` (colhido no lab).
+- `data-cwd="~/padaria"` muda a pasta do prompt (`ana@notebook:~/padaria$`) desde a 1ª linha, sem precisar mostrar o `cd`; o prompt também acompanha os `cd` da própria sessão.
 - Quando o programa lê o teclado, a linha que a Ana digitou aparece na tela (colha com `lab -t`, §5).
 
 ### Editor "Experimente" (`.trykotlin`)
