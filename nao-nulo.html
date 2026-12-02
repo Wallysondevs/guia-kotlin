@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin O Operador !! (não nulo) — "eu garanto que não é nulo" | Guia Kotlin</title>
+<meta name="description" content="O operador !! do Kotlin para quem nunca programou: transformar um Int? em Int com estoque[&quot;pão&quot;]!!, a NullPointerException real quando a garantia falha (com o stack trace explicado), o smart cast depois do !!, quando usar e quando evitar, requireNotNull com mensagem, a tabela !! × ?. × ?: e os erros e avisos reais do Kotlin 2.5 (unnecessary non-null assertion, o ! sozinho).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">O Operador !! (não nulo)</span></h1>
+
+<p class="intro">Nas últimas aulas, o Kotlin protegeu a Ana do <code>null</code> o tempo todo: recusou o ponto comum num <code>String?</code>, ofereceu a <a href="chamada-segura.html">chamada segura</a> <code>?.</code> e o <a href="elvis.html">Elvis</a> <code>?:</code>. Às vezes, porém, a Ana <strong>sabe</strong> que o valor existe, e o compilador não tem como saber. Para esses casos existe o <code>!!</code> (duas exclamações, lê-se "não nulo"; em inglês, <em>not-null assertion</em>, "afirmação de não nulo"). Ele quer dizer: <strong>"eu garanto que isto não é nulo"</strong>. Se a garantia estiver certa, o programa segue. Se estiver errada, ele quebra na hora, com uma <code>NullPointerException</code>. Nesta aula você vai ver os dois lados, e por que o <code>!!</code> é a ferramenta que se usa <strong>menos</strong>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que o <code>!!</code> faz: transforma um <code>Int?</code> num <code>Int</code> (um <code>String?</code> num <code>String</code>), sem plano B.</li>
+  <li>A <code>NullPointerException</code> real quando o valor era <code>null</code>, e como ler o <em>stack trace</em> dela.</li>
+  <li>Que, depois de um <code>!!</code>, o Kotlin passa a confiar na variável (o <em>smart cast</em>).</li>
+  <li>Quando o <code>!!</code> faz sentido e quando evitar; o <code>requireNotNull</code>, que quebra com uma mensagem sua.</li>
+  <li>A tabela <code>!!</code> × <code>?.</code> × <code>?:</code>: qual usar em cada caso.</li>
+  <li>Os avisos e erros reais: <code>unnecessary non-null assertion</code> e o <code>!</code> sozinho.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "deixa entrar, eu me responsabilizo"</h2>
+<p>No prédio da Ana, o porteiro confere o documento de todo mundo que chega. É chato, mas ninguém entra sem ser conferido. Um dia chega o técnico da internet, sem crachá, e a Ana diz pelo interfone: <em>"Pode deixar subir, eu me responsabilizo"</em>. O porteiro abre o portão sem conferir nada. Se o técnico era mesmo o técnico, tudo certo. Se não era, o problema agora é da Ana.</p>
+<p>O Kotlin é o porteiro: ele confere cada valor que pode ser <code>null</code>. O <code>!!</code> é a Ana no interfone:</p>
+<pre class="file" data-file="ideia.kt">val paes: Int = estoque["pão"]!!
+</pre>
+<p>(É só um trecho, para ler.) "Pegue a quantidade de pão do estoque; eu garanto que ela existe." O compilador para de reclamar. A conferência não some: ela vai para a hora de <strong>rodar</strong>, e, se o valor for <code>null</code>, o programa para ali mesmo.</p>
+
+<hr>
+
+<h2>1. O problema que o <code>!!</code> resolve</h2>
+<p>A Ana guarda o estoque da lojinha num <strong>mapa</strong> (a aula <a href="maps.html">Mapas</a> explica em detalhe): cada produto tem a sua quantidade. Quando ela pede <code>estoque["pão"]</code>, o Kotlin não sabe se "pão" está no mapa, então a resposta é um <code>Int?</code>, "um número ou nada". Com esse <code>Int?</code>, o compilador recusa as duas coisas que ela quer fazer:</p>
+
+<pre class="file" data-file="sem.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    val paes: Int = estoque["pão"]
+    println("Pães no estoque: $paes")
+}
+</pre>
+
+<pre class="term">$ kotlinc sem.kt -include-runtime -d sem.jar
+sem.kt:3:19: error: initializer type mismatch: expected 'Int', actual 'Int?'.
+    val paes: Int = estoque["pão"]
+                  ^
+</pre>
+
+<pre class="file" data-file="sem2.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    println(estoque["leite"] + 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc sem2.kt -include-runtime -d sem2.jar
+sem2.kt:3:30: error: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(estoque["leite"] + 1)
+                             ^
+</pre>
+
+<p>O primeiro erro diz "tipo do valor inicial não combina: esperado <code>'Int'</code>, veio <code>'Int?'</code>". O segundo diz "conta insegura num valor que pode ser nulo" e já sugere as saídas: a chamada segura <code>?.</code> ou a <strong>chamada com afirmação de não nulo</strong> <code>!!.</code>. A Ana escreveu o mapa ali mesmo, duas linhas acima, e sabe que pão e leite estão nele. É o caso do <code>!!</code>:</p>
+
+<pre class="file" data-file="garanto.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    val paes: Int = estoque["pão"]!!
+    println("Pães no estoque: $paes")
+    println("Leite + 1: ${estoque["leite"]!! + 1}")
+}
+</pre>
+
+<pre class="term">$ kotlinc garanto.kt -include-runtime -d garanto.jar
+$ java -jar garanto.jar
+Pães no estoque: 30
+Leite + 1: 13
+</pre>
+
+<dl class="anatomy">
+  <dt>estoque["pão"]</dt><dd>Um <code>Int?</code>: o número de pães, ou <code>null</code> se "pão" não estivesse no mapa.</dd>
+  <dt>!!</dt><dd>Duas exclamações coladas, logo depois do valor, sem espaço. "Garanto que não é nulo." O resultado de <code>estoque["pão"]!!</code> é um <code>Int</code> comum, sem <code>?</code>, e pode ir para uma variável <code>Int</code>.</dd>
+  <dt>estoque["leite"]!! + 1</dt><dd>Agora a conta compila: o <code>!!</code> vem primeiro e entrega um <code>Int</code>; depois o <code>+ 1</code>. Para chamar uma função, o ponto vem logo depois: <code>apelido!!.length</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Pães + 10: 40;;src:!!">
+<p class="try-task"><strong>Missão:</strong> chegaram 10 pães. O programa não compila, porque <code>estoque["pão"]</code> é <code>Int?</code>. Ponha o <code>!!</code> logo depois de <code>estoque["pão"]</code> para aparecer <code>Pães + 10: 40</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    println("Pães + 10: ${estoque["pão"] + 10}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    println("Pães + 10: ${estoque["pão"]!! + 10}")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial deu <code>unsafe operator call on receiver of nullable type 'Int?'</code>, e a solução mostrou <code>Pães + 10: 40</code>.</p>
+
+<hr>
+
+<h2>2. Quando a garantia falha: a <code>NullPointerException</code></h2>
+<p>Agora a Ana pede um produto que <strong>não</strong> está no mapa, o bolo, e continua "garantindo":</p>
+
+<pre class="file" data-file="quebra.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    println("Pães: ${estoque["pão"]!!}")
+    println("Bolos: ${estoque["bolo"]!!}")
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc quebra.kt -include-runtime -d quebra.jar
+$ java -jar quebra.jar
+Pães: 30
+Exception in thread "main" java.lang.NullPointerException
+	at QuebraKt.main(quebra.kt:4)
+	at QuebraKt.main(quebra.kt)
+$ echo $?
+1
+</pre>
+
+<p>Repare que o <code>kotlinc</code> compilou sem dizer nada: o <code>!!</code> mandou ele confiar. O problema só apareceu na hora de rodar.</p>
+
+<dl class="anatomy">
+  <dt>Pães: 30</dt><dd>A linha 3 deu certo: pão está no mapa.</dd>
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução principal": o programa encontrou um problema que ninguém tratou e vai parar.</dd>
+  <dt>java.lang.NullPointerException</dt><dd>O nome da exceção, "exceção de ponteiro nulo" (os programadores dizem só <strong>NPE</strong>). É a mesma exceção do Java, que a aula <a href="null-safety.html">Null Safety</a> chamou de "o erro de um bilhão de dólares". Repare que ela não traz mensagem nenhuma, só o nome.</dd>
+  <dt>at QuebraKt.main(quebra.kt:4)</dt><dd>Onde aconteceu: na função <code>main</code>, <strong>linha 4</strong> do arquivo <code>quebra.kt</code>, a do bolo. <code>QuebraKt</code> é o nome que o Kotlin dá, na JVM, à classe do arquivo <code>quebra.kt</code>.</dd>
+  <dt>at QuebraKt.main(quebra.kt)</dt><dd>Uma ponte interna do Kotlin para o <code>main</code>, sem número de linha; pode ignorar.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>Fim.</code> nunca apareceu, e o programa terminou com o código 1, o de "deu errado".</dd>
+</dl>
+
+<h3>Quando o <code>!!</code> está dentro de uma função</h3>
+<p>O <em>stack trace</em> (a "pilha de chamadas", as linhas com <code>at</code>) mostra o caminho inteiro, de baixo para cima: quem chamou quem. A função <code>letras</code> confia que sempre vai receber um apelido:</p>
+
+<pre class="file" data-file="funcao.kt">fun letras(apelido: String?): Int {
+    return apelido!!.length
+}
+
+fun main() {
+    println(letras("Bibi"))
+    println(letras(null))
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc funcao.kt -include-runtime -d funcao.jar
+$ java -jar funcao.jar
+4
+Exception in thread "main" java.lang.NullPointerException
+	at FuncaoKt.letras(funcao.kt:2)
+	at FuncaoKt.main(funcao.kt:7)
+	at FuncaoKt.main(funcao.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>at FuncaoKt.letras(funcao.kt:2)</dt><dd>A linha de cima é onde a exceção nasceu: o <code>apelido!!</code>, na linha 2, dentro da função <code>letras</code>.</dd>
+  <dt>at FuncaoKt.main(funcao.kt:7)</dt><dd>Quem chamou a <code>letras</code>: o <code>main</code>, na linha 7, a do <code>letras(null)</code>. O culpado de verdade está aqui: foi quem mandou o <code>null</code>.</dd>
+</dl>
+
+<p>A função prometia aceitar <code>String?</code> (o <code>?</code> no parâmetro diz "pode me mandar nulo"), mas quebrava com ele. Uma função honesta, nesse caso, ou pede <code>String</code> sem <code>?</code> (aí o <code>kotlinc</code> recusa o <code>letras(null)</code> antes de rodar), ou trata o nulo com <code>apelido?.length ?: 0</code>.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e veja a <code>NullPointerException</code>. Depois troque <code>"bolo"</code> por <code>"leite"</code> e rode de novo; ou troque o <code>!!</code> por <code>?: 0</code> e veja o programa chegar ao <code>Fim.</code></p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    println("Pães: ${estoque["pão"]!!}")
+    println("Bolos: ${estoque["bolo"]!!}")
+    println("Fim.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Depois do <code>!!</code>, o Kotlin confia</h2>
+<p>Se o programa passou por um <code>!!</code> sem quebrar, a variável não era nula. O Kotlin percebe isso e, nas linhas seguintes, trata a variável como não nula, sem precisar de outro <code>!!</code>. Esse "o compilador entendeu sozinho" se chama <strong>smart cast</strong> ("conversão esperta"; mais em <a href="is-as.html">is, as e Smart Cast</a>):</p>
+
+<pre class="file" data-file="depois.kt">fun mostrar(apelido: String?) {
+    println(apelido!!.length)
+    println(apelido.uppercase())
+    println(apelido.lowercase())
+}
+
+fun main() {
+    mostrar("Bibi")
+}
+</pre>
+
+<pre class="term">$ kotlinc depois.kt -include-runtime -d depois.jar
+$ java -jar depois.jar
+4
+BIBI
+bibi
+</pre>
+
+<p>Nas linhas 3 e 4, <code>apelido.uppercase()</code> usa o ponto comum, e o <code>kotlinc</code> aceitou: se o programa chegou ali, o <code>!!</code> da linha 2 já garantiu. Pôr outro <code>!!</code> nessas linhas não está errado, mas dá um <strong>aviso</strong> (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>4. Quando usar e quando evitar</h2>
+<p>O <code>!!</code> desliga a proteção que é a maior vantagem do Kotlin. Por isso, a regra dos programadores experientes é: <strong>use quando você tem certeza e o compilador não tem como saber</strong>. Um exemplo honesto: a Ana conferiu antes, com <code>containsKey</code> ("contém a chave?"), que o produto está no mapa:</p>
+
+<pre class="file" data-file="conferido.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    val produto = "pão"
+    if (estoque.containsKey(produto)) {
+        println("$produto: ${estoque[produto]!! + 10} depois da entrega")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc conferido.kt -include-runtime -d conferido.jar
+$ java -jar conferido.jar
+pão: 40 depois da entrega
+</pre>
+
+<p>Dentro do <code>if</code> (aula <a href="if-else.html">if e else</a>), a Ana sabe que o pão está no mapa, mas o Kotlin não liga uma coisa à outra: para ele, <code>estoque[produto]</code> continua <code>Int?</code>. O <code>!!</code> aqui é uma garantia verdadeira. (Mesmo assim, <code>estoque[produto] ?: 0</code> resolveria sem risco nenhum.)</p>
+
+<h3>Dois <code>!!</code> na mesma linha: qual falhou?</h3>
+<p>A <code>NullPointerException</code> do <code>!!</code> não tem mensagem, só o número da linha. Com dois <code>!!</code> na mesma linha, não dá para saber qual deles era nulo:</p>
+
+<pre class="file" data-file="dois.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val quantidades = mapOf("pão" to 6, "bolo" to 1)
+    val total = precos["café"]!! * quantidades["café"]!!
+    println(total)
+}
+</pre>
+
+<pre class="term">$ kotlinc dois.kt -include-runtime -d dois.jar
+$ java -jar dois.jar
+Exception in thread "main" java.lang.NullPointerException
+	at DoisKt.main(dois.kt:4)
+	at DoisKt.main(dois.kt)
+</pre>
+
+<p>Linha 4. Faltou o preço do café ou a quantidade? A exceção não conta. (Foi a quantidade: o café não está em <code>quantidades</code>.)</p>
+
+<h3>Melhor: quebrar com uma mensagem sua</h3>
+<p>Quando um valor faltando é mesmo um erro, a biblioteca do Kotlin tem a função <code>requireNotNull</code> ("exige que não seja nulo"). Ela faz o mesmo que o <code>!!</code>, mas lança uma exceção <strong>com a mensagem que você escrever</strong> entre as chaves:</p>
+
+<pre class="file" data-file="requer.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val quantidades = mapOf("pão" to 6, "bolo" to 1)
+    val preco = requireNotNull(precos["café"]) { "Sem preço para café" }
+    val quantidade = requireNotNull(quantidades["café"]) { "Sem quantidade para café" }
+    println(preco * quantidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc requer.kt -include-runtime -d requer.jar
+$ java -jar requer.jar
+Exception in thread "main" java.lang.IllegalArgumentException: Sem quantidade para café
+	at RequerKt.main(requer.kt:5)
+	at RequerKt.main(requer.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>requireNotNull(precos["café"])</dt><dd>Devolve o valor, já como <code>Double</code> sem <code>?</code>, se ele existir. Se for <code>null</code>, lança uma exceção.</dd>
+  <dt>{ "Sem preço para café" }</dt><dd>A mensagem da exceção. As chaves formam uma <a href="lambdas.html">lambda</a>, assunto do Nível 2; por enquanto, leia como "a mensagem, se der errado".</dd>
+  <dt>IllegalArgumentException: Sem quantidade para café</dt><dd>Agora a exceção diz <strong>o que</strong> faltou, e cada valor ficou na sua linha (a 5). Sem as chaves, a mensagem seria a padrão, <code>Required value was null.</code> ("o valor exigido era nulo").</dd>
+</dl>
+
+<p>Outro jeito com mensagem é o Elvis com <code>error</code>: <code>quantidades["café"] ?: error("Sem quantidade para café")</code> (aula <a href="elvis.html">O Operador Elvis</a>). As duas formas, e as primas <code>require</code> e <code>check</code>, estão em <a href="require-check.html">require, check e error</a>.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Use o <code>!!</code></th><th>Evite o <code>!!</code></th></tr>
+<tr><td>Você conferiu antes, de um jeito que o compilador não acompanha (como o <code>containsKey</code>)</td><td>O valor vem do usuário, de um arquivo ou da internet: ele <strong>pode</strong> faltar</td></tr>
+<tr><td>Um programa curto, de teste, em que quebrar não faz mal</td><td>Existe um valor padrão razoável: use <code>?: padrao</code></td></tr>
+<tr><td>O valor vem de código Java que nunca devolve nulo (aula <a href="java-interop.html">Usando Classes do Java</a>)</td><td>Faltar o valor é um erro de verdade: use <code>requireNotNull(x) { "…" }</code>, que explica o que faltou</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas"><code>!!</code>, <code>?.</code> ou <code>?:</code>?</h2>
+<p>Os três lidam com um valor que pode ser nulo. Este programa usa os três no mesmo apelido, que veio <code>null</code> de uma lista de cadastro (a <code>listOf</code> é da aula <a href="listas.html">Listas</a>; o <code>[1]</code> pega o segundo item):</p>
+
+<pre class="file" data-file="tres.kt">fun main() {
+    val apelido: String? = listOf("Bibi", null)[1]
+    println(apelido?.length)
+    println(apelido?.length ?: 0)
+    println(apelido!!.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc tres.kt -include-runtime -d tres.jar
+$ java -jar tres.jar
+null
+0
+Exception in thread "main" java.lang.NullPointerException
+	at TresKt.main(tres.kt:5)
+	at TresKt.main(tres.kt)
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th><code>x?.length</code></th><th><code>x?.length ?: 0</code></th><th><code>x!!.length</code></th></tr>
+<tr><td>Lê-se</td><td>"se existir, o tamanho"</td><td>"o tamanho, ou então 0"</td><td>"garanto que existe; o tamanho"</td></tr>
+<tr><td>Com <code>x = "Bibi"</code></td><td><code>4</code></td><td><code>4</code></td><td><code>4</code></td></tr>
+<tr><td>Com <code>x = null</code></td><td><code>null</code></td><td><code>0</code></td><td><code>NullPointerException</code>: o programa para</td></tr>
+<tr><td>Tipo do resultado</td><td><code>Int?</code></td><td><code>Int</code></td><td><code>Int</code></td></tr>
+<tr><td>Quando usar</td><td>"Nada" é uma resposta aceitável</td><td>Existe um valor padrão</td><td>Você tem certeza, e um nulo seria um defeito do programa</td></tr>
+<tr><td>Aula</td><td><a href="chamada-segura.html">Chamada Segura</a></td><td><a href="elvis.html">O Operador Elvis</a></td><td>esta</td></tr>
+</table>
+</div>
+
+<p>Na dúvida, a ordem de preferência do Kotlin é: <code>?:</code> ou <code>?.</code> primeiro, <code>if (x != null)</code> (aula <a href="tipos-anulaveis.html">Tipos Anuláveis</a>) quando os dois casos fazem coisas diferentes, e o <code>!!</code> por último.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>null</code> estava logo ali, e o <code>kotlinc</code> não avisou</strong>
+<pre class="file" data-file="nulo.kt">fun main() {
+    val apelido: String? = null
+    println(apelido!!.length)
+}
+</pre>
+<pre class="term">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+$ java -jar nulo.jar
+Exception in thread "main" java.lang.NullPointerException
+	at NuloKt.main(nulo.kt:3)
+	at NuloKt.main(nulo.kt)
+</pre>
+<p>Mesmo com o <code>null</code> escrito na linha de cima, o <code>kotlinc</code> 2.5 compilou sem nenhum aviso: com o <code>!!</code>, a responsabilidade é sua. A exceção aponta a linha 3. <strong>Como consertar:</strong> se o valor pode ser nulo, não use <code>!!</code>: <code>apelido?.length ?: 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Aviso: <code>!!</code> num valor que nunca é nulo</strong>
+<pre class="file" data-file="aviso.kt">fun main() {
+    val nome: String = "Ana"
+    println(nome!!.length)
+}
+</pre>
+<pre class="term">$ kotlinc aviso.kt -include-runtime -d aviso.jar
+aviso.kt:3:17: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println(nome!!.length)
+                ^^
+$ java -jar aviso.jar
+3
+</pre>
+<p>Um <strong>aviso</strong>: compilou e rodou. "Afirmação de não nulo (<code>!!</code>) desnecessária num valor de tipo não nulo <code>'String'</code>." O <code>nome</code> é <code>String</code>, sem <code>?</code>: ele nunca é nulo, e a garantia não acrescenta nada. O mesmo aviso aparece num segundo <code>!!</code> depois do smart cast da seção 3: com <code>println(apelido!!.uppercase())</code> na linha 3 do <code>depois.kt</code>, o <code>kotlinc</code> disse <code>warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.</code> <strong>Como consertar:</strong> apague o <code>!!</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma exclamação só</strong>
+<pre class="file" data-file="umbang.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido!.length)
+}
+</pre>
+<pre class="term">$ kotlinc umbang.kt -include-runtime -d umbang.jar
+umbang.kt:3:5: error: none of the following candidates is applicable:
+
+fun println(message: Any?): Unit:
+  Too many arguments for 'fun println(message: Any?): Unit'.
+
+fun println(message: Int): Unit:
+  Too many arguments for 'fun println(message: Int): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Int' was expected.
+
+fun println(message: Long): Unit:
+  Too many arguments for 'fun println(message: Long): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Long' was expected.
+
+fun println(message: Byte): Unit:
+  Too many arguments for 'fun println(message: Byte): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Byte' was expected.
+
+fun println(message: Short): Unit:
+  Too many arguments for 'fun println(message: Short): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Short' was expected.
+
+fun println(message: Char): Unit:
+  Too many arguments for 'fun println(message: Char): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Char' was expected.
+
+fun println(message: Boolean): Unit:
+  Too many arguments for 'fun println(message: Boolean): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Boolean' was expected.
+
+fun println(message: Float): Unit:
+  Too many arguments for 'fun println(message: Float): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Float' was expected.
+
+fun println(message: Double): Unit:
+  Too many arguments for 'fun println(message: Double): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'Double' was expected.
+
+fun println(message: CharArray): Unit:
+  Too many arguments for 'fun println(message: CharArray): Unit'.
+  Argument type mismatch: actual type is 'String?', but 'CharArray' was expected.
+
+fun println(): Unit:
+  Too many arguments for 'fun println(): Unit'.
+  Too many arguments for 'fun println(): Unit'.
+    println(apelido!.length)
+    ^^^^^^^
+umbang.kt:3:20: error: syntax error: Expecting ','.
+    println(apelido!.length)
+                   ^
+umbang.kt:3:20: error: unresolved reference 'not' for operator '!'.
+    println(apelido!.length)
+                   ^
+umbang.kt:3:21: error: syntax error: Expecting an element.
+    println(apelido!.length)
+                    ^
+umbang.kt:3:28: error: syntax error: Expecting an element.
+    println(apelido!.length)
+                           ^
+</pre>
+<p>Uma exclamação a menos, e uma mensagem enorme. Não se assuste: quase tudo é cascata. Um <code>!</code> sozinho é o "não" dos <a href="operadores-logicos.html">operadores lógicos</a> (<code>!aprovada</code> = "não aprovada"), e ele vem <strong>antes</strong> do valor, nunca depois. O <code>kotlinc</code> ficou sem entender a linha e tentou de tudo: achou que eram dois argumentos para o <code>println</code> (a lista de 11 <code>println</code> que não aceitam isso) e procurou um "não" para textos (<code>unresolved reference 'not' for operator '!'</code>). O que importa é a coluna 20, apontada por quase todas as mensagens: o <code>!</code> depois de <code>apelido</code>. Com três (<code>apelido!!!.length</code>) acontece a mesma cascata. <strong>Como consertar:</strong> duas exclamações, nem mais nem menos: <code>apelido!!.length</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu de tratar o nulo</strong>
+<pre class="file" data-file="esqueceu.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido.length)
+}
+</pre>
+<pre class="term">$ kotlinc esqueceu.kt -include-runtime -d esqueceu.jar
+esqueceu.kt:3:20: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(apelido.length)
+                   ^
+</pre>
+<p>"Chamada insegura num valor de tipo anulável <code>'String?'</code>." O compilador sugere o <code>?.</code> e o <code>!!.</code> na mesma frase, mas eles não são iguais: o primeiro é seguro e o segundo transfere o risco para você. Repare que o Kotlin não olha o valor <code>"Bibi"</code>: ele olha o <strong>tipo</strong> declarado, <code>String?</code>. <strong>Como consertar:</strong> se o apelido pode mesmo faltar, <code>apelido?.length ?: 0</code>; se ele nunca falta, declare <code>val apelido: String = "Bibi"</code>, sem <code>?</code>, e nem precisa de <code>!!</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Se for <code>null</code></th></tr>
+<tr><td><code>x!!</code></td><td>Devolve <code>x</code> sem o <code>?</code> (<code>Int?</code> → <code>Int</code>)</td><td><code>NullPointerException</code>, sem mensagem</td></tr>
+<tr><td><code>x!!.length</code></td><td>Garante e chama a função/propriedade</td><td><code>NullPointerException</code></td></tr>
+<tr><td><code>mapa["chave"]!!</code></td><td>"A chave está no mapa"</td><td><code>NullPointerException</code></td></tr>
+<tr><td><code>requireNotNull(x) { "msg" }</code></td><td>O mesmo, com a sua mensagem</td><td><code>IllegalArgumentException: msg</code></td></tr>
+<tr><td><code>requireNotNull(x)</code></td><td>O mesmo, com a mensagem padrão</td><td><code>IllegalArgumentException: Required value was null.</code></td></tr>
+<tr><td><code>x ?: error("msg")</code></td><td>O Elvis com uma saída de erro</td><td><code>IllegalStateException: msg</code></td></tr>
+<tr><td><code>x!!</code> num <code>String</code> (sem <code>?</code>)</td><td>Nada: o valor nunca é nulo</td><td>aviso <code>unnecessary non-null assertion (!!)</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para a conta compilar, garantindo que <code>"pão"</code> está no mapa:</p>
+<div class="ex-code">val total = estoque["pão"]<input data-answer="!!" aria-label="operador não nulo"> + 10</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual é a exceção?</h3>
+<p>Qual é o nome (curto, sem o <code>java.lang.</code>) da exceção que o <code>!!</code> lança quando o valor é <code>null</code>?</p>
+<div class="ex-code"><input data-answer="NullPointerException|java.lang.NullPointerException" aria-label="nome da exceção"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Em que linha?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val precos = mapOf("pão" to 0.75)
+    println(precos["pão"]!!)
+    println(precos["bolo"]!!)
+}
+</pre>
+<p>O programa mostra <code>0.75</code> e quebra. Que número de linha aparece em <code>at Ex3Kt.main(ex3.kt:?)</code>?</p>
+<div class="ex-code">Linha <input data-answer="4" aria-label="número da linha"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>val cidade: String? = null</code>, o que mostra <code>println(cidade?.length ?: 0)</code>?</p>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> <code>0</code></label>
+<label><input type="radio" name="q4"> Uma <code>NullPointerException</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual destas linhas faz o <code>kotlinc</code> dar o aviso <code>unnecessary non-null assertion</code>?</p>
+<label><input type="radio" name="q5"> <code>val n: Int? = 5; println(n!! + 1)</code></label>
+<label><input type="radio" name="q5"> <code>val n: Int? = null; println(n!! + 1)</code></label>
+<label><input type="radio" name="q5"> <code>val n: Int = 5; println(n!! + 1)</code></label>
+<label><input type="radio" name="q5"> <code>val n: Int? = 5; println(n?.plus(1))</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">6. A quantidade de um produto falta no mapa e isso é um erro grave. Qual forma quebra o programa <strong>explicando</strong> o que faltou?</p>
+<label><input type="radio" name="q6"> <code>quantidades["café"]!!</code></label>
+<label><input type="radio" name="q6"> <code>quantidades["café"]?.plus(0)</code></label>
+<label><input type="radio" name="q6"> <code>quantidades["café"] ?: 0</code></label>
+<label><input type="radio" name="q6"> <code>requireNotNull(quantidades["café"]) { "Sem quantidade para café" }</code></label>
+</div>
+
+<h3>Missão final: o inventário que não quebra</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:bolo: 0;;out:Fim.">
+<p class="try-task"><strong>Missão:</strong> a Ana confere três produtos, mas o bolo não está no estoque, e o <code>!!</code> quebra o programa no meio. Troque o <code>!!</code> por um Elvis com plano B <code>0</code>, para o programa mostrar <code>bolo: 0</code> e chegar ao <code>Fim.</code></p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    val produtos = listOf("pão", "bolo", "leite")
+    for (produto in produtos) {
+        val quantidade = estoque[produto]!!
+        println("$produto: $quantidade")
+    }
+    println("Fim.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "leite" to 12)
+    val produtos = listOf("pão", "bolo", "leite")
+    for (produto in produtos) {
+        val quantidade = estoque[produto] ?: 0
+        println("$produto: $quantidade")
+    }
+    println("Fim.")
+}
+</pre>
+</div>
+
+<p>O <code>for</code> ("para cada") repete o bloco para cada produto da lista (aula <a href="for.html">for</a>). No lab, o código inicial mostrou <code>pão: 30</code> e parou com <code>java.lang.NullPointerException</code> na linha 5; a solução mostrou <code>pão: 30</code>, <code>bolo: 0</code>, <code>leite: 12</code> e <code>Fim.</code></p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>x!!</code> quer dizer "eu garanto que <code>x</code> não é nulo": o resultado perde o <code>?</code> (<code>Int?</code> vira <code>Int</code>) e o compilador para de reclamar.</li>
+  <li>Se a garantia estiver errada, o programa para com <code>java.lang.NullPointerException</code>, sem mensagem, e a linha <code>at …(arquivo.kt:N)</code> mostra onde.</li>
+  <li>Depois de um <code>!!</code> que deu certo, o Kotlin trata a variável como não nula (smart cast); outro <code>!!</code> nela dá o aviso <code>unnecessary non-null assertion</code>.</li>
+  <li>Use o <code>!!</code> só quando tiver certeza e o compilador não puder saber. Na dúvida: <code>?.</code>, <code>?:</code> ou <code>if (x != null)</code>.</li>
+  <li>Quando faltar o valor for um erro, prefira <code>requireNotNull(x) { "o que faltou" }</code> ou <code>x ?: error("…")</code>: a exceção vem com a sua explicação.</li>
+  <li>São duas exclamações coladas, depois do valor. Uma só (<code>!</code>, o "não") vem antes do valor e é outra coisa.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
