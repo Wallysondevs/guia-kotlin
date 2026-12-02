@@ -125,25 +125,95 @@ No `.exercise`, `data-answer="a|b"` aceita respostas alternativas (comparação 
 - Nada da máquina real (§5, Privacidade).
 
 ## 4. O editor do guia (`assets/kotlinsim.js`)
-> **Esta seção é mantida pelos agentes do simulador.** Até eles a completarem, **não escreva frases do tipo "no editor…"** nas aulas (o C# teve 31 páginas com notas assim que ficaram erradas quando o motor mudou). Escreva sobre o Kotlin de verdade, com as saídas do lab.
+> **Esta seção é mantida pelo agente do motor.** Antes de escrever uma frase do tipo "no editor…", confira com `tools/sim.js` (4.5). As saídas das aulas vêm sempre do lab (§5).
 
-### 4.1 O que é (planejado)
-O Kotlin Playground oficial compila num servidor da JetBrains; o guia não depende disso. O "Experimente" usa o **Kotlin do guia**: um tradutor de Kotlin para JavaScript feito para o guia, que roda no navegador do leitor, num Web Worker (a página não trava, e o ■ Parar ou o limite de 10 s encerram o programa):
-- `assets/kotlin/motor.js`: lexer, parser, verificação (os erros de compilação com a mensagem do `kotlinc`) e gerador de JavaScript;
-- `assets/kotlin/runtime.js`: a biblioteca (`kotlin.*`, `kotlin.collections`, `kotlin.text`, `kotlin.math`, `kotlin.random`, `kotlinx.coroutines` básico, `java.io.File` e o pouco de `java.util`/`java.time` que o guia usa), com o comportamento da JVM: `Int` de 32 bits que estoura, `Long` de 64, `Double.toString` do Java, `String.format` com o Locale pt_BR, as exceções do Java com os mesmos nomes;
-- `assets/kotlin/executar.js`: o `kotlinc` + `java -jar` (main, args, stdin, exceções, código de saída);
-- `assets/kotlin/kotlin-worker.js`: o Web Worker.
+### 4.1 O que é
+O Kotlin Playground compila num servidor da JetBrains; o guia não depende disso. O "Experimente" usa o **Kotlin do guia**: um tradutor de Kotlin para JavaScript feito para o guia, que roda no navegador do leitor, num Web Worker (a página não trava, e o ■ Parar ou o limite de 10 s encerram o programa). Os arquivos ficam em `assets/kotlin/`:
+- `lexer.js`, `parser.js`, `verificar.js`: lê o código e confere os tipos simples e os imports;
+- `gerar.js`, `gerar-cmd.js`, `gerar-expr.js`, `gerar-chamada.js`: o gerador de JavaScript e os erros de compilação com a mensagem do `kotlinc` 2.5 (K2);
+- `runtime-base.js`, `runtime-colecoes.js`, `runtime-extra.js`, `runtime-corrotinas.js`: a biblioteca (`kotlin.*`, coleções, texto, `kotlin.math`, `kotlin.random`, `kotlin.properties`, `java.io.File`, `kotlinx.coroutines`), com o comportamento da JVM;
+- `motor.js` (o "kotlinc"), `executar.js` (o `java -jar`: main, args, stdin, exceções, código de saída) e `kotlin-worker.js` (o Web Worker).
 
-**Não é o compilador oficial.** As saídas das aulas (`pre.term`) vêm **sempre** do lab (§5). O testador `--nativo` mostra onde o editor difere.
+O 1º Rodar baixa uns 480 KB (bem menos com a compressão do servidor). **Não é o compilador oficial.** O editor imita o `kotlinc main.kt -include-runtime -d main.jar` + `java -jar main.jar` do Kotlin 2.5.0 com o Temurin 25 do lab, e o `testar --nativo` mostra onde ele difere.
 
-### 4.2 Ferramentas (na VPS, em `~/guia-kotlin`)
+### 4.2 Como o editor mostra as coisas
+- O terminal mostra `ana@notebook:~$ kotlinc main.kt -include-runtime -d main.jar` (com todos os `.kt` das abas), depois `ana@notebook:~$ java -jar main.jar [args]` e, no fim, `[código de saída: N]`.
+- **Erro de compilação**: no formato do `kotlinc` 2.5, em vermelho: `main.kt:2:13: error: unresolved reference 'idade'.`, a linha do código e o `^^^^^` embaixo. Vários erros aparecem na ordem do arquivo. O `java -jar` não roda; código de saída **1**. **Avisos** (`warning:`) aparecem e o programa roda (lista em 4.3).
+- **Exceção não tratada**: em stderr, `Exception in thread "main" java.lang.ArithmeticException: / by zero`, depois `\tat MainKt.main(main.kt:4)` e `\tat MainKt.main(main.kt)`; numa função, `\tat MainKt.dividir(main.kt:2)`; num método, `\tat Conta.sacar(main.kt:5)`; num `lateinit`, `\tat Tela.getTitulo(main.kt:2)`. Código de saída **1**. Os nomes e as mensagens são os do Java: `NumberFormatException: For input string: "abc"`, `IndexOutOfBoundsException: Index 5 out of bounds for length 3` (`ArrayIndexOutOfBoundsException` para `listOf`), `StringIndexOutOfBoundsException`, `NullPointerException` sem mensagem no `!!`, `IllegalArgumentException: Failed requirement.`, `IllegalStateException: Check failed.`, `NoSuchElementException: List is empty.`, `UninitializedPropertyAccessException: lateinit property x has not been initialized`, `IllegalArgumentException: No enum constant Cor.ROXO`, `FileNotFoundException: x.txt (Arquivo ou diretório inexistente)`, `StackOverflowError` (as primeiras 1024 linhas). O stack trace pode ter menos linhas **internas** (`at java.base/…`, `at kotlin.…`, `at kotlinx.…`): não use essas linhas em metas.
+- `exitProcess(n)` encerra com o código n. Sem `fun main`, o `java` diz `nenhum atributo de manifesto principal em main.jar` (código 1), como no lab.
+- `println` usa o `toString()` do Kotlin/Java: `[1, 2, 3]`, `{a=1, b=2}`, `(1, 2)`, `Pessoa(nome=Ana, idade=30)` (data class e value class), `Carregando` (data object), `AZUL` (enum), `kotlin.Unit`, `Success(42)` e `Failure(java.lang.NumberFormatException: …)` (`runCatching`), `class Pessoa` (`Pessoa::class`; `simpleName` dá `Pessoa`). Classe comum: `Pessoa@1b6d3586`, e o número muda (nunca em meta).
+- **Números**:
+  - `Int` de 32 bits que estoura, `Long` de 64 (`fatorial(20)` = `2432902008176640000`; literal em lugar `Long` vira `Long`, também dentro de `if`), `Byte`, `Short`, `UInt`/`ULong`/`UByte`/`UShort` (básico: aritmética, `toUInt()`, `MAX_VALUE`);
+  - `Double` com o `toString` do Java (`1.0`, `0.30000000000000004`, `1.0E7`, `1.0E-4`, `4.9E-324`), `Float`, `Char`; `7 / 2` = `3`, `-7 % 3` = `-1`;
+  - `"%.2f".format(x)` e `String.format` usam o **Locale pt_BR** do lab (`3,14`, `"%,d"` → `1.234.567`, `"%.2f".format(1.005)` → `1,01`); `toString()` e os templates não usam Locale (`3.14`).
+- **Entrada** (`readln()`, `readlnOrNull()`, `readLine()`):
+  - com `data-stdin`, lê dali, e o terminal mostra o eco do que foi lido;
+  - sem `data-stdin`, o leitor **digita** no terminal (Ctrl+D = fim de entrada);
+  - `readln()` sem mais entrada lança `kotlin.io.ReadAfterEOFException: EOF has already been reached`, como o `java -jar main.jar < /dev/null`;
+  - por dentro, a cada linha digitada o programa roda de novo desde o começo, e a saída repetida não aparece outra vez.
+- **Arquivos** (`java.io.File`): as abas são os arquivos da pasta `/home/ana`. `readText`, `writeText`, `appendText`, `readLines`, `forEachLine`, `useLines`, `exists`, `isFile`, `isDirectory`, `delete`, `mkdir`, `bufferedReader`/`bufferedWriter` básicos. O que o programa grava vale até o fim daquele Rodar (a meta `arquivo:` confere).
+- **Números sorteados**: `Random(42)` usa o XorWow do Kotlin, então a mesma semente dá os mesmos números do lab (confira no lab antes de pôr na meta). `Random` sem semente, data e hora, `hashCode` padrão, a ordem do `HashMap`/`HashSet` (o editor imita a do Java para `String` e `Int`, mas confira) e tempo medido: **nunca** em metas.
+- **Coroutines** (`kotlinx.coroutines`, sem configurar nada; os imports são exigidos como no `kotlinc`): `runBlocking`, `launch`, `async`/`await`, `delay`, `yield`, `coroutineScope`, `supervisorScope`, `withContext`, `withTimeout`/`withTimeoutOrNull` (`TimeoutCancellationException: Timed out waiting for 100 ms`), `Job` (`join`, `cancel`, `cancelAndJoin`, `isActive`, `isCancelled`, `isCompleted`, `start = CoroutineStart.LAZY` + `start()`), `awaitAll`/`joinAll`, `CoroutineScope(…)`, `GlobalScope`, `SupervisorJob`, `CoroutineExceptionHandler`, `CoroutineName`, `suspend fun main()`; `Flow` (`flow { emit }`, `flowOf`, `asFlow`, `map`, `filter`, `take`, `onEach`, `transform`, `catch`, `onCompletion`, `onStart`, `zip`, `flatMapConcat`, `collect`, `toList`, `first`, `reduce`, `fold`, `count`), `MutableStateFlow`/`MutableSharedFlow` e `Channel`/`produce` básicos, `Mutex`/`withLock`.
+  - **Tempo virtual**: o `delay` não espera de verdade; o relógio pula para o próximo `delay`. A ordem das mensagens é a do `runBlocking` de uma thread (o `BlockingEventLoop` do kotlinx: `launch` entra no fim da fila, `delay` iguais saem na ordem em que foram pedidos). O `measureTimeMillis` em volta de `delay(1000)` dá uns `1000` (no lab dá um pouco mais, e varia).
+  - Exceção num filho cancela o pai e os irmãos (o `finally` deles roda), o `await` de um `async` que falhou relança a exceção dele, e o `runBlocking` termina com ela, como no lab. O stack trace tem a linha da lambda (`at MainKt$main$1$1.invokeSuspend(main.kt:7)`) e as linhas internas do kotlinx.
+  - `Dispatchers.Default`/`IO` e `thread { }` **não** rodam em outra thread: tudo roda numa thread só (o `thread { }` roda o bloco no `join()` ou quando o `main` acaba). Nada de ordem entre threads nem nome de thread em meta.
+  - `Thread.sleep(ms)` espera de verdade e prende a thread: as corrotinas do `runBlocking` não andam enquanto isso, como no lab.
+- **Limite**: 10 s de execução por Rodar. Um programa que não termina (laço infinito, uma corrotina esperando algo que nunca vem, ou mais de 10 s de tempo virtual) é parado com `(o editor parou o programa: ele rodou mais de 10 segundos sem terminar — laço infinito?)`; mais de 2 milhões de caracteres de saída também param o programa.
+
+### 4.3 O que o editor confere na compilação (com a mensagem do `kotlinc` 2.5)
+**Sintaxe**: `syntax error: Expecting ')'.` e os outros `Expecting …`; string sem fechar (`Expecting '"'.` no fim da linha, e `Expecting ')'.` quando a linha tem `(` aberto); `Expecting an expression.` (`else` sem nada); comentário sem fechar (`Unclosed comment.` no fim do arquivo + `Expecting '}'.`); `too many characters in a character literal.`; `an explicit type is required on a value parameter.`; guarda no `when` (`is String if …`, Kotlin 2.2+) com vírgula ou sem sujeito.
+
+**Nomes**:
+- `unresolved reference 'x'.`; os nomes que exigem import (`sqrt`, `File`, `Random`, `exitProcess`, `runBlocking`, `delay`, `flow`…) dão o mesmo erro sem o import, como no `kotlinc`;
+- membro que o tipo não tem: `unresolved reference 'length' on receiver of type 'Any'.`, `unresolved reference 'add' on receiver of type 'List<Int>'.`, `unresolved reference 'times' for operator '*' on receiver of type 'String'.` (também em `Unit` e `Deferred<Double>`);
+- duas expressões na mesma linha (`println("a") println("b")`): `unresolved reference 'println' on receiver of type 'Unit'.`;
+- `function invocation 'f()' expected.`, `conflicting declarations:` (o mesmo `val` duas vezes no bloco), `variable 'x' must be initialized.`
+
+**Tipos**:
+- `initializer type mismatch: expected 'Int', actual 'String'.` (com valor literal, o `^` fica no `=`, como no `kotlinc`), `assignment type mismatch: …`, `argument type mismatch: …`, `return type mismatch: …`;
+- `null cannot be a value of a non-null type 'String'.`; `Byte`/`Short` fora da faixa;
+- `Int + String`: `none of the following candidates is applicable:` com a lista dos `plus`; `operator '==' cannot be applied to 'Int' and 'String'.`;
+- `'if' must have both main and 'else' branches when used as an expression.`; `const 'val' initializer must be a constant value.`
+
+**Chamadas**: `no value passed for parameter 'x'.`, `too many arguments for 'fun f(…): …'.`, `no parameter with name 'x' found.`, `argument already passed for this parameter.`; sobrecarga escolhida pela quantidade e pelo tipo dos argumentos (e a que não usa valor padrão); `'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.`; `suspend function 'suspend fun delay(timeMillis: Long): Unit' can only be called from a coroutine or another suspend function.` (também para as suas funções suspend), `suspension functions can only be called within coroutine body.` (dentro de `thread { }`), e `launch`/`async` sem escopo (`'fun launch(…)' is deprecated. 'launch' can not be called without the corresponding coroutine scope. …`).
+
+**Null safety**:
+- `unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.` e `unsafe operator call on receiver of nullable type 'Int?'. …`;
+- **com smart cast**: depois de `if (x != null)`, de `if (x == null) return` (ou `continue`/`break`/`throw`), de `x is T`, dentro de `&&`/`||` e nos ramos `is T ->` do `when`; numa propriedade `var` de classe, `smart cast to 'String' is impossible, because 'p' is a mutable property that could be mutated concurrently.`
+
+**Classes**: `this type is final, so it cannot be extended.`; `class 'Gato' is not abstract and does not implement abstract member:` + o membro; `cannot create an instance of an abstract class.`; `'som' hides member of supertype 'Animal' and needs an 'override' modifier.`; `'som' in 'Animal' is final and cannot be overridden.`; `cannot access 'val senha: String': it is private in 'Cofre'.`; `'val' cannot be reassigned.`; `property must be initialized or be abstract.`; `interface 'X' does not have constructors.` (uma `fun interface` aceita `Conversor { … }`).
+
+**`when` exaustivo** (com valor): `'when' expression must be exhaustive. Add the 'AZUL' branch or an 'else' branch.` para `Boolean`, enum e `sealed`.
+
+**Laços**: `'break' and 'continue' are only allowed inside loops.` e `label does not denote a reachable loop.`; `break`/`continue` dentro de `forEach`/`repeat` valem para o laço de fora (Kotlin 2.2+); `tailrec` vira laço (`somaAte(100000)` não estoura).
+
+**Avisos** (o programa roda):
+- `unused return value of 'filter'.` (Kotlin 2.5: resultado de função da biblioteca jogado fora, como `nome.uppercase()` sozinho numa linha, `lista.filter { … }`, `x * 2`, `listOf(1)[3]`, uma lambda chamada sem usar o valor);
+- `check for instance is always 'true'.`, `unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.`, `'fun readLine(): String?' is deprecated. …`, `'==' on arrays compares only references. …`, `division by zero.`
+
+**Ainda não confere** (roda, e pode virar exceção ou rodar "certo" onde o lab recusa; avise o agente do motor se a aula precisar):
+- os erros de tipos genéricos e de *function types*, `overload resolution ambiguity`, `conflicting overloads`, `type checking has run into a recursive problem`;
+- membro que não existe em `String`, `List` etc.: no editor vira `Erro interno do editor do guia (não é do seu programa): o editor ainda não conhece 'tamanho' em java.lang.String`; o `kotlinc` dá `unresolved reference 'tamanho' on receiver of type 'String'.`;
+- a "cascata" depois de certos erros de sintaxe (`val nome completo = …`): o editor mostra a primeira mensagem, o lab mostra mais;
+- `mixing named and positional arguments…`, `return is redundant when used as expression body.`
+
+### 4.4 O que não roda (ou roda diferente)
+- `inner class` usando membros da classe de fora; `reified` (`x is T`, `filterIsInstance<T>()` com o `T` da função): o editor não sabe qual é o `T`;
+- `java.time` (`LocalDate`…), `java.util.Scanner`, `BigDecimal`/`BigInteger`: o editor avisa `o editor do guia ainda não tem 'LocalDate'` (não é erro do programa); use o lab;
+- argumentos nomeados em funções da biblioteca (`"7".padStart(length = 3, padChar = '0')`): erro interno; nas suas funções funcionam;
+- bibliotecas de fora do Kotlin (kotlinx.serialization, kotlin.test, Gradle): não; use o lab (Nível 3);
+- `Delegates.notNull()` lido antes de receber valor: a exceção é a mesma, mas o stack trace não tem a linha `Config.getPorta`;
+- o que muda a cada execução também muda no editor (hash de objetos, `Random()`, data e hora, tempo medido) e a profundidade exata da pilha no `StackOverflowError`.
+
+### 4.5 Ferramentas (na VPS, dentro do repositório do guia)
 | Comando | O que faz |
 | --- | --- |
-| `timeout 60 node tools/sim.js main.kt [Outro.kt] [--stdin "Ana\n30"] [--digitar "Ana"] [--args "a b"] [--goal "out:…"]` | roda como o editor rodaria e diz se a meta passaria |
-| `~/rascunho/kotlin/bin/testar [--nativo] pagina.html` (no notebook) | o testador: o inicial falha, a solução cumpre, escapes, links, privacidade; o `--nativo` roda também no Kotlin do lab |
+| `timeout 60 node tools/sim.js main.kt [Outro.kt] [--stdin "Ana\n30"] [--digitar "Ana"] [--args "a b"] [--goal "out:…"] [--js]` | roda como o editor rodaria, mostra o terminal e diz se a meta passaria (`--js`: o JavaScript gerado) |
+| `~/rascunho/kotlin/bin/testar [--nativo] pagina.html` (no notebook) | o testador: o inicial falha, a solução cumpre, escapes, links, privacidade; o `--nativo` roda também no Kotlin do lab e grava as diferenças em `tools/DIFERENCAS.md` |
+| `timeout 600 node tools/diferencial.js -q` | o corpo de testes do motor (`tools/testes/`, saídas reais do lab): quantos o editor acerta |
 | `timeout 900 node tools/testar-navegador.js [-q] pagina.html` | abre a página num Chromium headless e roda cada caixa no editor de verdade (Web Worker) |
 
-(Essas ferramentas vão aparecendo conforme os agentes do simulador entregam. Se ainda não existirem, escreva a página, confira tudo no lab e siga em frente.)
+O editor fala com o worker pelo mesmo protocolo do Guia Dart (`KotlinExecutar.servir`): `carregar`, `executar`, `entrada`, `eof`; eventos `pronto`, `saida` (`t: "kc"` = mensagens do `kotlinc`, `"out"`/`"err"` = o programa), `eco`, `espera`, `compilado`, `limite`, `tempo`, `fim`, `falha`. Quando o motor muda, sobe o `KOTLIN_REV` do `kotlinsim.js` (cache do navegador).
 
 ## 5. Fidelidade: o laboratório (`~/guia-kotlin-lab/lab`, na VPS)
 É a máquina da Ana (usuária `ana`, computador `notebook`, `/home/ana`, pt_BR, fuso de São Paulo, Ubuntu 26.04) com:
