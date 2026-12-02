@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin runCatching e Result — o resultado que guarda o sucesso ou o erro | Guia Kotlin</title>
+<meta name="description" content="runCatching e Result no Kotlin para quem nunca programou: Success(12) e Failure(…), isSuccess e isFailure, getOrNull, getOrDefault, getOrElse, exceptionOrNull, onSuccess e onFailure, fold, map, getOrThrow, Result como retorno de função e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">runCatching e Result</span></h1>
+
+<p class="intro">O <code>try</code> e o <code>catch</code> de <a href="excecoes.html">Exceções</a> resolvem o problema <strong>na hora</strong>: ou o programa segue pelo <code>try</code>, ou pula para o <code>catch</code>. Às vezes, a Ana quer outra coisa: tentar, <strong>guardar</strong> o que aconteceu numa variável e decidir depois. Para isso, o Kotlin tem a função <code>runCatching</code> ("rodar pegando") e o tipo <code>Result</code> ("resultado"): um valor que guarda <em>ou</em> o sucesso, com o resultado, <em>ou</em> a falha, com a exceção.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>runCatching { … }</code> e o que um <code>Result</code> mostra: <code>Success(12)</code> ou <code>Failure(…)</code>.</li>
+  <li>Perguntar com <code>isSuccess</code> e <code>isFailure</code>.</li>
+  <li>Tirar o valor: <code>getOrNull</code>, <code>getOrDefault</code>, <code>getOrElse</code>, <code>exceptionOrNull</code> e <code>getOrThrow</code>.</li>
+  <li>Reagir: <code>onSuccess</code>, <code>onFailure</code> e <code>fold</code>.</li>
+  <li>Devolver um <code>Result&lt;Int&gt;</code> de uma função e transformá-lo com <code>map</code>.</li>
+  <li>Os cuidados (o <code>runCatching</code> pega <strong>todas</strong> as exceções) e os erros reais do <code>kotlinc</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o envelope da entrega</h2>
+<p>A Ana encomenda farinha pelo correio. Chega sempre um envelope. Dentro dele há <strong>uma</strong> de duas coisas: o comprovante da entrega ("sua farinha está na portaria") ou um bilhete de problema ("endereço não encontrado"). O envelope chegou, e a Ana pode deixá-lo em cima da mesa e abrir quando quiser.</p>
+<p>O <code>Result</code> é esse envelope:</p>
+<ul>
+  <li><code>runCatching { … }</code> faz a tentativa e <strong>sempre</strong> entrega um envelope, nunca deixa a exceção escapar;</li>
+  <li>dentro, ou o valor (<strong>Success</strong>, "sucesso"), ou a exceção (<strong>Failure</strong>, "falha");</li>
+  <li>as funções do <code>Result</code> são os jeitos de abrir o envelope.</li>
+</ul>
+
+<hr>
+
+<h2>1. O primeiro <code>runCatching</code></h2>
+
+<pre class="file" data-file="rc1.kt">fun main() {
+    val bom = runCatching { "12".toInt() }
+    val ruim = runCatching { "12a".toInt() }
+    println(bom)
+    println(ruim)
+    println(bom.isSuccess)
+    println(ruim.isFailure)
+}
+</pre>
+
+<pre class="term">$ kotlinc rc1.kt -include-runtime -d rc1.jar
+$ java -jar rc1.jar
+Success(12)
+Failure(java.lang.NumberFormatException: For input string: "12a")
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>runCatching { "12".toInt() }</dt><dd>Roda o código entre chaves (um <a href="lambdas.html">lambda</a>). Se der certo, guarda o valor; se lançar uma exceção, guarda a exceção. Nos dois casos, o programa <strong>continua</strong>.</dd>
+  <dt>val bom</dt><dd>O tipo da variável é <code>Result&lt;Int&gt;</code>: "um resultado que, se der certo, tem um <code>Int</code>". O <code>&lt;Int&gt;</code> é um tipo genérico, como o de <code>List&lt;Int&gt;</code> (veja <a href="genericos.html">Genéricos</a>).</dd>
+  <dt>Success(12)</dt><dd>Como o <code>Result</code> aparece no <code>println</code> quando deu certo: "sucesso, com o valor 12".</dd>
+  <dt>Failure(java.lang.NumberFormatException: …)</dt><dd>Quando deu errado: "falha", com a exceção guardada dentro. Nenhum stack trace, nenhum programa parado.</dd>
+  <dt>isSuccess, isFailure</dt><dd>"É sucesso?", "é falha?": <code>true</code> ou <code>false</code>, para usar num <code>if</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Abrindo o envelope: tirar o valor</h2>
+<p>Um <code>Result&lt;Int&gt;</code> não é um <code>Int</code>: para fazer contas, você tira o valor de dentro. Cada função decide o que fazer quando o envelope tem uma falha:</p>
+
+<pre class="file" data-file="rc2.kt">fun main() {
+    val bom = runCatching { "12".toInt() }
+    val ruim = runCatching { "12a".toInt() }
+    println(bom.getOrNull())
+    println(ruim.getOrNull())
+    println(ruim.getOrDefault(0))
+    println(ruim.getOrElse { 0 })
+    println(ruim.getOrElse { e -&gt; -1 })
+    println(ruim.exceptionOrNull())
+    println(bom.exceptionOrNull())
+    val quantidade: Int = ruim.getOrNull() ?: 1
+    println(quantidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc rc2.kt -include-runtime -d rc2.jar
+$ java -jar rc2.jar
+12
+null
+0
+0
+-1
+java.lang.NumberFormatException: For input string: "12a"
+null
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>getOrNull()</dt><dd>"Pegue, ou <code>null</code>": o valor (<code>12</code>) ou <code>null</code> na falha. O tipo é <code>Int?</code>, e combina com o <a href="elvis.html">Elvis</a>, como na última linha (<code>?: 1</code>).</dd>
+  <dt>getOrDefault(0)</dt><dd>"Pegue, ou use este padrão": na falha, o <code>0</code>. O tipo é <code>Int</code>, sem <code>?</code>.</dd>
+  <dt>getOrElse { 0 }</dt><dd>"Pegue, ou rode isto": como o <code>getOrDefault</code>, mas o padrão vem de um lambda, que só roda na falha. O lambda recebe a exceção (<code>e -&gt; …</code>), se você quiser olhar para ela.</dd>
+  <dt>exceptionOrNull()</dt><dd>O contrário: a exceção guardada, ou <code>null</code> se deu certo.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Quantidade: 0;;src:getOrDefault|getOrElse|getOrNull">
+<p class="try-task"><strong>Missão:</strong> o programa mostra <code>Quantidade: Failure(…)</code>, o envelope inteiro. Abra o envelope com <code>getOrDefault(0)</code> para mostrar <code>Quantidade: 0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val digitado = "meia dúzia"
+    val resultado = runCatching { digitado.toInt() }
+    println("Quantidade: $resultado")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val digitado = "meia dúzia"
+    val resultado = runCatching { digitado.toInt() }
+    println("Quantidade: ${resultado.getOrDefault(0)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Reagindo: <code>onSuccess</code> e <code>onFailure</code></h2>
+<p>Em vez de tirar o valor, você pode dizer "se deu certo, faça isto; se deu errado, faça aquilo". As duas funções podem vir uma atrás da outra, porque cada uma devolve o mesmo envelope:</p>
+
+<pre class="file" data-file="rc3.kt">fun main() {
+    val textos = listOf("3", "três", "5")
+    for (t in textos) {
+        runCatching { t.toInt() }
+            .onSuccess { println("Anotado: $it pães") }
+            .onFailure { println("Ignorado: '$t' (${it.message})") }
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc rc3.kt -include-runtime -d rc3.jar
+$ java -jar rc3.jar
+Anotado: 3 pães
+Ignorado: 'três' (For input string: "três")
+Anotado: 5 pães
+</pre>
+
+<dl class="anatomy">
+  <dt>.onSuccess { … }</dt><dd>Roda só se deu certo. O <code>it</code> é o valor (o <code>Int</code>).</dd>
+  <dt>.onFailure { … }</dt><dd>Roda só se deu errado. Aqui o <code>it</code> é a exceção, então <code>it.message</code> é a mensagem dela.</dd>
+  <dt>o ponto no começo da linha</dt><dd>A corrente continua na linha de baixo: <code>runCatching { … }.onSuccess { … }.onFailure { … }</code>, quebrada em três linhas para ler melhor.</dd>
+</dl>
+
+<h3><code>fold</code>: as duas saídas, um valor só</h3>
+<p>O <code>fold</code> ("dobrar", juntar) recebe as duas reações e devolve <strong>um valor</strong> no fim, venha de qual lado vier. Bom para transformar o envelope numa frase:</p>
+
+<pre class="file" data-file="rc4.kt">fun main() {
+    val textos = listOf("4.50", "quatro")
+    for (t in textos) {
+        val frase = runCatching { t.toDouble() }.fold(
+            onSuccess = { preco -&gt; "Preço: R$ $preco" },
+            onFailure = { e -&gt; "Preço ilegível: $t" }
+        )
+        println(frase)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc rc4.kt -include-runtime -d rc4.jar
+$ java -jar rc4.jar
+Preço: R$ 4.5
+Preço ilegível: quatro
+</pre>
+
+<p>Os dois lambdas devolvem <code>String</code>, então a <code>frase</code> é <code>String</code>. Os nomes <code>onSuccess =</code> e <code>onFailure =</code> são <a href="argumentos-nomeados.html">argumentos nomeados</a>: deixam claro qual lambda é qual. (O <code>"4.50"</code> virou <code>4.5</code>: o <code>println</code> de um <code>Double</code> não mostra o zero do fim.)</p>
+
+<hr>
+
+<h2>4. Uma função que devolve <code>Result</code></h2>
+<p>O envelope pode ser o <strong>retorno</strong> de uma função. Quem chama recebe o <code>Result&lt;Int&gt;</code> e decide como abrir. Dentro do <code>runCatching</code> cabe mais de uma linha, até um <a href="require-check.html">require</a>; o valor é o da última linha:</p>
+
+<pre class="file" data-file="rc5.kt">fun lerQuantidade(texto: String): Result&lt;Int&gt; {
+    return runCatching {
+        val q = texto.trim().toInt()
+        require(q &gt; 0) { "Quantidade não positiva: $q" }
+        q
+    }
+}
+
+fun main() {
+    println(lerQuantidade(" 6 "))
+    println(lerQuantidade("0"))
+    println(lerQuantidade("seis"))
+    val dobro = lerQuantidade("6").map { it * 2 }
+    println(dobro)
+    val total = listOf("2", "x", "5").map { lerQuantidade(it).getOrDefault(0) }.sum()
+    println("Total: $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc rc5.kt -include-runtime -d rc5.jar
+$ java -jar rc5.jar
+Success(6)
+Failure(java.lang.IllegalArgumentException: Quantidade não positiva: 0)
+Failure(java.lang.NumberFormatException: For input string: "seis")
+Success(12)
+Total: 7
+</pre>
+
+<dl class="anatomy">
+  <dt>: Result&lt;Int&gt;</dt><dd>O tipo de retorno avisa quem chama: "isto pode falhar; o envelope é seu".</dd>
+  <dt>require dentro do runCatching</dt><dd>A <code>IllegalArgumentException</code> do <code>require</code> também foi guardada no envelope: <code>Failure(…Quantidade não positiva: 0)</code>.</dd>
+  <dt>.map { it * 2 }</dt><dd>Transforma o valor <strong>dentro</strong> do envelope, sem abrir: <code>Success(6)</code> virou <code>Success(12)</code>. Numa falha, o <code>map</code> não faz nada e a falha continua.</dd>
+  <dt>.map { lerQuantidade(it).getOrDefault(0) }</dt><dd>Este outro <code>map</code> é o das listas (<a href="map-filter.html">map, filter e forEach</a>): cada texto vira um número, com 0 nas falhas. 2 + 0 + 5 = 7.</dd>
+</dl>
+
+<h3><code>getOrThrow</code>: devolver a exceção ao mundo</h3>
+<p>Se, depois de guardar, você decidir que a falha deve parar o programa, o <code>getOrThrow()</code> ("pegue ou lance") relança a exceção guardada:</p>
+
+<pre class="file" data-file="rc6.kt">fun main() {
+    val ruim = runCatching { "12a".toInt() }
+    println("Antes")
+    val n = ruim.getOrThrow()
+    println(n)
+}
+</pre>
+
+<pre class="term">$ kotlinc rc6.kt -include-runtime -d rc6.jar
+$ java -jar rc6.jar
+Antes
+Exception in thread "main" java.lang.NumberFormatException: For input string: "12a"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Rc6Kt.main(rc6.kt:2)
+	at Rc6Kt.main(rc6.kt)
+</pre>
+
+<p>O "Antes" apareceu: a exceção ficou guardada e só foi lançada na linha 4. Mas o stack trace aponta a <strong>linha 2</strong>, porque ele registra onde a exceção <em>nasceu</em> (no <code>toInt()</code> do <code>runCatching</code>), e não onde foi relançada.</p>
+
+<hr>
+
+<h2>5. Cuidado: o <code>runCatching</code> pega tudo</h2>
+<p>O <code>runCatching</code> não tem um tipo como o <code>catch (e: NumberFormatException)</code>. Ele guarda <strong>qualquer</strong> exceção, inclusive as que mostram um erro do seu próprio código:</p>
+
+<pre class="file" data-file="rc10.kt">fun main() {
+    val r = runCatching { "abc".toInt() }
+    r.onFailure { println("Falhou: ${it::class.simpleName}") }
+    val t = runCatching { listOf(1, 2)[5] }
+    println(t)
+    val u = runCatching { error("Caixa fechado") }
+    println(u)
+    val semValor = runCatching { println("só imprime") }
+    println(semValor)
+}
+</pre>
+
+<pre class="term">$ kotlinc rc10.kt -include-runtime -d rc10.jar
+$ java -jar rc10.jar
+Falhou: NumberFormatException
+Failure(java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 2)
+Failure(java.lang.IllegalStateException: Caixa fechado)
+só imprime
+Success(kotlin.Unit)
+</pre>
+
+<dl class="anatomy">
+  <dt>it::class.simpleName</dt><dd>O nome curto do tipo da exceção, sem o pacote (<code>NumberFormatException</code>).</dd>
+  <dt>ArrayIndexOutOfBoundsException</dt><dd>A posição 5 numa lista de 2 é um erro de programação, e não um dado ruim. O <code>runCatching</code> guardou em silêncio: se ninguém olhar o envelope, o erro passa despercebido.</dd>
+  <dt>Success(kotlin.Unit)</dt><dd>Um bloco que não devolve nada útil dá <code>Result&lt;Unit&gt;</code> (<code>Unit</code> é o "nada" das funções, veja <a href="funcoes.html">Funções</a>).</dd>
+</dl>
+
+<p>Por isso: deixe dentro do <code>runCatching</code> só o código que pode falhar por causa de dados de fora (o que foi digitado, um arquivo), e <strong>sempre</strong> abra o envelope.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>"O texto como número, ou 0" de três jeitos, com o mesmo resultado:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val digitado = "dois"
+    val a = try { digitado.toInt() } catch (e: NumberFormatException) { 0 }
+    val b = runCatching { digitado.toInt() }.getOrDefault(0)
+    val c = digitado.toIntOrNull() ?: 0
+    println("$a $b $c")
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+0 0 0
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Converter texto em número</td><td><code>toIntOrNull() ?: 0</code>: sem exceção nenhuma, o mais leve</td></tr>
+<tr><td>Tratar um tipo de exceção específico, na hora</td><td><code>try { … } catch (e: Tipo) { … }</code></td></tr>
+<tr><td>Guardar o resultado e decidir depois, ou devolver de uma função</td><td><code>runCatching { … }</code> e um <code>Result</code></td></tr>
+<tr><td>Uma reação para o sucesso e outra para a falha</td><td><code>.onSuccess { }</code> e <code>.onFailure { }</code>, ou <code>.fold(…)</code></td></tr>
+<tr><td>Algo que tem de acontecer sempre (fechar, limpar)</td><td><code>try</code> com <code>finally</code> (o <code>Result</code> não tem <code>finally</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Usou o envelope como se fosse o valor</strong>
+<pre class="file" data-file="rc7.kt">fun main() {
+    val quantidade: Int = runCatching { "12".toInt() }
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc rc7.kt -include-runtime -d rc7.jar
+rc7.kt:2:27: error: initializer type mismatch: expected 'Int', actual 'Result&lt;Int&gt;'.
+    val quantidade: Int = runCatching { "12".toInt() }
+                          ^^^^^^^^^^^
+</pre>
+<p>"Esperava <code>'Int'</code>, veio <code>'Result&lt;Int&gt;'</code>." O <code>runCatching</code> entrega o envelope, mesmo quando dá certo. <strong>Como consertar:</strong> abra o envelope, <code>runCatching { "12".toInt() }.getOrDefault(0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Conta com o envelope</strong>
+<pre class="file" data-file="rc8.kt">fun main() {
+    val r = runCatching { "12".toInt() }
+    println(r + 1)
+}
+</pre>
+<pre class="term">$ kotlinc rc8.kt -include-runtime -d rc8.jar
+rc8.kt:3:15: error: unresolved reference 'plus' for operator '+' on receiver of type 'Result&lt;Int&gt;'.
+    println(r + 1)
+              ^
+</pre>
+<p>"Não achei o <code>plus</code> para o operador <code>+</code> num <code>'Result&lt;Int&gt;'</code>." O <code>+</code> do Kotlin é uma função chamada <code>plus</code>, e o <code>Result</code> não tem. <strong>Como consertar:</strong> <code>r.getOrDefault(0) + 1</code>, ou <code>r.map { it + 1 }</code> para continuar com um envelope.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou abrir o envelope "por dentro"</strong>
+<pre class="file" data-file="rc9.kt">fun main() {
+    val r = runCatching { "12".toInt() }
+    println(r.value)
+}
+</pre>
+<pre class="term">$ kotlinc rc9.kt -include-runtime -d rc9.jar
+rc9.kt:3:15: error: cannot access 'val value: Any?': it is internal in 'kotlin.Result'.
+    println(r.value)
+              ^^^^^
+</pre>
+<p>"Não dá para acessar <code>value</code>: ele é <code>internal</code> em <code>kotlin.Result</code>." O <code>Result</code> tem mesmo uma propriedade <code>value</code>, mas ela é só da biblioteca do Kotlin (<a href="visibilidade.html">visibilidade</a> <code>internal</code>). <strong>Como consertar:</strong> use as funções públicas, <code>getOrNull()</code>, <code>getOrDefault(…)</code> ou <code>getOrThrow()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Com <code>Success(12)</code></th><th>Com <code>Failure(e)</code></th></tr>
+<tr><td><code>println(r)</code></td><td><code>Success(12)</code></td><td><code>Failure(java.lang.…: …)</code></td></tr>
+<tr><td><code>r.isSuccess</code> / <code>r.isFailure</code></td><td><code>true</code> / <code>false</code></td><td><code>false</code> / <code>true</code></td></tr>
+<tr><td><code>r.getOrNull()</code></td><td><code>12</code></td><td><code>null</code></td></tr>
+<tr><td><code>r.getOrDefault(0)</code></td><td><code>12</code></td><td><code>0</code></td></tr>
+<tr><td><code>r.getOrElse { e -&gt; … }</code></td><td><code>12</code></td><td>o valor do lambda</td></tr>
+<tr><td><code>r.getOrThrow()</code></td><td><code>12</code></td><td>lança a exceção guardada</td></tr>
+<tr><td><code>r.exceptionOrNull()</code></td><td><code>null</code></td><td>a exceção</td></tr>
+<tr><td><code>r.onSuccess { }</code> / <code>r.onFailure { }</code></td><td>roda o primeiro</td><td>roda o segundo</td></tr>
+<tr><td><code>r.fold(onSuccess = { }, onFailure = { })</code></td><td>o valor do primeiro lambda</td><td>o valor do segundo</td></tr>
+<tr><td><code>r.map { it * 2 }</code></td><td><code>Success(24)</code></td><td>a mesma falha</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O que aparece?</h3>
+<p>O que mostra <code>println(runCatching { "7".toInt() })</code>?</p>
+<div class="ex-code"><input data-answer="Success(7)" aria-label="saída"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Abra com padrão</h3>
+<p>Complete para a quantidade valer 1 quando a conversão falhar:</p>
+<div class="ex-code">val q = runCatching { texto.toInt() }.<input data-answer="getOrDefault" aria-label="função"> (1)</div>
+</div>
+
+<div class="exercise">
+<h3>3. Sucesso ou falha?</h3>
+<p>Qual é o valor de <code>runCatching { 10 / 0 }.isFailure</code>?</p>
+<div class="ex-code"><input data-answer="true" aria-label="valor"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Qual é o tipo de <code>runCatching { "12".toInt() }</code>?</p>
+<label><input type="radio" name="q4"> <code>Int</code></label>
+<label><input type="radio" name="q4"> <code>Result&lt;Int&gt;</code></label>
+<label><input type="radio" name="q4"> <code>Int?</code></label>
+<label><input type="radio" name="q4"> <code>Exception</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Por que guardar só o código que depende de dados de fora dentro do <code>runCatching</code>?</p>
+<label><input type="radio" name="q5"> Porque o <code>runCatching</code> só aceita uma linha</label>
+<label><input type="radio" name="q5"> Porque ele só pega <code>NumberFormatException</code></label>
+<label><input type="radio" name="q5"> Porque ele pega qualquer exceção, e esconderia erros do seu próprio código</label>
+<label><input type="radio" name="q5"> Porque ele deixa o programa mais lento</label>
+</div>
+
+<h3>Missão final: os preços da lista</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: R$ 7.5;;src:runCatching">
+<p class="try-task"><strong>Missão:</strong> a lista de preços tem um <code>"quatro"</code> escrito por extenso, e o programa para. Troque o <code>t.toDouble()</code> por <code>runCatching { t.toDouble() }.getOrDefault(0.0)</code>, para que o preço ilegível conte como zero e o total saia <code>Total: R$ 7.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = listOf("4.50", "quatro", "3.00")
+    var total = 0.0
+    for (t in precos) {
+        total += t.toDouble()
+    }
+    println("Total: R$ $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = listOf("4.50", "quatro", "3.00")
+    var total = 0.0
+    for (t in precos) {
+        total += runCatching { t.toDouble() }.getOrDefault(0.0)
+    }
+    println("Total: R$ $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>runCatching { … }</code> roda o bloco e devolve um <code>Result</code>: <code>Success(valor)</code> ou <code>Failure(exceção)</code>. O programa nunca para ali.</li>
+  <li><code>isSuccess</code> e <code>isFailure</code> perguntam; <code>getOrNull</code>, <code>getOrDefault</code>, <code>getOrElse</code> e <code>getOrThrow</code> tiram o valor; <code>exceptionOrNull</code> tira a exceção.</li>
+  <li><code>onSuccess</code> e <code>onFailure</code> reagem; <code>fold</code> junta as duas reações num valor; <code>map</code> transforma o valor sem abrir o envelope.</li>
+  <li>Uma função pode devolver <code>Result&lt;T&gt;</code> e deixar a decisão para quem chama.</li>
+  <li>O <code>runCatching</code> pega qualquer exceção: use-o só em volta do que depende de dados de fora, e sempre abra o envelope.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
