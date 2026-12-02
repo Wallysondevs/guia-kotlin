@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Compilando e Rodando — kotlinc, -include-runtime, -d e java -jar | Guia Kotlin</title>
+<meta name="description" content="Como compilar e rodar um programa Kotlin no terminal, para quem nunca programou: kotlinc main.kt -include-runtime -d main.jar e java -jar main.jar parte por parte, quanto tempo cada um leva, o que é o .jar, a opção -d (jar ou pasta), o que acontece sem -include-runtime (NoClassDefFoundError), o kotlinr e o aviso de que o comando kotlin está deprecated, avisos (warning, -nowarn, -Werror) e os erros reais, como o jar velho que continua rodando.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Compilando e Rodando</span></h1>
+
+<p class="intro">Todas as aulas deste guia rodam os programas com os mesmos dois comandos: <code>kotlinc main.kt -include-runtime -d main.jar</code> para <strong>compilar</strong> e <code>java -jar main.jar</code> para <strong>rodar</strong>. Nesta aula você vê o que cada pedaço deles faz, por que o primeiro demora e o segundo não, o que acontece quando se tira uma opção e o que o <code>kotlinc</code> responde quando algo dá errado.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que cada parte de <code>kotlinc main.kt -include-runtime -d main.jar</code> e de <code>java -jar main.jar</code> quer dizer.</li>
+  <li>Quanto tempo o <code>kotlinc</code> e o <code>java</code> levam, e por que compilar uma vez e rodar muitas.</li>
+  <li>O que a opção <code>-d</code> faz com um <code>.jar</code> e com uma pasta.</li>
+  <li>O que é o <strong>runtime</strong> do Kotlin e o que acontece sem o <code>-include-runtime</code>.</li>
+  <li>Como rodar com o <code>kotlinr</code>, e por que o comando <code>kotlin</code> avisa que está <em>deprecated</em>.</li>
+  <li>A diferença entre um aviso (<code>warning:</code>) e um erro (<code>error:</code>), e as opções <code>-nowarn</code> e <code>-Werror</code>.</li>
+  <li>Os erros reais, inclusive a armadilha do <code>.jar</code> velho.</li>
+</ul>
+</div>
+
+<p>Os comandos rodaram na máquina da Ana, com o <strong>Kotlin 2.5.0</strong> e o JDK <strong>Temurin 25</strong> (aula <a href="instalar.html">Instalar o JDK e o Kotlin</a>). As saídas foram copiadas como saíram.</p>
+
+<hr>
+
+<h2>A ideia: traduzir o livro uma vez, ler quantas vezes quiser</h2>
+<p>A Ana escreveu uma receita em português e quer que um cozinheiro japonês a faça todo dia. Ela tem duas opções: chamar um intérprete toda manhã para ler a receita em voz alta, ou mandar <strong>traduzir</strong> a receita uma vez, por escrito, e entregar a tradução. A segunda dá mais trabalho no primeiro dia e economiza todos os outros.</p>
+<p>O Kotlin faz a segunda. O <code>kotlinc</code> é o tradutor: lê o seu <code>.kt</code> inteiro, confere e escreve a tradução num arquivo <code>.jar</code>. O <code>java</code> é o cozinheiro: pega a tradução e executa, quantas vezes você quiser, sem precisar do tradutor de novo. Enquanto o código não muda, não há por que compilar de novo.</p>
+
+<hr>
+
+<h2>1. Os dois comandos, parte por parte</h2>
+<p>O programa desta aula fica na pasta <code>~/padaria</code>, no arquivo <code>main.kt</code>:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    println("Bom dia, padaria!")
+}
+</pre>
+
+<pre class="term">$ cd ~/padaria
+$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Bom dia, padaria!
+</pre>
+
+<p>O primeiro comando, que compila:</p>
+<dl class="anatomy">
+  <dt>kotlinc</dt><dd>O compilador do Kotlin (<em>Kotlin compiler</em>). Ele não escreve nada quando dá tudo certo: o silêncio quer dizer sucesso.</dd>
+  <dt>main.kt</dt><dd>O arquivo com o código-fonte. Pode ser qualquer nome terminado em <code>.kt</code>; pode ser mais de um arquivo (aula <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>).</dd>
+  <dt>-include-runtime</dt><dd>"Inclua o runtime": ponha no pacote a <strong>biblioteca padrão do Kotlin</strong>, para o programa rodar em qualquer Java (seção 5).</dd>
+  <dt>-d main.jar</dt><dd>"Destino" (<em>destination</em>): grave o resultado no arquivo <code>main.jar</code> (seção 4). O nome do <code>.jar</code> é você quem escolhe.</dd>
+</dl>
+
+<p>O segundo, que roda:</p>
+<dl class="anatomy">
+  <dt>java</dt><dd>Liga a <strong>JVM</strong>, a máquina virtual do Java, que roda o programa traduzido (aula <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>).</dd>
+  <dt>-jar</dt><dd>"O que vem a seguir é um <code>.jar</code>": abra-o e rode a classe principal que está anotada dentro dele.</dd>
+  <dt>main.jar</dt><dd>O pacote que o <code>kotlinc</code> acabou de criar.</dd>
+</dl>
+
+<div class="tip">
+<strong>Os dois de uma vez</strong>
+<p>Para compilar e, só se der certo, rodar, junte os dois com <code>&amp;&amp;</code> ("e então"): <code>kotlinc main.kt -include-runtime -d main.jar &amp;&amp; java -jar main.jar</code>. Se o <code>kotlinc</code> achar um erro, o <code>&amp;&amp;</code> não deixa o <code>java</code> rodar. Isso evita a armadilha do <code>.jar</code> velho (veja "Quando dá errado").</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Bom dia, padaria!;;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: falta um caractere na linha 2. Rode, leia a mensagem (ela diz qual caractere era esperado e em que coluna), conserte e rode de novo até aparecer <code>Bom dia, padaria!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Bom dia, padaria!"
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Bom dia, padaria!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Quanto tempo leva</h2>
+<p>O comando <code>time</code> ("tempo"), escrito antes de outro comando, mede quanto ele demorou:</p>
+
+<pre class="term" data-cwd="~/padaria">$ time kotlinc main.kt -include-runtime -d main.jar
+
+real	0m7,231s
+user	0m7,339s
+sys	0m0,497s
+$ time java -jar main.jar
+Bom dia, padaria!
+
+real	0m0,061s
+user	0m0,041s
+sys	0m0,024s
+</pre>
+
+<dl class="anatomy">
+  <dt>real 0m7,231s</dt><dd>O tempo de relógio: <strong>7,2 segundos</strong> para compilar um programa de 3 linhas. A vírgula aparece porque o computador da Ana está em português (em inglês seria <code>7.231s</code>).</dd>
+  <dt>user / sys</dt><dd>O tempo que o processador trabalhou para o programa (<code>user</code>) e para o sistema (<code>sys</code>). Para você, importa o <code>real</code>.</dd>
+  <dt>real 0m0,061s</dt><dd>Rodar o <code>.jar</code>: <strong>6 centésimos de segundo</strong>, mais de 100 vezes mais rápido.</dd>
+</dl>
+
+<p>Por que compilar demora tanto? O <code>kotlinc</code> é, ele mesmo, um programa grande que roda na JVM: a cada vez, a JVM liga, carrega o compilador inteiro e só depois lê o seu arquivo. Nas medições desta aula, na máquina da Ana, ele levou 5,6 e 7,2 segundos; para programas pequenos como os do guia, o tempo muda pouco com o tamanho do arquivo. No seu computador os números serão outros. A lição é a da tradução: compile quando mudar o código; para rodar de novo o mesmo programa, basta o <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>3. O que é o <code>.jar</code></h2>
+<p>O <code>ls -l</code> mostra os arquivos da pasta com o tamanho, em bytes:</p>
+
+<pre class="term" data-cwd="~/padaria">$ ls -l
+total 5808
+-rw-r--r-- 1 ana ana 5943032 Dec  2 14:40 main.jar
+-rw-r--r-- 1 ana ana      48 Dec  2 14:40 main.kt
+</pre>
+
+<p>O <code>main.kt</code> tem 48 bytes (os 48 caracteres do programa: letras, espaços e quebras de linha). O <code>main.jar</code> tem quase <strong>6 milhões</strong> de bytes (5,7 MB). Ele é um arquivo <strong>zip</strong> com o seu programa traduzido (um arquivo <code>MainKt.class</code>), uma etiqueta que diz qual classe rodar (<code>Main-Class: MainKt</code>) e, por causa do <code>-include-runtime</code>, os 3500 arquivos da biblioteca do Kotlin. A aula <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a> abre esse zip e mostra cada parte.</p>
+<p>A vantagem de levar tudo junto: esse <code>main.jar</code> roda em qualquer computador que tenha Java, mesmo sem o Kotlin instalado. Você pode mandá-lo para uma amiga e ela roda com <code>java -jar main.jar</code>.</p>
+
+<hr>
+
+<h2>4. A opção <code>-d</code>: para onde vai o resultado</h2>
+<p>O <code>-d</code> aceita duas coisas: um nome terminado em <code>.jar</code> (como em todas as aulas) ou uma <strong>pasta</strong>. Com uma pasta, o <code>kotlinc</code> grava os arquivos traduzidos soltos lá dentro, sem empacotar. Este exemplo, na pasta <code>~/aulas/lista</code>, usa outro programa, que guarda uma lista:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println("Comprar: $compras")
+}
+</pre>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc -d build main.kt
+$ ls build
+META-INF
+MainKt.class
+</pre>
+
+<p>A pasta <code>build</code> foi criada com o <code>MainKt.class</code> e a pasta <code>META-INF</code> (que guarda uma anotação do Kotlin). Repare que a ordem das opções não importa: <code>-d build</code> veio antes do arquivo.</p>
+
+<h3>E sem <code>-d</code>?</h3>
+<p>Sem destino, o <code>kotlinc</code> grava os arquivos traduzidos na pasta atual, misturados com o seu código:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc main.kt -include-runtime
+$ echo $?
+0
+$ ls
+META-INF
+MainKt.class
+build
+lista.jar
+main.kt
+sem.jar
+</pre>
+
+<p>O <code>-include-runtime</code> não teve efeito nenhum (ele só vale para <code>.jar</code>), e o <code>kotlinc</code> nem avisou. Apareceram <code>MainKt.class</code> e <code>META-INF</code> soltos (os outros arquivos são desta seção e da próxima). Para não bagunçar a pasta, use sempre o <code>-d</code>.</p>
+
+<hr>
+
+<h2>5. A opção <code>-include-runtime</code>: a biblioteca do Kotlin</h2>
+<p>O <strong>runtime</strong> ("o que é preciso na hora de rodar") do Kotlin é a sua <strong>biblioteca padrão</strong>: as funções prontas que todo programa Kotlin pode usar, como o <code>listOf</code> (criar uma lista), o <code>maxOf</code> (o maior de dois números), o <code>uppercase</code> (texto em maiúsculas) e centenas de outras. Elas ficam num arquivo do Kotlin, o <code>kotlin-stdlib.jar</code> (<em>standard library</em>), e não vêm no Java. O <code>-include-runtime</code> copia essa biblioteca para dentro do seu <code>.jar</code>.</p>
+
+<p>O que acontece sem ele? Com o programa da lista:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc main.kt -d sem.jar
+$ ls -l sem.jar
+-rw-r--r-- 1 ana ana 1233 Dec  2 14:24 sem.jar
+$ java -jar sem.jar
+Exception in thread "main" java.lang.NoClassDefFoundError: kotlin/collections/CollectionsKt
+	at MainKt.main(main.kt:2)
+	at MainKt.main(main.kt)
+Caused by: java.lang.ClassNotFoundException: kotlin.collections.CollectionsKt
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 2 more
+$ echo $?
+1
+</pre>
+
+<p>O <code>kotlinc</code> compilou sem reclamar, e o <code>sem.jar</code> ficou com só 1233 bytes. O problema aparece na hora de rodar. Linha por linha:</p>
+<dl class="anatomy">
+  <dt>java.lang.NoClassDefFoundError</dt><dd>"Erro: definição de classe não encontrada". O programa precisou de uma classe que não está em lugar nenhum.</dd>
+  <dt>kotlin/collections/CollectionsKt</dt><dd>A classe que faltou: é onde mora o <code>listOf</code>, dentro da biblioteca do Kotlin (<code>collections</code> = "coleções").</dd>
+  <dt>at MainKt.main(main.kt:2)</dt><dd>Onde ela fez falta: na linha 2 do <code>main.kt</code>, a do <code>listOf</code>.</dd>
+  <dt>Caused by: java.lang.ClassNotFoundException</dt><dd>"Causado por: classe não encontrada". O Java procurou a classe nos lugares que conhece e não achou. As linhas <code>at java.base/…</code> mostram onde o Java procurou; você pode ignorá-las.</dd>
+  <dt>... 2 more</dt><dd>"Mais 2 linhas", iguais às de cima, que o Java não repete.</dd>
+</dl>
+<p>Com o <code>-include-runtime</code>, o mesmo programa roda:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc main.kt -include-runtime -d lista.jar
+$ java -jar lista.jar
+Comprar: [pão, leite, café]
+</pre>
+
+<h3>O "Olá" funciona sem o runtime. Por quê?</h3>
+<p>Uma surpresa: o programa mais simples de todos roda sem o <code>-include-runtime</code>. Na pasta pessoal da Ana, com o <code>main.kt</code> do <code>Olá, Ana!</code>:</p>
+
+<pre class="term">$ kotlinc main.kt -d main-sem.jar
+$ ls -l main.jar main-sem.jar
+-rw-r--r-- 1 ana ana    1018 Dec  2 14:23 main-sem.jar
+-rw-r--r-- 1 ana ana 5943032 Dec  2 14:23 main.jar
+$ java -jar main-sem.jar
+Olá, Ana!
+</pre>
+
+<p>O <code>println</code> do Kotlin é tão curto que o <code>kotlinc</code> o troca, na tradução, pelo <code>System.out.println</code> do próprio Java (dá para ver isso no bytecode, na aula <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>). Esse programa não usa nada da biblioteca do Kotlin, então não sente falta dela. Mas basta um <code>listOf</code> para quebrar. Não conte com a sorte: <strong>use sempre o <code>-include-runtime</code></strong> quando for rodar com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>6. O <code>kotlinr</code> (e o velho <code>kotlin</code>)</h2>
+<p>O Kotlin traz um comando próprio para rodar programas: o <code>kotlinr</code> (<em>Kotlin runner</em>, "quem roda Kotlin"). A diferença para o <code>java</code> é que ele já conhece a biblioteca do Kotlin e a acrescenta sozinho, quando você diz a classe que quer rodar. O <code>-cp sem.jar</code> (<em>classpath</em>, "onde procurar as classes") aponta o <code>.jar</code>, e <code>MainKt</code> é a classe:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinr -cp sem.jar MainKt
+Comprar: [pão, leite, café]
+$ echo $?
+0
+$ kotlinr -classpath build MainKt
+Comprar: [pão, leite, café]
+</pre>
+
+<p>Funcionou com o <code>sem.jar</code> de 1233 bytes e com a pasta <code>build</code> da seção 4. Mas atenção: passando só o nome do <code>.jar</code>, sem o <code>-cp</code> e a classe, o <code>kotlinr</code> <strong>não</strong> acrescentou a biblioteca e deu o mesmo erro do <code>java</code>:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinr sem.jar
+Exception in thread "main" java.lang.NoClassDefFoundError: kotlin/collections/CollectionsKt
+	at MainKt.main(main.kt:2)
+	at MainKt.main(main.kt)
+Caused by: java.lang.ClassNotFoundException: kotlin.collections.CollectionsKt
+	at java.base/java.net.URLClassLoader.findClass(URLClassLoader.java:377)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:557)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 2 more
+$ kotlinr lista.jar
+Comprar: [pão, leite, café]
+</pre>
+
+<p>Com o <code>lista.jar</code>, que já leva a biblioteca dentro, deu certo. O <code>kotlinr</code> também mostra a versão:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinr -version
+Kotlin version 2.5.0 (JRE 25.0.5.1+2-LTS)
+</pre>
+
+<h3>O aviso do comando <code>kotlin</code></h3>
+<p>Por muito tempo, esse comando se chamou só <code>kotlin</code>, e muitos tutoriais ainda o usam. No Kotlin 2.5.0 ele continua existindo, mas avisa:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlin -version
+warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead to avoid ambiguity with the Kotlin toolchain's 'kotlin' command.
+Kotlin version 2.5.0 (JRE 25.0.5.1+2-LTS)
+</pre>
+
+<dl class="anatomy">
+  <dt>warning:</dt><dd>Um aviso: o comando funcionou (a versão apareceu na linha de baixo).</dd>
+  <dt>the 'kotlin' executable is deprecated</dt><dd>"O programa <code>kotlin</code> está <strong>obsoleto</strong>." <em>Deprecated</em> quer dizer "ainda funciona, mas vai sair numa versão futura: pare de usar".</dd>
+  <dt>use 'kotlinr' instead</dt><dd>"Use o <code>kotlinr</code> no lugar dele."</dd>
+  <dt>to avoid ambiguity with the Kotlin toolchain's 'kotlin' command</dt><dd>"Para não confundir com o comando <code>kotlin</code> do conjunto de ferramentas do Kotlin." O nome <code>kotlin</code> ficou para um comando do conjunto de ferramentas do Kotlin (a <em>toolchain</em>), e o executor ganhou um nome próprio. Este guia não usa essa ferramenta nova.</dd>
+</dl>
+
+<p>Se você digitar <code>kotlin</code> por hábito, o aviso aparece antes de tudo, mas o programa roda (ou falha) igual ao <code>kotlinr</code>:</p>
+
+<pre class="term" data-cwd="~/aulas/lista">$ kotlin sem.jar
+warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead to avoid ambiguity with the Kotlin toolchain's 'kotlin' command.
+Exception in thread "main" java.lang.NoClassDefFoundError: kotlin/collections/CollectionsKt
+	at MainKt.main(main.kt:2)
+	at MainKt.main(main.kt)
+Caused by: java.lang.ClassNotFoundException: kotlin.collections.CollectionsKt
+	at java.base/java.net.URLClassLoader.findClass(URLClassLoader.java:377)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:557)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 2 more
+</pre>
+
+<hr>
+
+<h2>7. Aviso não é erro</h2>
+<p>Além dos erros (<code>error:</code>), o <code>kotlinc</code> dá <strong>avisos</strong> (<code>warning:</code>): "isto funciona, mas está estranho". Aqui a Ana usou um <code>!!</code> que não precisava (você vai aprender o que ele faz na aula <a href="nao-nulo.html">O Operador !!</a>):</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println("Bom dia, " + nome!!)
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:3:31: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println("Bom dia, " + nome!!)
+                              ^^
+$ echo $?
+0
+$ java -jar main.jar
+Bom dia, Ana
+</pre>
+
+<p>O aviso tem o mesmo formato de um erro (arquivo, linha, coluna, a linha do código e os <code>^^</code>), mas começa com <code>warning:</code>. Ele diz: "afirmação de não nulo (<code>!!</code>) desnecessária, num valor do tipo <code>String</code>, que já não é nulo". O código de saída foi <strong>0</strong>, o <code>main.jar</code> foi gerado e o programa rodou. Mesmo assim, leia os avisos: muitas vezes eles apontam um engano.</p>
+
+<p>Duas opções mudam o tratamento dos avisos:</p>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc -nowarn main.kt -include-runtime -d main.jar
+$ echo $?
+0
+$ rm -f main.jar
+$ kotlinc -Werror main.kt -include-runtime -d main.jar
+error: warnings found and -Werror specified
+main.kt:3:31: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println("Bom dia, " + nome!!)
+                              ^^
+$ echo $?
+1
+$ ls
+main.kt
+</pre>
+
+<dl class="anatomy">
+  <dt>-nowarn</dt><dd>"Sem avisos": o <code>kotlinc</code> fica quieto. Útil raramente; você perde informação.</dd>
+  <dt>-Werror</dt><dd>"Avisos viram erros" (<em>warnings as errors</em>): qualquer aviso faz a compilação falhar. A primeira linha diz isso: "avisos encontrados e <code>-Werror</code> pedido". O código de saída foi 1 e, como o <code>ls</code> mostra, nenhum <code>main.jar</code> foi criado. Equipes usam isso para não deixar avisos acumularem.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de compilar e rodar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Comandos</th><th>Quando usar</th></tr>
+<tr><td><code>.jar</code> com o runtime</td><td><code>kotlinc main.kt -include-runtime -d main.jar</code><br><code>java -jar main.jar</code></td><td><strong>O padrão do guia.</strong> O <code>.jar</code> roda em qualquer Java</td></tr>
+<tr><td><code>.jar</code> sem o runtime</td><td><code>kotlinc main.kt -d main.jar</code><br><code>kotlinr -cp main.jar MainKt</code></td><td>Quando o Kotlin está instalado onde o programa vai rodar e você quer um <code>.jar</code> pequeno</td></tr>
+<tr><td>Pasta com os <code>.class</code></td><td><code>kotlinc -d build main.kt</code><br><code>kotlinr -cp build MainKt</code></td><td>Para ver os arquivos traduzidos soltos</td></tr>
+<tr><td>Projeto Gradle</td><td><code>gradle run</code></td><td>Programas maiores e com bibliotecas de fora, no Nível 3 (aula <a href="gradle.html">Projetos com Gradle</a>)</td></tr>
+<tr><td>Script</td><td>um arquivo <code>.main.kts</code></td><td>Pequenas automações, sem <code>.jar</code> (aula <a href="scripts.html">Scripts Kotlin</a>)</td></tr>
+<tr><td>As caixas Experimente</td><td>o botão ▶ Rodar</td><td>Para estudar as aulas no navegador (aula <a href="simulador.html">O Editor do Guia</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O erro de compilação e o <code>.jar</code> velho</strong>
+<p>A Ana esqueceu de fechar o parêntese do <code>println</code>:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    println("Bom dia, padaria!"
+}
+</pre>
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:2:32: error: syntax error: Expecting ')'.
+    println("Bom dia, padaria!"
+                               ^
+$ echo $?
+1
+$ java -jar main.jar
+Bom dia, padaria!
+</pre>
+<p>A mensagem: "<code>main.kt</code>, linha 2, coluna 32: erro de sintaxe: era esperado <code>)</code>". A coluna 32 é logo depois da última aspa, onde o parêntese devia estar; o <code>^</code> aponta para lá. O <code>kotlinc</code> terminou com código 1 e <strong>não gerou</strong> um <code>main.jar</code> novo.</p>
+<p>E aí vem a armadilha: o <code>java -jar main.jar</code> rodou e mostrou <code>Bom dia, padaria!</code>. Esse é o <code>main.jar</code> <strong>velho</strong>, da compilação anterior, que continuou na pasta. Quem não leu a mensagem do <code>kotlinc</code> acha que o código errado funcionou. Apagando o <code>.jar</code>, a verdade aparece:</p>
+<pre class="term" data-cwd="~/padaria">$ rm -f main.jar
+$ java -jar main.jar
+Error: Unable to access jarfile main.jar
+</pre>
+<p><strong>Como evitar:</strong> leia o que o <code>kotlinc</code> respondeu antes de rodar, ou junte os dois comandos com <code>&amp;&amp;</code> (veja a dica da seção 1). <strong>Como consertar:</strong> feche o parêntese: <code>println("Bom dia, padaria!")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O nome do arquivo errado</strong>
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc mian.kt -include-runtime -d mian.jar
+error: no source files
+error: source file or directory not found: mian.kt
+$ echo $?
+1
+$ java -jar mian.jar
+Error: Unable to access jarfile mian.jar
+$ echo $?
+1
+</pre>
+<p>A Ana digitou <code>mian.kt</code> em vez de <code>main.kt</code>. O <code>kotlinc</code> diz "nenhum arquivo de código-fonte" e "arquivo ou pasta de código não encontrado: <code>mian.kt</code>". O <code>java</code>, por sua vez, diz "não consigo acessar o arquivo jar <code>mian.jar</code>": ele não existe. <strong>Como consertar:</strong> confira o nome com <code>ls</code>. A tecla <kbd>Tab</kbd> completa nomes de arquivo no terminal e evita esses erros.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>-jar</code></strong>
+<pre class="term" data-cwd="~/aulas/lista">$ java main.jar
+Erro: Não foi possível localizar nem carregar a classe principal main.jar
+Causada por: java.lang.ClassNotFoundException: main.jar
+$ echo $?
+1
+</pre>
+<p>Sem o <code>-jar</code>, o <code>java</code> acha que <code>main.jar</code> é o <strong>nome de uma classe</strong> e não a encontra. Esta mensagem sai em português porque o <code>java</code> traduz algumas mensagens para a língua do sistema. (Nesta pasta nem existe um <code>main.jar</code>, mas a mensagem seria a mesma se existisse.) <strong>Como consertar:</strong> <code>java -jar main.jar</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Rodou o <code>.kt</code> em vez do <code>.jar</code></strong>
+<pre class="term" data-cwd="~/aulas/lista">$ java -jar main.kt
+Error: Invalid or corrupt jarfile main.kt
+$ echo $?
+1
+$ kotlinr main.kt
+error: could not find or load main class main.kt
+$ echo $?
+1
+</pre>
+<p>O <code>java</code> tentou abrir o <code>main.kt</code> como um zip e diz: "arquivo jar inválido ou corrompido". O <code>kotlinr</code> diz: "não consegui achar nem carregar a classe principal <code>main.kt</code>". Nenhum dos dois roda código-fonte: quem lê o <code>.kt</code> é o <code>kotlinc</code>. <strong>Como consertar:</strong> compile primeiro e rode o <code>.jar</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>-d</code> sem destino</strong>
+<pre class="term" data-cwd="~/aulas/lista">$ kotlinc main.kt -include-runtime -d
+error: no value passed for argument -d
+info: use -help for more information
+$ echo $?
+1
+</pre>
+<p>"Nenhum valor passado para a opção <code>-d</code>", e a dica: "use <code>-help</code> para mais informações". O <code>-d</code> sempre precisa de um nome logo depois. <strong>Como consertar:</strong> <code>-d main.jar</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<p>As opções do <code>kotlinc</code> que aparecem neste guia (a lista completa sai com <code>kotlinc -help</code>):</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando ou opção</th><th>O que faz</th></tr>
+<tr><td><code>kotlinc arquivo.kt …</code></td><td>Compila um ou mais arquivos <code>.kt</code></td></tr>
+<tr><td><code>-d arquivo.jar</code></td><td>Grava o resultado num <code>.jar</code></td></tr>
+<tr><td><code>-d pasta</code></td><td>Grava os <code>.class</code> soltos numa pasta</td></tr>
+<tr><td><code>-include-runtime</code></td><td>Põe a biblioteca do Kotlin dentro do <code>.jar</code></td></tr>
+<tr><td><code>-cp</code> ou <code>-classpath</code></td><td>Onde procurar classes e bibliotecas de fora</td></tr>
+<tr><td><code>-nowarn</code></td><td>Não mostra avisos</td></tr>
+<tr><td><code>-Werror</code></td><td>Trata avisos como erros</td></tr>
+<tr><td><code>-version</code> / <code>-help</code></td><td>Mostra a versão / a lista de opções</td></tr>
+<tr><td><code>java -jar arquivo.jar</code></td><td>Roda a classe principal do <code>.jar</code></td></tr>
+<tr><td><code>kotlinr -cp arquivo.jar MainKt</code></td><td>Roda a classe, acrescentando a biblioteca do Kotlin</td></tr>
+<tr><td><code>kotlin …</code></td><td>O nome antigo do <code>kotlinr</code>: funciona, com o aviso de <em>deprecated</em></td></tr>
+<tr><td><code>time comando</code></td><td>Mede quanto o comando demorou</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>error: …</code> do <code>kotlinc</code> e código 1</td><td>Erro no código: leia a linha e a coluna. Nenhum <code>.jar</code> novo foi gerado</td></tr>
+<tr><td>O programa "não mudou" depois de editar</td><td>A compilação falhou e o <code>java</code> rodou o <code>.jar</code> velho</td></tr>
+<tr><td><code>NoClassDefFoundError: kotlin/…</code></td><td>Faltou o <code>-include-runtime</code></td></tr>
+<tr><td><code>source file or directory not found</code></td><td>O nome do <code>.kt</code> está errado</td></tr>
+<tr><td><code>Unable to access jarfile</code></td><td>O <code>.jar</code> não existe (nome errado, ou a compilação falhou)</td></tr>
+<tr><td><code>Não foi possível localizar nem carregar a classe principal</code></td><td>Faltou o <code>-jar</code>, ou o nome da classe está errado</td></tr>
+<tr><td><code>Invalid or corrupt jarfile</code></td><td>O arquivo passado ao <code>java -jar</code> não é um <code>.jar</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o comando</h3>
+<p>Complete para compilar <code>notas.kt</code> num <code>notas.jar</code> que rode em qualquer Java:</p>
+<div class="ex-code">$ kotlinc notas.kt <input data-answer="-include-runtime" aria-label="opção do runtime"> -d <input data-answer="notas.jar" aria-label="nome do jar"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Rodar</h3>
+<p>Complete para rodar o <code>notas.jar</code>:</p>
+<div class="ex-code">$ java <input data-answer="-jar" aria-label="opção do java"> notas.jar</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. A Ana mudou o código, o <code>kotlinc</code> mostrou um <code>error:</code>, e mesmo assim o <code>java -jar main.jar</code> mostrou a saída antiga. Por quê?</p>
+<label><input type="radio" name="q3"> O <code>java</code> ignora os erros</label>
+<label><input type="radio" name="q3"> Com erro, o <code>kotlinc</code> não gerou um <code>.jar</code> novo, e o velho continuou na pasta</label>
+<label><input type="radio" name="q3"> O <code>kotlinc</code> consertou o erro sozinho</label>
+<label><input type="radio" name="q3"> O <code>.jar</code> guarda todas as versões do programa</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Um programa com <code>listOf</code> foi compilado com <code>kotlinc main.kt -d main.jar</code> (sem <code>-include-runtime</code>). O que acontece no <code>java -jar main.jar</code>?</p>
+<label><input type="radio" name="q4"> Roda normalmente</label>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> já tinha dado erro antes</label>
+<label><input type="radio" name="q4"> <code>Error: Unable to access jarfile main.jar</code></label>
+<label><input type="radio" name="q4"> <code>NoClassDefFoundError</code>: falta a biblioteca do Kotlin</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O <code>kotlin -version</code> mostrou <code>warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead…</code>. O que isso quer dizer?</p>
+<label><input type="radio" name="q5"> O comando ainda funciona, mas vai sair numa versão futura: use o <code>kotlinr</code></label>
+<label><input type="radio" name="q5"> O Kotlin não está instalado</label>
+<label><input type="radio" name="q5"> O programa tem um erro na linha 1</label>
+<label><input type="radio" name="q5"> É preciso reinstalar o Java</label>
+</div>
+
+<h3>Missão final: a conta da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Total: R$ 6;;semerro">
+<p class="try-task"><strong>Missão:</strong> a Ana comprou 3 pães de R$ 2. O programa guarda o preço em <code>preco</code>, mas nunca o usa. Acrescente uma linha que mostre o total, <code>Total: R$ 6</code>, calculado com <code>${paes * preco}</code> dentro do texto.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 3
+    val preco = 2
+    println("Pães: $paes")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val paes = 3
+    val preco = 2
+    println("Pães: $paes")
+    println("Total: R$ ${paes * preco}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Pães: 3</code> e <code>Total: R$ 6</code>. Curiosidade: o código inicial, com o <code>preco</code> sobrando, compilou <strong>sem nenhum aviso</strong> no <code>kotlinc</code> 2.5.0. Editores como o IntelliJ IDEA avisam de variáveis que nunca são usadas, mas o compilador de linha de comando não.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>kotlinc main.kt -include-runtime -d main.jar</code> compila; <code>java -jar main.jar</code> roda. Junte com <code>&amp;&amp;</code> para só rodar se compilar.</li>
+  <li>O <code>kotlinc</code> leva alguns segundos (na máquina da Ana, 5,6 e 7,2 nas medições da aula); o <code>java -jar</code>, centésimos. Compile quando mudar o código.</li>
+  <li><code>-d</code> escolhe o destino: um <code>.jar</code> ou uma pasta. Sem <code>-d</code>, os <code>.class</code> caem na pasta atual.</li>
+  <li><code>-include-runtime</code> põe a biblioteca do Kotlin no <code>.jar</code>. Sem ela, o <code>java</code> dá <code>NoClassDefFoundError</code> assim que o programa usa algo como o <code>listOf</code>.</li>
+  <li><code>kotlinr -cp arquivo.jar MainKt</code> roda acrescentando a biblioteca. O comando <code>kotlin</code> é o nome antigo e avisa que está <em>deprecated</em>.</li>
+  <li><code>warning:</code> não impede o <code>.jar</code>; <code>error:</code> impede, e o código de saída é 1. Cuidado com o <code>.jar</code> velho.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
