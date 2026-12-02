@@ -294,7 +294,8 @@
       var lj0 = this.lambda(e.lambda || e.args[0].e, esc, { params: tipos0, label: info.nome });
       return R("$R.sam(" + info.js + ", " + q("m_" + jsId(mAbs || "invoke")) + ", " + lj0.j + ")", T(info.nome));
     }
-    if (info.kind === "interface") { this.erro("interface '" + info.nome + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.kind === "interface") { this.erro("interface 'interface " + info.nome + " : " + (info.ifaces.length ? info.ifaces.map(function (i) { return i.nome; }).join(", ") : "Any") + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.sealed && info.kind !== "interface" && !this.dentroDaClasse(esc, info)) { this.erro("cannot access 'constructor(" + (info.decl.prim || []).map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is protected in '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null"); }
     if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.p, e.f); return R("null"); }
     if (info.objeto) { this.erro("expression '" + info.nome + "' of type '" + info.nome + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
     if (info.enum) { this.erro("enum types cannot be instantiated.", e.cal.p, e.cal.f); return R("null"); }
@@ -306,7 +307,13 @@
     if (ctors.length === 1 && ctors[0].mods && ctors[0].mods.private && !this.dentroDaClasse(esc, info)) {
       this.erro("cannot access 'constructor(" + ctors[0].params.map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is private in '" + info.nome + "'.", e.cal.p, e.cal.f);
     }
-    var r = this.chamarDecl(ctors, function () { return "n_" + info.js; }, e, esc, info);
+    var foraJs = null;
+    if (info.inner) {
+      foraJs = e.$fora || null;
+      if (!foraJs) for (var x = esc; x; x = x.pai) if (x.rec && x.rec.classe && K.subtipo(x.rec.classe, info.dono.nome)) { foraJs = x.rec.js; break; }
+      if (!foraJs) { this.erro("constructor of inner class '" + info.nome + "' can be called only with receiver of containing class.", e.cal.p, e.cal.f); return R("null"); }
+    }
+    var r = this.chamarDecl(ctors, function () { return foraJs ? "nf_" + info.js + "(" + foraJs + ")" : "n_" + info.js; }, e, esc, info);
     r.t = T(info.nome, e.targs ? e.targs.map(function (x) { return self.tipoDecl(x); }) : []);
     return r;
   };
@@ -395,7 +402,7 @@
       });
     }
     var js = [];
-    var ultimoDef = -1;
+    var ultimoDef = -1, tiposArg = [];
     params.forEach(function (p, k) {
       var tp = self.tipoDecl(p.tipo);
       if (k === vaIdx) {
@@ -425,10 +432,24 @@
       }
       var r = self.exprTipada(a.e, esc, tp);
       self.conferirTipo(r.t, tp, a.e, "argument");
+      tiposArg[k] = r.t;
       js.push(r.j);
     });
     while (js.length && js[js.length - 1] === "undefined") js.pop();
     if (recvExtra !== undefined) js.unshift(recvExtra);
+    var reifD = (d.tparams || []).filter(function (tp) { return tp.reified; });
+    if (reifD.length) {
+      var nomesR = reifD.map(function (tp) {
+        var k = (d.tparams || []).indexOf(tp);
+        if (e.targs && e.targs[k]) return self.nomeReif(e.targs[k]);
+        // inferido de um argumento declarado como T
+        for (var ip = 0; ip < params.length; ip++) {
+          if (params[ip].tipo && params[ip].tipo.n === tp.nome && tiposArg[ip]) return q(K.nomeT(K.semNul(tiposArg[ip])).replace(/<.*>/, ""));
+        }
+        return q("T");
+      });
+      js = nomesR.concat(js);
+    }
     var alvo2 = jsDe(d);
     var ret = infoCtor ? T(infoCtor.nome) : (this.tipoDecl(d.ret) || d.retInf || (d.expr ? null : T("Unit")));
     var jcall = alvo2 + "(" + js.join(", ") + ")";
@@ -437,6 +458,11 @@
       else this.erro("suspend function 'suspend " + this.assinatura(d, null) + "' can only be called from a coroutine or another suspend function.", e.cal.k === "membro" ? e.cal.pn : e.cal.p, e.cal.f);
     }
     return R(jcall, ret);
+  };
+  // nome do tipo para um parâmetro reified (ou o $rt_ de fora, se for outro T reified)
+  G.nomeReif = function (t) {
+    if (this.reif && this.reif[t.n]) return this.reif[t.n];
+    return q(K.nomeT(K.semNul(this.tipoDecl(t))).replace(/<.*>/, ""));
   };
   G.assinatura = function (d, info) {
     var ps = d.params.map(function (p) { return (p.vararg ? "vararg " : "") + p.nome + ": " + K.nomeT(p.tipo); }).join(", ");
@@ -472,6 +498,7 @@
       if (f.e.tipo && cl) { var ii = this.classes[f.e.tipo.n]; if (ii) base = ii; }
       if (base) {
         var m = this.membro(base, nome);
+        if (m && m.k === "metodo" && m.d.every(function (d) { return !d.corpo && !d.expr; }) && !(cl.ifaces || []).some(function (i) { var mi = self.membro(i, nome); return mi && mi.k === "metodo" && mi.d.some(function (d) { return d.corpo || d.expr; }); })) { this.erro("abstract member cannot be accessed directly.", f.pn, f.f); return R("null"); }
         if (m && m.k === "metodo") return this.chamarDecl(m.d, function () { return base.js + ".prototype.m_" + jsId(nome) + ".call"; }, e, esc, null, true, thisJs);
         if (m && m.k === "prop") return R(this.chamarDin0(thisJs, nome, e, esc), null);
       }
@@ -536,6 +563,9 @@
       if (f.seguro) return R("((" + tmp + " = " + r.j + ") == null ? null : " + jf + ")", null);
       return R(jf, vf.t.fn.ret || null);
     }
+    if (!mm && info2 && info2.aninhadas[nome] && info2.aninhadas[nome].inner && !f.seguro) {
+      return this.construir(info2.aninhadas[nome], Object.assign({}, e, { cal: { k: "id", nome: nome, p: f.pn, f: f.f }, $fora: recvJ }), esc);
+    }
     if (mm && mm.k === "metodo") {
       var privado = mm.d.every(function (d) { return d.mods.private; });
       if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + this.assinatura(mm.d[0], null) + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);
@@ -563,7 +593,7 @@
       } else out = R(this.chamarDin0(recvJ, nome, e, esc, t), null);
     } else {
       if (info2 && !mm && !this.temBaseRt(info2) && !/^(toString|hashCode|equals|let|also|apply|run|takeIf|takeUnless|copy|compareTo|javaClass|to|ifEmpty|component\d+|invoke|plus|minus|use)$/.test(nome) && !(info2.enum && /^(name|ordinal|compareTo)$/.test(nome)) && !info2.delegacoes && !info2.ifaces.length && !K.METODOS_ANY[nome]) {
-        this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+        this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", f.pn, f.f);
       }
       if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math" && /^(pow|roundToInt|roundToLong|withSign|absoluteValue|sign|ulp|nextUp|nextDown|IEEErem)$/.test(nome)) this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
       out = R(this.chamarDin0(recvJ, nome, e, esc, t), this.tipoMetodoRt(t, nome, e, esc));
@@ -639,6 +669,7 @@
       return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
     });
     if (e.lambda) { var rl2 = this.lambda(e.lambda, esc, dica); if (rl2.inl) inl = true; args.push(rl2.j); }
+    if (/^(filterIsInstance|filterIsInstanceTo|firstIsInstance|firstIsInstanceOrNull|lastIsInstance|isInstance)$/.test(nome) && e.targs && e.targs[0]) args.unshift(this.nomeReif(e.targs[0]));
     if (inl && !temNomeados && esc.fn && esc.fn.susp) return "(yield* $R.coInl(" + q(nome) + ", " + recvJ + ", [" + args.join(", ") + "]))";
     var j;
     if (temNomeados) {

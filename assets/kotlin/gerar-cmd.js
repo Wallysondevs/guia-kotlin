@@ -130,7 +130,7 @@
    "toList toMutableList toSet toMutableSet toMap toTypedArray toIntArray joinToString count sum sumOf average first firstOrNull last lastOrNull isEmpty isNotEmpty isBlank isNotBlank isNullOrEmpty isNullOrBlank contains containsKey containsValue " +
    "startsWith endsWith padStart padEnd indexOf lastIndexOf zip chunked windowed groupBy associate associateBy associateWith partition any all none find findLast maxOrNull minOrNull max min maxOf minOf maxBy minBy maxByOrNull minByOrNull " +
    "getOrNull getOrElse getOrDefault elementAt single singleOrNull slice subList asSequence asReversed shuffled capitalize decapitalize format compareTo equals hashCode coerceIn coerceAtLeast coerceAtMost reversedArray copyOf " +
-   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
+   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow readText readLines getValue").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
   G.avisoNaoUsado = function (e, r, esc) {
     if (e.k === "id" && !esc.busca(e.nome) && this.funcs[e.nome] && !this.props[e.nome]) { this.erro("function invocation '" + e.nome + "()' expected.", e.p, e.f); return; }
     if (r && r.t && (r.t.n === "Unit" || r.t.n === "Nothing")) return;
@@ -264,6 +264,12 @@
     }
     if (a.k === "id") {
       var v = esc.busca(a.nome);
+      // init { preco = 0.0 } com "var preco" no construtor: a atribuição vai para a propriedade
+      if (v && v.k === "var" && v.param && v.propVar) {
+        if (op === "=" || K.PRIMITIVOS[v.t && v.t.n]) { out.push(v.propVar + " = " + valor(v.propVar, v.t) + ";"); return; }
+        out.push(v.propVar + " = $R.atribOp(" + v.propVar + ", " + q(OPN[op]) + ", " + this.expr(s.e, esc).j + ");");
+        return;
+      }
       if (v && v.k === "var") {
         var colecao = !v.t || /^(Mutable|ArrayList|HashMap|HashSet|LinkedHash)/.test(v.t.n);
         if ((op === "+=" || op === "-=") && colecao && (!v.mut || (v.t && /^(Mutable|ArrayList|HashMap|HashSet|LinkedHash)/.test(v.t.n)))) {
@@ -327,7 +333,7 @@
       var mm = info ? this.membro(info, a.nome) : null;
       if (mm && mm.k === "prop" && !mm.d.mut && !(mm.d.decl && mm.d.decl.set)) this.erro("'val' cannot be reassigned.", a.pn, a.f);
       if (mm && mm.k === "prop" && mm.d.privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + a.nome + "': it is private in '" + mm.dono.nome + "'.", a.pn, a.f);
-      if (mm && mm.d.decl && mm.d.decl.set && mm.d.decl.set.mods && mm.d.decl.set.mods.private && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot assign to '" + a.nome + "': the setter is private in '" + mm.dono.nome + "'.", a.pn, a.f);
+      if (mm && mm.d.decl && mm.d.decl.set && mm.d.decl.set.mods && mm.d.decl.set.mods.private && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + a.nome + "': it is private in '" + mm.dono.nome + "'.", a.pn, a.f);
       var tProp = mm && mm.k === "prop" ? (this.tipoDecl(mm.d.tipo) || mm.d.tipoInf) : null;
       var t = this.temp(esc);
       if (op === "=") {
@@ -456,6 +462,9 @@
   };
   G.testeTipo = function (js, tipo) {
     var t = this.tipoDecl(tipo);
+    if (this.reif && this.reif[tipo.n]) return "$R.is(" + js + ", " + this.reif[tipo.n] + (t && t.nul ? ", true" : "") + ")";
+    // classe do programa com nome de uma letra (class R): não é um genérico apagado
+    if (this.classes[tipo.n] && tipo.n.length === 1) return "$R.isClasse(" + js + ", " + q(tipo.n) + (t.nul ? ", true" : "") + ")";
     return "$R.is(" + js + ", " + q(K.nomeT(K.semNul(t)).replace(/<.*>/, "")) + (t.nul ? ", true" : "") + ")";
   };
   // when sem else que cobre todos os casos (enum, sealed, Boolean)

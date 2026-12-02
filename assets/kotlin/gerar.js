@@ -79,7 +79,7 @@
       }
     } else if (d.k === "prop") {
       if (d.recv) { (this.extProps[d.nome] = this.extProps[d.nome] || []).push(d); d.js = "xp_" + jsId(d.nome) + "$" + (++this.seq); }
-      else { this.props[d.nome] = d; d.js = "g_" + jsId(d.nome); }
+      else { this.props[d.nome] = d; d.js = "g_" + jsId(d.nome); if (d.deleg) d.delegado = true; }
     } else if (d.k === "classe") {
       this.registrarClasse(d, arq, dono);
     } else if (d.k === "typealias") {
@@ -93,7 +93,7 @@
       nome: d.nome, nomeQ: nomeQ, js: "C_" + jsId(nomeQ.replace(/\./g, "$")), decl: d, kind: d.kind, arq: arq, dono: dono,
       props: Object.create(null), metodos: Object.create(null), companion: null, aninhadas: Object.create(null),
       data: !!d.mods.data, enum: d.kind === "enum", sealed: !!d.mods.sealed, abstrata: !!d.mods.abstract || d.kind === "interface" || !!d.mods.sealed,
-      aberta: !!d.mods.open || !!d.mods.abstract || !!d.mods.sealed || d.kind === "interface", objeto: d.kind === "object", value: !!d.mods.value,
+      aberta: !!d.mods.open || !!d.mods.abstract || !!d.mods.sealed || d.kind === "interface", objeto: d.kind === "object", value: !!d.mods.value, inner: !!d.mods.inner && !!dono,
       supers: [], base: null, ifaces: []
     };
     d.info = info;
@@ -301,6 +301,13 @@
     esc.fn = fctx; esc.fnAqui = fctx;
     var params = [];
     var pre = [];
+    // inline fun <reified T>: o nome do tipo chega num parâmetro escondido ($rt_T), antes de tudo
+    var reif = (d.tparams || []).filter(function (tp) { return tp.reified; });
+    var salvaReif = this.reif;
+    if (reif.length) {
+      this.reif = Object.assign({}, salvaReif || {});
+      reif.forEach(function (tp) { params.push("$rt_" + jsId(tp.nome)); self.reif[tp.nome] = "$rt_" + jsId(tp.nome); });
+    }
     if (d.recv) {
       var rj = "$r" + (++this.seq);
       params.push(rj);
@@ -343,6 +350,7 @@
     } else if (!info || (!d.mods.abstract && info.kind !== "interface")) {
       if (!d.mods.external) this.erro("function '" + d.nome + "' without a body must be abstract.", d.pn, d.fn);
     }
+    this.reif = salvaReif;
     var corpoJs = pre.join("\n") + (pre.length ? "\n" : "") + (d.mods.tailrec ? "$cauda: while (true) {\n" + corpo.join("\n") + "\n}" : corpo.join("\n"));
     var nome = nomeJs || d.js;
     var kw = susp ? "function*" : "function";
@@ -436,22 +444,39 @@
     out.push("$R.classe(" + C + ", " + baseJs + ", " + q(info.nomeQ) + ", " + q(supNomes) + ", [" + info.ifaces.map(function (i) { return i.js; }).join(", ") + "], " + q({ kind: info.kind, data: info.data, abstrata: info.abstrata, enum: info.enum, objeto: info.objeto, rt: info.baseRt || null, value: info.value }) + ");");
     var thisJs = "$this" + (++this.seq);
     var salvaThis = this.thisJs; this.thisJs = thisJs;
-    var escC = new Escopo(escFora || this.escopoTopo());
+    var escBase = escFora || this.escopoTopo();
+    // inner class: os membros da classe de fora ficam acessíveis por this.$fora
+    if (d.mods.inner && info.dono) { escBase = new Escopo(escBase); escBase.rec = { js: thisJs + ".$fora", classe: info.dono, tipo: T(info.dono.nome) }; escBase.temRec = true; }
+    var escC = new Escopo(escBase);
     escC.rec = { js: thisJs, classe: info, tipo: T(info.nome) };
     escC.temRec = true;
     escC.classe = info;
     // companion: membros acessíveis sem nome dentro da classe
     if (info.companion) { escC.companion = info.companion; }
+    if (info.data && d.prim && !d.prim.length) {
+      var srcD = this.arqAtual.src, pa = srcD.indexOf("(", d.fn), pf = srcD.indexOf(")", pa);
+      if (pa >= 0 && pf > pa) this.erro("data class must have at least one primary constructor parameter.", pa, pf + 1);
+    }
+    d.corpo.forEach(function (m) {
+      if (m.k !== "prop" || !m.mods.lateinit) return;
+      var srcL = self.arqAtual.src, kl = srcL.indexOf("lateinit", m.p);
+      if (kl < 0 || kl > m.pn) return;
+      var tl = self.tipoDecl(m.tipo);
+      if (!m.mut) self.erro("'lateinit' modifier is allowed only on mutable properties.", kl, kl + 8);
+      else if (tl && K.PRIMITIVOS[tl.n] && tl.n !== "String" && !tl.nul) self.erro("'lateinit' modifier is not allowed on properties of primitive types.", kl, kl + 8);
+      else if (tl && tl.nul) self.erro("'lateinit' modifier is not allowed on properties of nullable types.", kl, kl + 8);
+    });
     var temPrim = !!d.prim || !d.corpo.some(function (m) { return m.k === "ctor"; });
     var prim = d.prim || [];
     // ----- corpo de inicialização: propriedades e init na ordem -----
-    var fIni = this.novoFctx(info.nomeQ.replace(/\./g, "$") + ".<init>", false);
+    // value class: o init roda em Email.constructor-impl (um quadro só na pilha)
+    var fIni = this.novoFctx(info.nomeQ.replace(/\./g, "$") + (info.value ? ".constructor-impl" : ".<init>"), false);
     var escI = new Escopo(escC); escI.fn = fIni;
     var paramsPrim = prim.map(function (p) { return "v_" + jsId(p.nome); });
     prim.forEach(function (p) {
       var tp = self.tipoDecl(p.tipo);
       if (p.vararg) tp = K.tipoVararg(tp);
-      escI.def(p.nome, { k: "var", js: "v_" + jsId(p.nome), t: tp, mut: false, param: true });
+      escI.def(p.nome, { k: "var", js: "v_" + jsId(p.nome), t: tp, mut: false, param: true, propVar: p.prop === "var" ? thisJs + ".p_" + jsId(p.nome) : null });
     });
     var linhasIni = [];
     prim.forEach(function (p) {
@@ -475,7 +500,11 @@
       linhasIni.push("$R.delegarInterface(" + thisJs + ", " + de.j + ", " + (dl.iface ? dl.iface.js : "null") + (dl.iface ? ", " + q(nomesI) : "") + ");");
     });
     var corpoIni = [];
+    // propriedades com valor inicial ainda não alcançadas: ler antes dá "variable 'x' must be initialized."
+    escI.pendentes = Object.create(null);
+    d.corpo.forEach(function (m) { if (m.k === "prop" && m.init && !m.get && !m.deleg) escI.pendentes[m.nome] = m; });
     d.corpo.forEach(function (m) {
+      if (m.k === "prop" && escI.pendentes[m.nome] === m) delete escI.pendentes[m.nome];
       if (m.k === "prop") {
         var pj = thisJs + ".p_" + jsId(m.nome);
         if (m.deleg) {
@@ -490,7 +519,7 @@
           else corpoIni.push(self.linhaJs(m) + pj + " = " + e.j + ";");
         } else if (!m.get && !m.mods.abstract && !m.mods.lateinit && info.kind !== "interface" && !m.mods.override) {
           // propriedade sem valor inicial: o kotlinc exige
-          if (!self.atribuidaNoInit(d, m.nome)) self.erro("property must be initialized or be abstract.", m.p, m.fn);
+          if (!self.atribuidaNoInit(d, m.nome)) self.erro("property must be initialized or be abstract.", m.p, m.tipo && m.tipo.f ? m.tipo.f : m.fn);
         }
       } else if (m.k === "init") {
         var c = [];
@@ -501,6 +530,7 @@
     out.push(C + ".prototype.$corpo = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + (function () { var fx = self.novoFctx(fIni.nome, false); fx.temps = fIni.temps; fIni.temps = []; return self.envolverFn(fx, corpoIni.join("\n"), []); })() + "\n};");
     if (temPrim) {
       linhasIni.push(thisJs + ".$corpo(" + paramsPrim.join(", ") + ");");
+      if (info.value && !fIni.temps.length) fIni.lambda = true;
       out.push(C + ".prototype.$i = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + this.envolverFn(fIni, linhasIni.join("\n"), []) + "\n};");
       out.push(C + ".prototype.$i.$p = " + q(prim.map(function (p) { return p.nome; })) + ";" + (prim.some(function (p) { return p.vararg; }) ? C + ".prototype.$i.$va = " + prim.findIndex(function (p) { return p.vararg; }) + ";" : ""));
     }
@@ -509,6 +539,8 @@
     var nomesCtor = [];
     if (temPrim) nomesCtor.push({ js: "$i", params: prim });
     ctors.forEach(function (m, k) {
+      m.params.forEach(function (p) { if (p.valSec) self.erro("'" + p.valSec.v + "' on secondary constructor parameter is prohibited.", p.valSec.p, p.valSec.f); });
+      if (d.prim && !m.deleg && m.pc !== undefined) self.erro("primary constructor call expected.", m.pc, m.fp);
       var nj = "$i" + (k + 1);
       var fc = self.novoFctx(info.nomeQ.replace(/\./g, "$") + ".<init>", false);
       var ec = new Escopo(escC); ec.fn = fc;
@@ -544,7 +576,7 @@
       if (m.get || m.set || m.deleg || m.mods.lateinit) {
         var g, s;
         if (m.deleg) {
-          g = "function () { return $R.delegGet(this." + bn + ", this, " + q(m.nome) + "); }";
+          g = "function () { return $R.delegGet(this." + bn + ", this, " + q(m.nome) + ", " + q(info.nomeQ.replace(/\./g, "$") + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); }";
           s = m.mut ? "function (v) { $R.delegSet(this." + bn + ", this, " + q(m.nome) + ", v); }" : null;
         } else if (m.mods.lateinit) {
           g = "function () { if (this." + bn + " === undefined) $R.lateinit(" + q(m.nome) + ", " + q(info.nomeQ.replace(/\./g, "$") + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); return this." + bn + "; }";
@@ -560,6 +592,14 @@
     Object.keys(info.metodos).forEach(function (n) {
       var ds = info.metodos[n];
       ds.forEach(function (m, k) {
+        var srcM = self.arqAtual.src, ka = m.mods.abstract ? srcM.indexOf("abstract", m.p) : -1;
+        if (ka > m.pn) ka = -1;
+        if (m.mods.abstract && (m.corpo || m.expr) && ka >= 0) self.erro("function '" + n + "' with a body cannot be abstract.", ka, ka + 8);
+        else if (m.mods.abstract && !info.abstrata && !info.enum && ka >= 0) self.erro("abstract function '" + n + "' in non-abstract class '" + info.nome + "'.", ka, ka + 8);
+        else if (!m.corpo && !m.expr && !m.mods.abstract && info.kind !== "interface" && !m.mods.external) {
+          var fimM = m.ret && m.ret.f ? m.ret.f : m.f;
+          self.erro("function '" + n + "' without a body must be abstract.", m.p, fimM);
+        }
         if (!m.corpo && !m.expr) return;
         var nj = "m_" + jsId(n) + (ds.length > 1 ? "$" + (k + 1) : "");
         m.jsm = nj;
@@ -607,6 +647,7 @@
     } else if (info.kind !== "interface") {
       out.push("function n_" + C + "() { var o = new " + C + "(); o.$ini.apply(o, arguments); return o; }");
       out.push(C + ".$novo = n_" + C + ";");
+      if (info.inner) out.push("function nf_" + C + "(fora) { return function () { var o = new " + C + "(); o.$fora = fora; o.$ini.apply(o, arguments); return o; }; }");
     }
     // data class: toString, equals, hashCode, copy, componentN
     if (info.data || info.value) {
@@ -655,6 +696,22 @@
   var DE_ANY = { toString: 0, hashCode: 0, equals: 1 };
   G.conferirOverrides = function (info) {
     var self = this;
+    // propriedades: val repetido na filha sem override; var da mãe sobrescrito por val
+    Object.keys(info.props).forEach(function (n) {
+      var pr = info.props[n], dcl = pr.decl;
+      if (!dcl || info.enum) return;
+      var achouP = null, donoP = null;
+      (function busca(i) { if (!i || achouP) return; if (i.props[n]) { achouP = i.props[n]; donoP = i; return; } busca(i.base); (i.ifaces || []).forEach(busca); })(info.base);
+      if (!achouP) (info.ifaces || []).forEach(function (i) { if (!achouP && i.props[n]) { achouP = i.props[n]; donoP = i; } });
+      if (!achouP || achouP.privado) return;
+      var pn = dcl.pn !== undefined ? dcl.pn : dcl.p, fn = dcl.fn !== undefined ? dcl.fn : pn + n.length;
+      if (!pr.override && !(dcl.mods && dcl.mods.override)) { if (dcl.k === "prop" || pr.prim) self.erro("'" + n + "' hides member of supertype '" + donoP.nome + "' and needs an 'override' modifier.", pn, fn); return; }
+      if (achouP.mut && !pr.mut) {
+        var srcV = self.arqAtual.src, pv = srcV.lastIndexOf("val", pn);
+        var tpm = self.tipoDecl(achouP.tipo), tpf = self.tipoDecl(pr.tipo) || tpm;
+        if (pv >= 0 && pv >= dcl.p) self.erro("'var' property 'var " + n + (tpm ? ": " + K.nomeT(tpm) : "") + "' defined in '" + donoP.nome + "' cannot be overridden by 'val' property 'val " + n + (tpf ? ": " + K.nomeT(tpf) : "") + "'.", pv, pv + 3);
+      }
+    });
     Object.keys(info.metodos).forEach(function (n) {
       info.metodos[n].forEach(function (m) {
         var achou = null, dono = null;
@@ -669,9 +726,20 @@
         if (!achou && Object.prototype.hasOwnProperty.call(DE_ANY, n) && DE_ANY[n] === m.params.length && !m.mods.override) {
           self.erro("'" + n + "' hides member of supertype 'Any' and needs an 'override' modifier.", m.pn, m.fn); return;
         }
-        if (!achou) return;
+        if (!achou) {
+          // override de algo que a mãe não tem (só quando todos os supertipos são do programa)
+          var todosDoPrograma = !info.baseRt && info.decl.supers.every(function (s) { return self.classes[s.tipo.n]; }) && !info.decl.anon;
+          var temNome = (function tem(i) { if (!i) return false; if (i.metodos[n] || i.props[n]) return true; if (i.baseRt) return true; return tem(i.base) || (i.ifaces || []).some(tem); })(info.base) || (info.ifaces || []).some(function (i) { return i.metodos[n] || i.props[n]; });
+          if (m.mods.override && todosDoPrograma && !temNome && !Object.prototype.hasOwnProperty.call(DE_ANY, n) && !info.enum && !(info.decl.mods && info.decl.mods.enum)) {
+            var src0 = self.arqAtual.src, po0 = src0.indexOf("override", m.p);
+            if (po0 < 0 || po0 > m.pn) po0 = m.p;
+            self.erro("'" + n + "' overrides nothing.", po0, po0 + 8);
+          }
+          return;
+        }
+        if (achou.mods.private) return;
         var abrivel = !achou.mods.final && (dono.kind === "interface" || achou.mods.open || achou.mods.abstract || achou.mods.override);
-        if (!m.mods.override && abrivel) self.erro("'" + n + "' hides member of supertype '" + dono.nome + "' and needs an 'override' modifier.", m.pn, m.fn);
+        if (!m.mods.override) self.erro("'" + n + "' hides member of supertype '" + dono.nome + "' and needs an 'override' modifier.", m.pn, m.fn);
         else if (m.mods.override && !abrivel) {
           var src = self.arqAtual.src, po = src.indexOf("override", m.p);
           if (po < 0 || po > m.pn) po = m.p;
@@ -709,7 +777,7 @@
           : (a.d.mut ? "var " : "val ") + a.nome + ": " + K.nomeT(a.d.tipo);
         if (info.$abstratoFeito) return; info.$abstratoFeito = true;
         var ini = d.p; var srcA = self.arqAtual.src; var kc = srcA.indexOf(info.objeto ? "object" : "class", d.p); if (kc >= 0 && kc < d.pn) ini = kc;
-        self.erro(oque.charAt(0).toLowerCase() + oque.slice(1) + " is not abstract and does not implement abstract member:\n" + assin, ini, d.fn);
+        self.erro(oque.charAt(0).toLowerCase() + oque.slice(1) + " is not abstract and does not implement abstract " + (a.dono && a.dono.kind !== "interface" ? "base class " : "") + "member:\n" + assin, ini, d.fn);
       }
     });
   };

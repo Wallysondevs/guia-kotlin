@@ -240,7 +240,7 @@
     var Dlg = new KObj(); Dlg.$nome = "Delegates";
     Dlg.m_observable = function (ini, f) { var o = new KObj(); o.$nome = "ObservableProperty"; var v = ini; o.m_getValue = function () { return v; }; o.m_setValue = function (dono, p, nv) { var a = v; v = nv; f(p, a, nv); return R.Unit; }; return o; };
     Dlg.m_vetoable = function (ini, f) { var o = new KObj(); var v = ini; o.m_getValue = function () { return v; }; o.m_setValue = function (dono, p, nv) { if (f(p, v, nv)) v = nv; return R.Unit; }; return o; };
-    Dlg.m_notNull = function () { var o = new KObj(); var v; o.m_getValue = function (dono, p) { if (v === undefined) throw novaExc("IllegalStateException", "Property " + p.p_name + " should be initialized before get."); return v; }; o.m_setValue = function (dono, p, nv) { v = nv; return R.Unit; }; return o; };
+    Dlg.m_notNull = function () { var o = new KObj(); o.$rtDeleg = true; var v; o.m_getValue = function (dono, p) { if (v === undefined) throw novaExc("IllegalStateException", "Property " + p.p_name + " should be initialized before get."); return v; }; o.m_setValue = function (dono, p, nv) { v = nv; return R.Unit; }; return o; };
     KC.Delegates = Dlg;
 
     /* ---------- java.io.File (em memória: a pasta da Ana) ---------- */

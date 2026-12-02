@@ -202,14 +202,16 @@
       var ini = this.ver();
       var mods = this.modificadores();
       var prop = null;
-      if (prim && (this.eh("val") || this.eh("var"))) prop = this.prox().v;
+      var valSec = null;
+      if (prim === "sec" && (this.eh("val") || this.eh("var"))) { var tv = this.prox(); valSec = { v: tv.v, p: tv.p, f: tv.f }; }
+      else if (prim && (this.eh("val") || this.eh("var"))) prop = this.prox().v;
       var n = this.nome("parameter name");
       var ty = null;
       if (this.aceita(":")) ty = this.tipo();
       else if (!prim || true) { if (!this.eh("=")) this.erro("an explicit type is required on a value parameter.", n); }
       var def = null;
       if (this.aceita("=")) def = this.expressao();
-      r.push(no("param", ini.p, this.anterior().f, { nome: n.v, pn: n.p, fn: n.f, tipo: ty, def: def, vararg: !!mods.vararg, prop: prop, mods: mods }));
+      r.push(no("param", ini.p, this.anterior().f, { nome: n.v, pn: n.p, fn: n.f, tipo: ty, def: def, vararg: !!mods.vararg, prop: prop, mods: mods, valSec: valSec }));
       if (!this.aceita(",")) break;
     }
     this.espera(")");
@@ -308,7 +310,7 @@
         var ty = this.tipo();
         var args = null, by = null;
         if (this.eh("(") && !this.ver().nl) args = this.argumentos();
-        if (this.ehId("by")) { this.prox(); by = this.expressao(); }
+        if (this.ehId("by")) { this.prox(); var sl0 = this.semLambda; this.semLambda = true; try { by = this.expressao(); } finally { this.semLambda = sl0; } }
         supers.push({ tipo: ty, args: args, by: by, p: tp0.p, f: this.anterior().f });
       } while (this.aceita(","));
     }
@@ -355,7 +357,8 @@
     var mods = this.modificadores();
     if (this.ehId("constructor")) {
       var c = this.prox();
-      var params = this.parametros(false);
+      var params = this.parametros("sec");
+      var fimParams = this.anterior().f;
       var deleg = null;
       if (this.aceita(":")) {
         var q = this.ver();
@@ -365,7 +368,7 @@
         deleg = { alvo: q.v, args: args, p: q.p };
       }
       var corpo = this.eh("{") ? this.bloco() : null;
-      return no("ctor", ini.p, this.anterior().f, { params: params, deleg: deleg, corpo: corpo, mods: mods });
+      return no("ctor", ini.p, this.anterior().f, { params: params, deleg: deleg, corpo: corpo, mods: mods, pc: c.p, fp: fimParams });
     }
     this.i = s0;
     var d = this.declaracao(false);
@@ -651,7 +654,7 @@
       if (t.t === "op" && t.v === "(" && !t.nl) {
         var args = this.argumentos();
         var lam = null;
-        if (this.eh("{") && !this.ver().nl) lam = this.lambda();
+        if (this.eh("{") && !this.ver().nl && !this.semLambda) lam = this.lambda();
         else if (this.ehLambdaRotulada()) lam = this.prefixa();
         e = no("chamada", e.p, this.anterior().f, { cal: e, args: args, lambda: lam, pa: t.p });
         continue;
@@ -678,7 +681,7 @@
         e = no("chamada", e.p, lam5.f, { cal: e, args: [], lambda: lam5, pa: t.p });
         continue;
       }
-      if (t.t === "op" && t.v === "{" && !t.nl && this.podeLambdaFinal(e)) {
+      if (t.t === "op" && t.v === "{" && !t.nl && this.podeLambdaFinal(e) && !this.semLambda) {
         var lam4 = this.lambda();
         e = no("chamada", e.p, lam4.f, { cal: e, args: [], lambda: lam4, pa: t.p });
         continue;
@@ -718,6 +721,10 @@
     } catch (e) { this.i = s0; return null; }
   };
   P.argumentos = function () {
+    var sl = this.semLambda; this.semLambda = false;
+    try { return this.argumentos0(); } finally { this.semLambda = sl; }
+  };
+  P.argumentos0 = function () {
     this.espera("(");
     var r = [];
     while (!this.eh(")")) {

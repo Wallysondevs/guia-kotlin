@@ -209,7 +209,7 @@
       }
       if (v.k === "fun") return R(v.js, null);
       if (v.k === "prop") {
-        if (v.d.privado === undefined) {}
+        for (var xp = esc; xp; xp = xp.pai) if (xp.pendentes) { if (xp.fn === esc.fn && xp.pendentes[nome] && v.d.decl === xp.pendentes[nome]) this.erro("variable '" + nome + "' must be initialized.", e.p, e.f); break; }
         return R(v.alvoJs, v.t);
       }
       if (v.k === "topo") {
@@ -407,6 +407,8 @@
   G.e_as = function (e, esc) {
     var r = this.expr(e.e, esc);
     var t = this.tipoDecl(e.tipo);
+    if (this.reif && this.reif[e.tipo.n]) return R("$R.as(" + r.j + ", " + this.reif[e.tipo.n] + ", " + (e.seguro || t.nul ? "true" : "false") + ", " + (e.seguro ? "true" : "false") + ")", e.seguro ? K.comNul(t) : t);
+    if (this.classes[e.tipo.n] && e.tipo.n.length === 1) return R("$R.asClasse(" + r.j + ", " + q(e.tipo.n) + ", " + (e.seguro || t.nul ? "true" : "false") + ", " + (e.seguro ? "true" : "false") + ")", e.seguro ? K.comNul(t) : t);
     return R("$R.as(" + r.j + ", " + q(K.nomeT(K.semNul(t)).replace(/<.*>/, "")) + ", " + (e.seguro || t.nul ? "true" : "false") + ", " + (e.seguro ? "true" : "false") + ")", e.seguro ? K.comNul(t) : t);
   };
   G.e_in = function (e, esc) {
@@ -462,10 +464,13 @@
         if (m.d.privado && !this.dentroDaClasse(esc, m.dono)) { var tp0 = this.tipoDecl(m.d.tipo) || m.d.tipoInf || (m.d.init ? this.tipoExpr(m.d.init, this.escopoTopo()) : null); this.erro("cannot access '" + (m.d.mut ? "var " : "val ") + nome + (tp0 ? ": " + K.nomeT(tp0) : "") + "': it is private in '" + m.dono.nome + "'.", e.pn, e.f); }
         tr = this.tipoDecl(m.d.tipo) || m.d.tipoInf || null;
         acesso = function (x) { return x + ".p_" + jsId(nome); };
+      } else if (m && m.k === "metodo") {
+        this.erro("function invocation '" + nome + "()' expected.", e.pn, e.f);
+        acesso = function (x) { return "$R.ligar(" + x + ", " + q(nome) + ")"; };
       } else if (!m && this.extProps[nome]) {
         acesso = function (x) { return self.chamarExtProp(nome, x, t); };
       } else if (!m && !this.temBaseRt(info) && !info.enum && !/^(hashCode|toString|equals|javaClass)$/.test(nome) && !this.exts[nome] && !(info.data && /^component\d+$/.test(nome))) {
-        if (m === null && info.kind !== "interface" && !(info.ifaces.length)) this.erro("unresolved reference '" + nome + "'.", e.pn, e.f);
+        if (m === null && info.kind !== "interface" && !(info.ifaces.length)) this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", e.pn, e.f);
         acesso = function (x) { return "$R.gp(" + x + ", " + q(nome) + ")"; };
       } else acesso = function (x) { return "$R.gp(" + x + ", " + q(nome) + ")"; };
       if (nome === "name" && info.enum) tr = T("String");
@@ -474,7 +479,7 @@
       acesso = function (x) { return self.chamarExtProp(nome, x, t); };
     } else {
       tr = this.tipoPropRt(t, nome);
-      if (t && K.PRIMITIVOS[t.n] && !tr && !this.propRtConhecida(nome)) this.erro("unresolved reference '" + nome + "'.", e.pn, e.f);
+      if (t && K.PRIMITIVOS[t.n] && !tr && !this.propRtConhecida(nome)) this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", e.pn, e.f);
       if (K.IMPORTS[nome] && !this.importado(nome) && t && /^(Int|Double|Long|Float)$/.test(t.n)) this.erro("unresolved reference '" + nome + "'.", e.pn, e.f);
       acesso = function (x) { return "$R.gp(" + x + ", " + q(nome) + ")"; };
     }
@@ -717,6 +722,7 @@
     if (!e.recv) {
       var v = esc.busca(nome);
       if (v && v.k === "fun") return R(v.js);
+      if (!v) { var rp = this.resolverNome(nome, esc, e); if (rp && rp.k === "prop" && rp.recJs) return R("$R.refPropDe(" + rp.recJs + ", " + q(jsId(nome)) + ", " + q(nome) + ")", T("KProperty0", [rp.t || T("Any")])); }
       if (this.funcs[nome]) return R(this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js);
       if (this.classes[nome] && !this.classes[nome].objeto) return R("n_" + this.classes[nome].js);
       if (this.props[nome]) return R("$R.refProp(() => " + this.props[nome].js + ", " + q(nome) + ")");
@@ -734,9 +740,13 @@
       return R("$R.refMembro(" + q(nome) + ")");
     }
     var r = this.expr(e.recv, esc);
+    var infoR = r.t && this.classes[r.t.n];
+    var mR = infoR ? this.membro(infoR, nome) : null;
+    if (mR && mR.k === "prop") return R("$R.refPropDe(" + r.j + ", " + q(jsId(nome)) + ", " + q(nome) + ")", T("KProperty0", [this.tipoDecl(mR.d.tipo) || T("Any")]));
     return R("$R.ligar(" + r.j + ", " + q(nome) + ")");
   };
   G.e_classref = function (e, esc) {
+    if (e.e.k === "id" && this.reif && this.reif[e.e.nome] && !esc.busca(e.e.nome)) return R("$R.kclassReif(" + this.reif[e.e.nome] + ")");
     if (e.e.k === "id" && this.classes[e.e.nome]) return R("$R.kclass(" + this.classes[e.e.nome].js + ")");
     if (e.e.k === "id" && /^[A-Z]/.test(e.e.nome) && !esc.busca(e.e.nome)) return R("$R.kclassNome(" + q(e.e.nome) + ")");
     return R("$R.kclassDe(" + this.expr(e.e, esc).j + ")");

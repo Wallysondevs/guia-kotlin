@@ -211,6 +211,9 @@
       if (cand.length > 1) {
         var c2 = cand.filter(function (c) { for (var i = 0; i < n; i++) { var t = c[3][i]; if (t && !R.is(args[i], t.replace(/[?]$/, "").replace(/<.*>/, ""), /\?$/.test(t))) return false; } return true; });
         if (c2.length) cand = c2;
+        // o candidato que não usa valores padrão ganha
+        var c3 = cand.filter(function (c) { return c[2] === n; });
+        if (c3.length) cand = c3;
       }
       var f = (cand[0] || casos[0])[0];
       return f.apply(self, Array.prototype.slice.call(args, 0, Math.max(n, 0)));
@@ -222,6 +225,8 @@
       if (cand.length > 1) {
         var c2 = cand.filter(function (c) { for (var i = 0; i < n; i++) { var t = c[3][i]; if (t && !R.is(args[i], t.replace(/[?]$/, "").replace(/<.*>/, ""), /\?$/.test(t))) return false; } return true; });
         if (c2.length) cand = c2;
+        var c3 = cand.filter(function (c) { return c[2] === n; });
+        if (c3.length) cand = c3;
       }
       return o[(cand[0] || casos[0])[0]].apply(o, Array.prototype.slice.call(args, 0, n));
     };
@@ -407,6 +412,13 @@
       Sequence: function (t) { return t === "Seq"; }, Function: function (t) { return t === "Function"; },
       Short: function (t) { return t === "Int"; }, Byte: function (t) { return t === "Int"; },
     };
+    R.isClasse = function (v, nome, nulavel) {
+      if (v === null || v === undefined) return !!nulavel;
+      return !!(v.$tipos && v.$tipos[nome]);
+    };
+    R.asClasse = function (v, nome, nulavel, seguro) {
+      return R.as(v, nome, nulavel, seguro, true);
+    };
     R.is = function (v, nome, nulavel) {
       if (v === null || v === undefined) return !!nulavel || nome === "Nothing?";
       var t = tipoV(v);
@@ -429,12 +441,12 @@
       return t;
     }
     R.nomeJavaV = nomeJavaV;
-    R.as = function (v, nome, nulavel, seguro) {
+    R.as = function (v, nome, nulavel, seguro, rigido) {
       if (v === null || v === undefined) {
         if (nulavel) return null;
         throw novaExc("NullPointerException", "null cannot be cast to non-null type " + (NOMES_KOTLIN[nome] || nome));
       }
-      if (R.is(v, nome)) return v;
+      if (rigido ? R.isClasse(v, nome) : R.is(v, nome)) return v;
       if (seguro) return null;
       var de = nomeJavaV(v), para = NOMES_JAVA[nome] || (KC[nome] && KC[nome].prototype.$nomeJava) || nome;
       var mod = /^java\./.test(de) && /^java\./.test(para) ? " (" + de + " and " + para + " are in module java.base of loader 'bootstrap')" : /^java\./.test(de) ? " (" + de + " is in module java.base of loader 'bootstrap'; " + para + " is in unnamed module of loader 'app')" : /^java\./.test(para) ? " (" + de + " is in unnamed module of loader 'app'; " + para + " is in module java.base of loader 'bootstrap')" : " (" + de + " and " + para + " are in unnamed module of loader 'app')";
@@ -707,6 +719,7 @@
     }
     R.nomeados = function (f, pos, nm) { return chamarNomeado(f, null, pos, nm, 0); };
     R.gp = function (o, n) {
+      if (typeof o === "function" && ("p_" + n) in o) return o["p_" + n];
       if (o !== null && o !== undefined && typeof o === "object" && !(o instanceof D) && !(o instanceof Ch) && !Array.isArray(o)) {
         var k = "p_" + n;
         if (k in o) return o[k];
@@ -774,6 +787,16 @@
       return f;
     };
     R.refMembro = function (n) { return function (o) { var a = Array.prototype.slice.call(arguments, 1); if (!a.length && temProp(o, n) && !temMembro(o, n)) return R.gp(o, n); return R.inv(o, n, a); }; };
+    // ::prop dentro da classe (ou obj::prop): get(), set(), name, isInitialized (lateinit)
+    R.refPropDe = function (o, n, nk) {
+      var f = function () { return o["p_" + n]; };
+      f.p_name = nk;
+      Object.defineProperty(f, "p_isInitialized", { get: function () { return o["b_" + n] !== undefined; } });
+      f.m_get = function () { return o["p_" + n]; };
+      f.m_set = function (v) { o["p_" + n] = v; return R.Unit; };
+      f.m_invoke = f.m_get;
+      return f;
+    };
     R.refProp = function (get, n) { var f = function () { return get(); }; f.p_name = n; return f; };
     R.superChamar = function (Base, o, n, a) {
       var f = Base.prototype["m_" + n];
@@ -789,7 +812,12 @@
     /* ---------- delegados (by lazy, Delegates.observable, getValue/setValue) ---------- */
     R.delegado = function (d, dono, nome) { return { d: d, dono: dono, nome: nome }; };
     function kprop(nome) { var p = new KObj(); p.p_name = nome; p.m_toString = function () { return "property " + nome; }; return p; }
-    R.delegGet = function (h, dono, nome) {
+    R.delegGet = function (h, dono, nome, getter, arq, linha) {
+      if (getter) {
+        // delegado da biblioteca (notNull, by map) que lança: o quadro do getter vem antes do main
+        try { return R.delegGet(h, dono, nome); }
+        catch (e) { if (e && e.$pilha && h.d && (h.d.$rtDeleg || h.d.$kind === "Map")) e.$pilha.unshift({ n: getter, a: arq, l: linha }); throw e; }
+      }
       var d = h.d;
       if (d && d.$lazy) return d.m_getValue();
       if (d && typeof d.m_getValue === "function") return d.m_getValue(h.dono, kprop(h.nome));
@@ -850,6 +878,7 @@
     KClasse.prototype.m_hashCode = function () { return R.hashStr ? R.hashStr(this.nj) : 1; };
     var KNOMES = { Int: ["kotlin.Int", "java.lang.Integer"], String: ["kotlin.String", "java.lang.String"], Double: ["kotlin.Double", "java.lang.Double"], Boolean: ["kotlin.Boolean", "java.lang.Boolean"], Char: ["kotlin.Char", "java.lang.Character"], Long: ["kotlin.Long", "java.lang.Long"], Float: ["kotlin.Float", "java.lang.Float"], Unit: ["kotlin.Unit", "kotlin.Unit"], Any: ["kotlin.Any", "java.lang.Object"] };
     R.kclass = function (C) { var nj = C.prototype.$nomeJava || C.$nome; return new KClasse(nj.indexOf(".") >= 0 && /^(java|kotlin)/.test(nj) ? nj : (C.$nome || nj), nj); };
+    R.kclassReif = function (n) { return R.kclassNome(n); };
     R.kclassNome = function (n) { var k = KNOMES[n]; if (k) return new KClasse(k[0], k[1]); if (KC[n]) return R.kclass(KC[n]); return new KClasse(n, n); };
     R.kclassDe = function (v) {
       if (v === null || v === undefined) throw novaExc("NullPointerException", null);
