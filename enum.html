@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Enum Classes — uma lista fechada de valores | Guia Kotlin</title>
+<meta name="description" content="enum class em Kotlin para quem nunca programou: enum class Tamanho { PEQUENO, MEDIO, GRANDE }, name, ordinal, entries, valueOf e a IllegalArgumentException real (No enum constant), uma busca segura com find, enum com propriedades e funções (e o ponto e vírgula), when sem else, e os erros reais do Kotlin 2.5 ('when' expression must be exhaustive; Expecting ';' after the last enum entry; enum types cannot be instantiated).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Enum Classes</span></h1>
+
+<p class="intro">O café da padaria da Ana vem em três tamanhos: pequeno, médio e grande. Não existe "médio e meio", nem "gigante". Guardar o tamanho num texto (<code>"medio"</code>) abre a porta para erros: alguém digita <code>"Médio"</code>, <code>"medo"</code> ou <code>"enorme"</code>, e o programa aceita. Uma <strong>enum class</strong> (de <em>enumeração</em>, "lista contada") resolve isso: ela declara a lista <strong>fechada</strong> de valores possíveis, e o Kotlin não deixa usar outro. Nesta aula você vai criar o enum dos tamanhos, dar a cada tamanho um preço, usá-lo num <code>when</code> e ver os erros e a exceção reais de quem foge da lista.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Declarar uma enum class e usar os valores dela (<code>Tamanho.MEDIO</code>).</li>
+  <li>O que cada valor já traz: <code>name</code> (o nome) e <code>ordinal</code> (a posição).</li>
+  <li>Percorrer todos os valores com <code>entries</code> e converter texto em valor com <code>valueOf</code>, e a exceção real quando o texto não está na lista.</li>
+  <li>Dar propriedades e funções a cada valor (e o <code>;</code> que isso exige).</li>
+  <li>O <code>when</code> sem <code>else</code>, e o erro real quando falta um tamanho.</li>
+</ul>
+</div>
+
+<p>Esta aula usa <a href="when.html">when</a> e <a href="classes.html">Classes</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: os botões da máquina de café</h2>
+<p>A máquina de café da padaria tem três botões: P, M e G. O cliente não consegue pedir um tamanho que não tem botão. E quem limpa a máquina sabe que há exatamente três, na ordem P, M, G.</p>
+<p>Uma enum class é esse painel de botões:</p>
+<ul>
+  <li>a lista de valores é fechada e escrita uma vez só, na declaração;</li>
+  <li>cada valor é um objeto único, com nome (<code>MEDIO</code>) e posição (o segundo);</li>
+  <li>um valor fora da lista nem chega a compilar.</li>
+</ul>
+
+<hr>
+
+<h2>1. A primeira enum class</h2>
+
+<pre class="file" data-file="tamanho.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun main() {
+    val copo = Tamanho.MEDIO
+    println(copo)
+    println(copo.name)
+    println(copo.ordinal)
+    for (t in Tamanho.entries) {
+        println("${t.ordinal}: ${t.name}")
+    }
+    println(Tamanho.entries.size)
+    println(copo == Tamanho.MEDIO)
+    println(Tamanho.PEQUENO &lt; Tamanho.GRANDE)
+}
+</pre>
+
+<pre class="term">$ kotlinc tamanho.kt -include-runtime -d tamanho.jar
+$ java -jar tamanho.jar
+MEDIO
+MEDIO
+1
+0: PEQUENO
+1: MEDIO
+2: GRANDE
+3
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>enum class Tamanho { PEQUENO, MEDIO, GRANDE }</dt><dd>Declara o tipo <code>Tamanho</code> e os seus três valores, separados por vírgula. Os valores costumam ir em maiúsculas, como constantes (a convenção do Kotlin aceita também <code>Pequeno</code>, mas escolha um jeito e mantenha).</dd>
+  <dt>Tamanho.MEDIO</dt><dd>O uso é pelo nome do enum, um ponto e o valor. O <code>copo</code> é do tipo <code>Tamanho</code>: só aceita um dos três.</dd>
+  <dt>println(copo) → MEDIO</dt><dd>O <code>println</code> de um valor de enum mostra o nome dele.</dd>
+  <dt>copo.name → MEDIO</dt><dd>O nome do valor, como texto (<code>String</code>), exatamente como foi escrito na declaração.</dd>
+  <dt>copo.ordinal → 1</dt><dd>A posição na lista, contando do <strong>zero</strong>: PEQUENO é 0, MEDIO é 1, GRANDE é 2.</dd>
+  <dt>Tamanho.entries</dt><dd>A lista de todos os valores, na ordem da declaração. É uma lista comum: tem <code>size</code>, funciona no <code>for</code> e aceita os métodos de <a href="listas-metodos.html">Métodos de Lista</a>. <span class="versao">Kotlin 1.9</span></dd>
+  <dt>copo == Tamanho.MEDIO → true</dt><dd>Cada valor existe uma vez só no programa, então comparar com <code>==</code> é seguro e direto.</dd>
+  <dt>PEQUENO &lt; GRANDE → true</dt><dd>Os valores de um enum podem ser comparados com <code>&lt;</code> e <code>&gt;</code>, pela ordem da declaração (o <code>ordinal</code>).</dd>
+</dl>
+
+<div class="warning">
+<strong>O <code>ordinal</code> muda se a lista mudar</strong>
+<p>Se a Ana acrescentar <code>MINI</code> no começo da lista, o <code>PEQUENO</code> passa a ser 1. Por isso, não guarde o <code>ordinal</code> num arquivo nem num banco de dados para ler depois: guarde o <code>name</code>.</p>
+</div>
+
+<div class="note">
+<strong><code>entries</code> e <code>values()</code></strong>
+<p>Em códigos mais antigos você vai ver <code>Tamanho.values()</code>. Ela ainda funciona (no lab, <code>Tamanho.values().size</code> deu <code>3</code>, sem aviso), mas devolve um <a href="arrays.html">array</a> novo a cada chamada. O <code>entries</code>, que chegou no Kotlin 1.9, devolve uma lista que não muda e é o jeito recomendado hoje.</p>
+</div>
+
+<hr>
+
+<h2>2. De texto para enum: <code>valueOf</code></h2>
+<p>O cliente digitou o tamanho no site. Para transformar o texto em <code>Tamanho</code>, existe o <code>Tamanho.valueOf(texto)</code>. Mas ele é exigente:</p>
+
+<pre class="file" data-file="valueof.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun main() {
+    val digitado = "GRANDE"
+    println(Tamanho.valueOf(digitado))
+    println(Tamanho.valueOf("grande"))
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc valueof.kt -include-runtime -d valueof.jar
+$ java -jar valueof.jar
+GRANDE
+Exception in thread "main" java.lang.IllegalArgumentException: No enum constant Tamanho.grande
+	at java.base/java.lang.Enum.valueOf(Enum.java:293)
+	at Tamanho.valueOf(valueof.kt)
+	at ValueofKt.main(valueof.kt:8)
+	at ValueofKt.main(valueof.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>valueOf("GRANDE") → GRANDE</dt><dd>O texto é igual ao nome de um valor: deu certo.</dd>
+  <dt>IllegalArgumentException</dt><dd>"Exceção de argumento inválido." O texto <code>"grande"</code>, em minúsculas, não é o nome de nenhum valor: o <code>valueOf</code> compara letra por letra, com maiúsculas e minúsculas.</dd>
+  <dt>No enum constant Tamanho.grande</dt><dd>"Não existe a constante de enum <code>Tamanho.grande</code>." A mensagem mostra o texto que veio, para você ver o que estava errado.</dd>
+  <dt>at java.base/java.lang.Enum.valueOf(Enum.java:293)</dt><dd>O erro nasceu dentro do Java, no <code>valueOf</code> de todos os enums.</dd>
+  <dt>at ValueofKt.main(valueof.kt:8)</dt><dd>E quem chamou foi a linha 8 do seu programa. O <code>Fim</code> não apareceu: o programa terminou com código 1.</dd>
+</dl>
+
+<h3>Uma busca que não quebra</h3>
+<p>Para texto digitado por gente, é melhor uma busca que devolve <code>null</code> quando não acha. O <code>find</code> procura na lista <code>entries</code> (de <a href="colecoes-consultas.html">sum, count, any, all, first e find</a>), e o <code>uppercase()</code> e o <code>trim()</code> perdoam as minúsculas e os espaços:</p>
+
+<pre class="file" data-file="seguro.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun lerTamanho(texto: String): Tamanho? {
+    return Tamanho.entries.find { it.name == texto.trim().uppercase() }
+}
+
+fun main() {
+    println(lerTamanho("grande"))
+    println(lerTamanho(" medio "))
+    println(lerTamanho("enorme"))
+    val t = lerTamanho("enorme") ?: Tamanho.PEQUENO
+    println(t)
+}
+</pre>
+
+<pre class="term">$ kotlinc seguro.kt -include-runtime -d seguro.jar
+$ java -jar seguro.jar
+GRANDE
+MEDIO
+null
+PEQUENO
+</pre>
+
+<p>O <code>"enorme"</code> deu <code>null</code>, sem exceção, e o <a href="elvis.html">Elvis</a> escolheu um tamanho padrão. Use o <code>valueOf</code> quando o texto <strong>tem</strong> de estar certo (veio do próprio programa) e a busca segura quando veio de uma pessoa.</p>
+
+<hr>
+
+<h2>3. Cada valor com os seus dados</h2>
+<p>Um enum pode ter construtor, propriedades e funções, como uma classe. Cada valor passa os seus dados entre parênteses:</p>
+
+<pre class="file" data-file="cafe.kt">enum class Tamanho(val ml: Int, val preco: Double) {
+    PEQUENO(200, 4.0),
+    MEDIO(300, 5.5),
+    GRANDE(500, 8.0);
+
+    fun descricao(): String {
+        val p = "%.2f".format(preco)
+        return "${name.lowercase()} ($ml ml): R$ $p"
+    }
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println(t.descricao())
+    }
+    val total = Tamanho.GRANDE.preco * 2
+    println("Dois grandes: $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc cafe.kt -include-runtime -d cafe.jar
+$ java -jar cafe.jar
+pequeno (200 ml): R$ 4,00
+medio (300 ml): R$ 5,50
+grande (500 ml): R$ 8,00
+Dois grandes: 16.0
+</pre>
+
+<dl class="anatomy">
+  <dt>enum class Tamanho(val ml: Int, val preco: Double)</dt><dd>O construtor do enum: todo tamanho tem mililitros e preço.</dd>
+  <dt>PEQUENO(200, 4.0),</dt><dd>Cada valor chama o construtor com os seus dados. Só a própria declaração cria valores; ninguém de fora cria um <code>Tamanho</code> novo.</dd>
+  <dt>GRANDE(500, 8.0);</dt><dd>O <strong>ponto e vírgula</strong> depois do último valor separa a lista dos membros que vêm a seguir. É um dos raros lugares em que o Kotlin exige <code>;</code> (sem ele, dá erro; veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>fun descricao()</dt><dd>Uma função que todo tamanho tem, usando os dados dele e o <code>name</code>. O <code>lowercase()</code> deixa o nome em minúsculas.</dd>
+  <dt>R$ 4,00 e 16.0</dt><dd>A vírgula vem do <code>"%.2f".format</code>, que segue o português do Brasil da máquina da Ana (<a href="format.html">Formatando Números</a>). O <code>16.0</code> foi direto para o texto, com ponto.</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>when</code> com enum: sem <code>else</code></h2>
+<p>O <code>when</code> combina muito bem com enum. Como o Kotlin conhece a lista inteira, ele sabe quando você tratou todos os valores, e o <code>else</code> não é necessário:</p>
+
+<pre class="file" data-file="quando.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun brinde(t: Tamanho): String = when (t) {
+    Tamanho.PEQUENO -&gt; "sem brinde"
+    Tamanho.MEDIO -&gt; "um biscoito"
+    Tamanho.GRANDE -&gt; "dois biscoitos"
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println("$t: ${brinde(t)}")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc quando.kt -include-runtime -d quando.jar
+$ java -jar quando.jar
+PEQUENO: sem brinde
+MEDIO: um biscoito
+GRANDE: dois biscoitos
+</pre>
+
+<p>Um <code>when</code> que cobre todos os casos se chama <strong>exaustivo</strong> ("que esgota as possibilidades"). A vantagem de não escrever <code>else</code>: se um dia a Ana acrescentar <code>EXTRA</code> no enum, o Kotlin aponta todos os <code>when</code> que esqueceram o tamanho novo, em vez de deixar o <code>else</code> responder qualquer coisa. Experimente esquecer um:</p>
+
+<div class="trykotlin" data-goal="semerro;;out:GRANDE: dois biscoitos">
+<p class="try-task"><strong>Missão:</strong> rode e leia o erro: falta o <code>GRANDE</code> no <code>when</code>. Acrescente a linha <code>Tamanho.GRANDE -&gt; "dois biscoitos"</code> (sem usar <code>else</code>), para a última linha sair <code>GRANDE: dois biscoitos</code>.</p>
+<pre class="script" data-file="main.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun brinde(t: Tamanho): String = when (t) {
+    Tamanho.PEQUENO -&gt; "sem brinde"
+    Tamanho.MEDIO -&gt; "um biscoito"
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println("$t: ${brinde(t)}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun brinde(t: Tamanho): String = when (t) {
+    Tamanho.PEQUENO -&gt; "sem brinde"
+    Tamanho.MEDIO -&gt; "um biscoito"
+    Tamanho.GRANDE -&gt; "dois biscoitos"
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println("$t: ${brinde(t)}")
+    }
+}
+</pre>
+</div>
+
+<p>No lab, o mesmo esquecimento (num arquivo <code>faltacaso.kt</code>, com o <code>when</code> na linha 5) deu:</p>
+
+<pre class="term">$ kotlinc faltacaso.kt -include-runtime -d faltacaso.jar
+faltacaso.kt:5:34: error: 'when' expression must be exhaustive. Add the 'GRANDE' branch or an 'else' branch.
+fun brinde(t: Tamanho): String = when (t) {
+                                 ^^^^
+</pre>
+
+<p>"A expressão <code>'when'</code> precisa ser exaustiva. Acrescente o ramo <code>'GRANDE'</code> ou um ramo <code>'else'</code>." O Kotlin diz até <strong>qual</strong> valor faltou. O mesmo erro aparece num <code>when</code> que não devolve valor (só faz <code>println</code> em cada ramo): com um enum, o Kotlin 2 exige todos os casos nos dois jeitos.</p>
+
+<hr>
+
+<h2 id="formas">Enum, texto ou classe?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Poucos valores, conhecidos e fixos (tamanhos, dias da semana, status do pedido)</td><td><code>enum class</code></td></tr>
+<tr><td>Valores que mudam sempre ou vêm de fora (nomes de clientes, sabores do dia)</td><td><code>String</code> ou uma <a href="data-class.html">data class</a></td></tr>
+<tr><td>Cada valor tem os mesmos dados (ml e preço)</td><td><code>enum class</code> com construtor</td></tr>
+<tr><td>Cada caso tem dados <strong>diferentes</strong> (um Pix tem chave; um cartão tem parcelas)</td><td><a href="sealed.html">sealed class ou interface</a></td></tr>
+<tr><td>Converter um texto que tem de estar certo</td><td><code>Tamanho.valueOf(texto)</code></td></tr>
+<tr><td>Converter um texto digitado por uma pessoa</td><td><code>Tamanho.entries.find { it.name == texto.uppercase() }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o <code>;</code> antes das funções</strong>
+<pre class="file" data-file="pontoevirgula.kt">enum class Tamanho(val ml: Int) {
+    PEQUENO(200),
+    MEDIO(300),
+    GRANDE(500)
+
+    fun litros(): Double = ml / 1000.0
+}
+
+fun main() {
+    println(Tamanho.GRANDE.litros())
+}
+</pre>
+<pre class="term">$ kotlinc pontoevirgula.kt -include-runtime -d pontoevirgula.jar
+pontoevirgula.kt:4:16: error: syntax error: Expecting ';' after the last enum entry or '}' to close enum class body.
+    GRANDE(500)
+               ^
+</pre>
+<p>"Erro de sintaxe: esperava <code>';'</code> depois do último valor do enum, ou <code>'}'</code> para fechar o corpo." O <code>^</code> aponta logo depois de <code>GRANDE(500)</code>. Sem o ponto e vírgula, o Kotlin não sabe onde a lista de valores acaba. <strong>Como consertar:</strong> <code>GRANDE(500);</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou criar um valor novo</strong>
+<pre class="file" data-file="criar.kt">enum class Tamanho {
+    PEQUENO, MEDIO, GRANDE
+}
+
+fun main() {
+    val t = Tamanho()
+    println(t)
+}
+</pre>
+<pre class="term">$ kotlinc criar.kt -include-runtime -d criar.jar
+criar.kt:6:13: error: cannot access 'constructor(): Tamanho': it is private in 'Tamanho'.
+    val t = Tamanho()
+            ^^^^^^^
+criar.kt:6:13: error: enum types cannot be instantiated.
+    val t = Tamanho()
+            ^^^^^^^^^
+</pre>
+<p>Dois erros, a mesma ideia: "o construtor de <code>Tamanho</code> é privado" e "tipos enum não podem ser instanciados" (não se cria objeto deles). A lista é fechada: os únicos tamanhos são os da declaração. <strong>Como consertar:</strong> use um dos valores, <code>val t = Tamanho.MEDIO</code>. Se precisa de um tamanho novo, acrescente-o à lista.</p>
+</div>
+
+<div class="cenario">
+<strong>Texto fora da lista no <code>valueOf</code></strong>
+<p>Compila, mas quebra ao rodar: é a <code>IllegalArgumentException: No enum constant Tamanho.grande</code> da seção 2. <strong>Como evitar:</strong> para texto digitado, use a busca segura com <code>entries.find</code>, ou trate a exceção com <code>try</code> (de <a href="excecoes.html">Exceções</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo (com MEDIO)</th></tr>
+<tr><td><code>enum class Tamanho { P, M, G }</code></td><td>Declara a lista fechada</td><td></td></tr>
+<tr><td><code>Tamanho.MEDIO</code></td><td>Um valor</td><td><code>MEDIO</code></td></tr>
+<tr><td><code>t.name</code></td><td>O nome, como texto</td><td><code>"MEDIO"</code></td></tr>
+<tr><td><code>t.ordinal</code></td><td>A posição, a partir de 0</td><td><code>1</code></td></tr>
+<tr><td><code>Tamanho.entries</code></td><td>Lista de todos os valores, na ordem</td><td><code>[PEQUENO, MEDIO, GRANDE]</code></td></tr>
+<tr><td><code>Tamanho.valueOf("MEDIO")</code></td><td>Texto → valor; nome errado lança <code>IllegalArgumentException</code></td><td><code>MEDIO</code></td></tr>
+<tr><td><code>Tamanho.entries.find { it.name == x }</code></td><td>Texto → valor ou <code>null</code></td><td><code>MEDIO</code> ou <code>null</code></td></tr>
+<tr><td><code>enum class Tamanho(val ml: Int) { P(200), …; fun … }</code></td><td>Valores com dados e funções (<code>;</code> depois do último)</td><td></td></tr>
+<tr><td><code>when (t) { Tamanho.PEQUENO -&gt; … }</code></td><td>Sem <code>else</code> se cobrir todos</td><td></td></tr>
+<tr><td><code>a &lt; b</code></td><td>Compara pela ordem da declaração</td><td><code>PEQUENO &lt; MEDIO</code> é <code>true</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Declare o enum</h3>
+<p>Complete a declaração dos dias de funcionamento da padaria:</p>
+<div class="ex-code"><input data-answer="enum class" aria-label="as duas palavras do enum"> Dia { SEGUNDA, TERCA, QUARTA }</div>
+</div>
+
+<div class="exercise">
+<h3>2. A posição</h3>
+<p>Com <code>enum class Dia { SEGUNDA, TERCA, QUARTA }</code>, quanto vale <code>Dia.QUARTA.ordinal</code>?</p>
+<div class="ex-code"><input data-answer="2" aria-label="posição do valor"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Todos os valores</h3>
+<p>Complete para mostrar quantos dias há no enum (o jeito recomendado no Kotlin 2):</p>
+<div class="ex-code">println(Dia.<input data-answer="entries" aria-label="lista de todos os valores">.size)</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que acontece com <code>Tamanho.valueOf("Medio")</code>, num enum com <code>MEDIO</code>?</p>
+<label><input type="radio" name="q4"> Devolve <code>MEDIO</code></label>
+<label><input type="radio" name="q4"> Devolve <code>null</code></label>
+<label><input type="radio" name="q4"> Lança <code>IllegalArgumentException: No enum constant Tamanho.Medio</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Por que é bom <strong>não</strong> pôr <code>else</code> num <code>when</code> que já cobre todos os valores de um enum?</p>
+<label><input type="radio" name="q5"> Porque o <code>else</code> deixa o programa mais lento</label>
+<label><input type="radio" name="q5"> Porque, se um valor novo entrar no enum, o Kotlin aponta o <code>when</code> que ficou incompleto</label>
+<label><input type="radio" name="q5"> Porque o <code>else</code> é proibido com enum</label>
+<label><input type="radio" name="q5"> Não há diferença nenhuma</label>
+</div>
+
+<h3>Missão final: o preço de cada copo</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:GRANDE: 500 ml, R$ 8.0">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> mostra o preço de cada tamanho, mas o enum ainda não tem preço (rode e veja o erro). Acrescente <code>val preco: Double</code> ao construtor do enum e os preços aos valores: 4.0 para o pequeno, 5.5 para o médio e 8.0 para o grande. A última linha deve ser <code>GRANDE: 500 ml, R$ 8.0</code>.</p>
+<pre class="script" data-file="main.kt">enum class Tamanho(val ml: Int) {
+    PEQUENO(200),
+    MEDIO(300),
+    GRANDE(500)
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println("${t.name}: ${t.ml} ml, R$ ${t.preco}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">enum class Tamanho(val ml: Int, val preco: Double) {
+    PEQUENO(200, 4.0),
+    MEDIO(300, 5.5),
+    GRANDE(500, 8.0)
+}
+
+fun main() {
+    for (t in Tamanho.entries) {
+        println("${t.name}: ${t.ml} ml, R$ ${t.preco}")
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>PEQUENO: 200 ml, R$ 4.0</code>, <code>MEDIO: 300 ml, R$ 5.5</code> e <code>GRANDE: 500 ml, R$ 8.0</code>. (Aqui não há função depois dos valores, então o <code>;</code> não é necessário.)</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <code>enum class</code> declara uma lista fechada de valores: <code>enum class Tamanho { PEQUENO, MEDIO, GRANDE }</code>. Só eles existem; <code>Tamanho()</code> não compila.</li>
+  <li>Cada valor tem <code>name</code> (o nome) e <code>ordinal</code> (a posição, do zero). <code>Tamanho.entries</code> é a lista de todos, na ordem.</li>
+  <li><code>valueOf("TEXTO")</code> converte texto em valor e lança <code>IllegalArgumentException: No enum constant …</code> se o nome não existir; para texto digitado, use <code>entries.find</code>.</li>
+  <li>Um enum pode ter construtor, propriedades e funções; o <code>;</code> depois do último valor é obrigatório quando vêm membros.</li>
+  <li>O <code>when</code> com enum pode dispensar o <code>else</code>; se faltar um valor, o erro diz qual: <code>Add the 'GRANDE' branch or an 'else' branch</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
