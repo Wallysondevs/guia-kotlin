@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin while e do-while — repetir enquanto for verdade | Guia Kotlin</title>
+<meta name="description" content="Os laços while e do-while do Kotlin para quem nunca programou: repetir enquanto uma condição for verdadeira, quando não se sabe quantas voltas, ler o teclado até a palavra fim, o do-while que roda pelo menos uma vez, o while (true), o laço infinito e o Ctrl+C no terminal (código 130), e os erros reais do Kotlin 2.5 (a variável que não muda, o ponto e vírgula depois do while, condição que não é Boolean, = no lugar de ==, val e o do sem while).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">while e do-while</span></h1>
+
+<p class="intro">O <a href="for.html">for</a> e o <a href="repeat.html">repeat</a> sabem desde o começo quantas voltas vão dar: 10 números, 3 itens da lista, 5 vezes. Mas muita coisa na vida não é assim. "Mexa o doce <strong>enquanto</strong> ele não engrossar." "Asse fornadas <strong>enquanto</strong> não houver 100 pães." "Peça a senha <strong>enquanto</strong> ela estiver errada." Ninguém sabe de antemão quantas vezes. Para isso existe o <code>while</code> ("enquanto"): ele repete enquanto uma condição for verdadeira. E o seu irmão, o <code>do-while</code>, faz primeiro e pergunta depois.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma do <code>while</code>: <code>while (condição) { … }</code>, e a ordem exata em que ele roda.</li>
+  <li>Por que alguma coisa dentro do laço precisa mudar a condição.</li>
+  <li>Repetir quando não se sabe quantas voltas: fornadas, poupança e leitura do teclado até a palavra <code>fim</code>.</li>
+  <li>O <code>do-while</code>, que roda o corpo pelo menos uma vez.</li>
+  <li>O <code>while (true)</code>, o laço infinito, e como pará-lo no terminal com <kbd>Ctrl</kbd>+<kbd>C</kbd> (e o código de saída 130).</li>
+  <li>Os erros reais: a variável que nunca muda, o <code>;</code> depois do <code>while</code>, condição que não é <code>Boolean</code>, <code>=</code> no lugar de <code>==</code>, o <code>val</code> que não muda e o <code>do</code> sem <code>while</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. Os que leem o teclado rodaram num terminal de verdade, com a Ana digitando.</p>
+
+<hr>
+
+<h2>A ideia: mexer o doce de leite</h2>
+<p>A receita do doce de leite não diz "mexa 437 vezes". Diz: "mexa <strong>enquanto</strong> não desgrudar do fundo da panela". A cozinheira mexe, olha, mexe, olha… e para quando a condição deixa de valer. Duas coisas são importantes: ela <strong>olha antes</strong> de cada mexida (se o doce já estiver pronto, nem começa), e o próprio ato de mexer <strong>muda</strong> o doce, até que um dia ele fica pronto. Se mexer não mudasse nada, ela ficaria ali para sempre.</p>
+
+<hr>
+
+<h2>1. O primeiro <code>while</code></h2>
+
+<pre class="file" data-file="contagem.kt">fun main() {
+    var segundos = 3
+    while (segundos &gt; 0) {
+        println("$segundos...")
+        segundos--
+    }
+    println("Já!")
+}
+</pre>
+
+<pre class="term">$ kotlinc contagem.kt -include-runtime -d contagem.jar
+$ java -jar contagem.jar
+3...
+2...
+1...
+Já!
+</pre>
+
+<dl class="anatomy">
+  <dt>var segundos = 3</dt><dd>A variável que a condição vai olhar. É <code>var</code>, porque precisa mudar.</dd>
+  <dt>while (segundos &gt; 0)</dt><dd>"Enquanto os segundos forem maiores que zero…". Entre parênteses, uma condição que dá <code>true</code> ou <code>false</code>, como a de um <a href="if-else.html">if</a>.</dd>
+  <dt>{ … }</dt><dd>O corpo, que se repete enquanto a condição for <code>true</code>.</dd>
+  <dt>segundos--</dt><dd>Tira 1 dos segundos (de <a href="atribuicao.html">Atribuição e Incremento</a>). É esta linha que faz a condição, um dia, virar <code>false</code>. Sem ela, o laço nunca terminaria.</dd>
+  <dt>Já!</dt><dd>Quando <code>segundos</code> chegou a 0, a condição deu <code>false</code>, o laço terminou, e o programa seguiu.</dd>
+</dl>
+
+<h3>A ordem exata</h3>
+<p>O <code>while</code> sempre <strong>pergunta antes</strong> de rodar o corpo:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Passo</th><th><code>segundos</code></th><th><code>segundos &gt; 0</code>?</th><th>O que acontece</th></tr>
+<tr><td>1</td><td>3</td><td><code>true</code></td><td>mostra <code>3...</code>, e segundos vira 2</td></tr>
+<tr><td>2</td><td>2</td><td><code>true</code></td><td>mostra <code>2...</code>, e segundos vira 1</td></tr>
+<tr><td>3</td><td>1</td><td><code>true</code></td><td>mostra <code>1...</code>, e segundos vira 0</td></tr>
+<tr><td>4</td><td>0</td><td><code>false</code></td><td>sai do laço e mostra <code>Já!</code></td></tr>
+</table>
+</div>
+<p>Se <code>segundos</code> começasse em 0, a primeira pergunta já daria <code>false</code>, e o corpo não rodaria nenhuma vez.</p>
+
+<hr>
+
+<h2>2. Quando não se sabe quantas voltas</h2>
+<p>A padaria precisa de pelo menos 100 pães para o café da manhã, e cada fornada faz 30. Quantas fornadas? Deixe o <code>while</code> descobrir:</p>
+
+<pre class="file" data-file="fornadas.kt">fun main() {
+    var paes = 0
+    var fornadas = 0
+    while (paes &lt; 100) {
+        paes += 30
+        fornadas++
+        println("Fornada $fornadas: $paes pães")
+    }
+    println("Pronto: $fornadas fornadas, $paes pães")
+}
+</pre>
+
+<pre class="term">$ kotlinc fornadas.kt -include-runtime -d fornadas.jar
+$ java -jar fornadas.jar
+Fornada 1: 30 pães
+Fornada 2: 60 pães
+Fornada 3: 90 pães
+Fornada 4: 120 pães
+Pronto: 4 fornadas, 120 pães
+</pre>
+
+<p>Depois da 3ª fornada havia 90 pães, ainda menos que 100: o laço deu mais uma volta. Com 120, a condição <code>paes &lt; 100</code> virou <code>false</code>. Você não escreveu "4" em lugar nenhum: o número de voltas saiu da conta.</p>
+
+<h3>A poupança da Ana</h3>
+<p>A Ana guardou R$ 1.000 numa poupança que rende 1% ao mês. Em quantos meses ela passa de R$ 1.100?</p>
+
+<pre class="file" data-file="poupanca.kt">fun main() {
+    var saldo = 1000.0
+    var meses = 0
+    while (saldo &lt; 1100.0) {
+        saldo *= 1.01
+        meses++
+    }
+    println("Meses: $meses")
+    println("Saldo: R$ %.2f".format(saldo))
+}
+</pre>
+
+<pre class="term">$ kotlinc poupanca.kt -include-runtime -d poupanca.jar
+$ java -jar poupanca.jar
+Meses: 10
+Saldo: R$ 1104,62
+</pre>
+
+<p>O <code>saldo *= 1.01</code> multiplica o saldo por 1,01 a cada mês (1% a mais). Em 10 meses, ele passou de 1.100. Repare na <strong>vírgula</strong> do <code>1104,62</code>: o <code>"%.2f".format(…)</code> (duas casas depois da vírgula) segue o idioma do computador, e a máquina da Ana está em português do Brasil. Um <code>println(saldo)</code> direto usaria ponto. Mais em <a href="format.html">Formatando Números</a>.</p>
+
+<div class="trykotlin" data-goal="out:Pronto: 7 fornadas, 210 pães">
+<p class="try-task"><strong>Missão:</strong> no sábado, a padaria precisa de pelo menos <strong>200</strong> pães. Mude a condição do <code>while</code> e descubra quantas fornadas de 30 são necessárias. A última linha deve ser <code>Pronto: 7 fornadas, 210 pães</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var paes = 0
+    var fornadas = 0
+    while (paes &lt; 100) {
+        paes += 30
+        fornadas++
+    }
+    println("Pronto: $fornadas fornadas, $paes pães")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var paes = 0
+    var fornadas = 0
+    while (paes &lt; 200) {
+        paes += 30
+        fornadas++
+    }
+    println("Pronto: $fornadas fornadas, $paes pães")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Lendo o teclado até a palavra <code>fim</code></h2>
+<p>O caso mais comum do <code>while</code>: ler o que a pessoa digita até ela dizer que acabou. A Ana anota quantos pães cada cliente levou e digita <code>fim</code> no fim do dia (o <code>readln()</code> é de <a href="readln.html">Lendo o Teclado</a>):</p>
+
+<pre class="file" data-file="leitura.kt">fun main() {
+    var total = 0
+    print("Pães (ou fim): ")
+    var resposta = readln()
+    while (resposta != "fim") {
+        total += resposta.toInt()
+        print("Pães (ou fim): ")
+        resposta = readln()
+    }
+    println("Total: $total pães")
+}
+</pre>
+
+<pre class="term">$ kotlinc leitura.kt -include-runtime -d leitura.jar
+$ java -jar leitura.jar
+Pães (ou fim): 12
+Pães (ou fim): 30
+Pães (ou fim): fim
+Total: 42 pães
+</pre>
+
+<dl class="anatomy">
+  <dt>var resposta = readln()</dt><dd>A primeira leitura fica <strong>antes</strong> do laço: o <code>while</code> precisa de uma resposta para fazer a primeira pergunta.</dd>
+  <dt>while (resposta != "fim")</dt><dd>"Enquanto a resposta for diferente de <code>fim</code>…" (<code>!=</code> é "diferente", de <a href="operadores-comparacao.html">Comparação</a>).</dd>
+  <dt>total += resposta.toInt()</dt><dd>Converte o texto digitado em número e soma (<a href="conversao.html">Conversão de Tipos</a>).</dd>
+  <dt>resposta = readln()</dt><dd>A leitura seguinte, no <strong>fim</strong> do corpo. É ela que muda a condição: um dia a Ana digita <code>fim</code>.</dd>
+  <dt>12, 30, fim</dt><dd>As três linhas que a Ana digitou (o terminal mostra o que se digita). O <code>fim</code> não foi somado: o <code>while</code> perguntou antes.</dd>
+</dl>
+
+<div class="trykotlin" data-stdin="10\n15\n25\nfim" data-goal="out:3 pedidos, total: 50 pães">
+<p class="try-task"><strong>Missão:</strong> a Ana também quer saber <strong>quantos</strong> pedidos foram anotados. Crie um contador <code>var pedidos = 0</code>, some 1 nele a cada volta (<code>pedidos++</code>) e mostre no fim <code>"$pedidos pedidos, total: $total pães"</code>. (A caixa já "digita" 10, 15, 25 e fim.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var total = 0
+    print("Pães (ou fim): ")
+    var resposta = readln()
+    while (resposta != "fim") {
+        total += resposta.toInt()
+        print("Pães (ou fim): ")
+        resposta = readln()
+    }
+    println("Total: $total pães")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var total = 0
+    var pedidos = 0
+    print("Pães (ou fim): ")
+    var resposta = readln()
+    while (resposta != "fim") {
+        total += resposta.toInt()
+        pedidos++
+        print("Pães (ou fim): ")
+        resposta = readln()
+    }
+    println("$pedidos pedidos, total: $total pães")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. O <code>do-while</code>: primeiro faz, depois pergunta</h2>
+<p>O <code>while</code> pergunta antes. O <code>do-while</code> ("faça… enquanto") roda o corpo e só <strong>depois</strong> pergunta se deve repetir. Por isso, o corpo roda pelo menos uma vez:</p>
+
+<pre class="file" data-file="dowhile.kt">fun main() {
+    var n = 10
+    while (n &lt; 5) {
+        println("while: $n")
+        n++
+    }
+    var m = 10
+    do {
+        println("do-while: $m")
+        m++
+    } while (m &lt; 5)
+}
+</pre>
+
+<pre class="term">$ kotlinc dowhile.kt -include-runtime -d dowhile.jar
+$ java -jar dowhile.jar
+do-while: 10
+</pre>
+
+<p>As duas condições são falsas desde o começo (10 não é menor que 5). O <code>while</code> perguntou primeiro e não rodou nada. O <code>do-while</code> rodou uma vez, perguntou, e parou.</p>
+
+<dl class="anatomy">
+  <dt>do { … }</dt><dd>"Faça": o corpo vem primeiro.</dd>
+  <dt>while (m &lt; 5)</dt><dd>A condição fica <strong>embaixo</strong>, depois da chave que fecha o corpo.</dd>
+</dl>
+
+<h3>Pedir a senha até acertar</h3>
+<p>O <code>do-while</code> é perfeito quando é preciso perguntar pelo menos uma vez. Não faz sentido conferir a senha antes de a pessoa digitar:</p>
+
+<pre class="file" data-file="senha.kt">fun main() {
+    do {
+        print("Senha: ")
+        val senha = readln()
+    } while (senha != "1234")
+    println("Bem-vinda, Ana!")
+}
+</pre>
+
+<pre class="term">$ kotlinc senha.kt -include-runtime -d senha.jar
+$ java -jar senha.jar
+Senha: 0000
+Senha: abcd
+Senha: 1234
+Bem-vinda, Ana!
+</pre>
+
+<p>Repare num detalhe do Kotlin: o <code>val senha</code> foi criado <strong>dentro</strong> do <code>do { … }</code>, e mesmo assim a condição do <code>while</code>, lá embaixo, consegue usá-lo. No Kotlin, as variáveis do corpo de um <code>do-while</code> valem também na condição. Compare com a leitura da seção 3, que precisou de uma leitura antes do laço e outra no fim: o <code>do-while</code> lê num lugar só.</p>
+
+<p>Mais um exemplo com variável do corpo na condição, sem teclado:</p>
+
+<pre class="file" data-file="dovisivel.kt">fun main() {
+    var tentativa = 0
+    do {
+        tentativa++
+        val pontos = tentativa * 2
+        println("Tentativa $tentativa: $pontos pontos")
+    } while (pontos &lt; 6)
+}
+</pre>
+
+<pre class="term">$ kotlinc dovisivel.kt -include-runtime -d dovisivel.jar
+$ java -jar dovisivel.jar
+Tentativa 1: 2 pontos
+Tentativa 2: 4 pontos
+Tentativa 3: 6 pontos
+</pre>
+
+<hr>
+
+<h2>5. O laço infinito e o <kbd>Ctrl</kbd>+<kbd>C</kbd></h2>
+<p>Com <code>while (true)</code>, a condição é sempre verdadeira, e o laço nunca termina sozinho. Às vezes é de propósito: um forno que fica assando até alguém desligar. O <code>Thread.sleep(1000)</code> faz o programa esperar 1000 milissegundos (1 segundo) a cada volta:</p>
+
+<pre class="file" data-file="infinito.kt">fun main() {
+    var fornada = 1
+    while (true) {
+        println("Fornada $fornada assando...")
+        fornada++
+        Thread.sleep(1000)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc infinito.kt -include-runtime -d infinito.jar
+$ java -jar infinito.jar
+Fornada 1 assando...
+Fornada 2 assando...
+Fornada 3 assando...
+Fornada 4 assando...
+Fornada 5 assando...
+^C
+$ echo $?
+130
+</pre>
+
+<dl class="anatomy">
+  <dt>Fornada 1 … 5</dt><dd>Uma linha por segundo, sem fim. Quantas linhas aparecem depende de quanto tempo a Ana esperou.</dd>
+  <dt>^C</dt><dd>A Ana apertou <kbd>Ctrl</kbd>+<kbd>C</kbd> (segurar a tecla Ctrl e apertar C). O terminal mostra isso como <code>^C</code>. É o jeito universal de interromper um programa no terminal: o sistema avisa o programa, e ele é encerrado na hora, sem mensagem de erro.</dd>
+  <dt>echo $? → 130</dt><dd>O código de saída 130 quer dizer "interrompido pelo <kbd>Ctrl</kbd>+<kbd>C</kbd>". Não é 0 (deu certo) nem 1 (erro ou exceção): é o código que o terminal usa para um programa parado assim.</dd>
+</dl>
+
+<p>Experimente aqui. Este programa não termina sozinho: rode e pare com o botão ■ Parar.</p>
+
+<div class="trykotlin" data-sem-fim>
+<pre class="script" data-file="main.kt">fun main() {
+    var fornada = 1
+    while (true) {
+        println("Fornada $fornada assando...")
+        fornada++
+        Thread.sleep(1000)
+    }
+}
+</pre>
+</div>
+
+<h3><code>while (true)</code> com <code>break</code></h3>
+<p>Na maioria das vezes, o <code>while (true)</code> tem uma saída lá dentro: o <code>break</code> ("quebrar"), que termina o laço na hora (o assunto de <a href="break-continue.html">break, continue e Rótulos</a>):</p>
+
+<pre class="file" data-file="whiletrue.kt">fun main() {
+    var paes = 0
+    while (true) {
+        paes += 30
+        println("$paes pães")
+        if (paes &gt;= 100) break
+    }
+    println("Chega!")
+}
+</pre>
+
+<pre class="term">$ kotlinc whiletrue.kt -include-runtime -d whiletrue.jar
+$ java -jar whiletrue.jar
+30 pães
+60 pães
+90 pães
+120 pães
+Chega!
+</pre>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A contagem regressiva de 3 a 1 pode ser escrita com qualquer laço. Os três trechos mostram <code>3...</code>, <code>2...</code>, <code>1...</code>:</p>
+
+<pre class="file" data-file="formas.kt">var s = 3
+while (s &gt; 0) {
+    println("$s...")
+    s--
+}
+
+for (s in 3 downTo 1) println("$s...")
+
+var t = 3
+do {
+    println("$t...")
+    t--
+} while (t &gt; 0)
+</pre>
+<p>(São trechos, para ler.) Quando se sabe a quantidade, o <code>for</code> é mais curto e não corre o risco de esquecer o <code>s--</code>. O <code>while</code> brilha quando o fim depende de algo que acontece durante o laço.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Sei quantas voltas, ou tenho uma lista</td><td><code>for</code> (<a href="for.html">for</a>) ou <code>repeat</code> (<a href="repeat.html">repeat</a>)</td></tr>
+<tr><td>Repetir enquanto algo for verdade, e talvez nem começar</td><td><code>while (condição) { … }</code></td></tr>
+<tr><td>Fazer pelo menos uma vez e depois decidir (menu, senha)</td><td><code>do { … } while (condição)</code></td></tr>
+<tr><td>Repetir até um <code>break</code> lá dentro</td><td><code>while (true) { … if (…) break }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu de mudar a variável: o laço infinito sem querer</strong>
+<p>O erro de <code>while</code> mais comum de todos. Compila sem reclamar nenhuma:</p>
+<pre class="file" data-file="esqueceu.kt">fun main() {
+    var volta = 1
+    while (volta &lt;= 3) {
+        println("Volta $volta")
+    }
+    println("Fim")
+}
+</pre>
+<pre class="term">$ kotlinc esqueceu.kt -include-runtime -d esqueceu.jar
+$ java -jar esqueceu.jar
+Volta 1
+Volta 1
+Volta 1
+Volta 1
+Volta 1        « … e milhares de linhas iguais, a toda velocidade, até a Ana apertar Ctrl+C
+$ echo $?
+130
+</pre>
+<p>Ninguém muda a <code>volta</code>, então ela é sempre 1, e <code>volta &lt;= 3</code> é sempre <code>true</code>. Em 2 segundos, a tela se encheu de "Volta 1", e o <code>Fim</code> nunca apareceu. <kbd>Ctrl</kbd>+<kbd>C</kbd> parou o programa (código 130). <strong>Como consertar:</strong> acrescente <code>volta++</code> no fim do corpo. Antes de rodar um <code>while</code>, pergunte-se: "qual linha do corpo faz a condição, um dia, ficar falsa?"</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>;</code> depois do <code>while</code></strong>
+<pre class="file" data-file="whileponto.kt">fun main() {
+    var n = 3
+    while (n &gt; 0);
+    {
+        n--
+    }
+}
+</pre>
+<pre class="term">$ kotlinc whileponto.kt -include-runtime -d whileponto.jar
+whileponto.kt:4:5: warning: lambda expression is never invoked. To create a scoped block, use 'run { ... }'.
+    {
+    ^
+$ java -jar whileponto.jar
+^C
+$ echo $?
+130
+</pre>
+<p>Só um <strong>aviso</strong>, e o programa travou sem mostrar nada, até o <kbd>Ctrl</kbd>+<kbd>C</kbd>. O <code>;</code> termina o <code>while</code> ali mesmo, com um corpo <strong>vazio</strong>: "enquanto <code>n &gt; 0</code>, não faça nada", para sempre. As chaves de baixo viraram um bloco solto, que o Kotlin entende como uma lambda que ninguém chama: "a expressão lambda nunca é chamada". O aviso é a pista. <strong>Como consertar:</strong> apague o <code>;</code> e ponha a chave na mesma linha do <code>while</code>, como no estilo oficial: <code>while (n &gt; 0) {</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Condição que não é <code>true</code> nem <code>false</code></strong>
+<pre class="file" data-file="whilecond.kt">fun main() {
+    var n = 3
+    while (n) {
+        n--
+    }
+}
+</pre>
+<pre class="term">$ kotlinc whilecond.kt -include-runtime -d whilecond.jar
+whilecond.kt:3:12: error: condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.
+    while (n) {
+           ^
+</pre>
+<p>"Tipo da condição não combina: é <code>'Int'</code>, esperava <code>'Boolean'</code>." Em C e em JavaScript, <code>while (n)</code> quer dizer "enquanto <code>n</code> não for zero". No Kotlin, a condição precisa ser uma pergunta de verdade. <strong>Como consertar:</strong> <code>while (n &gt; 0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>=</code> no lugar de <code>==</code></strong>
+<pre class="file" data-file="whileatrib.kt">fun main() {
+    var n = 3
+    while (n = 0) {
+        n--
+    }
+}
+</pre>
+<pre class="term">$ kotlinc whileatrib.kt -include-runtime -d whileatrib.jar
+whileatrib.kt:3:12: error: only expressions are allowed in this context.
+    while (n = 0) {
+           ^^^^^
+</pre>
+<p>Um <code>=</code> sozinho é <strong>atribuição</strong> ("guarde 0 em <code>n</code>"), não pergunta. "Só expressões são permitidas neste contexto": a condição precisa dar um valor, e uma atribuição não dá. <strong>Como consertar:</strong> para comparar, <code>==</code> (ou o que você queria de verdade, como <code>n &gt; 0</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>A variável é <code>val</code></strong>
+<pre class="file" data-file="whileval.kt">fun main() {
+    val segundos = 3
+    while (segundos &gt; 0) {
+        println(segundos)
+        segundos--
+    }
+}
+</pre>
+<pre class="term">$ kotlinc whileval.kt -include-runtime -d whileval.jar
+whileval.kt:5:9: error: 'val' cannot be reassigned.
+        segundos--
+        ^^^^^^^^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." A variável que controla o <code>while</code> precisa mudar, então tem de ser <code>var</code> (<a href="val-var.html">Variáveis</a>). Esse erro até ajuda: com <code>val</code>, o laço seria infinito. <strong>Como consertar:</strong> <code>var segundos = 3</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>do</code> sem <code>while</code></strong>
+<pre class="file" data-file="dosemwhile.kt">fun main() {
+    var n = 0
+    do {
+        n++
+    }
+    println(n)
+}
+</pre>
+<pre class="term">$ kotlinc dosemwhile.kt -include-runtime -d dosemwhile.jar
+dosemwhile.kt:5:6: error: syntax error: Expecting 'while' followed by a post-condition.
+    }
+     ^
+</pre>
+<p>"Esperava <code>while</code> seguido da condição de depois." Todo <code>do { … }</code> precisa terminar com <code>while (condição)</code>. <strong>Como consertar:</strong> <code>} while (n &lt; 3)</code>; se você quer rodar o bloco uma vez só, sem repetir, tire o <code>do</code> e as chaves.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>while (condição) { … }</code></td><td>Pergunta; se <code>true</code>, roda o corpo e pergunta de novo. Pode rodar 0 vezes</td></tr>
+<tr><td><code>do { … } while (condição)</code></td><td>Roda o corpo e depois pergunta. Roda pelo menos 1 vez</td></tr>
+<tr><td>Variável do corpo do <code>do</code></td><td>Também vale na condição do <code>while</code> de baixo</td></tr>
+<tr><td><code>while (true) { … }</code></td><td>Laço infinito; termina com <code>break</code> (ou <kbd>Ctrl</kbd>+<kbd>C</kbd> no terminal)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Interrompe o programa no terminal; aparece <code>^C</code> e o código de saída é 130</td></tr>
+<tr><td><code>Thread.sleep(1000)</code></td><td>Espera 1000 milissegundos (1 s)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete o laço que repete enquanto houver pães:</p>
+<div class="ex-code"><input data-answer="while" aria-label="palavra do laço"> (paes &gt; 0) { paes-- }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas vezes?</h3>
+<pre class="file" data-file="ex2.kt">var n = 10
+while (n &lt; 5) {
+    println(n)
+    n++
+}
+</pre>
+<p>Quantas vezes o <code>println</code> roda?</p>
+<div class="ex-code">Roda <input data-answer="0" aria-label="número de vezes"> vezes.</div>
+</div>
+
+<div class="exercise">
+<h3>3. E com do-while?</h3>
+<p>Trocando o laço acima por <code>do { println(n); n++ } while (n &lt; 5)</code>, quantas vezes o <code>println</code> roda?</p>
+<div class="ex-code">Roda <input data-answer="1" aria-label="número de vezes"> vez.</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Um <code>while</code> roda sem parar, mostrando a mesma linha. Qual é a causa mais provável?</p>
+<label><input type="radio" name="q4"> Faltou o <code>else</code></label>
+<label><input type="radio" name="q4"> Nada dentro do corpo muda a variável da condição</label>
+<label><input type="radio" name="q4"> A variável é <code>val</code></label>
+<label><input type="radio" name="q4"> O <code>while</code> devia ser <code>for</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. No terminal, a Ana apertou <kbd>Ctrl</kbd>+<kbd>C</kbd> para parar um laço infinito. O que o <code>echo $?</code> mostra logo depois?</p>
+<label><input type="radio" name="q5"> 0</label>
+<label><input type="radio" name="q5"> 1</label>
+<label><input type="radio" name="q5"> 130</label>
+<label><input type="radio" name="q5"> Nada: o terminal fecha</label>
+</div>
+
+<h3>Missão final: quantas tentativas?</h3>
+
+<div class="trykotlin" data-stdin="abcd\n9999\n1234" data-goal="out:Acertou na 3ª tentativa">
+<p class="try-task"><strong>Missão:</strong> o programa pede a senha até acertar. Conte as tentativas: crie <code>var tentativas = 0</code> antes do <code>do</code>, some 1 a cada volta (<code>tentativas++</code>) e, no fim, mostre <code>"Acertou na ${tentativas}ª tentativa"</code>. (A caixa já "digita" abcd, 9999 e 1234.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    do {
+        print("Senha: ")
+        val senha = readln()
+    } while (senha != "1234")
+    println("Bem-vinda, Ana!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var tentativas = 0
+    do {
+        print("Senha: ")
+        val senha = readln()
+        tentativas++
+    } while (senha != "1234")
+    println("Acertou na ${tentativas}ª tentativa")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>while (condição) { … }</code> ("enquanto") pergunta antes de cada volta e repete enquanto a resposta for <code>true</code>. Pode não rodar nenhuma vez.</li>
+  <li>Alguma linha do corpo precisa mudar a condição (<code>segundos--</code>, um novo <code>readln()</code>); senão, o laço é infinito.</li>
+  <li><code>do { … } while (condição)</code> roda primeiro e pergunta depois: pelo menos uma volta. As variáveis do corpo valem na condição.</li>
+  <li><code>while (true)</code> só termina com <code>break</code>. No terminal, <kbd>Ctrl</kbd>+<kbd>C</kbd> interrompe qualquer programa (aparece <code>^C</code>; código de saída 130).</li>
+  <li>Cuidado com o <code>;</code> depois do <code>while</code>, com <code>=</code> no lugar de <code>==</code> e com condições que não são <code>Boolean</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
