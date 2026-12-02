@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções de Uma Expressão (=) — fun dobro(x: Int) = x * 2 | Guia Kotlin</title>
+<meta name="description" content="Funções de uma expressão em Kotlin para quem nunca programou: trocar as chaves e o return por =, o tipo de retorno inferido (e como ver qual foi), if e when como corpo da função, textos com format e Locale pt_BR, quando escrever o tipo, e os erros e avisos reais do Kotlin 2.5 (as chaves que viram lambda, unused return value, return is redundant, if sem else, recursive problem, return type mismatch e o tipo Any).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções de Uma Expressão (=)</span></h1>
+
+<p class="intro">Muitas funções têm uma linha só de trabalho: <code>return preco * quantidade</code>, <code>return x * 2</code>. Para elas, as chaves e o <code>return</code> são cerimônia. O Kotlin deixa escrever essas funções com um <code>=</code>, como uma fórmula: <code>fun dobro(x: Int) = x * 2</code>. E ainda descobre sozinho o tipo de retorno. Nesta aula você vai ver como escrever, quando usar e as armadilhas dessa forma curta.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como trocar <code>{ return … }</code> por <code>= …</code> (o <strong>corpo de expressão</strong>).</li>
+  <li>Que o tipo de retorno pode ser omitido (o Kotlin <strong>infere</strong>) e como descobrir qual tipo ele escolheu.</li>
+  <li>Como usar <code>if</code> e <code>when</code> como corpo da função.</li>
+  <li>Quando vale a pena escrever o tipo mesmo assim.</li>
+  <li>Os erros e avisos reais: as chaves depois do <code>=</code>, o bloco sem <code>return</code>, o <code>return</code> sobrando, o <code>if</code> sem <code>else</code>, a função recursiva sem tipo, o tipo errado e o tipo <code>Any</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a fórmula na parede</h2>
+<p>Na cozinha da padaria, a Ana pregou na parede um papel: <strong>"massa = farinha × 1,6"</strong>. Não é uma receita com passos, é uma fórmula: dado o tanto de farinha, o tanto de massa sai na hora. Ninguém escreveria "Passo 1: pegue a farinha. Passo 2: multiplique por 1,6. Passo 3: entregue o resultado".</p>
+<p>Em Kotlin é igual. Quando a função é só uma conta, ela pode ser escrita como fórmula, com <code>=</code>. Quando ela tem vários passos, continua com chaves.</p>
+
+<hr>
+
+<h2>1. Das chaves para o <code>=</code></h2>
+<p>As três funções abaixo fazem exatamente a mesma coisa:</p>
+
+<pre class="file" data-file="tresformas.kt">fun dobroBloco(x: Int): Int {
+    return x * 2
+}
+
+fun dobroComTipo(x: Int): Int = x * 2
+
+fun dobro(x: Int) = x * 2
+
+fun main() {
+    println(dobroBloco(21))
+    println(dobroComTipo(21))
+    println(dobro(21))
+}
+</pre>
+
+<pre class="term">$ kotlinc tresformas.kt -include-runtime -d tresformas.jar
+$ java -jar tresformas.jar
+42
+42
+42
+</pre>
+
+<dl class="anatomy">
+  <dt>fun dobroBloco(x: Int): Int { return x * 2 }</dt><dd>A forma que você já conhece, de <a href="parametros.html">Parâmetros e Retorno</a>: o <strong>corpo de bloco</strong>, com chaves e <code>return</code>.</dd>
+  <dt>fun dobroComTipo(x: Int): Int = x * 2</dt><dd>O <strong>corpo de expressão</strong>: no lugar de <code>{ return … }</code>, um <code>=</code> e a expressão. O valor da expressão é o que a função devolve, sem precisar escrever <code>return</code>.</dd>
+  <dt>fun dobro(x: Int) = x * 2</dt><dd>A mesma coisa sem o <code>: Int</code>. O Kotlin olha a expressão (<code>Int</code> vezes <code>Int</code>) e <strong>infere</strong> (deduz) que a função devolve <code>Int</code>, como faz com <code>val total = 7.5</code>.</dd>
+  <dt>expressão</dt><dd>Qualquer pedaço de código que <strong>produz um valor</strong>: <code>x * 2</code>, <code>"Olá, $nome!"</code>, <code>nota &gt;= 7.0</code>, uma chamada de função. Daí o nome "função de uma expressão".</dd>
+</dl>
+
+<p>Outros exemplos da padaria, todos com o tipo inferido:</p>
+
+<pre class="file" data-file="padaria.kt">fun total(preco: Double, quantidade: Int) = preco * quantidade
+
+fun media(n1: Double, n2: Double) = (n1 + n2) / 2
+
+fun saudacao(nome: String) = "Olá, $nome!"
+
+fun main() {
+    println(total(0.75, 10))
+    println(media(8.0, 9.0))
+    println(saudacao("Bia"))
+}
+</pre>
+
+<pre class="term">$ kotlinc padaria.kt -include-runtime -d padaria.jar
+$ java -jar padaria.jar
+7.5
+8.5
+Olá, Bia!
+</pre>
+
+<p>A <code>total</code> e a <code>media</code> devolvem <code>Double</code>; a <code>saudacao</code>, <code>String</code>. Cada função cabe numa linha, e o nome mais os parâmetros já dizem tudo o que ela faz.</p>
+
+<div class="trykotlin" data-goal="src:fun\s+dobro\([^)]*\)[^{]*=;;out:42">
+<p class="try-task"><strong>Missão:</strong> reescreva a função <code>dobro</code> como função de uma expressão: apague as chaves e o <code>return</code> e use <code>=</code>. O programa deve continuar mostrando <code>42</code>.</p>
+<pre class="script" data-file="main.kt">fun dobro(x: Int): Int {
+    return x * 2
+}
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun dobro(x: Int) = x * 2
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Que tipo o Kotlin escolheu?</h2>
+<p>Sem o tipo escrito, como saber o que a função devolve? Olhando a expressão: <code>Double</code> vezes <code>Int</code> dá <code>Double</code>. E, se houver dúvida, o próprio <code>kotlinc</code> conta. Basta tentar guardar o resultado numa variável de outro tipo:</p>
+
+<pre class="file" data-file="inferido.kt">fun total(preco: Double, quantidade: Int) = preco * quantidade
+
+fun main() {
+    val texto: String = total(0.75, 10)
+    println(texto)
+}
+</pre>
+
+<pre class="term">$ kotlinc inferido.kt -include-runtime -d inferido.jar
+inferido.kt:4:25: error: initializer type mismatch: expected 'String', actual 'Double'.
+    val texto: String = total(0.75, 10)
+                        ^^^^^
+</pre>
+
+<p>"Esperado <code>'String'</code>, veio <code>'Double'</code>": o tipo que o Kotlin inferiu para a <code>total</code> é <code>Double</code>. (Nos editores como o IntelliJ, basta parar o mouse em cima do nome da função; veja <a href="intellij.html">Kotlin no IntelliJ IDEA</a>.)</p>
+
+<div class="warning">
+<strong>A inferência segue as regras da conta</strong>
+<p>O tipo inferido é o tipo da expressão, com as regras de sempre. Uma divisão de <code>Int</code> por <code>Int</code> continua jogando fora a parte decimal (<a href="operadores-aritmeticos.html">Operadores Aritméticos</a>):</p>
+<pre class="file" data-file="metade.kt">fun metade(x: Int) = x / 2
+
+fun metadeDecimal(x: Int) = x / 2.0
+
+fun main() {
+    println(metade(7))
+    println(metadeDecimal(7))
+}
+</pre>
+<pre class="term">$ kotlinc metade.kt -include-runtime -d metade.jar
+$ java -jar metade.jar
+3
+3.5
+</pre>
+<p>A <code>metade</code> devolve <code>Int</code> (e <code>7 / 2</code> dá <code>3</code>); a <code>metadeDecimal</code> devolve <code>Double</code>, porque o <code>2.0</code> é decimal. Quem lê só <code>fun metade(x: Int) = x / 2</code> pode não perceber. Nesses casos, escrever o tipo ajuda: <code>fun metade(x: Int): Int = x / 2</code> deixa claro que o resultado é inteiro de propósito.</p>
+</div>
+
+<hr>
+
+<h2>3. <code>if</code> e <code>when</code> como corpo</h2>
+<p>Em Kotlin, <code>if</code> e <code>when</code> também são expressões: produzem um valor (<a href="if-expressao.html">if Como Expressão</a>, <a href="when.html">when</a>). Então podem ser o corpo inteiro de uma função de uma expressão:</p>
+
+<pre class="file" data-file="ifexpr.kt">fun situacao(nota: Double) = if (nota &gt;= 7.0) "Aprovada" else "Recuperação"
+
+fun main() {
+    println("Bia: ${situacao(8.5)}")
+    println("Caio: ${situacao(5.5)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc ifexpr.kt -include-runtime -d ifexpr.jar
+$ java -jar ifexpr.jar
+Bia: Aprovada
+Caio: Recuperação
+</pre>
+
+<p>Compare com a <code>situacao</code> de <a href="parametros.html">Parâmetros e Retorno</a>, que tinha seis linhas e dois <code>return</code>. Aqui, o <code>if</code> escolhe um dos dois textos, e esse texto é o retorno. O <code>else</code> é obrigatório: sem ele, a função não teria resposta para as notas baixas.</p>
+
+<p>Com o <code>when</code>, a expressão ocupa várias linhas, e tudo bem: continua sendo <strong>uma</strong> expressão.</p>
+
+<pre class="file" data-file="whenexpr.kt">fun horario(dia: String) = when (dia) {
+    "sábado" -&gt; "7h às 13h"
+    "domingo" -&gt; "fechado"
+    else -&gt; "6h às 20h"
+}
+
+fun main() {
+    println("Segunda: ${horario("segunda")}")
+    println("Sábado: ${horario("sábado")}")
+    println("Domingo: ${horario("domingo")}")
+}
+</pre>
+
+<pre class="term">$ kotlinc whenexpr.kt -include-runtime -d whenexpr.jar
+$ java -jar whenexpr.jar
+Segunda: 6h às 20h
+Sábado: 7h às 13h
+Domingo: fechado
+</pre>
+
+<dl class="anatomy">
+  <dt>= when (dia) {</dt><dd>O <code>=</code> vem antes do <code>when</code>. As chaves aqui são <strong>do <code>when</code></strong>, não da função.</dd>
+  <dt>"sábado" -&gt; "7h às 13h"</dt><dd>Cada ramo dá um texto. O ramo escolhido é o valor do <code>when</code>, e o valor do <code>when</code> é o retorno da função.</dd>
+  <dt>else -&gt;</dt><dd>Obrigatório aqui, pelo mesmo motivo do <code>if</code>: todo dia precisa de um horário.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="src:fun\s+situacao\([^)]*\)[^{]*=\s*if;;out:Bia: Aprovada;;out:Caio: Recuperação">
+<p class="try-task"><strong>Missão:</strong> transforme a <code>situacao</code> numa função de uma expressão, com o <code>if</code> depois do <code>=</code>: <code>fun situacao(nota: Double) = if (nota &gt;= 7.0) "Aprovada" else "Recuperação"</code>. A saída deve continuar igual.</p>
+<pre class="script" data-file="main.kt">fun situacao(nota: Double): String {
+    if (nota &gt;= 7.0) {
+        return "Aprovada"
+    }
+    return "Recuperação"
+}
+
+fun main() {
+    println("Bia: ${situacao(8.5)}")
+    println("Caio: ${situacao(5.5)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun situacao(nota: Double) = if (nota &gt;= 7.0) "Aprovada" else "Recuperação"
+
+fun main() {
+    println("Bia: ${situacao(8.5)}")
+    println("Caio: ${situacao(5.5)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Textos prontos e funções que só mostram</h2>
+<p>Uma função de uma expressão pode montar um texto. A Ana quer os preços em reais, com vírgula:</p>
+
+<pre class="file" data-file="reais.kt">fun reais(valor: Double) = "R$ " + "%.2f".format(valor)
+
+fun main() {
+    println(reais(7.5))
+    println(reais(0.75 * 3))
+    println(7.5)
+}
+</pre>
+
+<pre class="term">$ kotlinc reais.kt -include-runtime -d reais.jar
+$ java -jar reais.jar
+R$ 7,50
+R$ 2,25
+7.5
+</pre>
+
+<p>O <code>"%.2f".format(valor)</code> escreve o número com duas casas decimais, e com <strong>vírgula</strong>, porque a máquina da Ana está em português do Brasil (o <em>Locale</em> pt_BR). Já o <code>println(7.5)</code> sozinho usa ponto: ele não olha o Locale. Os detalhes estão em <a href="format.html">Formatando Números</a>.</p>
+
+<p>Uma função que só mostra também pode usar o <code>=</code>. Ela devolve o que o <code>println</code> devolve, <code>Unit</code>. Até o <code>main</code> pode:</p>
+
+<pre class="file" data-file="unitexpr.kt">fun saudar(nome: String) = println("Olá, $nome!")
+
+fun main() = saudar("Bia")
+</pre>
+
+<pre class="term">$ kotlinc unitexpr.kt -include-runtime -d unitexpr.jar
+$ java -jar unitexpr.jar
+Olá, Bia!
+</pre>
+
+<p>Funciona, e você vai ver essa forma em exemplos por aí. Mas o <code>=</code> combina mais com funções que <strong>calculam</strong> um valor; para funções que fazem coisas (mostrar, gravar), as chaves deixam mais claro que é uma ação.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>Corpo de bloco</td><td><code>fun total(p: Double, q: Int): Double { return p * q }</code></td><td>Quando a função tem vários passos: variáveis, vários <code>println</code>, laços. Aqui o tipo de retorno é obrigatório (sem ele, a função é <code>Unit</code>).</td></tr>
+<tr><td>Expressão com tipo</td><td><code>fun total(p: Double, q: Int): Double = p * q</code></td><td>Uma expressão só, e o tipo não é óbvio (divisões, contas com tipos misturados) ou a função é usada por muita gente.</td></tr>
+<tr><td>Expressão sem tipo</td><td><code>fun total(p: Double, q: Int) = p * q</code></td><td>Uma expressão só, e o tipo salta aos olhos (um texto, uma conta simples).</td></tr>
+</table>
+</div>
+
+<p>As Convenções de Código do Kotlin recomendam o corpo de expressão sempre que a função é uma única expressão. Para o tipo, a regra prática é: se quem lê precisa parar para pensar no que a função devolve, escreva o tipo.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Chaves depois do <code>=</code>: a função devolve outra coisa</strong>
+<p>Quem vem da forma com chaves às vezes escreve as duas coisas juntas. Compila, mas não faz o que parece:</p>
+<pre class="file" data-file="chaves.kt">fun dobro(x: Int) = { x * 2 }
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="term">$ kotlinc chaves.kt -include-runtime -d chaves.jar
+$ java -jar chaves.jar
+ChavesKt$$Lambda/0x0000000059040620@70dea4e
+</pre>
+<p>Em vez de <code>42</code>, apareceu um nome estranho. Depois do <code>=</code>, as chaves <code>{ x * 2 }</code> não são o corpo da função: são uma <strong>lambda</strong>, um pedaço de código guardado para rodar depois (<a href="lambdas.html">Lambdas</a>). A <code>dobro</code> devolve esse pedaço de código, sem rodá-lo, e o <code>println</code> mostra o nome interno que a JVM deu a ele (os números mudam a cada execução). Se você tentar fazer conta com o resultado, o <code>kotlinc</code> mostra o tipo de verdade:</p>
+<pre class="term">$ kotlinc chaves2.kt -include-runtime -d chaves2.jar
+chaves2.kt:4:31: error: unresolved reference 'plus' for operator '+' on receiver of type '() -&gt; Int'.
+    val resultado = dobro(21) + 1
+                              ^
+</pre>
+<p>O tipo <code>() -&gt; Int</code> quer dizer "uma função sem parâmetros que devolve <code>Int</code>", e isso não se soma com <code>1</code>. <strong>Como consertar:</strong> escolha uma forma só: <code>fun dobro(x: Int) = x * 2</code> ou <code>fun dobro(x: Int): Int { return x * 2 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O contrário: chaves sem <code>=</code> e sem <code>return</code></strong>
+<pre class="file" data-file="blocosemreturn.kt">fun dobro(x: Int) {
+    x * 2
+}
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="term">$ kotlinc blocosemreturn.kt -include-runtime -d blocosemreturn.jar
+blocosemreturn.kt:2:7: warning: unused return value of 'times'.
+    x * 2
+      ^
+$ java -jar blocosemreturn.jar
+kotlin.Unit
+</pre>
+<p>Um <strong>aviso</strong>: compilou e rodou, mas mostrou <code>kotlin.Unit</code>. Sem <code>=</code>, as chaves são um corpo de bloco, e um corpo de bloco só devolve alguma coisa com <code>return</code>. A conta foi feita e jogada fora; a função, sem tipo de retorno, é <code>Unit</code>. O aviso diz isso: "valor de retorno de <code>'times'</code> não usado" (<code>times</code>, "vezes", é o nome interno do <code>*</code>; o <code>^</code> aponta o operador). <strong>Como consertar:</strong> <code>fun dobro(x: Int) = x * 2</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>=</code> com <code>return</code>: aviso de sobra</strong>
+<pre class="file" data-file="comreturn.kt">fun dobro(x: Int): Int = return x * 2
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="term">$ kotlinc comreturn.kt -include-runtime -d comreturn.jar
+comreturn.kt:1:26: warning: return is redundant when used as expression body.
+fun dobro(x: Int): Int = return x * 2
+                         ^^^^^^
+$ java -jar comreturn.jar
+42
+</pre>
+<p>"O <code>return</code> é redundante quando usado como corpo de expressão." Funciona (mostrou <code>42</code>), mas o <code>return</code> não tem função nenhuma ali: depois do <code>=</code>, o valor da expressão já é o retorno. <strong>Como consertar:</strong> apague o <code>return</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>if</code> sem <code>else</code></strong>
+<pre class="file" data-file="semelse.kt">fun situacao(nota: Double) = if (nota &gt;= 7.0) "Aprovada"
+
+fun main() {
+    println(situacao(8.5))
+}
+</pre>
+<pre class="term">$ kotlinc semelse.kt -include-runtime -d semelse.jar
+semelse.kt:1:30: error: 'if' must have both main and 'else' branches when used as an expression.
+fun situacao(nota: Double) = if (nota &gt;= 7.0) "Aprovada"
+                             ^^
+</pre>
+<p>"O <code>if</code> precisa ter o ramo principal e o <code>else</code> quando é usado como expressão." Com nota 5, qual seria o retorno? Não há resposta, então o Kotlin recusa. <strong>Como consertar:</strong> <code>… "Aprovada" else "Recuperação"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Função que chama a si mesma, sem tipo: <code>recursive problem</code></strong>
+<pre class="file" data-file="recursiva.kt">fun fatorial(n: Int) = if (n &lt;= 1) 1 else n * fatorial(n - 1)
+
+fun main() {
+    println(fatorial(5))
+}
+</pre>
+<pre class="term">$ kotlinc recursiva.kt -include-runtime -d recursiva.jar
+recursiva.kt:1:47: error: type checking has run into a recursive problem. Easiest workaround: specify the types of your declarations explicitly.
+fun fatorial(n: Int) = if (n &lt;= 1) 1 else n * fatorial(n - 1)
+                                              ^^^^^^^^^^^^^^^
+</pre>
+<p>"A verificação de tipos caiu num problema recursivo. A saída mais fácil: escreva os tipos explicitamente." Para inferir o tipo da <code>fatorial</code>, o Kotlin precisa do tipo de <code>fatorial(n - 1)</code>, que é justamente o que ele está tentando descobrir. Uma função que chama a si mesma se chama <strong>recursiva</strong> (<a href="recursao.html">Recursão</a>). <strong>Como consertar:</strong> o próprio <code>kotlinc</code> sugere: <code>fun fatorial(n: Int): Int = …</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O tipo escrito não combina com a expressão</strong>
+<pre class="file" data-file="tipoerrado.kt">fun media(n1: Double, n2: Double): Int = (n1 + n2) / 2
+
+fun main() {
+    println(media(8.0, 9.0))
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:1:42: error: return type mismatch: expected 'Int', actual 'Double'.
+fun media(n1: Double, n2: Double): Int = (n1 + n2) / 2
+                                         ^^^^^^^^^^^^^
+</pre>
+<p>A mesma mensagem do corpo de bloco, de <a href="parametros.html">Parâmetros e Retorno</a>, agora apontando a expressão inteira depois do <code>=</code>. A média de dois <code>Double</code> é <code>Double</code>. <strong>Como consertar:</strong> <code>: Double</code>, ou apague o tipo e deixe o Kotlin inferir.</p>
+</div>
+
+<div class="cenario">
+<strong>Ramos de tipos diferentes: o tipo vira <code>Any</code></strong>
+<pre class="file" data-file="misturado.kt">fun desconto(preco: Double) = if (preco &gt;= 50.0) 5.0 else "sem desconto"
+
+fun main() {
+    println(desconto(80.0))
+    println(desconto(10.0))
+    val valor: Double = desconto(80.0)
+}
+</pre>
+<pre class="term">$ kotlinc misturado.kt -include-runtime -d misturado.jar
+misturado.kt:6:25: error: initializer type mismatch: expected 'Double', actual 'Any'.
+    val valor: Double = desconto(80.0)
+                        ^^^^^^^^
+</pre>
+<p>Um ramo dá <code>Double</code> (<code>5.0</code>) e o outro, <code>String</code>. Sem o tipo escrito, o Kotlin não recusa a função: ele infere <code>Any</code> ("qualquer coisa"), o tipo que serve para os dois. Os dois <code>println</code> até funcionariam, mas o resultado não pode mais ser usado como número, e o erro só aparece longe da função, na linha 6. <strong>Como consertar:</strong> os dois ramos do mesmo tipo (<code>else 0.0</code>). Escrever <code>: Double</code> na função faria o erro aparecer no lugar certo, no <code>"sem desconto"</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>fun f(x: Int) = x * 2</code></td><td>Corpo de expressão; devolve o valor da expressão; tipo inferido (<code>Int</code>)</td></tr>
+<tr><td><code>fun f(x: Int): Int = x * 2</code></td><td>O mesmo, com o tipo escrito</td></tr>
+<tr><td><code>fun f(n: Double) = if (…) "A" else "B"</code></td><td><code>if</code> como corpo; o <code>else</code> é obrigatório</td></tr>
+<tr><td><code>fun f(d: String) = when (d) { … else -&gt; … }</code></td><td><code>when</code> como corpo, em várias linhas</td></tr>
+<tr><td><code>fun f(x: Int) = { x * 2 }</code></td><td>Cuidado: devolve uma lambda, não o número</td></tr>
+<tr><td><code>fun f(x: Int) { x * 2 }</code></td><td>Cuidado: corpo de bloco sem <code>return</code>, devolve <code>Unit</code> (aviso <code>unused return value</code>)</td></tr>
+<tr><td>Função recursiva</td><td>Tipo de retorno obrigatório</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a função</h3>
+<p>Complete para a função devolver o triplo, na forma de uma expressão:</p>
+<div class="ex-code">fun triplo(x: Int) <input data-answer="=" aria-label="símbolo do corpo de expressão"> x * 3</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual é o tipo?</h3>
+<p>Qual tipo o Kotlin infere para <code>fun preco(quilos: Int) = quilos * 12.5</code>?</p>
+<div class="ex-code"><input data-answer="Double" aria-label="tipo inferido"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun fila(pessoas: Int) = if (pessoas &gt; 5) "longa" else "curta"
+
+fun main() {
+    println("A fila está ${fila(8)}")
+}
+</pre>
+<div class="ex-code">Mostra: A fila está <input data-answer="longa" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(dobro(21))</code> com <code>fun dobro(x: Int) = { x * 2 }</code>?</p>
+<label><input type="radio" name="q4"> <code>42</code></label>
+<label><input type="radio" name="q4"> Um nome interno, como <code>MainKt$$Lambda/…</code>, porque a função devolve uma lambda</label>
+<label><input type="radio" name="q4"> <code>kotlin.Unit</code></label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Em qual destas funções o tipo de retorno é obrigatório?</p>
+<label><input type="radio" name="q5"> <code>fun nome() = "Ana"</code></label>
+<label><input type="radio" name="q5"> <code>fun soma(a: Int, b: Int) = a + b</code></label>
+<label><input type="radio" name="q5"> <code>fun par(n: Int) = n % 2 == 0</code></label>
+<label><input type="radio" name="q5"> <code>fun potencia(n: Int) = if (n == 0) 1 else 2 * potencia(n - 1)</code></label>
+</div>
+
+<h3>Missão final: o caixa da lojinha</h3>
+
+<div class="trykotlin" data-goal="semerro;;src:fun\s+total\([^)]*\)[^{]*=;;src:fun\s+frete\([^)]*\)[^{]*=\s*if;;out:Compra: R$ 50,00;;out:Frete: R$ 0,00;;out:Compra: R$ 18,00;;out:Frete: R$ 8,00">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> e a <code>reais</code> estão prontos. Escreva, como funções de uma expressão, a <code>total(preco: Double, quantidade: Int)</code>, que devolve o preço vezes a quantidade, e a <code>frete(compra: Double)</code>, que devolve <code>0.0</code> para compras a partir de 50 reais e <code>8.0</code> para as menores (use um <code>if</code> depois do <code>=</code>).</p>
+<pre class="script" data-file="main.kt">fun reais(valor: Double) = "R$ " + "%.2f".format(valor)
+
+// escreva aqui a total e a frete
+
+fun main() {
+    val compra1 = total(12.5, 4)
+    println("Compra: ${reais(compra1)}")
+    println("Frete: ${reais(frete(compra1))}")
+    val compra2 = total(6.0, 3)
+    println("Compra: ${reais(compra2)}")
+    println("Frete: ${reais(frete(compra2))}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun reais(valor: Double) = "R$ " + "%.2f".format(valor)
+
+fun total(preco: Double, quantidade: Int) = preco * quantidade
+
+fun frete(compra: Double) = if (compra &gt;= 50.0) 0.0 else 8.0
+
+fun main() {
+    val compra1 = total(12.5, 4)
+    println("Compra: ${reais(compra1)}")
+    println("Frete: ${reais(frete(compra1))}")
+    val compra2 = total(6.0, 3)
+    println("Compra: ${reais(compra2)}")
+    println("Frete: ${reais(frete(compra2))}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Compra: R$ 50,00</code>, <code>Frete: R$ 0,00</code>, <code>Compra: R$ 18,00</code> e <code>Frete: R$ 8,00</code> (as vírgulas vêm do Locale pt_BR).</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma função cujo corpo é uma única expressão pode ser escrita com <code>=</code>: <code>fun dobro(x: Int) = x * 2</code>. O valor da expressão é o retorno, sem <code>return</code>.</li>
+  <li>O tipo de retorno pode ser omitido: o Kotlin infere pelo tipo da expressão. Escreva o tipo quando ele não for óbvio, e sempre nas funções recursivas.</li>
+  <li><code>if</code> (com <code>else</code>) e <code>when</code> podem ser o corpo inteiro da função.</li>
+  <li><code>= { … }</code> devolve uma lambda, não o valor; <code>{ … }</code> sem <code>return</code> devolve <code>Unit</code>. Escolha uma forma só.</li>
+  <li>Ramos de tipos diferentes fazem o tipo inferido virar <code>Any</code>: com o tipo escrito, o erro aparece no lugar certo.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
