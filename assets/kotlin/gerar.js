@@ -185,8 +185,10 @@
   /* ---------- programa ---------- */
   G.programa = function () {
     var self = this;
+    K.$g = this;
     this.coletar();
     this.resolverSupers();
+    this.conferirImports();
     var out = this.saida;
     out.push('"use strict";');
     out.push("var $B = $R.B, $K = $R.K, $D = $R.D, $C = $R.ch, $U = $R.Unit;");
@@ -268,7 +270,50 @@
     var e = d.expr;
     return e.k === "chamada" && e.cal.k === "id" && e.cal.nome === "runBlocking" && !e.targs && !!e.lambda && ultimoJob(e.lambda.corpo);
   };
-  G.nomeClasseArq = function (nome) { var n = nome.replace(/^.*\//, "").replace(/\.kt$/, ""); return n.charAt(0).toUpperCase() + n.slice(1) + "Kt"; };
+  G.nomeClasseArq = function (nome) {
+    var n = nome.replace(/^.*\//, "").replace(/\.kt$/, "");
+    var a = (this.arqs || []).filter(function (x) { return x.nome === nome; })[0];
+    var pac = a && a.ast.pacote ? a.ast.pacote + "." : "";
+    return pac + n.charAt(0).toUpperCase() + n.slice(1) + "Kt";
+  };
+  // pacotes do programa: import de um pacote/nome que não existe; o que fica visível entre pacotes
+  G.pacotesPrograma = function () { var r = []; this.arqs.forEach(function (a) { if (a.ast.pacote && r.indexOf(a.ast.pacote) < 0) r.push(a.ast.pacote); }); return r; };
+  G.conferirImports = function () {
+    var self = this, pacs = this.pacotesPrograma();
+    if (!pacs.length) return;
+    var ehPrefixo = function (x) { return pacs.some(function (p) { return p === x || p.indexOf(x + ".") === 0; }); };
+    this.arqs.forEach(function (a) {
+      self.arqAtual = a;
+      a.ast.imports.forEach(function (im) {
+        if (!ehPrefixo(im.partes[0])) return;
+        // posições de cada parte no texto
+        var src = a.src, pos = [], k = im.p + 6;
+        im.partes.forEach(function (pt) { var i = src.indexOf(pt, k); pos.push(i); k = i + pt.length; });
+        var nPac = im.tudo ? im.partes.length : im.partes.length - 1;
+        for (var i = 1; i <= nPac; i++) {
+          if (!ehPrefixo(im.partes.slice(0, i).join("."))) { self.erro("unresolved reference '" + im.partes[i - 1] + "'.", pos[i - 1], pos[i - 1] + im.partes[i - 1].length); return; }
+        }
+        var pacI = im.partes.slice(0, nPac).join(".");
+        if (pacs.indexOf(pacI) < 0) { self.erro("unresolved reference '" + im.partes[nPac - 1] + "'.", pos[nPac - 1], pos[nPac - 1] + im.partes[nPac - 1].length); return; }
+        if (im.tudo) return;
+        var nome = im.partes[nPac];
+        var existe = self.arqs.some(function (b) { return (b.ast.pacote || "") === pacI && b.ast.decls.some(function (d) { return d.nome === nome; }); });
+        if (!existe) self.erro("unresolved reference '" + nome + "'.", pos[nPac], pos[nPac] + nome.length);
+      });
+    });
+  };
+  G.visivelTopo = function (d) {
+    if (!d || !d.arq || !this.arqAtual) return true;
+    var pd = d.arq.ast.pacote || "", pa = this.arqAtual.ast.pacote || "";
+    if (pd === pa) return true;
+    return this.arqAtual.ast.imports.some(function (im) {
+      var full = im.partes.join(".");
+      if (im.tudo) return full === pd;
+      return im.partes.slice(0, -1).join(".") === pd && im.partes[im.partes.length - 1] === d.nome;
+    });
+  };
+  // nome da classe na JVM (com o pacote do arquivo): loja.Produto, loja.Loja$Caixa
+  G.nomeJvm = function (info) { var pac = info.arq && info.arq.ast && info.arq.ast.pacote ? info.arq.ast.pacote + "." : ""; return pac + info.nomeQ.replace(/\./g, "$"); };
   G.escopoTopo = function () {
     var e = new Escopo(null);
     return e;
@@ -300,7 +345,7 @@
   G.funcao = function (d, info, escFora, nomeJs) {
     var self = this;
     var susp = !!d.mods.suspend;
-    var nomePilha = info ? (info.nomeQ.replace(/\./g, "$") + "." + d.nome) : (this.nomeClasseArq(this.arqAtual.nome) + "." + d.nome);
+    var nomePilha = info ? (K.$g.nomeJvm(info) + "." + d.nome) : (this.nomeClasseArq(this.arqAtual.nome) + "." + d.nome);
     if (escFora && !info) nomePilha = escFora.fn ? escFora.fn.nome.replace(/\$.*$/, "") + "$" + d.nome : nomePilha;
     var fctx = this.novoFctx(nomePilha, susp, { decl: d, ret: this.tipoDecl(d.ret) || (d.expr ? null : T("Unit")), tailrec: !!d.mods.tailrec });
     var esc = new Escopo(escFora || this.escopoTopo());
@@ -447,7 +492,7 @@
     (function junta(i) { if (supNomes.indexOf(i.nome) < 0) supNomes.push(i.nome); if (i.nomeQ !== i.nome && supNomes.indexOf(i.nomeQ) < 0) supNomes.push(i.nomeQ); if (i.base) junta(i.base); i.ifaces.forEach(junta); })(info);
     d.supers.forEach(function (s) { if (!self.classes[s.tipo.n]) supNomes.push(s.tipo.n); });
     out.push("function " + C + "() {}");
-    out.push("$R.classe(" + C + ", " + baseJs + ", " + q(info.nomeQ) + ", " + q(supNomes) + ", [" + info.ifaces.map(function (i) { return i.js; }).join(", ") + "], " + q({ kind: info.kind, data: info.data, abstrata: info.abstrata, enum: info.enum, objeto: info.objeto, rt: info.baseRt || null, value: info.value }) + ");");
+    out.push("$R.classe(" + C + ", " + baseJs + ", " + q(info.nomeQ) + ", " + q(supNomes) + ", [" + info.ifaces.map(function (i) { return i.js; }).join(", ") + "], " + q({ kind: info.kind, data: info.data, abstrata: info.abstrata, enum: info.enum, objeto: info.objeto, rt: info.baseRt || null, value: info.value, pac: info.arq && info.arq.ast.pacote || null }) + ");");
     // valor de um campo antes de o construtor chegar nele (como na JVM): null, 0, false
     if (info.kind !== "interface") Object.keys(info.props).forEach(function (n) {
       var pr = info.props[n], dc = pr.decl;
@@ -510,7 +555,7 @@
     var prim = d.prim || [];
     // ----- corpo de inicialização: propriedades e init na ordem -----
     // value class: o init roda em Email.constructor-impl (um quadro só na pilha)
-    var fIni = this.novoFctx(info.nomeQ.replace(/\./g, "$") + (info.value ? ".constructor-impl" : ".<init>"), false);
+    var fIni = this.novoFctx(K.$g.nomeJvm(info) + (info.value ? ".constructor-impl" : ".<init>"), false);
     var escI = new Escopo(escC); escI.fn = fIni;
     var paramsPrim = prim.map(function (p) { return "v_" + jsId(p.nome); });
     prim.forEach(function (p) {
@@ -583,7 +628,7 @@
       m.params.forEach(function (p) { if (p.valSec) self.erro("'" + p.valSec.v + "' on secondary constructor parameter is prohibited.", p.valSec.p, p.valSec.f); });
       if (d.prim && !m.deleg && m.pc !== undefined) self.erro("primary constructor call expected.", m.pc, m.fp);
       var nj = "$i" + (k + 1);
-      var fc = self.novoFctx(info.nomeQ.replace(/\./g, "$") + ".<init>", false);
+      var fc = self.novoFctx(K.$g.nomeJvm(info) + ".<init>", false);
       var ec = new Escopo(escC); ec.fn = fc;
       var ps = m.params.map(function (p) { ec.def(p.nome, { k: "var", js: "v_" + jsId(p.nome), t: self.tipoDecl(p.tipo), mut: false, param: true }); return "v_" + jsId(p.nome); });
       var linhas = [];
@@ -617,10 +662,10 @@
       if (m.get || m.set || m.deleg || m.mods.lateinit) {
         var g, s;
         if (m.deleg) {
-          g = "function () { return $R.delegGet(this." + bn + ", this, " + q(m.nome) + ", " + q(info.nomeQ.replace(/\./g, "$") + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); }";
+          g = "function () { return $R.delegGet(this." + bn + ", this, " + q(m.nome) + ", " + q(K.$g.nomeJvm(info) + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); }";
           s = m.mut ? "function (v) { $R.delegSet(this." + bn + ", this, " + q(m.nome) + ", v); }" : null;
         } else if (m.mods.lateinit) {
-          g = "function () { if (this." + bn + " === undefined) $R.lateinit(" + q(m.nome) + ", " + q(info.nomeQ.replace(/\./g, "$") + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); return this." + bn + "; }";
+          g = "function () { if (this." + bn + " === undefined) $R.lateinit(" + q(m.nome) + ", " + q(K.$g.nomeJvm(info) + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); return this." + bn + "; }";
           s = "function (v) { this." + bn + " = v; }";
         } else {
           g = m.get && !m.get.decl ? self.acessor(m, m.get, escC, thisJs, info, false) : "function () { return this." + bn + "; }";
@@ -712,7 +757,7 @@
   };
   G.linhaJs = function (n) { return "$f.l = " + this.linha(n.p) + "; "; };
   G.acessor = function (m, ac, escC, thisJs, info, ehSet) {
-    var fc = this.novoFctx(info.nomeQ.replace(/\./g, "$") + "." + (ehSet ? "set" : "get") + m.nome.charAt(0).toUpperCase() + m.nome.slice(1), false);
+    var fc = this.novoFctx(K.$g.nomeJvm(info) + "." + (ehSet ? "set" : "get") + m.nome.charAt(0).toUpperCase() + m.nome.slice(1), false);
     var esc = new Escopo(escC); esc.fn = fc;
     esc.def("field", { k: "var", js: thisJs + ".b_" + jsId(m.nome), t: this.tipoDecl(m.tipo), mut: true, campo: true });
     var corpo = [];

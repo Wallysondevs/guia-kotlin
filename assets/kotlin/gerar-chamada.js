@@ -153,6 +153,7 @@
     if (v && v.k === "topo") {
       return this.chamarValor(R(v.d.js, this.tipoDecl(v.d.tipo) || v.d.tipoInf), e, esc);
     }
+    if (v && v.k === "classe" && !v.info.dono && !this.visivelTopo(v.info.decl)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
     if (v && v.k === "classe") return this.construir(v.info, e, esc);
     if (v && v.k === "dinamico") {
       // receptor sem tipo conhecido (apply/with/buildString…): tenta nele, depois as funções de fora
@@ -172,6 +173,8 @@
       var arqA = this.arqAtual;
       if (ds2.every(function (d) { return d.mods && d.mods.private && d.arq && d.arq !== arqA; })) { this.erro("cannot access '" + this.assinatura(ds2[0], null) + "': it is private in file.", e.cal.p, e.cal.f); return R("null"); }
       ds2 = ds2.filter(function (d) { return !(d.mods && d.mods.private && d.arq && d.arq !== arqA); });
+      // função de outro pacote sem import
+      if (!ds2.some(function (d) { return self.visivelTopo(d); })) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
       return this.chamarDecl(ds2, function (d) { return ds2.length > 1 && !d ? "f_" + jsId(nome) : (d ? d.js : ds2[0].js); }, e, esc, null);
     }
     // funções da biblioteca

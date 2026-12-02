@@ -175,7 +175,7 @@
       tipos.Any = true;
       C.prototype.$tipos = tipos;
       C.prototype.$nome = nome;
-      C.prototype.$nomeJava = nome.replace(/\./g, "$");
+      C.prototype.$nomeJava = (op && op.pac ? op.pac + "." : "") + nome.replace(/\./g, "$");
       C.$op = op || {};
       C.$nome = nome;
       // métodos padrão das interfaces (se a classe/base não tem)
@@ -327,7 +327,7 @@
     var classeOrig = R.classe;
     R.classe = function (C, Base, nome, sups, ifaces, op) {
       var r = classeOrig(C, Base, nome, sups, ifaces, op);
-      if (Base && Base.prototype instanceof Throwable || Base === Throwable) { classesUsuarioExc[nome.replace(/\./g, "$")] = C; C.prototype.$nomeJava = nome.replace(/\./g, "$"); }
+      if (Base && Base.prototype instanceof Throwable || Base === Throwable) { classesUsuarioExc[(op && op.pac ? op.pac + "." : "") + nome.replace(/\./g, "$")] = C; C.prototype.$nomeJava = (op && op.pac ? op.pac + "." : "") + nome.replace(/\./g, "$"); }
       return r;
     };
     function novaExc(nome, msg, causa) {
