@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin value class e typealias — tipos próprios para CPF, telefone e preço | Guia Kotlin</title>
+<meta name="description" content="value class e typealias do Kotlin para quem nunca programou: @JvmInline value class Cpf(val valor: String) para o compilador não deixar trocar um CPF por um telefone, init com require para validar, funções dentro da value class, typealias para dar apelidos a tipos compridos, a diferença entre os dois e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">value class e typealias</span></h1>
+
+<p class="intro">No cadastro da lojinha, o CPF e o telefone da cliente são dois textos de 11 números. Para o Kotlin, os dois são só <code>String</code>, e nada impede a Ana de passar um no lugar do outro: o programa compila, roda e grava os dados trocados. Nesta aula você vai ver duas ferramentas para dar nomes melhores aos tipos. A <strong><code>value class</code></strong> ("classe de valor") cria um tipo novo, <code>Cpf</code>, que o compilador não deixa confundir com <code>Telefone</code>. O <strong><code>typealias</code></strong> ("apelido de tipo") só dá um nome curto a um tipo que já existe.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O problema dos tipos "todos <code>String</code>" e como o <code>@JvmInline value class Cpf(val valor: String)</code> resolve.</li>
+  <li>Validar o valor na criação, com <code>init</code> e <code>require</code>.</li>
+  <li>Colocar funções dentro da value class (<code>cpf.formatado()</code>).</li>
+  <li>As regras da value class: uma propriedade só, <code>val</code>, com <code>@JvmInline</code>.</li>
+  <li><code>typealias</code> para nomes curtos (<code>typealias Estoque = MutableMap&lt;String, Int&gt;</code>) e por que ele <strong>não</strong> protege contra trocas.</li>
+  <li>Os erros reais do <code>kotlinc</code> com esses dois recursos.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: etiquetas nos potes</h2>
+<p>Na cozinha da padaria, o açúcar e o sal ficam em potes iguais, brancos. Quem pega com pressa troca um pelo outro, e o bolo sai salgado. A solução da Ana: <strong>etiquetas</strong>. O conteúdo continua o mesmo pó branco, mas agora cada pote diz o que é, e ninguém mais confunde.</p>
+<p>A <code>value class</code> é a etiqueta: por dentro, o CPF continua sendo um texto, mas o compilador lê a etiqueta <code>Cpf</code> e recusa um <code>Telefone</code> no lugar. O <code>typealias</code> é outra coisa: é escrever um <strong>apelido</strong> na tampa, como chamar o pote de sal de "o branco". Ajuda a ler, mas não impede a troca.</p>
+
+<hr>
+
+<h2>1. O problema: tudo é <code>String</code></h2>
+
+<pre class="file" data-file="troca.kt">fun cadastrar(cpf: String, telefone: String) {
+    println("CPF: $cpf | Telefone: $telefone")
+}
+
+fun main() {
+    val cpf = "12345678901"
+    val telefone = "11987654321"
+    cadastrar(cpf, telefone)
+    cadastrar(telefone, cpf)
+}
+</pre>
+
+<pre class="term">$ kotlinc troca.kt -include-runtime -d troca.jar
+$ java -jar troca.jar
+CPF: 12345678901 | Telefone: 11987654321
+CPF: 11987654321 | Telefone: 12345678901
+</pre>
+
+<p>A segunda chamada passou os dois na ordem errada. O compilador não reclamou, porque os dois parâmetros são <code>String</code> e os dois valores também. O cadastro saiu com o telefone no lugar do CPF. <a href="argumentos-nomeados.html">Argumentos nomeados</a> (<code>cadastrar(cpf = …, telefone = …)</code>) ajudam, mas só se a pessoa lembrar de usar.</p>
+
+<hr>
+
+<h2>2. A primeira value class</h2>
+
+<pre class="file" data-file="cpf.kt">@JvmInline
+value class Cpf(val valor: String)
+
+@JvmInline
+value class Telefone(val valor: String)
+
+fun cadastrar(cpf: Cpf, telefone: Telefone) {
+    println("CPF: ${cpf.valor} | Telefone: ${telefone.valor}")
+}
+
+fun main() {
+    val cpf = Cpf("12345678901")
+    val telefone = Telefone("11987654321")
+    cadastrar(cpf, telefone)
+    println(cpf)
+    println(cpf == Cpf("12345678901"))
+}
+</pre>
+
+<pre class="term">$ kotlinc cpf.kt -include-runtime -d cpf.jar
+$ java -jar cpf.jar
+CPF: 12345678901 | Telefone: 11987654321
+Cpf(valor=12345678901)
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>value class Cpf(…)</dt><dd>Declara um tipo novo, <code>Cpf</code>, como uma <a href="classes.html">classe</a>. A palavra <code>value</code> diz que ele só embrulha um valor.</dd>
+  <dt>(val valor: String)</dt><dd>A única propriedade: o texto de dentro. Para ler, <code>cpf.valor</code>.</dd>
+  <dt>@JvmInline</dt><dd>Uma <strong>anotação</strong> (uma marca com <code>@</code> que dá uma instrução ao compilador). "Inline" quer dizer "em linha": na JVM, o compilador tira a embalagem e guarda só a <code>String</code> por dentro. A etiqueta existe para o compilador, mas o programa rodando não gasta memória com uma caixa extra. Na JVM, ela é obrigatória.</dd>
+  <dt>Cpf("12345678901")</dt><dd>Cria um CPF, como qualquer objeto. Não existe <code>new</code> no Kotlin.</dd>
+  <dt>println(cpf) → Cpf(valor=12345678901)</dt><dd>O <code>toString()</code> já vem pronto, no mesmo formato das <a href="data-class.html">data classes</a>.</dd>
+  <dt>cpf == Cpf("12345678901") → true</dt><dd>Duas value classes com o mesmo valor dentro são iguais.</dd>
+</dl>
+
+<p>Agora tente trocar a ordem, como na seção 1:</p>
+
+<pre class="file" data-file="cpftroca.kt">@JvmInline
+value class Cpf(val valor: String)
+
+@JvmInline
+value class Telefone(val valor: String)
+
+fun cadastrar(cpf: Cpf, telefone: Telefone) {
+    println("CPF: ${cpf.valor} | Telefone: ${telefone.valor}")
+}
+
+fun main() {
+    val cpf = Cpf("12345678901")
+    val telefone = Telefone("11987654321")
+    cadastrar(telefone, cpf)
+}
+</pre>
+
+<pre class="term">$ kotlinc cpftroca.kt -include-runtime -d cpftroca.jar
+cpftroca.kt:14:15: error: argument type mismatch: actual type is 'Telefone', but 'Cpf' was expected.
+    cadastrar(telefone, cpf)
+              ^^^^^^^^
+cpftroca.kt:14:25: error: argument type mismatch: actual type is 'Cpf', but 'Telefone' was expected.
+    cadastrar(telefone, cpf)
+                        ^^^
+</pre>
+
+<p>"O tipo do argumento não combina: veio <code>'Telefone'</code>, mas era esperado <code>'Cpf'</code>." E o mesmo para o segundo argumento. O engano que antes passava em silêncio agora para o <code>kotlinc</code> antes de o programa existir. É para isso que serve a value class.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:CPF: 12345678901 | Telefone: 11987654321">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a chamada passa o telefone no lugar do CPF. Rode, leia os dois erros e conserte a ordem dos argumentos.</p>
+<pre class="script" data-file="main.kt">@JvmInline
+value class Cpf(val valor: String)
+
+@JvmInline
+value class Telefone(val valor: String)
+
+fun cadastrar(cpf: Cpf, telefone: Telefone) {
+    println("CPF: ${cpf.valor} | Telefone: ${telefone.valor}")
+}
+
+fun main() {
+    val cpf = Cpf("12345678901")
+    val telefone = Telefone("11987654321")
+    cadastrar(telefone, cpf)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">@JvmInline
+value class Cpf(val valor: String)
+
+@JvmInline
+value class Telefone(val valor: String)
+
+fun cadastrar(cpf: Cpf, telefone: Telefone) {
+    println("CPF: ${cpf.valor} | Telefone: ${telefone.valor}")
+}
+
+fun main() {
+    val cpf = Cpf("12345678901")
+    val telefone = Telefone("11987654321")
+    cadastrar(cpf, telefone)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Validar na criação: <code>init</code> e <code>require</code></h2>
+<p>Uma etiqueta ajuda mais se o pote só aceitar o que é certo. Um CPF tem 11 dígitos, e só números. A value class pode ter um bloco <code>init</code> (o mesmo de <a href="construtores.html">Construtor Primário e init</a>), que roda toda vez que um <code>Cpf</code> é criado. Dentro dele, o <code>require</code> ("exigir") confere uma condição e, se ela for falsa, lança uma <code>IllegalArgumentException</code> com a sua mensagem (mais em <a href="require-check.html">require, check e error</a>):</p>
+
+<pre class="file" data-file="cpfinit.kt">@JvmInline
+value class Cpf(val valor: String) {
+    init {
+        require(valor.length == 11) { "CPF precisa ter 11 dígitos, mas tem ${valor.length}: $valor" }
+        require(valor.all { it.isDigit() }) { "CPF só pode ter números: $valor" }
+    }
+
+    fun formatado(): String =
+        "${valor.substring(0, 3)}.${valor.substring(3, 6)}.${valor.substring(6, 9)}-${valor.substring(9)}"
+}
+
+fun main() {
+    val cpf = Cpf("12345678901")
+    println(cpf.formatado())
+    val errado = Cpf("123")
+    println(errado.formatado())
+}
+</pre>
+
+<pre class="term">$ kotlinc cpfinit.kt -include-runtime -d cpfinit.jar
+$ java -jar cpfinit.jar
+123.456.789-01
+Exception in thread "main" java.lang.IllegalArgumentException: CPF precisa ter 11 dígitos, mas tem 3: 123
+	at Cpf.constructor-impl(cpfinit.kt:4)
+	at CpfinitKt.main(cpfinit.kt:15)
+	at CpfinitKt.main(cpfinit.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>init { … }</dt><dd>Roda na criação de cada <code>Cpf</code>, antes de qualquer outra coisa poder usá-lo.</dd>
+  <dt>require(condição) { "mensagem" }</dt><dd>Se a condição for falsa, para tudo com a mensagem entre chaves. A mensagem fica numa <a href="lambdas.html">lambda</a> para só ser montada quando precisa.</dd>
+  <dt>valor.all { it.isDigit() }</dt><dd>"Todas as letras são dígitos?" (<a href="colecoes-consultas.html">all</a> funciona em textos também, letra por letra).</dd>
+  <dt>fun formatado()</dt><dd>Uma função da value class, chamada com ponto, como em qualquer classe: <code>123.456.789-01</code>.</dd>
+  <dt>at Cpf.constructor-impl(cpfinit.kt:4)</dt><dd>A exceção nasceu na linha 4 (o primeiro <code>require</code>), dentro do "construtor" do <code>Cpf</code>. O nome <code>constructor-impl</code> é como o compilador chama a criação de uma value class por dentro: a embalagem não existe na JVM, então o construtor vira uma função comum.</dd>
+  <dt>at CpfinitKt.main(cpfinit.kt:15)</dt><dd>Quem pediu o CPF ruim: a linha 15, <code>Cpf("123")</code>. A linha 16 nunca rodou.</dd>
+</dl>
+
+<p>O segundo <code>require</code> também funciona. Com <code>Cpf("1234567890a")</code> (11 caracteres, mas com uma letra), a saída real foi:</p>
+
+<pre class="term">$ java -jar cpfletra.jar
+Exception in thread "main" java.lang.IllegalArgumentException: CPF só pode ter números: 1234567890a
+	at Cpf.constructor-impl(cpfletra.kt:5)
+	at CpfletraKt.main(cpfletra.kt:10)
+	at CpfletraKt.main(cpfletra.kt)
+</pre>
+
+<p>Com isso, todo <code>Cpf</code> que existe no programa é válido: quem recebe um <code>Cpf</code> não precisa conferir de novo.</p>
+
+<h3>Value class dentro de outras classes</h3>
+<p>Uma value class se usa como qualquer tipo: numa <a href="data-class.html">data class</a>, numa lista.</p>
+
+<pre class="file" data-file="vcdata.kt">@JvmInline
+value class Cpf(val valor: String)
+
+data class Cliente(val nome: String, val cpf: Cpf)
+
+fun main() {
+    val ana = Cliente("Ana", Cpf("12345678901"))
+    println(ana)
+    println(ana.cpf.valor.length)
+    val lista = listOf(Cpf("11111111111"), Cpf("22222222222"))
+    println(lista)
+}
+</pre>
+
+<pre class="term">$ kotlinc vcdata.kt -include-runtime -d vcdata.jar
+$ java -jar vcdata.jar
+Cliente(nome=Ana, cpf=Cpf(valor=12345678901))
+11
+[Cpf(valor=11111111111), Cpf(valor=22222222222)]
+</pre>
+
+<hr>
+
+<h2>4. As regras da value class</h2>
+<p>A value class é feita para embrulhar <strong>um</strong> valor sem custo. Por isso ela tem regras que uma classe comum não tem. Cada uma, quebrada, dá um erro claro do <code>kotlinc</code> (estão em <a href="#errado">Quando dá errado</a>):</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Regra</th><th>Por quê</th></tr>
+<tr><td>Exatamente <strong>uma</strong> propriedade no construtor</td><td>Na JVM, ela vira esse valor sozinho; não dá para "tirar a embalagem" de dois valores.</td></tr>
+<tr><td>Essa propriedade é <code>val</code></td><td>Um valor que não muda: o CPF da cliente não troca depois de criado.</td></tr>
+<tr><td><code>@JvmInline</code> em cima</td><td>Na JVM, o Kotlin exige a anotação.</td></tr>
+<tr><td>Sem <code>===</code></td><td>Como não existe caixa de verdade, não faz sentido perguntar "é o mesmo objeto?". Use <code>==</code>.</td></tr>
+</table>
+</div>
+<p>Ela pode ter <code>init</code>, funções e propriedades calculadas (com <code>get()</code>, como em <a href="propriedades.html">Propriedades</a>), e pode implementar <a href="interfaces.html">interfaces</a>.</p>
+
+<hr>
+
+<h2>5. <code>typealias</code>: um apelido para um tipo</h2>
+<p>Alguns tipos são compridos de escrever e difíceis de ler: <code>MutableMap&lt;String, Int&gt;</code>, <code>(Double) -&gt; Double</code>. O <code>typealias</code> dá um nome curto a eles. Ele fica fora de qualquer função, no topo do arquivo:</p>
+
+<pre class="file" data-file="alias.kt">typealias Estoque = MutableMap&lt;String, Int&gt;
+typealias Regra = (Double) -&gt; Double
+
+fun repor(estoque: Estoque, produto: String, quantidade: Int) {
+    estoque[produto] = (estoque[produto] ?: 0) + quantidade
+}
+
+fun aplicar(preco: Double, regra: Regra): Double = regra(preco)
+
+fun main() {
+    val estoque: Estoque = mutableMapOf("pão" to 30, "bolo" to 4)
+    repor(estoque, "bolo", 6)
+    repor(estoque, "café", 10)
+    println(estoque)
+    val promocao: Regra = { it * 0.9 }
+    println(aplicar(10.0, promocao))
+}
+</pre>
+
+<pre class="term">$ kotlinc alias.kt -include-runtime -d alias.jar
+$ java -jar alias.jar
+{pão=30, bolo=10, café=10}
+9.0
+</pre>
+
+<dl class="anatomy">
+  <dt>typealias Estoque = MutableMap&lt;String, Int&gt;</dt><dd>"Sempre que eu escrever <code>Estoque</code>, entenda <code>MutableMap&lt;String, Int&gt;</code>": um <a href="maps.html">mapa</a> de produto para quantidade.</dd>
+  <dt>typealias Regra = (Double) -&gt; Double</dt><dd>Um apelido para o tipo de uma <a href="lambdas.html">lambda</a> que recebe um preço e devolve outro. <code>Regra</code> diz para que ela serve.</dd>
+  <dt>val estoque: Estoque = mutableMapOf(…)</dt><dd>O <code>mutableMapOf</code> devolve um <code>MutableMap&lt;String, Int&gt;</code>, e ele entra direto num <code>Estoque</code>: são <strong>o mesmo tipo</strong>, com dois nomes.</dd>
+  <dt>{ it * 0.9 }</dt><dd>A regra da promoção: 10% de desconto. <code>10.0</code> vira <code>9.0</code>.</dd>
+</dl>
+
+<h3>O apelido não protege</h3>
+<p>Como o <code>typealias</code> é só um nome, ele não impede trocas. A Ana tentou separar reais de quilos:</p>
+
+<pre class="file" data-file="aliasmistura.kt">typealias Reais = Double
+typealias Quilos = Double
+
+fun precoDaFarinha(peso: Quilos): Reais = peso * 6.5
+
+fun main() {
+    val peso: Quilos = 2.0
+    val preco: Reais = precoDaFarinha(peso)
+    println(preco)
+    println(precoDaFarinha(preco))
+    val comum: Double = preco
+    println(comum)
+}
+</pre>
+
+<pre class="term">$ kotlinc aliasmistura.kt -include-runtime -d aliasmistura.jar
+$ java -jar aliasmistura.jar
+13.0
+84.5
+13.0
+</pre>
+
+<p>A linha <code>precoDaFarinha(preco)</code> passou <strong>13 reais</strong> como se fossem 13 quilos, e o compilador aceitou: <code>Reais</code>, <code>Quilos</code> e <code>Double</code> são o mesmo tipo. Saiu um preço sem sentido, <code>84.5</code>. Para o compilador barrar essa troca, use value classes (<code>value class Reais(val valor: Double)</code> e <code>value class Quilos(val valor: Double)</code>).</p>
+
+<div class="trykotlin" data-goal="out:Estoque: {pão=30, bolo=10};;src:typealias\s+Estoque\s*=">
+<p class="try-task"><strong>Missão:</strong> o tipo <code>MutableMap&lt;String, Int&gt;</code> aparece três vezes. Crie no topo do arquivo <code>typealias Estoque = MutableMap&lt;String, Int&gt;</code> e troque as três ocorrências por <code>Estoque</code>. O programa deve continuar mostrando <code>Estoque: {pão=30, bolo=10}</code>.</p>
+<pre class="script" data-file="main.kt">fun repor(estoque: MutableMap&lt;String, Int&gt;, produto: String, quantidade: Int) {
+    estoque[produto] = (estoque[produto] ?: 0) + quantidade
+}
+
+fun mostrar(estoque: MutableMap&lt;String, Int&gt;) {
+    println("Estoque: $estoque")
+}
+
+fun main() {
+    val estoque: MutableMap&lt;String, Int&gt; = mutableMapOf("pão" to 30, "bolo" to 4)
+    repor(estoque, "bolo", 6)
+    mostrar(estoque)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">typealias Estoque = MutableMap&lt;String, Int&gt;
+
+fun repor(estoque: Estoque, produto: String, quantidade: Int) {
+    estoque[produto] = (estoque[produto] ?: 0) + quantidade
+}
+
+fun mostrar(estoque: Estoque) {
+    println("Estoque: $estoque")
+}
+
+fun main() {
+    val estoque: Estoque = mutableMapOf("pão" to 30, "bolo" to 4)
+    repor(estoque, "bolo", 6)
+    mostrar(estoque)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th></tr>
+<tr><td>Que o compilador não deixe trocar dois valores do mesmo tipo (CPF × telefone, reais × quilos)</td><td><code>@JvmInline value class</code></td></tr>
+<tr><td>Garantir que todo valor criado é válido</td><td><code>value class</code> com <code>init { require(…) }</code></td></tr>
+<tr><td>Só um nome mais curto ou mais claro para um tipo comprido</td><td><code>typealias</code></td></tr>
+<tr><td>Guardar vários valores juntos (nome, CPF, telefone)</td><td>Uma <a href="data-class.html">data class</a> (a value class só guarda um)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um texto onde se espera um <code>Cpf</code></strong>
+<pre class="file" data-file="cpfstring.kt">@JvmInline
+value class Cpf(val valor: String)
+
+fun main() {
+    val cpf: Cpf = "12345678901"
+    println(cpf)
+}
+</pre>
+<pre class="term">$ kotlinc cpfstring.kt -include-runtime -d cpfstring.jar
+cpfstring.kt:5:18: error: initializer type mismatch: expected 'Cpf', actual 'String'.
+    val cpf: Cpf = "12345678901"
+                 ^
+</pre>
+<p>"O valor inicial não combina: esperado <code>'Cpf'</code>, veio <code>'String'</code>." O Kotlin não converte sozinho um texto em <code>Cpf</code> (se convertesse, a etiqueta não protegeria nada). <strong>Como consertar:</strong> <code>val cpf = Cpf("12345678901")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>@JvmInline</code></strong>
+<pre class="file" data-file="semjvm.kt">value class Cpf(val valor: String)
+
+fun main() {
+    println(Cpf("12345678901"))
+}
+</pre>
+<pre class="term">$ kotlinc semjvm.kt -include-runtime -d semjvm.jar
+semjvm.kt:1:1: error: value classes without '@JvmInline' annotation are not yet supported.
+value class Cpf(val valor: String)
+^^^^^
+</pre>
+<p>"Value classes sem a anotação <code>'@JvmInline'</code> ainda não são suportadas." Na JVM, a anotação é obrigatória. <strong>Como consertar:</strong> escreva <code>@JvmInline</code> na linha de cima.</p>
+</div>
+
+<div class="cenario">
+<strong>Duas propriedades</strong>
+<pre class="file" data-file="duas.kt">@JvmInline
+value class Preco(val reais: Int, val centavos: Int)
+
+fun main() {
+    println(Preco(4, 50))
+}
+</pre>
+<pre class="term">$ kotlinc duas.kt -include-runtime -d duas.jar
+duas.kt:2:18: error: value class must have exactly one primary constructor parameter.
+value class Preco(val reais: Int, val centavos: Int)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"A value class precisa ter exatamente um parâmetro no construtor primário." <strong>Como consertar:</strong> guarde um valor só (o preço inteiro em centavos: <code>value class Preco(val centavos: Int)</code>), ou use uma <a href="data-class.html">data class</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Propriedade com <code>var</code></strong>
+<pre class="file" data-file="varvc.kt">@JvmInline
+value class Cpf(var valor: String)
+
+fun main() {
+    println(Cpf("12345678901"))
+}
+</pre>
+<pre class="term">$ kotlinc varvc.kt -include-runtime -d varvc.jar
+varvc.kt:2:17: error: value class primary constructor must only have final read-only ('val') property parameters.
+value class Cpf(var valor: String)
+                ^^^^^^^^^^^^^^^^^
+</pre>
+<p>"O construtor primário de uma value class só pode ter propriedades finais, somente leitura (<code>'val'</code>)." <strong>Como consertar:</strong> troque <code>var</code> por <code>val</code>. Para "mudar" o CPF, crie outro: <code>Cpf("…")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Comparou com <code>===</code></strong>
+<pre class="file" data-file="identidade.kt">@JvmInline
+value class Cpf(val valor: String)
+
+fun main() {
+    val a = Cpf("12345678901")
+    val b = Cpf("12345678901")
+    println(a === b)
+}
+</pre>
+<pre class="term">$ kotlinc identidade.kt -include-runtime -d identidade.jar
+identidade.kt:7:13: error: identity equality for arguments of types 'Cpf' and 'Cpf' is prohibited.
+    println(a === b)
+            ^^^^^^^
+</pre>
+<p>"A igualdade de identidade para argumentos dos tipos <code>'Cpf'</code> e <code>'Cpf'</code> é proibida." O <code>===</code> pergunta "é o mesmo objeto na memória?" (<a href="operadores-comparacao.html">Comparação</a>), e uma value class não tem objeto próprio. <strong>Como consertar:</strong> use <code>a == b</code>, que compara o valor de dentro.</p>
+</div>
+
+<div class="cenario">
+<strong><code>typealias</code> dentro de uma função</strong>
+<pre class="file" data-file="aliaslocal.kt">fun main() {
+    typealias Nome = String
+    val n: Nome = "Ana"
+    println(n)
+}
+</pre>
+<pre class="term">$ kotlinc aliaslocal.kt -include-runtime -d aliaslocal.jar
+aliaslocal.kt:2:5: error: the feature "local type aliases" is experimental and should be enabled explicitly. This can be done by supplying the compiler argument '-Xlocal-type-aliases', but note that no stability guarantees are provided.
+    typealias Nome = String
+    ^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"O recurso <em>local type aliases</em> (apelidos dentro de funções) é experimental e precisa ser ligado à mão, com a opção <code>-Xlocal-type-aliases</code>, sem garantia de estabilidade." No Kotlin 2.5, o <code>typealias</code> normal fica no topo do arquivo. <strong>Como consertar:</strong> mova a linha para fora do <code>main</code>, acima dele.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>@JvmInline value class Cpf(val valor: String)</code></td><td>Um tipo novo que embrulha um <code>String</code>; o compilador não o confunde com outros</td></tr>
+<tr><td><code>Cpf("123…")</code> / <code>cpf.valor</code></td><td>Criar / ler o valor de dentro</td></tr>
+<tr><td><code>init { require(cond) { "msg" } }</code></td><td>Validar na criação; falha com <code>IllegalArgumentException: msg</code></td></tr>
+<tr><td><code>fun formatado(): String = …</code></td><td>Funções dentro da value class</td></tr>
+<tr><td><code>println(cpf)</code></td><td><code>Cpf(valor=12345678901)</code></td></tr>
+<tr><td><code>typealias Estoque = MutableMap&lt;String, Int&gt;</code></td><td>Um apelido; <code>Estoque</code> e <code>MutableMap&lt;String, Int&gt;</code> são o mesmo tipo</td></tr>
+<tr><td><code>typealias Regra = (Double) -&gt; Double</code></td><td>Apelido para um tipo de função</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a declaração</h3>
+<div class="ex-code">@JvmInline<br><input data-answer="value" aria-label="palavra que falta"> class Email(val endereco: String)</div>
+</div>
+
+<div class="exercise">
+<h3>2. A anotação</h3>
+<p>Qual anotação é obrigatória em cima de uma value class na JVM? (Escreva com o <code>@</code>.)</p>
+<div class="ex-code"><input data-answer="@JvmInline" aria-label="anotação"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">@JvmInline
+value class Mesa(val numero: Int)
+
+fun main() {
+    println(Mesa(7))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="Mesa(numero=7)" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>typealias Reais = Double</code> e <code>typealias Quilos = Double</code>, o que acontece ao passar um <code>Reais</code> para um parâmetro <code>Quilos</code>?</p>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> Compila e roda: os dois são <code>Double</code></label>
+<label><input type="radio" name="q4"> Exceção ao rodar</label>
+<label><input type="radio" name="q4"> O valor é convertido de reais para quilos</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual destas value classes compila?</p>
+<label><input type="radio" name="q5"> <code>@JvmInline value class P(val a: Int, val b: Int)</code></label>
+<label><input type="radio" name="q5"> <code>@JvmInline value class P(var a: Int)</code></label>
+<label><input type="radio" name="q5"> <code>@JvmInline value class P(val a: Int)</code></label>
+<label><input type="radio" name="q5"> <code>value class P(val a: Int)</code></label>
+</div>
+
+<h3>Missão final: um CPF que se confere sozinho</h3>
+
+<div class="trykotlin" data-goal="out:123.456.789-01;;erro:CPF precisa ter 11 dígitos">
+<p class="try-task"><strong>Missão:</strong> a value class <code>Cpf</code> aceita qualquer texto, e o <code>"123"</code> passa sem erro. Acrescente dentro dela um <code>init { require(valor.length == 11) { "CPF precisa ter 11 dígitos: $valor" } }</code>. O primeiro CPF deve sair formatado, e o programa deve parar no <code>"123"</code> com a sua mensagem.</p>
+<pre class="script" data-file="main.kt">@JvmInline
+value class Cpf(val valor: String) {
+    fun formatado(): String =
+        "${valor.take(3)}.${valor.drop(3).take(3)}.${valor.drop(6).take(3)}-${valor.drop(9)}"
+}
+
+fun main() {
+    println(Cpf("12345678901").formatado())
+    println(Cpf("123").formatado())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">@JvmInline
+value class Cpf(val valor: String) {
+    init {
+        require(valor.length == 11) { "CPF precisa ter 11 dígitos: $valor" }
+    }
+
+    fun formatado(): String =
+        "${valor.take(3)}.${valor.drop(3).take(3)}.${valor.drop(6).take(3)}-${valor.drop(9)}"
+}
+
+fun main() {
+    println(Cpf("12345678901").formatado())
+    println(Cpf("123").formatado())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>@JvmInline value class Cpf(val valor: String)</code> cria um tipo novo que embrulha um valor. O compilador não deixa trocar um <code>Cpf</code> por um <code>Telefone</code> nem por uma <code>String</code>.</li>
+  <li>Na JVM, o embrulho some depois de compilar: o programa guarda só o valor de dentro.</li>
+  <li>Regras: uma propriedade só, <code>val</code>, com <code>@JvmInline</code>, e sem <code>===</code>. Pode ter <code>init</code>, funções e interfaces.</li>
+  <li><code>init { require(…) { "…" } }</code> garante que todo valor criado é válido.</li>
+  <li><code>typealias</code> dá um apelido a um tipo comprido. O apelido e o tipo original são o mesmo tipo: ajuda a ler, mas não protege contra trocas.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
