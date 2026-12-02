@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções de List, Set e Map — referência com resultados | Guia Kotlin</title>
+<meta name="description" content="Referência das funções de coleções do Kotlin 2.5: List (size, first, indexOf, sum, average, map, filter, sorted, groupBy, partition, zip, fold, joinToString), MutableList (add, remove, removeAt, sort, clear), Set (union, intersect, subtract) e Map (get, getValue, getOrDefault, keys, values, filterValues, mapValues, getOrPut, put, remove), com os resultados reais e o link para cada aula.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções de List, Set e Map</span></h1>
+
+<p class="intro">Esta é a página de consulta das funções das <strong>coleções</strong> do Kotlin: a <code>List</code> (lista em ordem), o <code>Set</code> (conjunto sem repetidos) e o <code>Map</code> (pares chave → valor). Cada linha tem um exemplo, o resultado que o <strong>Kotlin 2.5.0</strong> deu no computador da Ana e a aula onde a função aparece. No fim está o <a href="#programa">programa que gerou os resultados</a>.</p>
+
+<div class="note">
+<strong>Como ler as tabelas</strong>
+<ul>
+  <li>Resultado de texto aparece <strong>entre aspas</strong> (<code>"banana"</code>). Dentro de uma lista, o Kotlin mostra os textos sem aspas: <code>[uva, maçã, banana]</code>.</li>
+  <li>Listas aparecem com colchetes (<code>[7, 9]</code>), Maps com chaves (<code>{pão=0.75}</code>) e pares com parênteses (<code>(maçã, 7)</code>).</li>
+  <li><code>listOf</code>, <code>setOf</code> e <code>mapOf</code> criam coleções que <strong>não mudam</strong>; para mudar, use <code>mutableListOf</code>, <code>mutableSetOf</code> e <code>mutableMapOf</code> (veja <a href="listas.html">Listas</a>).</li>
+  <li>Nas funções com bloco (<code>{ it &gt; 8 }</code>), o <code>it</code> é cada item, um de cada vez (veja <a href="lambdas.html">Lambdas</a>).</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="ler">Ler uma List</h2>
+<p>Com <code>val notas = listOf(7, 9, 5, 9, 8)</code>. As posições (índices) começam em 0.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>size</code></td><td>quantos itens</td><td><code>notas.size</code></td><td><code>5</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>[i]</code></td><td>o item da posição i</td><td><code>notas[1]</code></td><td><code>9</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>getOrNull(i)</code></td><td>o item, ou null se a posição não existe</td><td><code>notas.getOrNull(10)</code></td><td><code>null</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>getOrElse(i) { }</code></td><td>o item, ou o valor do bloco</td><td><code>notas.getOrElse(10) { 0 }</code></td><td><code>0</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>first()</code></td><td>o primeiro (lança exceção se a lista estiver vazia)</td><td><code>notas.first()</code></td><td><code>7</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>last()</code></td><td>o último</td><td><code>notas.last()</code></td><td><code>8</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>firstOrNull { }</code></td><td>o primeiro que passa no teste, ou null</td><td><code>notas.firstOrNull { it &gt; 8 }</code></td><td><code>9</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>indexOf(x)</code></td><td>a posição do primeiro x (-1 se não achar)</td><td><code>notas.indexOf(9)</code></td><td><code>1</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>lastIndexOf(x)</code></td><td>a posição do último x</td><td><code>notas.lastIndexOf(9)</code></td><td><code>3</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>indices</code></td><td>o intervalo das posições</td><td><code>notas.indices</code></td><td><code>0..4</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>lastIndex</code></td><td>a última posição</td><td><code>notas.lastIndex</code></td><td><code>4</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>in</code></td><td>tem o item?</td><td><code>9 in notas</code></td><td><code>true</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>contains(x)</code></td><td>o mesmo, como função</td><td><code>notas.contains(6)</code></td><td><code>false</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>isEmpty()</code></td><td>está vazia? (também há isNotEmpty())</td><td><code>notas.isEmpty()</code></td><td><code>false</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>take(n)</code></td><td>os n primeiros</td><td><code>notas.take(2)</code></td><td><code>[7, 9]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>drop(n)</code></td><td>tudo menos os n primeiros</td><td><code>notas.drop(2)</code></td><td><code>[5, 9, 8]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>subList(i, j)</code></td><td>da posição i até antes da j</td><td><code>notas.subList(1, 3)</code></td><td><code>[9, 5]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+</table>
+</div>
+
+<h2 id="contas">Contas e perguntas</h2>
+<p>Com a mesma <code>notas</code> e <code>val frutas = listOf("maçã", "banana", "uva")</code>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>sum()</code></td><td>soma</td><td><code>notas.sum()</code></td><td><code>38</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>average()</code></td><td>média (sempre Double)</td><td><code>notas.average()</code></td><td><code>7.6</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>max()</code></td><td>o maior e o menor (lançam exceção com a lista vazia)</td><td><code>notas.max()</code></td><td><code>9</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>min()</code></td><td>o menor</td><td><code>notas.min()</code></td><td><code>5</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>sumOf { }</code></td><td>soma o que o bloco devolve</td><td><code>notas.sumOf { it * 2 }</code></td><td><code>76</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>maxBy { }</code></td><td>o item com o maior valor no bloco</td><td><code>frutas.maxBy { it.length }</code></td><td><code>"banana"</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>count { }</code></td><td>quantos passam no teste</td><td><code>notas.count { it &gt;= 7 }</code></td><td><code>4</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>find { }</code></td><td>o primeiro que passa, ou null</td><td><code>notas.find { it &lt; 6 }</code></td><td><code>5</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>any { }</code></td><td>algum passa?</td><td><code>notas.any { it == 10 }</code></td><td><code>false</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>all { }</code></td><td>todos passam?</td><td><code>notas.all { it &gt;= 5 }</code></td><td><code>true</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>none { }</code></td><td>nenhum passa?</td><td><code>notas.none { it &lt; 0 }</code></td><td><code>true</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+</table>
+</div>
+
+<h2 id="transformar">Transformar e filtrar</h2>
+<p>Todas devolvem uma lista <strong>nova</strong>; a <code>notas</code> continua igual.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>map { }</code></td><td>troca cada item pelo resultado do bloco</td><td><code>notas.map { it * 10 }</code></td><td><code>[70, 90, 50, 90, 80]</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+<tr><td><code>filter { }</code></td><td>fica com os que passam no teste</td><td><code>notas.filter { it &gt;= 8 }</code></td><td><code>[9, 9, 8]</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+<tr><td><code>filterNot { }</code></td><td>fica com os que não passam</td><td><code>notas.filterNot { it &gt;= 8 }</code></td><td><code>[7, 5]</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+<tr><td><code>distinct()</code></td><td>tira os repetidos</td><td><code>notas.distinct()</code></td><td><code>[7, 9, 5, 8]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>sorted()</code></td><td>em ordem crescente</td><td><code>notas.sorted()</code></td><td><code>[5, 7, 8, 9, 9]</code></td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>sortedDescending()</code></td><td>em ordem decrescente</td><td><code>notas.sortedDescending()</code></td><td><code>[9, 9, 8, 7, 5]</code></td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>sortedBy { }</code></td><td>em ordem pelo valor do bloco</td><td><code>frutas.sortedBy { it.length }</code></td><td><code>[uva, maçã, banana]</code></td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>reversed()</code></td><td>de trás para a frente</td><td><code>notas.reversed()</code></td><td><code>[8, 9, 5, 9, 7]</code></td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>flatten()</code></td><td>junta uma lista de listas</td><td><code>listOf(listOf(1, 2), listOf(3)).flatten()</code></td><td><code>[1, 2, 3]</code></td><td></td></tr>
+<tr><td><code>flatMap { }</code></td><td>map que devolve listas, já juntadas (aqui, as letras de todas as frutas)</td><td><code>frutas.flatMap { it.toList() }.size</code></td><td><code>13</code></td><td></td></tr>
+<tr><td><code>fold(inicio) { }</code></td><td>acumula, começando de um valor</td><td><code>notas.fold(0) { soma, n -&gt; soma + n }</code></td><td><code>38</code></td><td><a href="fold-reduce.html">fold e reduce</a></td></tr>
+<tr><td><code>reduce { }</code></td><td>acumula, começando do primeiro item</td><td><code>notas.reduce { a, b -&gt; a * b }</code></td><td><code>22680</code></td><td><a href="fold-reduce.html">fold e reduce</a></td></tr>
+<tr><td><code>+</code></td><td>lista nova com mais um item</td><td><code>notas + 10</code></td><td><code>[7, 9, 5, 9, 8, 10]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>-</code></td><td>lista nova sem a primeira ocorrência</td><td><code>notas - 9</code></td><td><code>[7, 5, 9, 8]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>joinToString()</code></td><td>junta tudo num texto</td><td><code>frutas.joinToString()</code></td><td><code>"maçã, banana, uva"</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>joinToString(sep, ini, fim)</code></td><td>com separador, começo e fim</td><td><code>frutas.joinToString(" | ", "[", "]")</code></td><td><code>"[maçã | banana | uva]"</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>toSet()</code></td><td>vira um Set (sem repetidos)</td><td><code>notas.toSet()</code></td><td><code>[7, 9, 5, 8]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>toMutableList()</code></td><td>cópia que pode mudar</td><td><code>notas.toMutableList()</code></td><td><code>[7, 9, 5, 9, 8]</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+</table>
+</div>
+
+<h2 id="agrupar">Agrupar, dividir e emparelhar</h2>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>chunked(n)</code></td><td>pedaços de n itens</td><td><code>notas.chunked(2)</code></td><td><code>[[7, 9], [5, 9], [8]]</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>windowed(n)</code></td><td>janelas de n itens, andando de um em um</td><td><code>notas.windowed(3)</code></td><td><code>[[7, 9, 5], [9, 5, 9], [5, 9, 8]]</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>partition { }</code></td><td>duas listas: as que passam e as que não</td><td><code>notas.partition { it &gt;= 8 }</code></td><td><code>([9, 9, 8], [7, 5])</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>groupBy { }</code></td><td>um Map: valor do bloco → lista de itens</td><td><code>frutas.groupBy { it.length }</code></td><td><code>{4=[maçã], 6=[banana], 3=[uva]}</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>associateWith { }</code></td><td>um Map: item → valor do bloco</td><td><code>frutas.associateWith { it.length }</code></td><td><code>{maçã=4, banana=6, uva=3}</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>associateBy { }</code></td><td>um Map: valor do bloco → item</td><td><code>frutas.associateBy { it.first() }</code></td><td><code>{m=maçã, b=banana, u=uva}</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>zip(outra)</code></td><td>pares, um de cada lista (sobra fica de fora)</td><td><code>frutas.zip(notas)</code></td><td><code>[(maçã, 7), (banana, 9), (uva, 5)]</code></td><td><a href="agrupar.html">Agrupar</a></td></tr>
+<tr><td><code>withIndex()</code></td><td>cada item com a sua posição</td><td><code>frutas.withIndex().toList()</code></td><td><code>[IndexedValue(index=0, value=maçã), IndexedValue(index=1, value=banana), IndexedValue(index=2, value=uva)]</code></td><td><a href="pair-desestruturacao.html">Pair e Desestruturação</a></td></tr>
+</table>
+</div>
+
+<h2 id="mutablelist">Mudar uma MutableList</h2>
+<p>Com <code>val compras = mutableListOf("pão", "leite")</code>, uma linha depois da outra.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>add(x)</code></td><td>acrescenta no fim; devolve true</td><td><code>compras.add("café")</code></td><td><code>true</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>add(i, x)</code></td><td>acrescenta na posição i</td><td><code>compras.add(0, "ovos")</code></td><td>fica <code>[ovos, pão, leite, café]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>[i] = x</code></td><td>troca o item da posição i</td><td><code>compras[1] = "pão francês"</code></td><td>fica <code>[ovos, pão francês, leite, café]</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>remove(x)</code></td><td>tira o item; devolve se achou</td><td><code>compras.remove("leite")</code></td><td><code>true</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>remove(x)</code></td><td>sem achar, devolve false</td><td><code>compras.remove("bolo")</code></td><td><code>false</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>removeAt(i)</code></td><td>tira pela posição; devolve o item</td><td><code>compras.removeAt(0)</code></td><td><code>"ovos"</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>addAll(lista)</code></td><td>acrescenta vários</td><td><code>compras.addAll(listOf("manteiga", "suco"))</code></td><td>fica <code>[pão francês, café, manteiga, suco]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>removeAll { }</code></td><td>tira os que passam no teste</td><td><code>compras.removeAll { it.startsWith("s") }</code></td><td>fica <code>[pão francês, café, manteiga]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>sort()</code></td><td>ordena a própria lista</td><td><code>compras.sort()</code></td><td>fica <code>[café, manteiga, pão francês]</code></td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>+=</code></td><td>acrescenta (o mesmo que add)</td><td><code>compras += "queijo"</code></td><td>fica <code>[café, manteiga, pão francês, queijo]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>clear()</code></td><td>esvazia</td><td><code>compras.clear()</code></td><td>fica <code>[]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+</table>
+</div>
+
+<h2 id="set">Set</h2>
+<p>Um Set não tem repetidos. Com <code>val a = setOf(1, 2, 3)</code>, <code>val b = setOf(3, 4)</code> e <code>val vistos = mutableSetOf("Ana")</code>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>setOf(...)</code></td><td>os repetidos somem</td><td><code>setOf(1, 2, 2, 3)</code></td><td><code>[1, 2, 3]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>union</code></td><td>os de um ou de outro</td><td><code>a union b</code></td><td><code>[1, 2, 3, 4]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>intersect</code></td><td>os que estão nos dois</td><td><code>a intersect b</code></td><td><code>[3]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>subtract</code></td><td>os de a que não estão em b</td><td><code>a subtract b</code></td><td><code>[1, 2]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>+</code></td><td>Set novo com ou sem um item</td><td><code>a + 4</code></td><td><code>[1, 2, 3, 4]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>-</code></td><td>sem um item</td><td><code>a - 1</code></td><td><code>[2, 3]</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>in</code></td><td>tem o item?</td><td><code>2 in a</code></td><td><code>true</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>add(x)</code></td><td>acrescenta; devolve true se era novo</td><td><code>vistos.add("Bia")</code></td><td><code>true</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>add(x)</code></td><td>já tinha: devolve false e não muda</td><td><code>vistos.add("Ana")</code></td><td><code>false</code></td><td><a href="sets.html">Sets</a></td></tr>
+<tr><td><code>remove(x)</code></td><td>tira; devolve se achou</td><td><code>vistos.remove("Bia")</code></td><td><code>true</code></td><td><a href="sets.html">Sets</a></td></tr>
+</table>
+</div>
+
+<h2 id="map">Ler um Map</h2>
+<p>Com <code>val precos = mapOf("pão" to 0.75, "leite" to 6.5, "café" to 18.9)</code>. O <code>mapOf</code> guarda a ordem em que as chaves entraram.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>size</code></td><td>quantos pares</td><td><code>precos.size</code></td><td><code>3</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>[chave]</code></td><td>o valor, ou null se a chave não existe</td><td><code>precos["leite"]</code></td><td><code>6.5</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>[chave] sem achar</code></td><td>dá null</td><td><code>precos["bolo"]</code></td><td><code>null</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>getValue(chave)</code></td><td>o valor, sem null (lança exceção se não existe)</td><td><code>precos.getValue("café")</code></td><td><code>18.9</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>getOrDefault(chave, padrão)</code></td><td>o valor ou o padrão</td><td><code>precos.getOrDefault("bolo", 0.0)</code></td><td><code>0.0</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>getOrElse(chave) { }</code></td><td>o valor ou o do bloco</td><td><code>precos.getOrElse("bolo") { -1.0 }</code></td><td><code>-1.0</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>keys</code></td><td>as chaves</td><td><code>precos.keys</code></td><td><code>[pão, leite, café]</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>values</code></td><td>os valores</td><td><code>precos.values</code></td><td><code>[0.75, 6.5, 18.9]</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>entries</code></td><td>os pares (chave=valor)</td><td><code>precos.entries.first()</code></td><td><code>pão=0.75</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>in</code></td><td>tem a chave?</td><td><code>"pão" in precos</code></td><td><code>true</code></td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>containsKey(chave)</code></td><td>tem a chave?</td><td><code>precos.containsKey("bolo")</code></td><td><code>false</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>containsValue(v)</code></td><td>tem o valor?</td><td><code>precos.containsValue(6.5)</code></td><td><code>true</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>maxBy { }</code></td><td>o par com o maior valor no bloco</td><td><code>precos.maxBy { it.value }</code></td><td><code>café=18.9</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+</table>
+</div>
+
+<h2 id="map-transformar">Transformar um Map</h2>
+<p>Devolvem um Map (ou uma List) <strong>novo</strong>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>filter { }</code></td><td>os pares que passam no teste</td><td><code>precos.filter { it.value &gt; 5 }</code></td><td><code>{leite=6.5, café=18.9}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>filterKeys { }</code></td><td>teste só na chave</td><td><code>precos.filterKeys { it.length &gt; 3 }</code></td><td><code>{leite=6.5, café=18.9}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>filterValues { }</code></td><td>teste só no valor</td><td><code>precos.filterValues { it &lt; 1 }</code></td><td><code>{pão=0.75}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>mapValues { }</code></td><td>troca os valores</td><td><code>precos.mapValues { it.value * 2 }</code></td><td><code>{pão=1.5, leite=13.0, café=37.8}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>map { }</code></td><td>uma List com o resultado do bloco para cada par</td><td><code>precos.map { "${it.key}=${it.value}" }</code></td><td><code>[pão=0.75, leite=6.5, café=18.9]</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+<tr><td><code>toList()</code></td><td>uma List de pares</td><td><code>precos.toList()</code></td><td><code>[(pão, 0.75), (leite, 6.5), (café, 18.9)]</code></td><td><a href="pair-desestruturacao.html">Pair e Desestruturação</a></td></tr>
+<tr><td><code>+ (par)</code></td><td>Map novo com mais um par</td><td><code>precos + ("bolo" to 25.0)</code></td><td><code>{pão=0.75, leite=6.5, café=18.9, bolo=25.0}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>- chave</code></td><td>Map novo sem a chave</td><td><code>precos - "pão"</code></td><td><code>{leite=6.5, café=18.9}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>toSortedMap()</code></td><td>em ordem de chave</td><td><code>precos.toSortedMap()</code></td><td><code>{café=18.9, leite=6.5, pão=0.75}</code></td><td></td></tr>
+</table>
+</div>
+
+<h2 id="mutablemap">Mudar um MutableMap</h2>
+<p>Com <code>val estoque = mutableMapOf("pão" to 30)</code>, uma linha depois da outra.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>[chave] = v</code></td><td>põe ou troca o valor</td><td><code>estoque["leite"] = 12</code></td><td>fica <code>{pão=30, leite=12}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>[chave] = conta</code></td><td>atualiza a partir do valor atual</td><td><code>estoque["pão"] = estoque.getValue("pão") - 5</code></td><td>fica <code>{pão=25, leite=12}</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>put(chave, v)</code></td><td>o mesmo; devolve o valor antigo (null se era nova)</td><td><code>estoque.put("ovos", 24)</code></td><td><code>null</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>put(chave, v)</code></td><td>de novo: devolve o antigo</td><td><code>estoque.put("ovos", 20)</code></td><td><code>24</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>getOrPut(chave) { }</code></td><td>o valor; se não existe, põe o do bloco</td><td><code>estoque.getOrPut("café") { 0 }</code></td><td><code>0</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+<tr><td><code>remove(chave)</code></td><td>tira; devolve o valor</td><td><code>estoque.remove("leite")</code></td><td><code>12</code></td><td><a href="maps-metodos.html">Métodos de Map</a></td></tr>
+</table>
+</div>
+
+<h2 id="percorrer">Percorrer</h2>
+<p>Para passar por todos os itens, use o <code>for</code> (<a href="for.html">Laço for</a>) ou o <code>forEach</code> (<a href="map-filter.html">map e filter</a>). Num Map, os parênteses separam a chave e o valor (<a href="pair-desestruturacao.html">Pair e Desestruturação</a>):</p>
+<pre class="file" data-file="main.kt">for ((produto, preco) in precos) {
+    println("for ((produto, preco) in precos) → $produto custa $preco")
+}
+estoque.forEach { (produto, qtd) -&gt; println("estoque.forEach → $produto: $qtd") }
+</pre>
+<pre class="term">for ((produto, preco) in precos) → pão custa 0.75
+for ((produto, preco) in precos) → leite custa 6.5
+for ((produto, preco) in precos) → café custa 18.9
+estoque.forEach → pão: 25
+estoque.forEach → ovos: 20
+estoque.forEach → café: 0
+</pre>
+<p>(Trecho da saída do <a href="#programa">programa do fim da página</a>.)</p>
+
+<h2 id="quando-falha">Quando dá exceção</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Exceção</th><th>Para não acontecer</th></tr>
+<tr><td><code>listOf(7, 8, 9)[3]</code></td><td><code>ArrayIndexOutOfBoundsException</code></td><td><code>getOrNull(3)</code>, ou conferir com <code>indices</code></td></tr>
+<tr><td><code>mutableListOf("Ana", "Bia")[2]</code></td><td><code>IndexOutOfBoundsException</code></td><td><code>getOrNull(2)</code></td></tr>
+<tr><td><code>first()</code> numa lista vazia</td><td><code>NoSuchElementException: List is empty.</code></td><td><code>firstOrNull()</code></td></tr>
+<tr><td><code>reduce</code> numa lista vazia</td><td><code>UnsupportedOperationException</code></td><td><code>fold</code> com um valor inicial</td></tr>
+<tr><td><code>getValue("bolo")</code> sem a chave</td><td><code>NoSuchElementException: Key bolo is missing in the map.</code></td><td><code>precos["bolo"]</code> com <code>?:</code>, ou <code>getOrDefault</code></td></tr>
+<tr><td>tirar itens dentro de um <code>for</code> da mesma lista</td><td><code>ConcurrentModificationException</code></td><td><code>removeAll { }</code></td></tr>
+</table>
+</div>
+<p>As mensagens completas, com o código que as provoca, estão em <a href="ref-erros.html#excecoes">Mensagens de Erro</a>.</p>
+
+<h2>Experimente</h2>
+<p>Troque as notas e as funções e rode:</p>
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = listOf(7, 9, 5, 9, 8)
+    println(notas.sorted())
+    println(notas.filter { it &gt;= 7 })
+    println(notas.average())
+    val precos = mapOf("pão" to 0.75, "leite" to 6.5)
+    println(precos.getOrDefault("bolo", 0.0))
+}
+</pre>
+</div>
+
+<h2>Missão</h2>
+<div class="trykotlin" data-goal="out:Aprovadas: [7, 8, 9]">
+<p class="try-task"><strong>Missão:</strong> a professora quer ver só as notas de aprovação (7 ou mais), em ordem crescente e sem repetidas. Hoje o programa mostra a lista inteira. Use <code>filter</code>, <code>distinct</code> e <code>sorted</code> para sair <code>Aprovadas: [7, 8, 9]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = listOf(9, 5, 7, 9, 6, 8)
+    val aprovadas = notas
+    println("Aprovadas: $aprovadas")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas = listOf(9, 5, 7, 9, 6, 8)
+    val aprovadas = notas.filter { it &gt;= 7 }.distinct().sorted()
+    println("Aprovadas: $aprovadas")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="programa">O programa que gerou as tabelas</h2>
+<p>A função <code>p</code> mostra o exemplo, uma seta e o resultado (com aspas quando é texto). As linhas que começam com "depois de" mostram como a coleção ficou depois do comando.</p>
+<pre class="file" data-file="main.kt">fun p(rotulo: String, valor: Any?) {
+    val mostrado = if (valor is String) "\"$valor\"" else valor
+    println("$rotulo → $mostrado")
+}
+
+fun main() {
+    val notas = listOf(7, 9, 5, 9, 8)
+    val frutas = listOf("maçã", "banana", "uva")
+    println("--- List")
+    p("notas.size", notas.size)
+    p("notas[1]", notas[1])
+    p("notas.getOrNull(10)", notas.getOrNull(10))
+    p("notas.getOrElse(10) { 0 }", notas.getOrElse(10) { 0 })
+    p("notas.first()", notas.first())
+    p("notas.last()", notas.last())
+    p("notas.firstOrNull { it &gt; 8 }", notas.firstOrNull { it &gt; 8 })
+    p("notas.indexOf(9)", notas.indexOf(9))
+    p("notas.lastIndexOf(9)", notas.lastIndexOf(9))
+    p("notas.indices", notas.indices)
+    p("notas.lastIndex", notas.lastIndex)
+    p("9 in notas", 9 in notas)
+    p("notas.contains(6)", notas.contains(6))
+    p("notas.isEmpty()", notas.isEmpty())
+    p("notas.sum()", notas.sum())
+    p("notas.average()", notas.average())
+    p("notas.max()", notas.max())
+    p("notas.min()", notas.min())
+    p("notas.count { it &gt;= 7 }", notas.count { it &gt;= 7 })
+    p("notas.sorted()", notas.sorted())
+    p("notas.sortedDescending()", notas.sortedDescending())
+    p("frutas.sortedBy { it.length }", frutas.sortedBy { it.length })
+    p("notas.reversed()", notas.reversed())
+    p("notas.distinct()", notas.distinct())
+    p("notas.map { it * 10 }", notas.map { it * 10 })
+    p("notas.filter { it &gt;= 8 }", notas.filter { it &gt;= 8 })
+    p("notas.filterNot { it &gt;= 8 }", notas.filterNot { it &gt;= 8 })
+    p("notas.find { it &lt; 6 }", notas.find { it &lt; 6 })
+    p("notas.any { it == 10 }", notas.any { it == 10 })
+    p("notas.all { it &gt;= 5 }", notas.all { it &gt;= 5 })
+    p("notas.none { it &lt; 0 }", notas.none { it &lt; 0 })
+    p("notas.take(2)", notas.take(2))
+    p("notas.drop(2)", notas.drop(2))
+    p("notas.subList(1, 3)", notas.subList(1, 3))
+    p("notas.chunked(2)", notas.chunked(2))
+    p("notas.windowed(3)", notas.windowed(3))
+    p("notas.partition { it &gt;= 8 }", notas.partition { it &gt;= 8 })
+    p("frutas.groupBy { it.length }", frutas.groupBy { it.length })
+    p("frutas.associateWith { it.length }", frutas.associateWith { it.length })
+    p("frutas.associateBy { it.first() }", frutas.associateBy { it.first() })
+    p("frutas.zip(notas)", frutas.zip(notas))
+    p("frutas.withIndex().toList()", frutas.withIndex().toList())
+    p("listOf(listOf(1, 2), listOf(3)).flatten()", listOf(listOf(1, 2), listOf(3)).flatten())
+    p("frutas.flatMap { it.toList() }.size", frutas.flatMap { it.toList() }.size)
+    p("notas.fold(0) { soma, n -&gt; soma + n }", notas.fold(0) { soma, n -&gt; soma + n })
+    p("notas.reduce { a, b -&gt; a * b }", notas.reduce { a, b -&gt; a * b })
+    p("notas.sumOf { it * 2 }", notas.sumOf { it * 2 })
+    p("frutas.maxBy { it.length }", frutas.maxBy { it.length })
+    p("frutas.joinToString()", frutas.joinToString())
+    p("frutas.joinToString(\" | \", \"[\", \"]\")", frutas.joinToString(" | ", "[", "]"))
+    p("notas + 10", notas + 10)
+    p("notas - 9", notas - 9)
+    p("notas.toSet()", notas.toSet())
+    p("notas.toMutableList()", notas.toMutableList())
+    println("--- MutableList")
+    val compras = mutableListOf("pão", "leite")
+    p("compras.add(\"café\")", compras.add("café"))
+    p("compras", compras)
+    compras.add(0, "ovos")
+    p("depois de compras.add(0, \"ovos\")", compras)
+    compras[1] = "pão francês"
+    p("depois de compras[1] = \"pão francês\"", compras)
+    p("compras.remove(\"leite\")", compras.remove("leite"))
+    p("compras.remove(\"bolo\")", compras.remove("bolo"))
+    p("compras", compras)
+    p("compras.removeAt(0)", compras.removeAt(0))
+    p("compras", compras)
+    compras.addAll(listOf("manteiga", "suco"))
+    p("depois de compras.addAll(listOf(\"manteiga\", \"suco\"))", compras)
+    compras.removeAll { it.startsWith("s") }
+    p("depois de compras.removeAll { it.startsWith(\"s\") }", compras)
+    compras.sort()
+    p("depois de compras.sort()", compras)
+    compras += "queijo"
+    p("depois de compras += \"queijo\"", compras)
+    compras.clear()
+    p("depois de compras.clear()", compras)
+    println("--- Set")
+    val a = setOf(1, 2, 3)
+    val b = setOf(3, 4)
+    p("setOf(1, 2, 2, 3)", setOf(1, 2, 2, 3))
+    p("a union b", a union b)
+    p("a intersect b", a intersect b)
+    p("a subtract b", a subtract b)
+    p("a + 4", a + 4)
+    p("a - 1", a - 1)
+    p("2 in a", 2 in a)
+    val vistos = mutableSetOf("Ana")
+    p("vistos.add(\"Bia\")", vistos.add("Bia"))
+    p("vistos.add(\"Ana\")", vistos.add("Ana"))
+    p("vistos", vistos)
+    p("vistos.remove(\"Bia\")", vistos.remove("Bia"))
+    p("vistos", vistos)
+    println("--- Map")
+    val precos = mapOf("pão" to 0.75, "leite" to 6.5, "café" to 18.9)
+    p("precos.size", precos.size)
+    p("precos[\"leite\"]", precos["leite"])
+    p("precos[\"bolo\"]", precos["bolo"])
+    p("precos.getValue(\"café\")", precos.getValue("café"))
+    p("precos.getOrDefault(\"bolo\", 0.0)", precos.getOrDefault("bolo", 0.0))
+    p("precos.getOrElse(\"bolo\") { -1.0 }", precos.getOrElse("bolo") { -1.0 })
+    p("precos.keys", precos.keys)
+    p("precos.values", precos.values)
+    p("precos.entries.first()", precos.entries.first())
+    p("\"pão\" in precos", "pão" in precos)
+    p("precos.containsKey(\"bolo\")", precos.containsKey("bolo"))
+    p("precos.containsValue(6.5)", precos.containsValue(6.5))
+    p("precos.filter { it.value &gt; 5 }", precos.filter { it.value &gt; 5 })
+    p("precos.filterKeys { it.length &gt; 3 }", precos.filterKeys { it.length &gt; 3 })
+    p("precos.filterValues { it &lt; 1 }", precos.filterValues { it &lt; 1 })
+    p("precos.mapValues { it.value * 2 }", precos.mapValues { it.value * 2 })
+    p("precos.map { \"\${it.key}=\${it.value}\" }", precos.map { "${it.key}=${it.value}" })
+    p("precos.maxBy { it.value }", precos.maxBy { it.value })
+    p("precos.toList()", precos.toList())
+    p("precos + (\"bolo\" to 25.0)", precos + ("bolo" to 25.0))
+    p("precos - \"pão\"", precos - "pão")
+    p("precos.toSortedMap()", precos.toSortedMap())
+    for ((produto, preco) in precos) {
+        println("for ((produto, preco) in precos) → $produto custa $preco")
+    }
+    println("--- MutableMap")
+    val estoque = mutableMapOf("pão" to 30)
+    estoque["leite"] = 12
+    p("depois de estoque[\"leite\"] = 12", estoque)
+    estoque["pão"] = estoque.getValue("pão") - 5
+    p("depois de estoque[\"pão\"] = estoque.getValue(\"pão\") - 5", estoque)
+    p("estoque.put(\"ovos\", 24)", estoque.put("ovos", 24))
+    p("estoque.put(\"ovos\", 20)", estoque.put("ovos", 20))
+    p("estoque.getOrPut(\"café\") { 0 }", estoque.getOrPut("café") { 0 })
+    p("estoque.remove(\"leite\")", estoque.remove("leite"))
+    p("estoque", estoque)
+    estoque.forEach { (produto, qtd) -&gt; println("estoque.forEach → $produto: $qtd") }
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+--- List
+notas.size → 5
+notas[1] → 9
+notas.getOrNull(10) → null
+notas.getOrElse(10) { 0 } → 0
+notas.first() → 7
+notas.last() → 8
+notas.firstOrNull { it &gt; 8 } → 9
+notas.indexOf(9) → 1
+notas.lastIndexOf(9) → 3
+notas.indices → 0..4
+notas.lastIndex → 4
+9 in notas → true
+notas.contains(6) → false
+notas.isEmpty() → false
+notas.sum() → 38
+notas.average() → 7.6
+notas.max() → 9
+notas.min() → 5
+notas.count { it &gt;= 7 } → 4
+notas.sorted() → [5, 7, 8, 9, 9]
+notas.sortedDescending() → [9, 9, 8, 7, 5]
+frutas.sortedBy { it.length } → [uva, maçã, banana]
+notas.reversed() → [8, 9, 5, 9, 7]
+notas.distinct() → [7, 9, 5, 8]
+notas.map { it * 10 } → [70, 90, 50, 90, 80]
+notas.filter { it &gt;= 8 } → [9, 9, 8]
+notas.filterNot { it &gt;= 8 } → [7, 5]
+notas.find { it &lt; 6 } → 5
+notas.any { it == 10 } → false
+notas.all { it &gt;= 5 } → true
+notas.none { it &lt; 0 } → true
+notas.take(2) → [7, 9]
+notas.drop(2) → [5, 9, 8]
+notas.subList(1, 3) → [9, 5]
+notas.chunked(2) → [[7, 9], [5, 9], [8]]
+notas.windowed(3) → [[7, 9, 5], [9, 5, 9], [5, 9, 8]]
+notas.partition { it &gt;= 8 } → ([9, 9, 8], [7, 5])
+frutas.groupBy { it.length } → {4=[maçã], 6=[banana], 3=[uva]}
+frutas.associateWith { it.length } → {maçã=4, banana=6, uva=3}
+frutas.associateBy { it.first() } → {m=maçã, b=banana, u=uva}
+frutas.zip(notas) → [(maçã, 7), (banana, 9), (uva, 5)]
+frutas.withIndex().toList() → [IndexedValue(index=0, value=maçã), IndexedValue(index=1, value=banana), IndexedValue(index=2, value=uva)]
+listOf(listOf(1, 2), listOf(3)).flatten() → [1, 2, 3]
+frutas.flatMap { it.toList() }.size → 13
+notas.fold(0) { soma, n -&gt; soma + n } → 38
+notas.reduce { a, b -&gt; a * b } → 22680
+notas.sumOf { it * 2 } → 76
+frutas.maxBy { it.length } → "banana"
+frutas.joinToString() → "maçã, banana, uva"
+frutas.joinToString(" | ", "[", "]") → "[maçã | banana | uva]"
+notas + 10 → [7, 9, 5, 9, 8, 10]
+notas - 9 → [7, 5, 9, 8]
+notas.toSet() → [7, 9, 5, 8]
+notas.toMutableList() → [7, 9, 5, 9, 8]
+--- MutableList
+compras.add("café") → true
+compras → [pão, leite, café]
+depois de compras.add(0, "ovos") → [ovos, pão, leite, café]
+depois de compras[1] = "pão francês" → [ovos, pão francês, leite, café]
+compras.remove("leite") → true
+compras.remove("bolo") → false
+compras → [ovos, pão francês, café]
+compras.removeAt(0) → "ovos"
+compras → [pão francês, café]
+depois de compras.addAll(listOf("manteiga", "suco")) → [pão francês, café, manteiga, suco]
+depois de compras.removeAll { it.startsWith("s") } → [pão francês, café, manteiga]
+depois de compras.sort() → [café, manteiga, pão francês]
+depois de compras += "queijo" → [café, manteiga, pão francês, queijo]
+depois de compras.clear() → []
+--- Set
+setOf(1, 2, 2, 3) → [1, 2, 3]
+a union b → [1, 2, 3, 4]
+a intersect b → [3]
+a subtract b → [1, 2]
+a + 4 → [1, 2, 3, 4]
+a - 1 → [2, 3]
+2 in a → true
+vistos.add("Bia") → true
+vistos.add("Ana") → false
+vistos → [Ana, Bia]
+vistos.remove("Bia") → true
+vistos → [Ana]
+--- Map
+precos.size → 3
+precos["leite"] → 6.5
+precos["bolo"] → null
+precos.getValue("café") → 18.9
+precos.getOrDefault("bolo", 0.0) → 0.0
+precos.getOrElse("bolo") { -1.0 } → -1.0
+precos.keys → [pão, leite, café]
+precos.values → [0.75, 6.5, 18.9]
+precos.entries.first() → pão=0.75
+"pão" in precos → true
+precos.containsKey("bolo") → false
+precos.containsValue(6.5) → true
+precos.filter { it.value &gt; 5 } → {leite=6.5, café=18.9}
+precos.filterKeys { it.length &gt; 3 } → {leite=6.5, café=18.9}
+precos.filterValues { it &lt; 1 } → {pão=0.75}
+precos.mapValues { it.value * 2 } → {pão=1.5, leite=13.0, café=37.8}
+precos.map { "${it.key}=${it.value}" } → [pão=0.75, leite=6.5, café=18.9]
+precos.maxBy { it.value } → café=18.9
+precos.toList() → [(pão, 0.75), (leite, 6.5), (café, 18.9)]
+precos + ("bolo" to 25.0) → {pão=0.75, leite=6.5, café=18.9, bolo=25.0}
+precos - "pão" → {leite=6.5, café=18.9}
+precos.toSortedMap() → {café=18.9, leite=6.5, pão=0.75}
+for ((produto, preco) in precos) → pão custa 0.75
+for ((produto, preco) in precos) → leite custa 6.5
+for ((produto, preco) in precos) → café custa 18.9
+--- MutableMap
+depois de estoque["leite"] = 12 → {pão=30, leite=12}
+depois de estoque["pão"] = estoque.getValue("pão") - 5 → {pão=25, leite=12}
+estoque.put("ovos", 24) → null
+estoque.put("ovos", 20) → 24
+estoque.getOrPut("café") { 0 } → 0
+estoque.remove("leite") → 12
+estoque → {pão=25, ovos=20, café=0}
+estoque.forEach → pão: 25
+estoque.forEach → ovos: 20
+estoque.forEach → café: 0
+</pre>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Quantos?</h3>
+<p>Complete para saber quantos itens tem a lista <code>compras</code>:</p>
+<div class="ex-code">println(compras.<input data-answer="size" aria-label="propriedade">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Sem repetidos</h3>
+<p>Quantos itens tem <code>setOf("pão", "leite", "pão").size</code>?</p>
+<div class="ex-code">Tem <input data-answer="2" aria-label="tamanho"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Valor padrão</h3>
+<p>Complete para pegar o preço do bolo, ou <code>0.0</code> se não houver:</p>
+<div class="ex-code">precos.<input data-answer="getOrDefault" aria-label="função">("bolo", 0.0)</div>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. O que dá <code>listOf(3, 1, 2).sorted()</code>?</p>
+<label><input type="radio" name="q4"> <code>[1, 2, 3]</code></label>
+<label><input type="radio" name="q4"> <code>[3, 2, 1]</code></label>
+<label><input type="radio" name="q4"> <code>[3, 1, 2]</code></label>
+<label><input type="radio" name="q4"> Não compila, porque a <code>listOf</code> não muda</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>val precos = mapOf("pão" to 0.75)</code>, o que dá <code>precos["bolo"]</code>?</p>
+<label><input type="radio" name="q5"> <code>0.0</code></label>
+<label><input type="radio" name="q5"> Lança <code>NoSuchElementException</code></label>
+<label><input type="radio" name="q5"> <code>null</code></label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Ler: <code>size</code>, <code>[i]</code>, <code>first</code>/<code>last</code>, <code>getOrNull</code>, <code>indexOf</code>, <code>in</code>.</li>
+  <li>Perguntar e contar: <code>sum</code>, <code>average</code>, <code>max</code>, <code>count</code>, <code>find</code>, <code>any</code>, <code>all</code>, <code>none</code>.</li>
+  <li>Transformar (lista nova): <code>map</code>, <code>filter</code>, <code>sorted</code>, <code>distinct</code>, <code>groupBy</code>, <code>partition</code>, <code>zip</code>, <code>fold</code>, <code>joinToString</code>.</li>
+  <li>Mudar (só nas <code>mutable…</code>): <code>add</code>, <code>remove</code>, <code>removeAt</code>, <code>[i] = x</code>, <code>sort</code>, <code>clear</code>; no Map, <code>[chave] = v</code>, <code>put</code>, <code>getOrPut</code>, <code>remove</code>.</li>
+  <li>Set: <code>union</code>, <code>intersect</code>, <code>subtract</code>; Map: <code>keys</code>, <code>values</code>, <code>getValue</code>, <code>getOrDefault</code>, <code>filterValues</code>, <code>mapValues</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
