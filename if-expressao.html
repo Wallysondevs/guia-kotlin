@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin if Como Expressão — o if que devolve um valor | Guia Kotlin</title>
+<meta name="description" content="O if como expressão no Kotlin para quem nunca programou: val situacao = if (nota &gt;= 7) &quot;Aprovada&quot; else &quot;Reprovada&quot;, por que o Kotlin não tem o operador ternário (o erro real de a ? b : c), o else obrigatório, blocos cujo valor é a última linha, o if dentro do println e do texto, a escada de else if que devolve valor, o tipo do resultado e os erros reais do Kotlin 2.5 (kotlin.Unit no lugar do texto, Comparable&lt;*&gt; &amp; Serializable).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">if Como Expressão</span></h1>
+
+<p class="intro">Na <a href="if-else.html">aula anterior</a>, o <code>if</code> escolhia o que <strong>fazer</strong>: mostrar "Aprovada" ou "Reprovada". Muitas vezes, porém, o que a Ana quer é escolher um <strong>valor</strong>: a situação da aluna, o frete do pedido, o maior de dois preços. No Kotlin, o <code>if</code> também faz isso: ele pode <strong>devolver</strong> um valor, que vai direto para uma variável, um <code>println</code> ou uma conta. Por isso se diz que o <code>if</code> do Kotlin é uma <strong>expressão</strong>. E é também por isso que o Kotlin não tem o "operador ternário" (<code>a ? b : c</code>) de outras linguagens: ele não precisa.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma <strong>expressão</strong> e como o <code>if … else</code> devolve um valor: <code>val situacao = if (nota &gt;= 7) "Aprovada" else "Reprovada"</code>.</li>
+  <li>Por que o Kotlin não tem o ternário <code>a ? b : c</code>, com o erro real que ele dá.</li>
+  <li>Que, como expressão, o <code>else</code> é <strong>obrigatório</strong>.</li>
+  <li>Blocos que devolvem valor (o valor é a <strong>última linha</strong>) e a escada de <code>else if</code> como expressão.</li>
+  <li>O <code>if</code> dentro do <code>println</code> e de um texto, o maior de dois números e o <code>maxOf</code>.</li>
+  <li>Os erros reais: o <code>else</code> que falta, os dois lados de tipos diferentes e o <code>kotlin.Unit</code> que aparece no lugar do texto.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: instrução × expressão</h2>
+<p>Pense em duas frases da Ana para o filho:</p>
+<ul>
+  <li><em>"Se chover, feche a janela."</em> É uma <strong>ordem</strong>: manda fazer algo. No Kotlin, isso é uma <strong>instrução</strong> (em inglês, <em>statement</em>).</li>
+  <li><em>"Traga o guarda-chuva se chover, senão o boné."</em> A frase escolhe uma <strong>coisa</strong>: o resultado é um objeto que vai para a mão do filho. Isso é uma <strong>expressão</strong> (<em>expression</em>): algo que produz um valor, como <code>2 + 3</code> produz <code>5</code>.</li>
+</ul>
+<p>Em muitas linguagens, o <code>if</code> só sabe dar ordens. No Kotlin, ele também sabe escolher coisas.</p>
+
+<hr>
+
+<h2>1. Do <code>if</code> que dá ordens ao <code>if</code> que devolve</h2>
+<p>Com o que você já sabe, para guardar a situação da aluna numa variável, seria preciso uma <code>var</code> e uma atribuição em cada caminho:</p>
+
+<pre class="file" data-file="antes.kt">fun main() {
+    val nota = 8.0
+    var situacao = ""
+    if (nota &gt;= 7) {
+        situacao = "Aprovada"
+    } else {
+        situacao = "Reprovada"
+    }
+    println("Situação: $situacao")
+}
+</pre>
+
+<pre class="term">$ kotlinc antes.kt -include-runtime -d antes.jar
+$ java -jar antes.jar
+Situação: Aprovada
+</pre>
+
+<p>Funciona, mas é longo: uma <code>var</code> que começa com um texto vazio que ninguém usa, e o nome <code>situacao</code> repetido três vezes. Com o <code>if</code> como expressão:</p>
+
+<pre class="file" data-file="depois.kt">fun main() {
+    val nota = 8.0
+    val situacao = if (nota &gt;= 7) "Aprovada" else "Reprovada"
+    println("Situação: $situacao")
+}
+</pre>
+
+<pre class="term">$ kotlinc depois.kt -include-runtime -d depois.jar
+$ java -jar depois.jar
+Situação: Aprovada
+</pre>
+
+<dl class="anatomy">
+  <dt>val situacao =</dt><dd>A variável recebe o que vier à direita do <code>=</code>: o <strong>resultado</strong> do <code>if</code>. Pode ser <code>val</code>, porque recebe o valor uma vez só.</dd>
+  <dt>if (nota &gt;= 7)</dt><dd>A condição, igual à da aula anterior.</dd>
+  <dt>"Aprovada"</dt><dd>O valor devolvido quando a condição é <code>true</code>. Sem chaves e sem <code>println</code>: é só o valor.</dd>
+  <dt>else "Reprovada"</dt><dd>O valor devolvido quando é <code>false</code>. Como o <code>if</code> tem de devolver alguma coisa nos dois casos, aqui o <code>else</code> é <strong>obrigatório</strong> (seção 3).</dd>
+</dl>
+
+<p>Mesmo resultado, numa linha, com <code>val</code> em vez de <code>var</code>. É a forma recomendada sempre que o <code>if</code> serve para escolher um valor.</p>
+
+<hr>
+
+<h2 id="ternario">2. O Kotlin não tem ternário</h2>
+<p>Em Java, JavaScript, C e PHP, existe um operador para "isto ou aquilo" numa linha: <code>condicao ? valorSeSim : valorSeNao</code>, chamado de <strong>operador ternário</strong> (porque tem três partes). Quem vem dessas linguagens tenta escrever assim no Kotlin:</p>
+
+<pre class="file" data-file="ternario.kt">fun main() {
+    val nota = 8.0
+    val situacao = nota &gt;= 7 ? "Aprovada" : "Reprovada"
+    println("Situação: $situacao")
+}
+</pre>
+
+<pre class="term">$ kotlinc ternario.kt -include-runtime -d ternario.jar
+ternario.kt:3:30: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val situacao = nota &gt;= 7 ? "Aprovada" : "Reprovada"
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>ternario.kt:3:30</dt><dd>Linha 3, coluna 30: bem onde está o <code>?</code>.</dd>
+  <dt>syntax error: Unexpected tokens</dt><dd>"Erro de sintaxe: símbolos inesperados." O Kotlin leu <code>val situacao = nota &gt;= 7</code> (uma comparação, que daria <code>true</code>) e depois encontrou o <code>? "Aprovada" : "Reprovada"</code>, que não quer dizer nada para ele. O <code>^^^^</code> sublinha todo o pedaço que sobrou.</dd>
+  <dt>(use ';' to separate expressions on the same line)</dt><dd>"Use <code>;</code> para separar expressões na mesma linha": o <code>kotlinc</code> achou que você tinha escrito duas coisas grudadas. A sugestão não ajuda neste caso; o conserto é outro.</dd>
+</dl>
+
+<p>No Kotlin, o <code>?</code> já tem outros trabalhos: o tipo anulável (<code>String?</code>), a <a href="chamada-segura.html">chamada segura</a> <code>?.</code> e o <a href="elvis.html">Elvis</a> <code>?:</code>. Como o <code>if</code> já é uma expressão, os criadores da linguagem preferiram não ter um ternário. <strong>Como consertar:</strong> <code>val situacao = if (nota &gt;= 7) "Aprovada" else "Reprovada"</code>.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Situação: Aprovada;;src:\bif\b">
+<p class="try-task"><strong>Missão:</strong> o programa foi escrito com o ternário do Java e não compila. Troque <code>nota &gt;= 7 ? "Aprovada" : "Reprovada"</code> por um <code>if … else</code> que devolve o texto, até aparecer <code>Situação: Aprovada</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 8.0
+    val situacao = nota &gt;= 7 ? "Aprovada" : "Reprovada"
+    println("Situação: $situacao")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 8.0
+    val situacao = if (nota &gt;= 7) "Aprovada" else "Reprovada"
+    println("Situação: $situacao")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial deu o <code>syntax error: Unexpected tokens</code> de cima, e a solução mostrou <code>Situação: Aprovada</code>.</p>
+
+<hr>
+
+<h2>3. Como expressão, o <code>else</code> é obrigatório</h2>
+<p>Um <code>if</code> que dá ordens pode viver sem <code>else</code>: se a condição for falsa, ele não faz nada. Um <code>if</code> que devolve valor, não: se a condição for falsa, que valor a variável receberia?</p>
+
+<pre class="file" data-file="semelse.kt">fun main() {
+    val compra = 80.0
+    val frete = if (compra &gt;= 100) 0.0
+    println("Frete: $frete")
+}
+</pre>
+
+<pre class="term">$ kotlinc semelse.kt -include-runtime -d semelse.jar
+semelse.kt:3:17: error: 'if' must have both main and 'else' branches when used as an expression.
+    val frete = if (compra &gt;= 100) 0.0
+                ^^
+</pre>
+
+<p>"O <code>'if'</code> precisa ter o ramo principal e o <code>'else'</code> quando é usado como expressão." <strong>Ramo</strong> (em inglês, <em>branch</em>) é cada caminho possível do <code>if</code>. A compra de 80 reais não ganha frete grátis, e o programa não diz quanto ela paga. <strong>Como consertar:</strong> diga o valor do outro caso: <code>if (compra &gt;= 100) 0.0 else 15.0</code>. É a missão final desta aula.</p>
+
+<hr>
+
+<h2>4. Onde o <code>if</code> pode ir</h2>
+<p>Como ele produz um valor, o <code>if</code> vai em qualquer lugar onde caberia um valor: dentro de um <code>println</code>, de um texto, de outra conta.</p>
+
+<pre class="file" data-file="lugares.kt">fun main() {
+    val estoque = 0
+    println(if (estoque &gt; 0) "Tem pão" else "Acabou o pão")
+    println("Pães: ${if (estoque &gt; 0) estoque else "nenhum"}")
+    val a = 12
+    val b = 30
+    val maior = if (a &gt; b) a else b
+    println("Maior: $maior")
+    println("maxOf: ${maxOf(a, b)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc lugares.kt -include-runtime -d lugares.jar
+$ java -jar lugares.jar
+Acabou o pão
+Pães: nenhum
+Maior: 30
+maxOf: 30
+</pre>
+
+<dl class="anatomy">
+  <dt>println(if (…) "Tem pão" else "Acabou o pão")</dt><dd>O <code>println</code> recebe o texto que o <code>if</code> escolheu. Nenhuma variável no meio.</dd>
+  <dt>"Pães: ${if (…) estoque else "nenhum"}"</dt><dd>Dentro de um texto, o <code>if</code> vai entre <code>${ }</code>, como qualquer expressão (aula <a href="templates.html">String Templates</a>). Repare que aqui um lado é número e o outro é texto: dentro de um template, tanto faz, porque tudo vira texto. Fora dele, veja a <a href="#errado">seção Quando dá errado</a>.</dd>
+  <dt>val maior = if (a &gt; b) a else b</dt><dd>O clássico "o maior de dois". Para esse caso, o Kotlin já tem uma função pronta: <code>maxOf(a, b)</code> (e a <code>minOf</code>, para o menor).</dd>
+</dl>
+
+<hr>
+
+<h2>5. Blocos que devolvem valor: a última linha</h2>
+<p>Cada ramo pode ser um bloco com chaves e várias linhas. Nesse caso, o valor do ramo é a <strong>última linha</strong> do bloco:</p>
+
+<pre class="file" data-file="blocos.kt">fun main() {
+    val compra = 120.0
+    val desconto = if (compra &gt;= 100) {
+        println("(compra grande: 10% de desconto)")
+        compra * 0.10
+    } else {
+        println("(sem desconto)")
+        0.0
+    }
+    println("Desconto: $desconto")
+    println("Total: ${compra - desconto}")
+}
+</pre>
+
+<pre class="term">$ kotlinc blocos.kt -include-runtime -d blocos.jar
+$ java -jar blocos.jar
+(compra grande: 10% de desconto)
+Desconto: 12.0
+Total: 108.0
+</pre>
+
+<dl class="anatomy">
+  <dt>println("(compra grande: 10% de desconto)")</dt><dd>As primeiras linhas do bloco rodam normalmente: o aviso aparece na tela.</dd>
+  <dt>compra * 0.10</dt><dd>A última linha é o <strong>valor</strong> do bloco: 120 × 0,10 = 12.0. Ela não tem <code>return</code> nem <code>=</code>: só a expressão.</dd>
+  <dt>0.0</dt><dd>No <code>else</code>, a última linha é <code>0.0</code>.</dd>
+</dl>
+
+<p>Cuidado com a última linha: se ela for um <code>println</code>, o valor do bloco é o "nada" que o <code>println</code> devolve. Isso aparece em <a href="#errado">Quando dá errado</a>.</p>
+
+<h3>A escada de <code>else if</code>, também como expressão</h3>
+
+<pre class="file" data-file="escada.kt">fun main() {
+    val nota = 7.5
+    val conceito = if (nota &gt;= 9) "A" else if (nota &gt;= 7) "B" else if (nota &gt;= 5) "C" else "D"
+    println("Conceito: $conceito")
+    val conceito2 = if (nota &gt;= 9) {
+        "A"
+    } else if (nota &gt;= 7) {
+        "B"
+    } else {
+        "C ou D"
+    }
+    println("Conceito: $conceito2")
+}
+</pre>
+
+<pre class="term">$ kotlinc escada.kt -include-runtime -d escada.jar
+$ java -jar escada.jar
+Conceito: B
+Conceito: B
+</pre>
+
+<p>As duas formas dão o mesmo resultado. Numa linha só, a escada fica difícil de ler a partir de três degraus; com blocos, fica mais clara. Com muitos degraus, o <a href="when.html">when</a>, que também é uma expressão, é ainda melhor. O <code>else</code> do fim continua obrigatório.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Para "a situação é Aprovada ou Reprovada", há vários jeitos que funcionam. Dois você já viu na seção 1: a <code>var</code> com atribuição em cada ramo (<code>antes.kt</code>) e o <code>if</code> que devolve o valor (<code>depois.kt</code>). Mais um:</p>
+
+<pre class="file" data-file="valtarde.kt">fun main() {
+    val nota = 8.0
+    val situacao: String
+    if (nota &gt;= 7) {
+        situacao = "Aprovada"
+    } else {
+        situacao = "Reprovada"
+    }
+    println(situacao)
+}
+</pre>
+
+<pre class="term">$ kotlinc valtarde.kt -include-runtime -d valtarde.jar
+$ java -jar valtarde.jar
+Aprovada
+</pre>
+
+<p>Aqui, um <code>val</code> é declarado sem valor (com o tipo escrito, <code>val situacao: String</code>) e preenchido <strong>uma vez</strong> em cada ramo. O Kotlin confere que todo caminho preenche a variável exatamente uma vez.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Quando usar</th></tr>
+<tr><td><code>val s = if (c) "A" else "B"</code></td><td>O normal: escolher um valor. Curto, com <code>val</code></td></tr>
+<tr><td><code>val s = if (c) { …; "A" } else { …; "B" }</code></td><td>Quando cada caso precisa fazer algo antes de dar o valor</td></tr>
+<tr><td><code>val s: String</code> + atribuição em cada ramo</td><td>Raro; quando cada ramo também faz outras coisas compridas</td></tr>
+<tr><td><code>var s = ""</code> + atribuição em cada ramo</td><td>Evite: a <code>var</code> e o valor inicial sobram</td></tr>
+<tr><td><code>if (apelido != null) apelido else "sem apelido"</code></td><td>Para o <code>null</code>, prefira o Elvis: <code>apelido ?: "sem apelido"</code> (<a href="elvis.html">O Operador Elvis</a>); no lab, os dois deram <code>sem apelido</code></td></tr>
+<tr><td><code>if (a &gt; b) a else b</code></td><td>Prefira <code>maxOf(a, b)</code></td></tr>
+<tr><td>Escada de muitos <code>else if</code></td><td><a href="when.html">when</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O ternário <code>? :</code></strong>
+<p>Visto na <a href="#ternario">seção 2</a>: <code>val situacao = nota &gt;= 7 ? "Aprovada" : "Reprovada"</code> dá <code>syntax error: Unexpected tokens (use ';' to separate expressions on the same line).</code> com o <code>^^^^</code> a partir do <code>?</code>. <strong>Como consertar:</strong> <code>if (nota &gt;= 7) "Aprovada" else "Reprovada"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Faltou o <code>else</code></strong>
+<p>Visto na seção 3: <code>error: 'if' must have both main and 'else' branches when used as an expression.</code> O <code>^^</code> fica embaixo do <code>if</code>. <strong>Como consertar:</strong> acrescente o <code>else</code> com o valor do outro caso.</p>
+</div>
+
+<div class="cenario">
+<strong>Um lado número, o outro texto</strong>
+<pre class="file" data-file="tipos.kt">fun main() {
+    val estoque = 0
+    val paes: Int = if (estoque &gt; 0) estoque else "nenhum"
+    println(paes)
+}
+</pre>
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+tipos.kt:3:19: error: initializer type mismatch: expected 'Int', actual 'Comparable&lt;*&gt; &amp; Serializable'.
+    val paes: Int = if (estoque &gt; 0) estoque else "nenhum"
+                  ^
+</pre>
+<p>A variável promete <code>Int</code>, mas o <code>if</code> pode devolver um número (<code>estoque</code>) <strong>ou</strong> um texto (<code>"nenhum"</code>). O tipo de um <code>if</code> é o que os dois ramos têm em comum, e um <code>Int</code> e um <code>String</code> só têm em comum ser "comparáveis e serializáveis" (<code>Comparable&lt;*&gt; &amp; Serializable</code>), o que não é um <code>Int</code>. Sem o <code>: Int</code>, o código compila, mas a variável fica com um tipo que quase não serve para nada: no lab, <code>val paes = if (estoque &gt; 0) estoque else "nenhum"</code> mostrou <code>nenhum</code>, e não dá para fazer conta com ela. <strong>Como consertar:</strong> os dois ramos do mesmo tipo, como <code>if (estoque &gt; 0) estoque else 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>kotlin.Unit</code> no lugar do texto (compila sem aviso)</strong>
+<pre class="file" data-file="unit.kt">fun main() {
+    val nota = 8.0
+    val mensagem = if (nota &gt;= 7) {
+        println("Parabéns!")
+    } else {
+        "Tente de novo"
+    }
+    println(mensagem)
+}
+</pre>
+<pre class="term">$ kotlinc unit.kt -include-runtime -d unit.jar
+$ java -jar unit.jar
+Parabéns!
+kotlin.Unit
+</pre>
+<dl class="anatomy">
+  <dt>Parabéns!</dt><dd>O <code>println</code> dentro do bloco rodou e mostrou o texto.</dd>
+  <dt>kotlin.Unit</dt><dd>Mas o valor do bloco é a última linha, o <code>println(…)</code>, e o <code>println</code> não devolve texto nenhum: devolve <code>Unit</code>, o "nada" do Kotlin (aula <a href="any-unit-nothing.html">Any, Unit e Nothing</a>). A <code>mensagem</code> recebeu esse <code>Unit</code>, e o <code>println(mensagem)</code> mostrou o nome dele, <code>kotlin.Unit</code>.</dd>
+</dl>
+<p>O <code>kotlinc</code> compilou sem reclamar, porque <code>mensagem</code> não tem tipo escrito e pode ser "qualquer coisa". <strong>Como consertar:</strong> a última linha de cada bloco é o valor: <code>{ "Parabéns!" }</code>. Escrever o tipo (<code>val mensagem: String = …</code>) faz o <code>kotlinc</code> pegar o engano na compilação: no lab, deu <code>error: initializer type mismatch: expected 'String', actual 'Any'.</code> ("esperado <code>String</code>, veio <code>Any</code>", a "qualquer coisa" que sobra entre um <code>Unit</code> e um texto).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>val x = if (c) a else b</code></td><td><code>x</code> recebe <code>a</code> se <code>c</code> for <code>true</code>; senão, <code>b</code></td></tr>
+<tr><td><code>println(if (c) "sim" else "não")</code></td><td>O <code>if</code> direto onde se espera um valor</td></tr>
+<tr><td><code>"${if (c) a else b}"</code></td><td>O <code>if</code> dentro de um texto</td></tr>
+<tr><td><code>if (c) { …; valor } else { …; valor }</code></td><td>Blocos: o valor é a última linha de cada um</td></tr>
+<tr><td><code>if (c1) a else if (c2) b else d</code></td><td>Escada que devolve valor; o primeiro verdadeiro vence</td></tr>
+<tr><td><code>maxOf(a, b)</code>, <code>minOf(a, b)</code></td><td>O maior e o menor de dois, sem <code>if</code></td></tr>
+<tr><td><code>c ? a : b</code></td><td><strong>Não existe</strong> no Kotlin: <code>syntax error: Unexpected tokens</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem ou sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>syntax error: Unexpected tokens</code> num <code>? :</code></td><td>Ternário de outra linguagem: use <code>if … else</code></td></tr>
+<tr><td><code>'if' must have both main and 'else' branches when used as an expression.</code></td><td>Faltou o <code>else</code></td></tr>
+<tr><td><code>initializer type mismatch: … 'Comparable&lt;*&gt; &amp; Serializable'.</code></td><td>Um ramo número, o outro texto</td></tr>
+<tr><td><code>kotlin.Unit</code> na tela</td><td>A última linha de um bloco era um <code>println</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para o frete ser 0.0 nas compras de 100 ou mais, e 15.0 nas outras:</p>
+<div class="ex-code">val frete = if (compra &gt;= 100) 0.0 <input data-answer="else" aria-label="palavra que falta"> 15.0</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val idade = 15
+    val ingresso = if (idade &lt; 18) "meia" else "inteira"
+    println(ingresso)
+}
+</pre>
+<div class="ex-code"><input data-answer="meia" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O valor do bloco</h3>
+<p>Qual é o valor de <code>x</code>?</p>
+<pre class="file" data-file="ex3.kt">val x = if (true) {
+    println("oi")
+    40 + 2
+} else {
+    0
+}
+</pre>
+<div class="ex-code"><input data-answer="42" aria-label="valor de x"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual destas linhas compila no Kotlin?</p>
+<label><input type="radio" name="q4"> <code>val s = nota &gt;= 7 ? "A" : "B"</code></label>
+<label><input type="radio" name="q4"> <code>val s = if (nota &gt;= 7) "A"</code></label>
+<label><input type="radio" name="q4"> <code>val s = if (nota &gt;= 7) "A" else "B"</code></label>
+<label><input type="radio" name="q4"> <code>val s: Int = if (nota &gt;= 7) 1 else "B"</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Um programa mostrou <code>kotlin.Unit</code> onde deveria aparecer um texto. Qual é a causa mais provável?</p>
+<label><input type="radio" name="q5"> Faltou o <code>else</code></label>
+<label><input type="radio" name="q5"> A última linha de um bloco do <code>if</code> era um <code>println</code></label>
+<label><input type="radio" name="q5"> O <code>if</code> estava sem parênteses</label>
+<label><input type="radio" name="q5"> A variável era <code>val</code> em vez de <code>var</code></label>
+</div>
+
+<h3>Missão final: o frete da lojinha</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Frete: 7.5">
+<p class="try-task"><strong>Missão:</strong> a regra do frete é: compra de 100 reais ou mais, frete grátis (<code>0.0</code>); de 50 ou mais, <code>7.5</code>; abaixo disso, <code>15.0</code>. O programa não compila, porque falta o <code>else</code>. Complete o <code>if</code> com um <code>else if (compra &gt;= 50) 7.5</code> e um <code>else 15.0</code>, para a compra de 80 reais mostrar <code>Frete: 7.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val compra = 80.0
+    val frete = if (compra &gt;= 100) 0.0
+    println("Frete: $frete")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compra = 80.0
+    val frete = if (compra &gt;= 100) 0.0 else if (compra &gt;= 50) 7.5 else 15.0
+    println("Frete: $frete")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial deu <code>'if' must have both main and 'else' branches when used as an expression.</code>, e a solução mostrou <code>Frete: 7.5</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>No Kotlin, o <code>if</code> é uma <strong>expressão</strong>: ele devolve um valor. <code>val situacao = if (nota &gt;= 7) "Aprovada" else "Reprovada"</code>.</li>
+  <li>Não existe ternário (<code>a ? b : c</code>): ele dá <code>syntax error: Unexpected tokens</code>. O <code>if … else</code> faz o mesmo papel.</li>
+  <li>Quando o <code>if</code> devolve valor, o <code>else</code> é obrigatório.</li>
+  <li>Com blocos, o valor de cada ramo é a <strong>última linha</strong>; se ela for um <code>println</code>, o valor é <code>kotlin.Unit</code>.</li>
+  <li>Os ramos devem ter o mesmo tipo; escrever o tipo da variável (<code>val frete: Double = …</code>) faz o <code>kotlinc</code> pegar enganos.</li>
+  <li>O <code>if</code> vai onde caberia um valor: no <code>println</code>, em <code>${ }</code>, numa conta. Para o maior e o menor, <code>maxOf</code> e <code>minOf</code>; para muitos casos, o <a href="when.html">when</a>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
