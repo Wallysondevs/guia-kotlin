@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Números Decimais (Double e Float) — preços, médias e o 0.1 + 0.2 | Guia Kotlin</title>
+<meta name="description" content="Os números decimais do Kotlin para quem nunca programou: Double e Float, o ponto no lugar da vírgula, o f do Float, por que 0.1 + 0.2 dá 0.30000000000000004, a notação 1.0E7, Infinity e NaN, arredondar com kotlin.math (round, floor, ceil, truncate, roundToInt), o %.2f com vírgula do Locale pt_BR e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Números Decimais (Double e Float)</span></h1>
+
+<p class="intro">O pão custa R$ 0,80, a média da prova foi 8,25, o queijo pesou 2,5 kg. Números com casas depois da vírgula são os <strong>números decimais</strong> (os programadores dizem <em>de ponto flutuante</em>). O Kotlin tem dois tipos para eles: <code>Double</code>, o de todo dia, e <code>Float</code>, o "econômico". Nesta aula você vai ver como escrevê-los, por que às vezes as contas saem com um "fiapo" no fim (<code>0.30000000000000004</code>), o que são <code>Infinity</code> e <code>NaN</code>, e como arredondar.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como escrever um <code>Double</code> (com <strong>ponto</strong>, não vírgula) e um <code>Float</code> (com <code>f</code> no fim).</li>
+  <li>A diferença de precisão entre <code>Double</code> e <code>Float</code>.</li>
+  <li>Por que <code>0.1 + 0.2</code> não dá exatamente <code>0.3</code>, e o que isso significa para dinheiro.</li>
+  <li>Como o <code>println</code> mostra números muito grandes e muito pequenos (<code>1.0E7</code>).</li>
+  <li><code>Infinity</code> e <code>NaN</code>: o que acontece ao dividir um decimal por zero.</li>
+  <li>Como arredondar com <code>kotlin.math</code>: <code>round</code>, <code>floor</code>, <code>ceil</code>, <code>truncate</code> e <code>roundToInt</code>.</li>
+  <li>Os erros reais: a vírgula no número, o <code>Float</code> sem <code>f</code>, o <code>import</code> esquecido.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>, em português do Brasil), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a dízima que não cabe no papel</h2>
+<p>Divida um bolo em 3 pedaços iguais. Cada pedaço é 1/3 do bolo, ou 0,3333… em decimal, com o 3 se repetindo para sempre. Num papel, você para em algum lugar (0,3333) e aceita um errinho no fim.</p>
+<p>O computador faz a mesma coisa, só que ele guarda os números em <strong>binário</strong> (zeros e uns), e em binário até números "redondos" para nós, como 0,1, viram dízimas. Ele guarda o máximo de algarismos que cabem (no <code>Double</code>, uns 15 a 17 algarismos significativos) e corta o resto. Quase sempre o errinho é tão pequeno que some; às vezes ele aparece no fim do número. Saber disso evita muita surpresa.</p>
+
+<hr>
+
+<h2>1. <code>Double</code>: o decimal de todo dia</h2>
+
+<pre class="file" data-file="padaria.kt">fun main() {
+    val precoPao = 0.80
+    val quantidade = 5
+    val total = precoPao * quantidade
+    println(precoPao)
+    println(total)
+    println(10 / 4)
+    println(10.0 / 4)
+}
+</pre>
+
+<pre class="term">$ kotlinc padaria.kt -include-runtime -d padaria.jar
+$ java -jar padaria.jar
+0.8
+4.0
+2
+2.5
+</pre>
+
+<dl class="anatomy">
+  <dt>val precoPao = 0.80</dt><dd>Um número com <strong>ponto</strong> é um <code>Double</code> (veja <a href="tipos.html">Os Tipos Básicos e a Inferência</a>). No código, o separador decimal é sempre o ponto, como no inglês, mesmo que o computador esteja em português.</dd>
+  <dt>0.8</dt><dd>O <code>println</code> não mostra os zeros do fim: <code>0.80</code> e <code>0.8</code> são o mesmo número. (Para mostrar sempre duas casas, use o <code>"%.2f".format</code> da seção 6.)</dd>
+  <dt>precoPao * quantidade → 4.0</dt><dd>Uma conta entre <code>Double</code> e <code>Int</code> dá <code>Double</code>. Por isso aparece <code>4.0</code> e não <code>4</code>: um <code>Double</code> é sempre mostrado com pelo menos uma casa decimal.</dd>
+  <dt>10 / 4 → 2</dt><dd>Entre dois <code>Int</code>, a divisão é <strong>inteira</strong>: a parte decimal é jogada fora (detalhes em <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>).</dd>
+  <dt>10.0 / 4 → 2.5</dt><dd>Basta um dos lados ser <code>Double</code> para a divisão ter casas decimais.</dd>
+</dl>
+
+<hr>
+
+<h2>2. <code>Float</code>: menos espaço, menos precisão</h2>
+<p>O <code>Float</code> usa metade da memória do <code>Double</code> (32 bits em vez de 64) e, por isso, guarda menos algarismos: uns 6 a 9 significativos, contra 15 a 17 do <code>Double</code>. Para pedir um <code>Float</code>, ponha um <code>f</code> (ou <code>F</code>) no fim do número:</p>
+
+<pre class="file" data-file="precisao.kt">fun main() {
+    val piDouble = 3.14159265358979
+    val piFloat = 3.14159265358979f
+    println(piDouble)
+    println(piFloat)
+    val grande = 123456789.0f
+    println(grande)
+    println(1e3)
+    println(1.5e-3)
+    println(12345678.9)
+    println(0.0001)
+    println(100.0)
+    println(1e7)
+    println(Double.MAX_VALUE)
+    println(Double.MIN_VALUE)
+    println(Float.MAX_VALUE)
+}
+</pre>
+
+<pre class="term">$ kotlinc precisao.kt -include-runtime -d precisao.jar
+$ java -jar precisao.jar
+3.14159265358979
+3.1415927
+1.2345679E8
+1000.0
+0.0015
+1.23456789E7
+1.0E-4
+100.0
+1.0E7
+1.7976931348623157E308
+4.9E-324
+3.4028235E38
+</pre>
+
+<dl class="anatomy">
+  <dt>3.14159265358979 → 3.14159265358979</dt><dd>O <code>Double</code> guardou todos os algarismos.</dd>
+  <dt>3.14159265358979f → 3.1415927</dt><dd>O <code>Float</code> guardou só uns 8 algarismos e arredondou o último.</dd>
+  <dt>123456789.0f → 1.2345679E8</dt><dd>De novo o <code>Float</code> cortando: dos nove algarismos, sobraram oito (<code>12345679</code>, com o último arredondado). E o número saiu num formato novo, explicado na seção 4.</dd>
+</dl>
+
+<p>Na prática: <strong>use <code>Double</code></strong>. É o que a inferência escolhe, é o que as funções de matemática do Kotlin usam, e a economia do <code>Float</code> quase nunca faz diferença. O <code>Float</code> aparece em gráficos de jogos e no Android (tamanhos de tela), onde as bibliotecas pedem esse tipo.</p>
+
+<hr>
+
+<h2>3. O famoso <code>0.1 + 0.2</code></h2>
+
+<pre class="file" data-file="soma.kt">fun main() {
+    println(0.1 + 0.2)
+    println(0.1 + 0.2 == 0.3)
+    println(0.1f + 0.2f)
+    println(1.0 / 3)
+    println(1.0f / 3)
+    println(10 / 4)
+    println(10.0 / 4)
+}
+</pre>
+
+<pre class="term">$ kotlinc soma.kt -include-runtime -d soma.jar
+$ java -jar soma.jar
+0.30000000000000004
+false
+0.3
+0.3333333333333333
+0.33333334
+2
+2.5
+</pre>
+
+<dl class="anatomy">
+  <dt>0.1 + 0.2 → 0.30000000000000004</dt><dd>Não é defeito do Kotlin: é a dízima da ideia do começo da aula. Nem 0,1 nem 0,2 cabem exatamente em binário; os dois errinhos somados aparecem no 17º algarismo. Java, JavaScript, Python e quase todas as linguagens dão o mesmo resultado.</dd>
+  <dt>0.1 + 0.2 == 0.3 → false</dt><dd>O <code>==</code> pergunta "são iguais?" e responde <code>true</code> ou <code>false</code> (veja <a href="boolean.html">Booleanos</a>). Como o resultado é <code>0.30000000000000004</code>, a resposta é "não". <strong>Nunca compare decimais com <code>==</code></strong> esperando igualdade exata; compare se a diferença é pequena (por exemplo, menor que <code>0.000001</code>).</dd>
+  <dt>0.1f + 0.2f → 0.3</dt><dd>Com <code>Float</code> o errinho também existe, mas cai abaixo dos poucos algarismos que o <code>Float</code> mostra: por sorte, a conta "parece" certa.</dd>
+  <dt>1.0 / 3 e 1.0f / 3</dt><dd>A dízima de 1/3, cortada em 16 algarismos (<code>Double</code>) e em 8 (<code>Float</code>, com o último arredondado para 4).</dd>
+</dl>
+
+<div class="warning">
+<strong>E o dinheiro?</strong>
+<p>Some três moedas no caixa da padaria, com <code>Double</code>:</p>
+<pre class="file" data-file="dinheiro.kt">fun main() {
+    var caixa = 0.0
+    caixa = caixa + 0.10
+    caixa = caixa + 0.20
+    caixa = caixa + 0.30
+    println(caixa)
+    println("%.2f".format(caixa))
+    var centavos = 0
+    centavos = centavos + 10
+    centavos = centavos + 20
+    centavos = centavos + 30
+    println(centavos)
+}
+</pre>
+<pre class="term">$ kotlinc dinheiro.kt -include-runtime -d dinheiro.jar
+$ java -jar dinheiro.jar
+0.6000000000000001
+0,60
+60
+</pre>
+<p>Na tela, com duas casas (<code>0,60</code>), ninguém percebe. Mas, em milhares de vendas, os fiapos se acumulam. Sistemas de verdade guardam dinheiro em <strong>centavos inteiros</strong> (<code>Int</code> ou <code>Long</code>, como o <code>centavos</code> acima) ou usam a classe <code>java.math.BigDecimal</code>, feita para contas exatas. Nas aulas, o <code>Double</code> serve bem para preços, desde que você arredonde na hora de mostrar.</p>
+</div>
+
+<hr>
+
+<h2>4. Números muito grandes e muito pequenos: o <code>E</code></h2>
+<p>Volte à saída do <code>precisao.kt</code> (seção 2). Alguns números saíram com um <code>E</code>:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>No código</th><th>O <code>println</code> mostrou</th><th>Leia como</th></tr>
+<tr><td><code>1e3</code></td><td><code>1000.0</code></td><td>1 × 10³ = 1000</td></tr>
+<tr><td><code>1.5e-3</code></td><td><code>0.0015</code></td><td>1,5 × 10⁻³ = 0,0015</td></tr>
+<tr><td><code>12345678.9</code></td><td><code>1.23456789E7</code></td><td>1,23456789 × 10⁷</td></tr>
+<tr><td><code>0.0001</code></td><td><code>1.0E-4</code></td><td>1 × 10⁻⁴</td></tr>
+<tr><td><code>100.0</code></td><td><code>100.0</code></td><td>sem <code>E</code></td></tr>
+<tr><td><code>1e7</code></td><td><code>1.0E7</code></td><td>10 milhões</td></tr>
+<tr><td><code>Double.MAX_VALUE</code></td><td><code>1.7976931348623157E308</code></td><td>o maior <code>Double</code>: um número com 309 algarismos</td></tr>
+<tr><td><code>Double.MIN_VALUE</code></td><td><code>4.9E-324</code></td><td>o menor <code>Double</code> <strong>positivo</strong> (não o mais negativo!)</td></tr>
+</table>
+</div>
+
+<p>É a <strong>notação científica</strong>: <code>E7</code> quer dizer "vezes 10 elevado a 7". Você pode usá-la no código (<code>1e3</code>, <code>1.5e-3</code>), e o <code>println</code> a usa sozinho para números a partir de 10 milhões e abaixo de 0,001. Para mostrar <code>12345678.9</code> "por extenso", use a formatação (<code>"%.1f".format(…)</code>, aula <a href="format.html">Formatando Números</a>).</p>
+
+<hr>
+
+<h2>5. <code>Infinity</code> e <code>NaN</code>: dividir um decimal por zero</h2>
+
+<pre class="file" data-file="infinito.kt">fun main() {
+    println(1.0 / 0)
+    println(-1.0 / 0)
+    println(0.0 / 0)
+    val nada = 0.0 / 0
+    println(nada == nada)
+    println(nada.isNaN())
+    println((1.0 / 0).isInfinite())
+    println(Double.POSITIVE_INFINITY)
+    println(Double.NaN)
+}
+</pre>
+
+<pre class="term">$ kotlinc infinito.kt -include-runtime -d infinito.jar
+$ java -jar infinito.jar
+Infinity
+-Infinity
+NaN
+false
+true
+true
+Infinity
+NaN
+</pre>
+
+<dl class="anatomy">
+  <dt>1.0 / 0 → Infinity</dt><dd>"Infinito." Com decimais, dividir por zero <strong>não</strong> dá erro: dá um valor especial, maior que qualquer número.</dd>
+  <dt>-1.0 / 0 → -Infinity</dt><dd>Menos infinito.</dd>
+  <dt>0.0 / 0 → NaN</dt><dd><em>Not a Number</em>, "não é um número": o resultado de uma conta sem resposta, como zero dividido por zero.</dd>
+  <dt>nada == nada → false</dt><dd>A esquisitice mais famosa: um <code>NaN</code> não é igual a nada, <strong>nem a ele mesmo</strong>. Para saber se um valor é <code>NaN</code>, use <code>.isNaN()</code>.</dd>
+  <dt>.isInfinite()</dt><dd>Pergunta se o valor é <code>Infinity</code> ou <code>-Infinity</code>.</dd>
+</dl>
+
+<p>Com <strong>inteiros</strong> é diferente: dividir um <code>Int</code> por zero para o programa com uma exceção.</p>
+
+<pre class="file" data-file="divzero.kt">fun main() {
+    val pedidos = 10
+    val mesas = 0
+    println(pedidos / mesas)
+}
+</pre>
+
+<pre class="term">$ kotlinc divzero.kt -include-runtime -d divzero.jar
+$ java -jar divzero.jar
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at DivzeroKt.main(divzero.kt:4)
+	at DivzeroKt.main(divzero.kt)
+</pre>
+
+<p>"Exceção de aritmética: divisão por zero", na linha 4. O mesmo zero, dois comportamentos: o <code>Double</code> devolve <code>Infinity</code>/<code>NaN</code> e segue em frente (e o valor estranho pode aparecer lá adiante, numa média da turma que sai <code>NaN</code>); o <code>Int</code> para na hora.</p>
+
+<hr>
+
+<h2>6. Arredondar com <code>kotlin.math</code></h2>
+<p>As funções de arredondar ficam no pacote <code>kotlin.math</code>, que é preciso <strong>importar</strong>: as linhas <code>import</code> no começo do arquivo dizem ao <code>kotlinc</code> onde buscar cada função (mais sobre isso em <a href="pacotes.html">Pacotes e import</a>).</p>
+
+<pre class="file" data-file="arredondar.kt">import kotlin.math.round
+import kotlin.math.roundToInt
+import kotlin.math.floor
+import kotlin.math.ceil
+import kotlin.math.truncate
+
+fun main() {
+    val preco = 4.567
+    println(round(preco))
+    println(floor(preco))
+    println(ceil(preco))
+    println(truncate(preco))
+    println(preco.roundToInt())
+    println(round(2.5))
+    println(round(3.5))
+    println(2.5.roundToInt())
+    println(3.5.roundToInt())
+    println(round(preco * 100) / 100)
+    println("%.2f".format(preco))
+    println(String.format("%.1f", preco))
+    println(floor(-4.5))
+    println(truncate(-4.5))
+    println((-2.5).roundToInt())
+}
+</pre>
+
+<pre class="term">$ kotlinc arredondar.kt -include-runtime -d arredondar.jar
+$ java -jar arredondar.jar
+5.0
+4.0
+5.0
+4.0
+5
+2.0
+4.0
+3
+4
+4.57
+4,57
+4,6
+-5.0
+-4.0
+-2
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Linha</th><th>Saída</th><th>O que faz</th></tr>
+<tr><td><code>round(preco)</code></td><td><code>5.0</code></td><td>Arredonda para o inteiro mais próximo; devolve <code>Double</code></td></tr>
+<tr><td><code>floor(preco)</code></td><td><code>4.0</code></td><td>"Piso": arredonda para <strong>baixo</strong></td></tr>
+<tr><td><code>ceil(preco)</code></td><td><code>5.0</code></td><td>"Teto" (<em>ceiling</em>): arredonda para <strong>cima</strong></td></tr>
+<tr><td><code>truncate(preco)</code></td><td><code>4.0</code></td><td>"Corta" as casas decimais</td></tr>
+<tr><td><code>preco.roundToInt()</code></td><td><code>5</code></td><td>Arredonda e devolve um <code>Int</code> (sem <code>.0</code>)</td></tr>
+<tr><td><code>round(2.5)</code> e <code>round(3.5)</code></td><td><code>2.0</code> e <code>4.0</code></td><td>Surpresa: no empate (<code>.5</code>), o <code>round</code> vai para o <strong>par</strong> mais próximo (é o "arredondamento do banqueiro")</td></tr>
+<tr><td><code>2.5.roundToInt()</code> e <code>3.5.roundToInt()</code></td><td><code>3</code> e <code>4</code></td><td>O <code>roundToInt</code>, no empate, sobe: o arredondamento da escola</td></tr>
+<tr><td><code>round(preco * 100) / 100</code></td><td><code>4.57</code></td><td>Arredonda para <strong>duas casas</strong>: 4,567 × 100 = 456,7 → 457 → 4,57</td></tr>
+<tr><td><code>"%.2f".format(preco)</code></td><td><code>4,57</code></td><td>Não muda o número: cria um <strong>texto</strong> com duas casas. Sai com <strong>vírgula</strong>, porque o Java segue o idioma do computador da Ana (Locale pt_BR)</td></tr>
+<tr><td><code>String.format("%.1f", preco)</code></td><td><code>4,6</code></td><td>O mesmo, com uma casa</td></tr>
+<tr><td><code>floor(-4.5)</code> e <code>truncate(-4.5)</code></td><td><code>-5.0</code> e <code>-4.0</code></td><td>Nos negativos eles diferem: <code>floor</code> desce (−5), <code>truncate</code> só corta (−4)</td></tr>
+<tr><td><code>(-2.5).roundToInt()</code></td><td><code>-2</code></td><td>No empate, o <code>roundToInt</code> sobe, e subir, nos negativos, é ir para −2</td></tr>
+</table>
+</div>
+
+<p>Repare na diferença entre <code>println(4.567)</code>, que mostra <code>4.567</code> com ponto, e <code>"%.2f".format(4.567)</code>, que mostra <code>4,57</code> com vírgula: o <code>println</code> de um número nunca usa o idioma do computador; a formatação usa. A aula <a href="format.html">Formatando Números</a> trata disso em detalhe.</p>
+
+<div class="trykotlin" data-goal="out:4.57;;src:round\(">
+<p class="try-task"><strong>Missão:</strong> o preço do quilo do queijo saiu com três casas, <code>4.567</code>. Arredonde para duas casas com <code>round(preco * 100) / 100</code> (não esqueça o <code>import kotlin.math.round</code> na primeira linha) para aparecer <code>4.57</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val preco = 4.567
+    println(preco)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.math.round
+
+fun main() {
+    val preco = 4.567
+    println(round(preco * 100) / 100)
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>4.567</code>, e a solução, <code>4.57</code>.</p>
+
+<div class="note">
+<strong>Outras funções de <code>kotlin.math</code></strong>
+<p>No mesmo pacote há <code>sqrt</code> (raiz quadrada), <code>abs</code> (valor sem sinal), <code>PI</code>, <code>pow</code> (potência) e <code>max</code>/<code>min</code>. Com <code>import kotlin.math.*</code> (o <code>*</code> importa tudo do pacote):</p>
+<pre class="file" data-file="kmath.kt">import kotlin.math.*
+
+fun main() {
+    println(sqrt(16.0))
+    println(abs(-3.5))
+    println(PI)
+    println(2.0.pow(10))
+    println(max(4.5, 7.25))
+}
+</pre>
+<pre class="term">$ kotlinc kmath.kt -include-runtime -d kmath.jar
+$ java -jar kmath.jar
+4.0
+3.5
+3.141592653589793
+1024.0
+7.25
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo número decimal, de vários jeitos:</p>
+<pre class="file" data-file="formas.kt">val preco = 4.5             // Double (preferido)
+val preco: Double = 4.5     // Double, com o tipo escrito
+val preco = 4.5f            // Float
+val preco: Float = 4.5f     // Float, com o tipo escrito (o f continua obrigatório)
+</pre>
+<p>(São alternativas: num programa, escolha uma.)</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Qualquer número com casas decimais</td><td><code>Double</code>: <code>val media = 8.25</code></td></tr>
+<tr><td>Uma biblioteca pede <code>Float</code></td><td><code>2.5f</code></td></tr>
+<tr><td>Dinheiro que precisa bater centavo por centavo</td><td>Centavos em <code>Int</code>/<code>Long</code> (ou <code>BigDecimal</code>)</td></tr>
+<tr><td>Arredondar para um inteiro</td><td><code>x.roundToInt()</code> (empate sobe)</td></tr>
+<tr><td>Arredondar para baixo ou para cima</td><td><code>floor(x)</code> ou <code>ceil(x)</code></td></tr>
+<tr><td>Mostrar com 2 casas</td><td><code>"%.2f".format(x)</code> (sai com vírgula no Brasil)</td></tr>
+<tr><td>Saber se deu <code>NaN</code></td><td><code>x.isNaN()</code>, nunca <code>x == Double.NaN</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Vírgula no lugar do ponto</strong>
+<pre class="file" data-file="errvirgula.kt">fun main() {
+    val preco = 4,50
+    println(preco)
+}
+</pre>
+<pre class="term">$ kotlinc errvirgula.kt -include-runtime -d errvirgula.jar
+errvirgula.kt:2:18: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val preco = 4,50
+                 ^^^
+</pre>
+<p>"Erro de sintaxe: pedaços inesperados." Para o Kotlin, a vírgula <strong>separa coisas</strong> (como os itens de uma lista), não é casa decimal. Ele leu <code>val preco = 4</code> e não entendeu o <code>,50</code> que sobrou (o <code>^^^</code> está embaixo dele). <strong>Como consertar:</strong> <code>val preco = 4.50</code>. A vírgula só aparece na <strong>saída</strong> formatada (<code>"%.2f"</code>), nunca no código.</p>
+</div>
+
+<div class="cenario">
+<strong><code>Float</code> sem o <code>f</code></strong>
+<pre class="file" data-file="errfloat.kt">fun main() {
+    val peso: Float = 2.5
+    println(peso)
+}
+</pre>
+<pre class="term">$ kotlinc errfloat.kt -include-runtime -d errfloat.jar
+errfloat.kt:2:21: error: initializer type mismatch: expected 'Float', actual 'Double'.
+    val peso: Float = 2.5
+                    ^
+</pre>
+<p>"Esperado <code>Float</code>, veio <code>Double</code>." Todo número com ponto escrito no código é <code>Double</code>, e o Kotlin não converte para <code>Float</code> sozinho (perderia precisão sem você saber). <strong>Como consertar:</strong> <code>val peso: Float = 2.5f</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import</code></strong>
+<pre class="file" data-file="errsemimport.kt">fun main() {
+    println(round(4.567))
+}
+</pre>
+<pre class="term">$ kotlinc errsemimport.kt -include-runtime -d errsemimport.jar
+errsemimport.kt:2:13: error: unresolved reference 'round'.
+    println(round(4.567))
+            ^^^^^
+</pre>
+<p>"Não sei quem é <code>round</code>." A função existe, mas mora em <code>kotlin.math</code>, e o arquivo não disse para buscar lá. <strong>Como consertar:</strong> ponha <code>import kotlin.math.round</code> na primeira linha do arquivo. (O <code>roundToInt</code> também precisa: <code>import kotlin.math.roundToInt</code>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Arredondou um <code>NaN</code></strong>
+<pre class="file" data-file="errroundnan.kt">import kotlin.math.roundToInt
+
+fun main() {
+    val media = 0.0 / 0
+    println(media.roundToInt())
+}
+</pre>
+<pre class="term">$ kotlinc errroundnan.kt -include-runtime -d errroundnan.jar
+$ java -jar errroundnan.jar
+Exception in thread "main" java.lang.IllegalArgumentException: Cannot round NaN value.
+	at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:723)
+	at ErrroundnanKt.main(errroundnan.kt:5)
+	at ErrroundnanKt.main(errroundnan.kt)
+</pre>
+<p>"Exceção de argumento inválido: não dá para arredondar um <code>NaN</code>." Compilou sem erro; o problema apareceu ao rodar, na linha 5 do seu arquivo (a linha <code>at kotlin.math…</code> é dentro da biblioteca do Kotlin). Um <code>NaN</code> não tem inteiro mais próximo. É o caso típico da média de uma turma <strong>sem notas</strong>: soma 0,0 dividida por 0 alunos. <strong>Como consertar:</strong> confira antes se há alunos (com um <a href="if-else.html">if</a>) ou se o valor <code>isNaN()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O ponto sem nada depois</strong>
+<pre class="file" data-file="errponto.kt">fun main() {
+    val a = .5
+    val b = 5.
+    println(a)
+}
+</pre>
+<pre class="term">$ kotlinc errponto.kt -include-runtime -d errponto.jar
+errponto.kt:4:5: error: unresolved reference 'println' on receiver of type 'Int'.
+    println(a)
+    ^^^^^^^
+</pre>
+<p>Uma mensagem bem estranha, na <strong>linha 4</strong>, para um problema da linha 3. O <code>.5</code> da linha 2 foi aceito (é <code>0.5</code>). Já o <code>5.</code> não é um número decimal em Kotlin: o <code>kotlinc</code> leu o <code>5</code> como <code>Int</code> e o ponto como "chamar alguma coisa do <code>5</code>", e essa "coisa" é o que vem na linha seguinte: <code>5.println(a)</code>. Daí "não existe <code>println</code> dentro de um <code>Int</code>". <strong>Como consertar:</strong> escreva sempre um algarismo depois do ponto: <code>5.0</code>. (E, por clareza, um antes também: <code>0.5</code>.)</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que é</th></tr>
+<tr><td><code>4.5</code>, <code>0.80</code>, <code>1e3</code></td><td><code>Double</code> (64 bits, uns 15 a 17 algarismos)</td></tr>
+<tr><td><code>4.5f</code>, <code>4.5F</code></td><td><code>Float</code> (32 bits, uns 6 a 9 algarismos)</td></tr>
+<tr><td><code>1.0E7</code>, <code>1.0E-4</code></td><td>Como o <code>println</code> mostra números grandes e pequenos</td></tr>
+<tr><td><code>1.0 / 0</code>, <code>0.0 / 0</code></td><td><code>Infinity</code> e <code>NaN</code> (sem erro)</td></tr>
+<tr><td><code>x.isNaN()</code>, <code>x.isInfinite()</code></td><td>É <code>NaN</code>? É infinito?</td></tr>
+<tr><td><code>round(x)</code></td><td>Inteiro mais próximo (empate vai para o par), em <code>Double</code></td></tr>
+<tr><td><code>x.roundToInt()</code></td><td>Inteiro mais próximo (empate sobe), em <code>Int</code></td></tr>
+<tr><td><code>floor(x)</code>, <code>ceil(x)</code>, <code>truncate(x)</code></td><td>Para baixo, para cima, cortando</td></tr>
+<tr><td><code>round(x * 100) / 100</code></td><td>Arredonda para duas casas</td></tr>
+<tr><td><code>"%.2f".format(x)</code></td><td>Texto com duas casas (vírgula no Locale pt_BR)</td></tr>
+<tr><td><code>import kotlin.math.round</code></td><td>Necessário para usar as funções de <code>kotlin.math</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>0.30000000000000004</code>, <code>0.6000000000000001</code></td><td>Normal: dízima binária. Arredonde ao mostrar</td></tr>
+<tr><td><code>Unexpected tokens</code> num número</td><td>Vírgula no lugar do ponto</td></tr>
+<tr><td><code>expected 'Float', actual 'Double'.</code></td><td>Faltou o <code>f</code></td></tr>
+<tr><td><code>unresolved reference 'round'.</code></td><td>Faltou <code>import kotlin.math.round</code></td></tr>
+<tr><td><code>NaN</code> na saída, ou <code>Cannot round NaN value.</code></td><td><code>0.0 / 0</code> em algum lugar (média sem itens)</td></tr>
+<tr><td><code>Infinity</code> na saída</td><td>Divisão de decimal por zero</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para o peso ser um <code>Float</code>:</p>
+<div class="ex-code">val peso = 2.5<input data-answer="f|F" aria-label="sufixo do Float"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que <code>println(10.0 / 4)</code> mostra?</p>
+<div class="ex-code"><input data-answer="2.5" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. O que <code>println(0.1 + 0.2 == 0.3)</code> mostra?</p>
+<label><input type="radio" name="q3"> <code>true</code></label>
+<label><input type="radio" name="q3"> <code>0.3</code></label>
+<label><input type="radio" name="q3"> <code>false</code></label>
+<label><input type="radio" name="q3"> Dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Qual função transforma <code>4.2</code> em <code>5.0</code>?</p>
+<label><input type="radio" name="q4"> <code>floor(4.2)</code></label>
+<label><input type="radio" name="q4"> <code>ceil(4.2)</code></label>
+<label><input type="radio" name="q4"> <code>round(4.2)</code></label>
+<label><input type="radio" name="q4"> <code>truncate(4.2)</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. O que acontece com <code>println(1.0 / 0)</code>?</p>
+<label><input type="radio" name="q5"> Erro de compilação</label>
+<label><input type="radio" name="q5"> <code>ArithmeticException: / by zero</code></label>
+<label><input type="radio" name="q5"> Mostra <code>0.0</code></label>
+<label><input type="radio" name="q5"> Mostra <code>Infinity</code></label>
+</div>
+
+<h3>Missão final: a média da turma</h3>
+
+<div class="trykotlin" data-goal="out:Média: 8.25;;out:Arredondada: 8;;src:roundToInt">
+<p class="try-task"><strong>Missão:</strong> a Ana tirou 7,5, 8,0 e 9,25 nas três provas, mas o programa usa notas inteiras e a divisão inteira joga fora as casas. Troque as notas por <code>7.5</code>, <code>8.0</code> e <code>9.25</code>, para a média sair <code>Média: 8.25</code>. Depois, crie <code>val arredondada = media.roundToInt()</code> (com <code>import kotlin.math.roundToInt</code> na primeira linha) e mostre <code>Arredondada: 8</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 8
+    val nota3 = 9
+    val media = (nota1 + nota2 + nota3) / 3
+    println("Média: $media")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.math.roundToInt
+
+fun main() {
+    val nota1 = 7.5
+    val nota2 = 8.0
+    val nota3 = 9.25
+    val media = (nota1 + nota2 + nota3) / 3
+    val arredondada = media.roundToInt()
+    println("Média: $media")
+    println("Arredondada: $arredondada")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Média: 8</code>. A solução mostrou:</p>
+<pre class="term">$ kotlinc media.kt -include-runtime -d media.jar
+$ java -jar media.jar
+Média: 8.25
+Arredondada: 8
+$ echo $?
+0
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Decimais são <code>Double</code> (o padrão, com ponto: <code>4.5</code>) ou <code>Float</code> (com <code>f</code>: <code>4.5f</code>, menos precisão). Use <code>Double</code>.</li>
+  <li>No código, o separador decimal é o <strong>ponto</strong>; a vírgula só aparece na saída formatada com <code>"%.2f"</code> (Locale pt_BR).</li>
+  <li>Os decimais são aproximados: <code>0.1 + 0.2</code> dá <code>0.30000000000000004</code>. Não compare com <code>==</code>; arredonde ao mostrar; dinheiro exato vai em centavos inteiros.</li>
+  <li>O <code>println</code> usa <code>E</code> para números grandes e pequenos: <code>1.0E7</code> = 10 milhões.</li>
+  <li>Decimal dividido por zero dá <code>Infinity</code> ou <code>NaN</code> (sem erro); inteiro dividido por zero dá <code>ArithmeticException</code>.</li>
+  <li>Arredondar: <code>roundToInt()</code>, <code>round</code> (empate vai para o par), <code>floor</code>, <code>ceil</code>, <code>truncate</code>, todos de <code>kotlin.math</code> (com <code>import</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
