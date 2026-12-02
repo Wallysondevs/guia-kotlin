@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin sum, count, any, all, first e find — perguntas e contas sobre uma lista | Guia Kotlin</title>
+<meta name="description" content="sum, count, average, sumOf, maxOrNull, maxBy, any, all, none, first, last, find e firstOrNull do Kotlin para quem nunca programou: somar, contar, tirar a média, achar o maior e o primeiro item de uma lista, e os erros reais do Kotlin 2.5 (NoSuchElementException, List is empty, initializer type mismatch, NaN).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">sum, count, any, all, first e find</span></h1>
+
+<p class="intro">No fim do dia, a Ana olha o caderno de vendas da padaria e faz perguntas: quanto vendi no total? Quantas vendas passaram de 10 reais? Alguma cliente comprou mais de 30? Quem foi a primeira da fila com a letra C? Em <a href="map-filter.html">map, filter e forEach</a> cada função devolvia uma <strong>lista nova</strong>. As funções desta aula devolvem <strong>uma resposta só</strong>: um número, um <code>true</code> ou <code>false</code>, ou um item da lista.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>sum</code>, <code>count</code> e <code>average</code>: somar, contar e tirar a média.</li>
+  <li><code>count { … }</code> e <code>sumOf { … }</code>: contar e somar com uma regra.</li>
+  <li><code>maxOrNull</code>, <code>minOrNull</code>, <code>maxBy</code>, <code>minBy</code> e <code>maxOf</code>: o maior e o menor.</li>
+  <li><code>any</code>, <code>all</code> e <code>none</code>: perguntas de sim ou não sobre a lista inteira.</li>
+  <li><code>first</code>, <code>last</code>, <code>find</code> e <code>firstOrNull</code>: pegar um item, e a diferença entre "dar erro" e "devolver <code>null</code>".</li>
+  <li>Os erros reais: a <code>NoSuchElementException</code>, o <code>Int?</code> que não cabe num <code>Int</code>, a média <code>NaN</code> e o <code>sum</code> de textos.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: perguntas ao caderno</h2>
+<p>Pense na lista como o caderno de vendas. Você não quer outro caderno: quer uma <strong>resposta</strong>.</p>
+<ul>
+  <li>"Quanto deu tudo?" → um número (<code>sum</code>).</li>
+  <li>"Quantas vendas foram acima de 10?" → um número (<code>count { … }</code>).</li>
+  <li>"Teve alguma acima de 30?" → sim ou não (<code>any { … }</code>).</li>
+  <li>"Qual foi a primeira venda acima de 20?" → uma venda (<code>first { … }</code>), ou "nenhuma" (<code>firstOrNull { … }</code>).</li>
+</ul>
+<p>Quando a pergunta tem uma regra ("acima de 10"), a regra vai numa <a href="lambdas.html">lambda</a>, igual ao <code>filter</code>.</p>
+
+<hr>
+
+<h2>1. <code>sum</code>, <code>count</code> e <code>average</code></h2>
+
+<pre class="file" data-file="somar.kt">fun main() {
+    val vendas = listOf(12, 30, 8, 25)
+    println(vendas.sum())
+    println(vendas.count())
+    println(vendas.size)
+    println(vendas.average())
+    println("%.1f".format(vendas.average()))
+    val precos = listOf(0.75, 4.5, 12.0)
+    println(precos.sum())
+}
+</pre>
+
+<pre class="term">$ kotlinc somar.kt -include-runtime -d somar.jar
+$ java -jar somar.jar
+75
+4
+4
+18.75
+18,8
+17.25
+</pre>
+
+<dl class="anatomy">
+  <dt>vendas.sum() → 75</dt><dd>Soma todos os itens: 12 + 30 + 8 + 25. Uma lista de <code>Int</code> dá um <code>Int</code>; uma lista de <code>Double</code> (<code>precos</code>) dá um <code>Double</code>, <code>17.25</code>.</dd>
+  <dt>vendas.count() → 4</dt><dd>Quantos itens a lista tem. Sem regra, é o mesmo que a propriedade <code>size</code> ("tamanho"), que você viu em <a href="listas.html">Listas</a>. Para isso, o normal é usar <code>size</code>.</dd>
+  <dt>vendas.average() → 18.75</dt><dd>A média: a soma dividida pela quantidade (75 ÷ 4). Sempre devolve um <code>Double</code>, mesmo numa lista de <code>Int</code>, porque a média quase nunca é inteira.</dd>
+  <dt>"%.1f".format(…) → 18,8</dt><dd>Para mostrar com uma casa decimal. Repare na <strong>vírgula</strong>: o <code>format</code> usa o idioma do computador, que na máquina da Ana é o português do Brasil. O <code>println</code> direto do número (<code>18.75</code>) sempre usa ponto. E 18,75 virou 18,8: o <code>format</code> arredonda o 5 para cima (veja <a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>2. <code>count { … }</code>: contar com uma regra</h2>
+<p>Com uma lambda, o <code>count</code> conta só os itens em que a resposta é <code>true</code>.</p>
+
+<pre class="file" data-file="contar.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6, 7)
+    println(notas.count { it &gt;= 7 })
+    println(notas.count { it == 10 })
+    println(notas.count { it &gt; 10 })
+}
+</pre>
+
+<pre class="term">$ kotlinc contar.kt -include-runtime -d contar.jar
+$ java -jar contar.jar
+3
+1
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.count { it &gt;= 7 } → 3</dt><dd>Quantas notas são 7 ou mais: o 8, o 10 e o 7. O <code>it</code> é a nota da vez.</dd>
+  <dt>notas.count { it == 10 } → 1</dt><dd>Quantas vezes o 10 aparece.</dd>
+  <dt>notas.count { it &gt; 10 } → 0</dt><dd>Nenhuma passou de 10: a resposta é zero, sem erro.</dd>
+</dl>
+
+<hr>
+
+<h2>3. <code>sumOf { … }</code>: somar outra coisa</h2>
+<p>O <code>sum()</code> só funciona em listas de números. Quando a lista tem textos, ou quando você quer somar uma conta feita com cada item, use <code>sumOf</code> ("soma de"): a lambda diz <strong>o que</strong> somar de cada item.</p>
+
+<pre class="file" data-file="somarde.kt">fun main() {
+    val pedidos = listOf("2", "5", "3")
+    println(pedidos.sumOf { it.toInt() })
+    println(pedidos.sumOf { it.toInt() * 0.75 })
+    val produtos = listOf("pão", "café", "bolo de milho")
+    println(produtos.sumOf { it.length })
+}
+</pre>
+
+<pre class="term">$ kotlinc somarde.kt -include-runtime -d somarde.jar
+$ java -jar somarde.jar
+10
+7.5
+20
+</pre>
+
+<dl class="anatomy">
+  <dt>pedidos.sumOf { it.toInt() } → 10</dt><dd>Cada pedido é um texto; a lambda converte para número (<a href="conversao.html">Conversão de Tipos</a>) e o <code>sumOf</code> soma: 2 + 5 + 3.</dd>
+  <dt>sumOf { it.toInt() * 0.75 } → 7.5</dt><dd>O valor de cada pedido, a 0,75 o pão. A lambda devolve um <code>Double</code>, então a soma também é <code>Double</code>.</dd>
+  <dt>produtos.sumOf { it.length } → 20</dt><dd>O total de letras (com os espaços): 3 + 4 + 13.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total: 95;;out:Acima de 20: 2;;src:\.sum\(\);;src:\.count\s*\{">
+<p class="try-task"><strong>Missão:</strong> complete o relatório da Ana. Troque o primeiro <code>?</code> por <code>${vendas.sum()}</code> e o segundo por <code>${vendas.count { it &gt; 20 }}</code>. Deve aparecer <code>Total: 95</code> e <code>Acima de 20: 2</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val vendas = listOf(15, 40, 22, 18)
+    println("Total: ?")
+    println("Acima de 20: ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val vendas = listOf(15, 40, 22, 18)
+    println("Total: ${vendas.sum()}")
+    println("Acima de 20: ${vendas.count { it &gt; 20 }}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. O maior e o menor</h2>
+
+<pre class="file" data-file="maior.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6)
+    println(notas.maxOrNull())
+    println(notas.minOrNull())
+    val vazia = listOf&lt;Int&gt;()
+    println(vazia.maxOrNull())
+    val produtos = listOf("pão", "bolo de milho", "café")
+    println(produtos.maxBy { it.length })
+    println(produtos.minBy { it.length })
+    println(produtos.maxOf { it.length })
+}
+</pre>
+
+<pre class="term">$ kotlinc maior.kt -include-runtime -d maior.jar
+$ java -jar maior.jar
+10
+5
+null
+bolo de milho
+pão
+13
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.maxOrNull() → 10</dt><dd>O maior item ("max" vem de máximo). O <code>OrNull</code> no nome quer dizer: "ou <code>null</code>, se a lista estiver vazia". Por isso o tipo da resposta é <code>Int?</code> (veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+  <dt>notas.minOrNull() → 5</dt><dd>O menor item, com a mesma regra.</dd>
+  <dt>vazia.maxOrNull() → null</dt><dd>Uma lista sem nada não tem maior: a resposta é <code>null</code>, sem erro.</dd>
+  <dt>maxBy { it.length }</dt><dd>"O maior <strong>segundo</strong> uma regra." Compara os tamanhos, mas devolve o <strong>item</strong> inteiro: <code>bolo de milho</code>, o nome mais comprido.</dd>
+  <dt>minBy { it.length }</dt><dd>O item com o menor tamanho: <code>pão</code>.</dd>
+  <dt>maxOf { it.length } → 13</dt><dd>Parecido, mas devolve o <strong>valor</strong> da regra (o tamanho, 13), e não o item.</dd>
+</dl>
+
+<hr>
+
+<h2>5. <code>any</code>, <code>all</code> e <code>none</code>: perguntas de sim ou não</h2>
+
+<pre class="file" data-file="perguntas.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6)
+    println(notas.any { it == 10 })
+    println(notas.all { it &gt;= 5 })
+    println(notas.all { it &gt;= 7 })
+    println(notas.none { it &lt; 5 })
+    val vazia = listOf&lt;Int&gt;()
+    println(vazia.any { it &gt; 0 })
+    println(vazia.all { it &gt; 100 })
+    println(vazia.none { it &gt; 0 })
+    println(notas.any())
+    println(vazia.isEmpty())
+}
+</pre>
+
+<pre class="term">$ kotlinc perguntas.kt -include-runtime -d perguntas.jar
+$ java -jar perguntas.jar
+true
+true
+false
+true
+false
+true
+true
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>any { it == 10 } → true</dt><dd><code>any</code> = "algum". Basta <strong>um</strong> item dar <code>true</code>. Aqui alguém tirou 10.</dd>
+  <dt>all { it &gt;= 5 } → true</dt><dd><code>all</code> = "todos". <strong>Todos</strong> os itens precisam dar <code>true</code>. Todas as notas são 5 ou mais.</dd>
+  <dt>all { it &gt;= 7 } → false</dt><dd>O 5 e o 6 não passam, então "todas são 7 ou mais?" é falso.</dd>
+  <dt>none { it &lt; 5 } → true</dt><dd><code>none</code> = "nenhum". Verdadeiro quando <strong>nenhum</strong> item dá <code>true</code>: nenhuma nota é menor que 5.</dd>
+  <dt>lista vazia</dt><dd><code>any</code> dá <code>false</code> (não há nenhum item para dar certo), e <code>all</code> e <code>none</code> dão <code>true</code> (não há nenhum item para dar errado). Parece estranho, mas é a regra da lógica: "todos os alunos da sala vazia tiraram 10" não tem como ser desmentido. Se a lista vazia for um caso especial no seu programa, confira o <code>isEmpty()</code> antes.</dd>
+  <dt>notas.any() → true</dt><dd>Sem lambda, o <code>any()</code> pergunta só "a lista tem algum item?", o contrário de <code>isEmpty()</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>6. <code>first</code>, <code>last</code>, <code>find</code> e <code>firstOrNull</code></h2>
+
+<pre class="file" data-file="achar.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda", "Carla")
+    println(fila.first())
+    println(fila.last())
+    println(fila.first { it.startsWith("C") })
+    println(fila.last { it.startsWith("C") })
+    println(fila.find { it.startsWith("C") })
+    println(fila.find { it.startsWith("Z") })
+    println(fila.firstOrNull { it.startsWith("Z") })
+    println(fila.firstOrNull { it.startsWith("Z") } ?: "ninguém")
+}
+</pre>
+
+<pre class="term">$ kotlinc achar.kt -include-runtime -d achar.jar
+$ java -jar achar.jar
+Bia
+Carla
+Caio
+Carla
+Caio
+null
+null
+ninguém
+</pre>
+
+<dl class="anatomy">
+  <dt>first() e last()</dt><dd>O primeiro e o último item, o mesmo que <code>fila[0]</code> e <code>fila[fila.size - 1]</code>.</dd>
+  <dt>first { it.startsWith("C") }</dt><dd>O <strong>primeiro</strong> item que dá <code>true</code>, olhando do começo: <code>Caio</code>. Ele para de procurar assim que acha.</dd>
+  <dt>last { … }</dt><dd>O último que dá <code>true</code>: <code>Carla</code>.</dd>
+  <dt>find { … }</dt><dd>"Encontre." Igual ao <code>first { … }</code> quando acha (<code>Caio</code>), mas, quando <strong>ninguém</strong> passa na regra, devolve <code>null</code> em vez de dar erro.</dd>
+  <dt>firstOrNull { … }</dt><dd>Faz exatamente o mesmo que o <code>find</code>, com um nome que deixa claro o "ou <code>null</code>". Os dois devolvem <code>String?</code>.</dd>
+  <dt>?: "ninguém"</dt><dd>O <a href="elvis.html">operador Elvis</a> troca o <code>null</code> por um valor de reserva. É a dupla mais comum: <code>firstOrNull { … } ?: reserva</code>.</dd>
+</dl>
+
+<div class="warning"><strong>Regra para guardar:</strong> <code>first</code> e <code>last</code> <strong>lançam um erro</strong> quando não há o que devolver (lista vazia ou ninguém passou na regra). <code>find</code>, <code>firstOrNull</code> e <code>lastOrNull</code> devolvem <code>null</code>. Use o <code>first</code> só quando você tem certeza de que o item existe. O erro real está em <a href="#errado">Quando dá errado</a>.</div>
+
+<div class="trykotlin" data-goal="out:Primeira com Z: ninguém;;semerro;;src:firstOrNull|find">
+<p class="try-task"><strong>Missão:</strong> rode como está: o programa quebra, porque ninguém na fila começa com Z. Troque o <code>first</code> por <code>firstOrNull</code> e ponha <code>?: "ninguém"</code> depois do <code>}</code>. Deve aparecer <code>Primeira com Z: ninguém</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    val comZ = fila.first { it.startsWith("Z") }
+    println("Primeira com Z: $comZ")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    val comZ = fila.firstOrNull { it.startsWith("Z") } ?: "ninguém"
+    println("Primeira com Z: $comZ")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Tudo isso dá para fazer com um <a href="for.html">for</a> e uma variável que acumula. Compare:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val vendas = listOf(12, 30, 8, 25)
+    var total = 0
+    for (v in vendas) {
+        total += v
+    }
+    println(total)
+    println(vendas.sum())
+    println(vendas.filter { it &gt; 10 }.size)
+    println(vendas.count { it &gt; 10 })
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+75
+75
+3
+3
+</pre>
+
+<p>Os resultados são iguais. O <code>sum()</code> cabe numa linha e dispensa o <code>var</code>. O <code>count { … }</code> faz o mesmo que <code>filter { … }.size</code>, sem montar uma lista no meio do caminho só para contar.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer saber…</th><th>Use</th><th>Devolve</th></tr>
+<tr><td>a soma de uma lista de números</td><td><code>sum()</code></td><td>número</td></tr>
+<tr><td>a soma de uma conta feita com cada item</td><td><code>sumOf { … }</code></td><td>número</td></tr>
+<tr><td>quantos itens há</td><td><code>size</code></td><td><code>Int</code></td></tr>
+<tr><td>quantos passam numa regra</td><td><code>count { … }</code></td><td><code>Int</code></td></tr>
+<tr><td>a média</td><td><code>average()</code></td><td><code>Double</code></td></tr>
+<tr><td>o maior ou o menor</td><td><code>maxOrNull()</code>, <code>minOrNull()</code></td><td>item ou <code>null</code></td></tr>
+<tr><td>o item com o maior valor de uma regra</td><td><code>maxBy { … }</code>, <code>minBy { … }</code></td><td>item</td></tr>
+<tr><td>se algum, todos ou nenhum passa</td><td><code>any</code>, <code>all</code>, <code>none</code></td><td><code>Boolean</code></td></tr>
+<tr><td>o primeiro que passa, e ele <strong>tem</strong> de existir</td><td><code>first { … }</code></td><td>item (ou erro)</td></tr>
+<tr><td>o primeiro que passa, se houver</td><td><code>firstOrNull { … }</code> ou <code>find { … }</code></td><td>item ou <code>null</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>first</code> não achou ninguém</strong>
+<pre class="file" data-file="semninguem.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    val comZ = fila.first { it.startsWith("Z") }
+    println(comZ)
+}
+</pre>
+<pre class="term">$ kotlinc semninguem.kt -include-runtime -d semninguem.jar
+$ java -jar semninguem.jar
+Exception in thread "main" java.util.NoSuchElementException: Collection contains no element matching the predicate.
+	at SemninguemKt.main(semninguem.kt:8)
+	at SemninguemKt.main(semninguem.kt)
+$ echo $?
+1
+</pre>
+<p>Compilou, mas quebrou ao rodar, com código de saída 1.</p>
+<ul>
+  <li><code>java.util.NoSuchElementException</code>: "exceção de elemento que não existe".</li>
+  <li><code>Collection contains no element matching the predicate.</code>: "a coleção não tem nenhum elemento que combine com a regra". <em>Predicate</em> ("predicado") é o nome técnico da lambda que responde <code>true</code> ou <code>false</code>.</li>
+  <li><code>semninguem.kt:8</code>: o arquivo só tem 5 linhas. O <code>first { … }</code> é uma função <em>inline</em>: o Kotlin copia o código dele para dentro do seu <code>main</code>, e as linhas copiadas ganham números depois do fim do arquivo. Quando o número não bate, guie-se pela mensagem: "no element matching the predicate" vem de um <code>first { … }</code> ou <code>last { … }</code>.</li>
+</ul>
+<p><strong>Como consertar:</strong> <code>fila.firstOrNull { it.startsWith("Z") } ?: "ninguém"</code>, como na segunda caixa desta aula.</p>
+</div>
+
+<div class="cenario">
+<strong><code>first()</code> numa lista vazia</strong>
+<pre class="file" data-file="vazia.kt">fun main() {
+    val pedidos = listOf&lt;String&gt;()
+    println(pedidos.first())
+}
+</pre>
+<pre class="term">$ kotlinc vazia.kt -include-runtime -d vazia.jar
+$ java -jar vazia.jar
+Exception in thread "main" java.util.NoSuchElementException: List is empty.
+	at kotlin.collections.CollectionsKt___CollectionsKt.first(_Collections.kt:226)
+	at VaziaKt.main(vazia.kt:3)
+	at VaziaKt.main(vazia.kt)
+</pre>
+<p>"A lista está vazia." A primeira linha do <code>at</code> é de dentro da biblioteca do Kotlin (a função <code>first</code>, no arquivo <code>_Collections.kt</code>); a segunda é a sua: <code>vazia.kt:3</code>, a linha do <code>pedidos.first()</code>. <strong>Como consertar:</strong> <code>pedidos.firstOrNull()</code>, que devolve <code>null</code>, ou confira <code>pedidos.isEmpty()</code> antes.</p>
+</div>
+
+<div class="cenario">
+<strong><code>max()</code> numa lista vazia (sem mensagem nenhuma)</strong>
+<pre class="file" data-file="maxvazia.kt">fun main() {
+    val notas = listOf&lt;Int&gt;()
+    println(notas.max())
+}
+</pre>
+<pre class="term">$ kotlinc maxvazia.kt -include-runtime -d maxvazia.jar
+$ java -jar maxvazia.jar
+Exception in thread "main" java.util.NoSuchElementException
+	at kotlin.collections.CollectionsKt___CollectionsKt.maxOrThrow(_Collections.kt:2276)
+	at MaxvaziaKt.main(maxvazia.kt:3)
+	at MaxvaziaKt.main(maxvazia.kt)
+</pre>
+<p>Também existe <code>max()</code> sem o <code>OrNull</code>. Ele devolve um <code>Int</code> comum, e por isso não tem o que devolver numa lista vazia: lança a mesma exceção, desta vez <strong>sem texto</strong> depois do nome. O nome de dentro da biblioteca, <code>maxOrThrow</code> ("máximo ou lança"), conta a história. <strong>Como consertar:</strong> se a lista pode estar vazia, use <code>maxOrNull()</code> com um <code>?:</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou o <code>maxOrNull()</code> num <code>Int</code></strong>
+<pre class="file" data-file="nulo.kt">fun main() {
+    val notas = listOf(8, 5, 10)
+    val maior: Int = notas.maxOrNull()
+    println(maior + 1)
+}
+</pre>
+<pre class="term">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+nulo.kt:3:28: error: initializer type mismatch: expected 'Int', actual 'Int?'.
+    val maior: Int = notas.maxOrNull()
+                           ^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"O tipo do valor inicial não combina: esperado <code>'Int'</code>, veio <code>'Int?'</code>." O Kotlin não olha se a sua lista tem itens: o <code>maxOrNull</code> <strong>pode</strong> devolver <code>null</code>, e um <code>Int</code> sem <code>?</code> não aceita <code>null</code>. Os <code>^^^^^^^^^</code> apontam a chamada. <strong>Como consertar:</strong> dê um valor de reserva, <code>val maior: Int = notas.maxOrNull() ?: 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Média de uma lista vazia: <code>NaN</code></strong>
+<pre class="file" data-file="media.kt">fun main() {
+    val notas = listOf&lt;Int&gt;()
+    println(notas.average())
+    println("%.1f".format(notas.average()))
+}
+</pre>
+<pre class="term">$ kotlinc media.kt -include-runtime -d media.jar
+$ java -jar media.jar
+NaN
+NaN
+</pre>
+<p>Sem erro e sem aviso. A média de nada é 0 ÷ 0, e com <code>Double</code> isso dá <code>NaN</code> (<em>Not a Number</em>, "não é um número"). Se esse valor chegar a um relatório, a Ana vai ler "Média: NaN". <strong>Como consertar:</strong> confira antes, <code>if (notas.isEmpty()) println("Sem notas") else …</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>sum()</code> numa lista de textos</strong>
+<pre class="file" data-file="somatexto.kt">fun main() {
+    val pedidos = listOf("2", "5", "3")
+    println(pedidos.sum())
+}
+</pre>
+<pre class="term">$ kotlinc somatexto.kt -include-runtime -d somatexto.jar
+somatexto.kt:3:21: error: none of the following candidates is applicable:
+
+fun Iterable&lt;Byte&gt;.sum(): Int:
+  Candidate 'fun Iterable&lt;Byte&gt;.sum(): Int' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;Short&gt;.sum(): Int:
+  Candidate 'fun Iterable&lt;Short&gt;.sum(): Int' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;Int&gt;.sum(): Int:
+  Candidate 'fun Iterable&lt;Int&gt;.sum(): Int' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;Long&gt;.sum(): Long:
+  Candidate 'fun Iterable&lt;Long&gt;.sum(): Long' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;Float&gt;.sum(): Float:
+  Candidate 'fun Iterable&lt;Float&gt;.sum(): Float' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;Double&gt;.sum(): Double:
+  Candidate 'fun Iterable&lt;Double&gt;.sum(): Double' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;UInt&gt;.sum(): UInt:
+  Candidate 'fun Iterable&lt;UInt&gt;.sum(): UInt' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;ULong&gt;.sum(): ULong:
+  Candidate 'fun Iterable&lt;ULong&gt;.sum(): ULong' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;UByte&gt;.sum(): UInt:
+  Candidate 'fun Iterable&lt;UByte&gt;.sum(): UInt' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+
+fun Iterable&lt;UShort&gt;.sum(): UInt:
+  Candidate 'fun Iterable&lt;UShort&gt;.sum(): UInt' is inapplicable because of a receiver type mismatch. Actual receiver type is 'List&lt;String&gt;'.
+    println(pedidos.sum())
+                    ^^^
+$ echo $?
+1
+</pre>
+<p>A mensagem é comprida, mas a ideia é uma só. "Nenhuma das candidatas serve": existem 10 funções <code>sum</code> (uma para cada tipo de número: <code>Byte</code>, <code>Short</code>, <code>Int</code>, <code>Long</code>, <code>Float</code>, <code>Double</code> e os sem sinal <code>UInt</code>…), e cada linha diz por que ela não serve: "o tipo de quem chama não combina; o tipo de verdade é <code>'List&lt;String&gt;'</code>". Não há <code>sum</code> para lista de textos: <code>"2" + "5"</code> é juntar texto, e não somar. <strong>Como consertar:</strong> <code>pedidos.sumOf { it.toInt() }</code>, que converte cada texto antes de somar.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<p>Os exemplos usam <code>val notas = listOf(8, 5, 10, 6)</code> e <code>val fila = listOf("Bia", "Caio", "Duda", "Carla")</code>, as listas desta aula.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>sum()</code></td><td>Soma os números</td><td><code>listOf(12, 30, 8, 25).sum()</code> → <code>75</code></td></tr>
+<tr><td><code>sumOf { … }</code></td><td>Soma o que a lambda devolve</td><td><code>listOf("2", "5", "3").sumOf { it.toInt() }</code> → <code>10</code></td></tr>
+<tr><td><code>count()</code> / <code>size</code></td><td>Quantidade de itens</td><td><code>notas.size</code> → <code>4</code></td></tr>
+<tr><td><code>count { … }</code></td><td>Quantos dão <code>true</code></td><td><code>notas.count { it &gt;= 7 }</code> → <code>2</code></td></tr>
+<tr><td><code>average()</code></td><td>Média (<code>Double</code>; <code>NaN</code> se vazia)</td><td><code>listOf(12, 30, 8, 25).average()</code> → <code>18.75</code></td></tr>
+<tr><td><code>maxOrNull()</code> / <code>minOrNull()</code></td><td>Maior / menor, ou <code>null</code></td><td><code>notas.maxOrNull()</code> → <code>10</code></td></tr>
+<tr><td><code>maxBy { … }</code> / <code>minBy { … }</code></td><td>O item com o maior / menor valor da regra</td><td><code>listOf("pão", "café").maxBy { it.length }</code> → <code>café</code></td></tr>
+<tr><td><code>maxOf { … }</code></td><td>O maior valor da regra</td><td><code>listOf("pão", "café").maxOf { it.length }</code> → <code>4</code></td></tr>
+<tr><td><code>any { … }</code></td><td>Algum dá <code>true</code>?</td><td><code>notas.any { it == 10 }</code> → <code>true</code></td></tr>
+<tr><td><code>all { … }</code></td><td>Todos dão <code>true</code>?</td><td><code>notas.all { it &gt;= 7 }</code> → <code>false</code></td></tr>
+<tr><td><code>none { … }</code></td><td>Nenhum dá <code>true</code>?</td><td><code>notas.none { it &lt; 5 }</code> → <code>true</code></td></tr>
+<tr><td><code>first()</code> / <code>last()</code></td><td>Primeiro / último (erro se vazia)</td><td><code>fila.first()</code> → <code>Bia</code></td></tr>
+<tr><td><code>first { … }</code> / <code>last { … }</code></td><td>Primeiro / último que passa (erro se nenhum)</td><td><code>fila.first { it.startsWith("C") }</code> → <code>Caio</code></td></tr>
+<tr><td><code>find { … }</code> / <code>firstOrNull { … }</code></td><td>Primeiro que passa, ou <code>null</code></td><td><code>fila.find { it.startsWith("Z") }</code> → <code>null</code></td></tr>
+<tr><td><code>lastOrNull { … }</code></td><td>Último que passa, ou <code>null</code></td><td><code>fila.lastOrNull { it.startsWith("C") }</code> → <code>Carla</code></td></tr>
+</table>
+</div>
+<p>Todas funcionam também em <a href="arrays.html">arrays</a> e <a href="sets.html">conjuntos</a>. A lista completa fica em <a href="ref-colecoes.html">Funções de List, Set e Map</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para saber se <strong>alguma</strong> venda passou de 30:</p>
+<div class="ex-code">val teveGrande = vendas.<input data-answer="any" aria-label="nome da função"> { it &gt; 30 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(listOf(4, 9, 2).count { it &gt; 3 })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="2" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    println(listOf("Bia", "Caio").find { it.length &gt; 5 })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="null" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. O que mostra <code>println(listOf(7, 9, 6).all { it &gt;= 6 })</code>?</p>
+<label><input type="radio" name="q4"> <code>true</code></label>
+<label><input type="radio" name="q4"> <code>false</code></label>
+<label><input type="radio" name="q4"> <code>[7, 9, 6]</code></label>
+<label><input type="radio" name="q4"> <code>3</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. A lista <code>fila</code> pode não ter ninguém com a letra Z. Qual linha <strong>nunca</strong> lança exceção?</p>
+<label><input type="radio" name="q5"> <code>fila.first { it.startsWith("Z") }</code></label>
+<label><input type="radio" name="q5"> <code>fila.last { it.startsWith("Z") }</code></label>
+<label><input type="radio" name="q5"> <code>fila.firstOrNull { it.startsWith("Z") }</code></label>
+</div>
+
+<h3>Missão final: o boletim da turma</h3>
+
+<div class="trykotlin" data-goal="out:Média: 7,4;;out:Aprovados: 3;;out:Alguém tirou 10? true;;out:Primeira abaixo de 7: 4;;src:\.average\(\);;src:\.count\s*\{;;src:\.any\s*\{;;src:firstOrNull|find">
+<p class="try-task"><strong>Missão:</strong> a professora da filha da Ana quer quatro respostas sobre as notas. Troque cada <code>?</code>: a média com <code>"%.1f".format(notas.average())</code>, os aprovados (7 ou mais) com <code>count { … }</code>, se alguém tirou 10 com <code>any { … }</code> e a primeira nota abaixo de 7 com <code>firstOrNull { … }</code>. Deve aparecer <code>Média: 7,4</code>, <code>Aprovados: 3</code>, <code>Alguém tirou 10? true</code> e <code>Primeira abaixo de 7: 4</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = listOf(8, 4, 10, 6, 9)
+    println("Média: ?")
+    println("Aprovados: ?")
+    println("Alguém tirou 10? ?")
+    println("Primeira abaixo de 7: ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas = listOf(8, 4, 10, 6, 9)
+    println("Média: %.1f".format(notas.average()))
+    println("Aprovados: ${notas.count { it &gt;= 7 }}")
+    println("Alguém tirou 10? ${notas.any { it == 10 }}")
+    println("Primeira abaixo de 7: ${notas.firstOrNull { it &lt; 7 }}")
+}
+</pre>
+</div>
+
+<p>No lab, a média saiu <code>7,4</code> (37 ÷ 5), com vírgula por causa do <code>format</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>sum()</code>, <code>count()</code> e <code>average()</code> resumem a lista num número; <code>average()</code> é sempre <code>Double</code> e dá <code>NaN</code> numa lista vazia.</li>
+  <li><code>count { … }</code> e <code>sumOf { … }</code> contam e somam com uma regra; <code>sumOf</code> também serve para listas de texto.</li>
+  <li><code>maxOrNull()</code> e <code>minOrNull()</code> devolvem <code>null</code> na lista vazia; <code>maxBy { … }</code> devolve o item, <code>maxOf { … }</code> devolve o valor.</li>
+  <li><code>any</code> (algum), <code>all</code> (todos) e <code>none</code> (nenhum) respondem <code>true</code> ou <code>false</code>.</li>
+  <li><code>first</code> e <code>last</code> lançam <code>NoSuchElementException</code> quando não há item; <code>find</code> e <code>firstOrNull</code> devolvem <code>null</code>, e combinam com o <code>?:</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
