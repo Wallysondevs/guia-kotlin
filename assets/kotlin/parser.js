@@ -265,17 +265,18 @@
         var g = self.prox();
         var gc = null, ge = null, gt = null;
         if (self.eh("(")) { self.prox(); self.espera(")"); if (self.aceita(":")) gt = self.tipo(); if (self.eh("=")) { self.prox(); ge = self.expressao(); } else if (self.eh("{")) gc = self.bloco(); }
-        get = { p: g.p, corpo: gc, expr: ge, mods: m2, decl: !gc && !ge };
+        get = { p: g.p, corpo: gc, expr: ge, mods: m2, decl: !gc && !ge, f: self.anterior().f };
         return true;
       }
       if (self.ehId("set") && (self.eh("(", 1) || self.ver(1).nl || self.eh("}", 1) || self.ver(1).t === "fim" || self.eh(";", 1))) {
         var st = self.prox();
-        var pn = "value", sc = null, se = null;
+        var pn = "value", sc = null, se = null, ptipo = null, fcab = st.f;
         if (self.eh("(")) {
-          self.prox(); pn = self.nome().v; if (self.aceita(":")) self.tipo(); self.espera(")");
+          self.prox(); pn = self.nome().v; if (self.aceita(":")) ptipo = self.tipo(); self.espera(")");
+          fcab = self.ver().f;
           if (self.eh("=")) { self.prox(); se = self.expressao(); } else if (self.eh("{")) sc = self.bloco();
         }
-        set = { p: st.p, param: pn, corpo: sc, expr: se, mods: m2, decl: !sc && !se };
+        set = { p: st.p, param: pn, corpo: sc, expr: se, mods: m2, decl: !sc && !se, ptipo: ptipo, fcab: fcab };
         return true;
       }
       self.i = s0;
@@ -302,7 +303,9 @@
     var m0 = this.modificadores();
     if (this.ehId("constructor")) { this.prox(); primMods = m0; }
     else this.i = s0;
+    var objCtor = null;
     if (this.eh("(") && tipoKw !== "object" && tipoKw !== "interface") prim = this.parametros(true);
+    else if (this.eh("(") && tipoKw === "object") { var po0 = this.ver().p; this.parametros(true); objCtor = { p: po0, f: this.anterior().f }; }
     var supers = [];
     if (this.aceita(":")) {
       do {
@@ -330,7 +333,7 @@
     } else if (!this.ver().nl && this.ver().t !== "fim" && !this.eh(";") && !this.eh("}")) {
       this.fimStmt();
     }
-    return no("classe", ini.p, this.anterior().f, { kind: kind, nome: n ? n.v : (ehCompanion ? "Companion" : ""), pn: n ? n.p : kw.p, fn: n ? n.f : kw.f, mods: mods, tparams: tparams, prim: prim, primMods: primMods, supers: supers, corpo: corpo, entradas: entradas, companion: ehCompanion });
+    return no("classe", ini.p, this.anterior().f, { kind: kind, objCtor: objCtor, pk: kw.p, nome: n ? n.v : (ehCompanion ? "Companion" : ""), pn: n ? n.p : kw.p, fn: n ? n.f : kw.f, mods: mods, tparams: tparams, prim: prim, primMods: primMods, supers: supers, corpo: corpo, entradas: entradas, companion: ehCompanion });
   };
   P.entradasEnum = function () {
     var r = [];
@@ -347,7 +350,10 @@
       r.push({ nome: n.v, args: args, corpo: corpo, p: n.p, f: n.f });
       if (!this.aceita(",")) break;
     }
-    this.aceita(";");
+    if (!this.aceita(";") && !this.eh("}") && r.length) {
+      var fimE = this.anterior().f;
+      this.erroEm("syntax error: Expecting ';' after the last enum entry or '}' to close enum class body.", fimE, fimE + 1);
+    }
     return r;
   };
   P.membro = function () {
@@ -967,7 +973,7 @@
       this.aceita(",");
       this.espera(")");
       var b = this.bloco();
-      catches.push({ nome: n.v, tipo: ty, corpo: b, p: c.p });
+      catches.push({ nome: n.v, tipo: ty, corpo: b, p: c.p, pn: n.p });
     }
     if (this.ehId("finally")) { this.prox(); fin = this.bloco(); }
     if (!catches.length && !fin) this.erro("syntax error: Expecting 'catch' or 'finally'.");

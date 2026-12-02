@@ -186,6 +186,11 @@
   G.declLocal = function (s, esc, out) {
     var self = this;
     this.linhaDe(s, out);
+    ["private", "public", "protected", "internal"].forEach(function (md) {
+      if (!s.mods || !s.mods[md]) return;
+      var km = self.arqAtual.src.indexOf(md, s.p);
+      if (km >= 0 && km < s.pn) self.erro("modifier '" + md + "' is not applicable to 'local variable'.", km, km + md.length);
+    });
     var nj = "v_" + jsId(s.nome) + (esc.busca(s.nome) ? "$" + (++this.seq) : "");
     var tp = this.tipoDecl(s.tipo);
     if (s.deleg) {
@@ -213,6 +218,9 @@
       esc.def(s.nome, info);
       return;
     }
+    // val x = listOf(): sem valores e sem etiqueta, o kotlinc não sabe o T
+    if (!tp && e.k === "chamada" && e.cal.k === "id" && !e.targs && !e.args.length && !e.lambda && !esc.busca(e.cal.nome) && !this.funcs[e.cal.nome] && /^(listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|hashSetOf|emptyList|emptySet|arrayOf|emptyArray|sequenceOf|emptySequence)$/.test(e.cal.nome))
+      this.erro("cannot infer type for type parameter 'T'. Specify it explicitly.", e.cal.p, e.cal.f);
     var antesVar = this.$varInit; this.$varInit = { nome: s.nome, e: e };
     var r;
     try { r = this.exprTipada(e, esc, tp); } finally { this.$varInit = antesVar; }
@@ -332,7 +340,7 @@
       var info = r.t && this.classes[r.t.n];
       var mm = info ? this.membro(info, a.nome) : null;
       if (mm && mm.k === "prop" && !mm.d.mut && !(mm.d.decl && mm.d.decl.set)) this.erro("'val' cannot be reassigned.", a.pn, a.f);
-      if (mm && mm.k === "prop" && mm.d.privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + a.nome + "': it is private in '" + mm.dono.nome + "'.", a.pn, a.f);
+      if (mm && mm.k === "prop" && mm.d.privado && !this.dentroDaClasse(esc, mm.dono)) { var tpv = this.tipoDecl(mm.d.tipo) || mm.d.tipoInf || (mm.d.decl && mm.d.decl.init ? this.tipoExpr(mm.d.decl.init, this.escopoTopo()) : null); this.erro("cannot access '" + (mm.d.mut ? "var " : "val ") + a.nome + (tpv ? ": " + K.nomeT(tpv) : "") + "': it is private in '" + mm.dono.nome + "'.", a.pn, a.f); }
       if (mm && mm.d.decl && mm.d.decl.set && mm.d.decl.set.mods && mm.d.decl.set.mods.private && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + a.nome + "': it is private in '" + mm.dono.nome + "'.", a.pn, a.f);
       var tProp = mm && mm.k === "prop" ? (this.tipoDecl(mm.d.tipo) || mm.d.tipoInf) : null;
       var t = this.temp(esc);
@@ -426,7 +434,10 @@
     }
     var comValor = dest && dest.k !== "nada";
     var temElse = e.ramos.some(function (r) { return r.senao; });
-    if (comValor && !temElse && !this.whenExaustivo(e, tSuj)) {
+    // Kotlin ≥ 1.7: when-instrução com sujeito enum/sealed/Boolean também tem de cobrir tudo
+    var infoSuj = tSuj && !tSuj.nul && this.classes[tSuj.n];
+    var exigeTudo = comValor || (tSuj && !tSuj.nul && (tSuj.n === "Boolean" || (infoSuj && (infoSuj.enum || infoSuj.sealed))));
+    if (exigeTudo && !temElse && !this.whenExaustivo(e, tSuj)) {
       this.erro("'when' expression must be exhaustive. Add " + this.faltaWhen(e, tSuj) + ".", e.p, e.p + 4);
     }
     var primeiro = true;
@@ -522,6 +533,15 @@
     return "an 'else' branch";
   };
 
+  // tipo que com certeza não é Throwable (classe do programa sem base de exceção, String, Int…)
+  G.naoLancavel = function (t) {
+    if (!t || t.nul) return false;
+    if (K.PRIMITIVOS[t.n]) return true;
+    var info = this.classes[t.n];
+    if (!info || info.kind === "interface") return false;
+    for (var i = info; i; i = i.base) if (i.baseRt) return !/(Exception|Error|Throwable)$/.test(i.baseRt) && false;
+    return true;
+  };
   G.tryCmd = function (e, esc, out, dest) {
     var self = this;
     out.push("try {");
@@ -534,6 +554,7 @@
       e.catches.forEach(function (c, i) {
         var escC = new Escopo(esc);
         var nj = "v_" + jsId(c.nome) + "$" + (++self.seq);
+        if (self.naoLancavel(self.tipoDecl(c.tipo))) self.erro("throwable type mismatch: actual type is '" + K.nomeT(self.tipoDecl(c.tipo)) + "'.", c.pn, c.tipo.f);
         escC.def(c.nome, { k: "var", js: nj, t: self.tipoDecl(c.tipo), mut: false });
         out.push((i ? "else " : "") + "if (" + self.testeTipo(ej, c.tipo) + ") {");
         out.push("const " + nj + " = " + ej + ";");
@@ -556,6 +577,7 @@
     var f = esc.fn;
     if (e.k === "throw") {
       var r = this.expr(e.e, esc);
+      if (this.naoLancavel(r.t)) this.erro("type mismatch: inferred type is '" + K.nomeT(r.t) + "', but 'Throwable' was expected.", e.e.p, e.e.f);
       out.push("throw $R.lancavel(" + r.j + ");");
       return;
     }

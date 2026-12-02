@@ -115,7 +115,8 @@
         m.dono = info;
       } else if (m.k === "classe") {
         var sub = self.registrarClasse(m, arq, info);
-        if (m.companion) info.companion = sub;
+        if (m.companion && info.companion) { var kc0 = arq.src.indexOf("companion", m.p); self.erro("only one companion object is allowed per class.", kc0 >= 0 ? kc0 : m.p, (kc0 >= 0 ? kc0 : m.p) + 9, arq.nome); }
+        else if (m.companion) info.companion = sub;
       }
     });
     (d.entradas || []).forEach(function (en) { en.dono = info; });
@@ -133,8 +134,12 @@
         var n = s.tipo.n;
         var c = self.classes[n] || (info.dono && info.dono.aninhadas[n]);
         if (c) {
-          if (c.kind === "interface") info.ifaces.push(c);
-          else {
+          if (c.kind === "interface") {
+            info.ifaces.push(c);
+            if (s.args) self.erro("this type does not have a constructor.", s.tipo.f, s.f);
+          } else if (info.base) {
+            self.erro("only one class can appear in a supertype list.", s.tipo.p, s.tipo.f);
+          } else {
             info.base = c; info.superArgs = s.args;
             if (!c.aberta && !c.objeto) self.erro("this type is final, so it cannot be extended.", s.tipo.p, s.tipo.f);
             if (s.args === null && info.decl.prim) self.erro("this type has a constructor, so it must be initialized here.", s.tipo.p, s.tipo.f);
@@ -461,6 +466,19 @@
     escC.classe = info;
     // companion: membros acessíveis sem nome dentro da classe
     if (info.companion) { escC.companion = info.companion; }
+    if (d.objCtor) this.erro("objects cannot have constructors.", d.objCtor.p, d.objCtor.f);
+    d.corpo.forEach(function (m) {
+      if (m.k !== "prop") return;
+      var srcP = self.arqAtual.src;
+      if (m.mods && m.mods["const"] && !info.objeto) { var kq = srcP.indexOf("const", m.p); if (kq >= 0 && kq < m.pn) self.erro("const 'val' is only allowed on top level, in named objects, in companion objects or companion blocks.", kq, kq + 5); }
+      if (info.kind === "interface" && m.init) self.erro("property initializers in interfaces are prohibited.", m.init.p, m.init.f);
+      if (m.set && !m.mut) self.erro("a 'val' property cannot have a setter.", m.set.p, m.set.fcab || m.set.p + 3);
+      if (m.set && m.set.ptipo && m.tipo && K.nomeT(self.tipoDecl(m.set.ptipo)) !== K.nomeT(self.tipoDecl(m.tipo))) self.erro("setter parameter type must be equal to the type of the property, i.e. '" + K.nomeT(self.tipoDecl(m.tipo)) + "'.", m.set.ptipo.p, m.set.ptipo.f);
+      if (m.init && m.get && !m.get.decl && info.kind !== "interface") {
+        var usaField = /\bfield\b/.test(srcP.slice(m.get.p, m.get.f || m.f)) || (m.set && !m.set.decl && /\bfield\b/.test(srcP.slice(m.set.p, m.f)));
+        if (!usaField && !(m.set && m.set.decl)) self.erro("initializer is prohibited here because this property has no backing field.", m.init.p, m.init.f);
+      }
+    });
     if (info.data && d.prim && !d.prim.length) {
       var srcD = this.arqAtual.src, pa = srcD.indexOf("(", d.fn), pf = srcD.indexOf(")", pa);
       if (pa >= 0 && pf > pa) this.erro("data class must have at least one primary constructor parameter.", pa, pf + 1);
@@ -622,6 +640,18 @@
         }).join(", ") + "], this, arguments); };");
       }
     });
+    // duas interfaces com corpo para o mesmo método: a classe tem de sobrescrever
+    if (info.kind !== "interface" && info.ifaces.length > 1) {
+      var donos = Object.create(null);
+      info.ifaces.forEach(function (i) {
+        (function junta(x, vis) { if (vis.indexOf(x) >= 0) return; vis.push(x); Object.keys(x.metodos).forEach(function (n) { if (x.metodos[n].some(function (m) { return m.corpo || m.expr; })) { donos[n] = donos[n] || []; if (donos[n].indexOf(i) < 0) donos[n].push(i); } }); x.ifaces.forEach(function (y) { junta(y, vis); }); })(i, []);
+      });
+      Object.keys(donos).forEach(function (n) {
+        if (donos[n].length < 2) return;
+        var tem = (function t(c) { return !!c && ((c.metodos[n] && c.metodos[n].some(function (m) { return m.corpo || m.expr; })) || t(c.base)); })(info);
+        if (!tem) self.erro("class '" + info.nome + "' must override '" + n + "' because it inherits multiple interface methods for it.", d.pk !== undefined ? d.pk : d.p, d.fn);
+      });
+    }
     // classe concreta precisa implementar os membros abstratos
     if (!info.abstrata && info.kind !== "interface") this.conferirAbstratos(info);
     this.conferirOverrides(info);

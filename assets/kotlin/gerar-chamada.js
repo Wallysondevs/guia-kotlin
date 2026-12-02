@@ -201,6 +201,11 @@
       if (nome === "enumValueOf") return R("$R.enumValueOf(e_" + ie.js + "(), " + this.expr(e.args[0].e, esc).j + ", " + q(ie.nome) + ")", T(ie.nome));
       return R("$R.arrEnum(e_" + ie.js + "())", T(nome === "enumValues" ? "Array" : "List", [T(ie.nome)]));
     }
+    // listOf<Double>(1, 2): cada valor tem de caber na etiqueta
+    if (e.targs && e.targs.length === 1 && /^(listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|hashSetOf|arrayOf|sequenceOf)$/.test(nome)) {
+      var tEt = this.tipoDecl(e.targs[0]);
+      if (tEt && tEt.n && tEt.n.length > 1 && !tEt.fn) e.args.forEach(function (a) { if (!a.spread && !a.nome) { var ta = self.tipoExpr(a.e, esc, tEt); if (ta) self.conferirTipo(ta, tEt, a.e, "argument"); } });
+    }
     var susp = !!SUSPENSAS[nome];
     if (COM_RECEPTOR[nome]) dica.rec = "din";
     this.dicaConstrutor(nome, dica, e);
@@ -314,8 +319,11 @@
     if (info.kind === "interface") { this.erro("interface 'interface " + info.nome + " : " + (info.ifaces.length ? info.ifaces.map(function (i) { return i.nome; }).join(", ") : "Any") + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
     if (info.sealed && info.kind !== "interface" && !this.dentroDaClasse(esc, info)) { this.erro("cannot access 'constructor(" + (info.decl.prim || []).map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is protected in '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null"); }
     if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.p, e.f); return R("null"); }
-    if (info.objeto) { this.erro("expression '" + info.nome + "' of type '" + info.nome + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
-    if (info.enum) { this.erro("enum types cannot be instantiated.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.objeto) { this.erro("unresolved reference '" + info.nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.enum) {
+      this.erro("cannot access 'constructor(" + (info.decl.prim || []).map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is private in '" + info.nome + "'.", e.cal.p, e.cal.f);
+      this.erro("enum types cannot be instantiated.", e.p, e.f); return R("null");
+    }
     var d = info.decl;
     var ctors = [];
     if (d.prim || !d.corpo.some(function (m) { return m.k === "ctor"; })) ctors.push({ params: d.prim || [], nome: info.nome, ctor: true, mods: d.primMods || {} });
@@ -520,6 +528,10 @@
         if (m && m.k === "prop") return R(this.chamarDin0(thisJs, nome, e, esc), null);
       }
       var baseRt = cl && (cl.baseRt ? "$R.classeRt(" + q(cl.baseRt) + ")" : cl.enum ? "$R.KEnum" : "$R.KObj");
+      if (cl && !f.e.tipo && cl.ifaces.filter(function (i) { return self.membro(i, nome); }).length > 1) {
+        this.erro("multiple supertypes available. Specify the intended supertype in angle brackets, e.g. 'super<Foo>'.", f.e.p, f.e.f);
+        return R("null");
+      }
       if (cl && cl.ifaces.length) {
         var iface = cl.ifaces.filter(function (i) { return self.membro(i, nome); })[0];
         if (iface) return R(iface.js + ".prototype.m_" + jsId(nome) + ".call(" + [thisJs].concat(this.argsSimples(e, esc, null)).join(", ") + ")", null);
@@ -614,6 +626,11 @@
         this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", f.pn, f.f);
       }
       if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math" && /^(pow|roundToInt|roundToLong|withSign|absoluteValue|sign|ulp|nextUp|nextDown|IEEErem)$/.test(nome)) this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+      // lista com etiqueta: add de um valor do tipo errado
+      if (t && t.args && t.args.length === 1 && /^(MutableList|ArrayList|MutableSet|HashSet|LinkedHashSet|MutableCollection)$/.test(t.n) && nome === "add" && e.args.length === 1 && !e.args[0].nome && !e.lambda) {
+        var tEl0 = t.args[0], rA = this.tipoExpr(e.args[0].e, esc, tEl0);
+        if (rA && tEl0 && tEl0.n && tEl0.n.length > 1 && !tEl0.fn) this.conferirTipo(rA, tEl0, e.args[0].e, "argument");
+      }
       out = R(this.chamarDin0(recvJ, nome, e, esc, t), this.tipoMetodoRt(t, nome, e, esc));
     }
     if (f.seguro) {

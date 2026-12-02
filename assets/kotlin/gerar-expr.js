@@ -66,7 +66,40 @@
         if (src[k] === "=") { pp = k; pf = k + 1; }
       } else if (e.k === "chamada" && e.cal.k === "id") { pp = e.cal.p; pf = e.cal.f; }
       this.erro(msg, pp, pf);
+      return;
     }
+    // genéricos: MutableList<Int> não é MutableList<Number>; List<Int> não é List<String>
+    if (e && (e.k === "id" || (e.k === "chamada" && e.cal.k === "id" && e.targs)) && this.genericoConflita(de, para)) {
+      var msg2 = oque === "initializer" ? "initializer type mismatch: expected '" + K.nomeT(para) + "', actual '" + K.nomeT(de) + "'."
+        : oque === "assignment" ? "assignment type mismatch: actual type is '" + K.nomeT(de) + "', but '" + K.nomeT(para) + "' was expected."
+        : oque === "return" ? "return type mismatch: expected '" + K.nomeT(para) + "', actual '" + K.nomeT(de) + "'."
+        : "argument type mismatch: actual type is '" + K.nomeT(de) + "', but '" + K.nomeT(para) + "' was expected.";
+      this.erro(msg2, e.k === "chamada" ? e.cal.p : e.p, e.k === "chamada" ? e.cal.f : e.f);
+    }
+  };
+  var COVARIANTES = { List: 1, Set: 1, Collection: 1, Iterable: 1, Sequence: 1 };
+  var INVARIANTES = { MutableList: 1, ArrayList: 1, MutableSet: 1, HashSet: 1, LinkedHashSet: 1, Array: 1, MutableCollection: 1 };
+  var FAMILIA = { List: 1, MutableList: 1, ArrayList: 1, Collection: 1, MutableCollection: 1, Iterable: 1, Set: 1, MutableSet: 1, HashSet: 1, LinkedHashSet: 1 };
+  G.genericoConflita = function (de, para) {
+    var self = this;
+    if (!de || !para || !de.args || !para.args || !de.args.length || de.args.length !== para.args.length) return false;
+    var vari;
+    if (de.n === para.n && this.classes[de.n]) {
+      var tps = this.classes[de.n].decl.tparams || [];
+      if (tps.length !== para.args.length) return false;
+      vari = tps.map(function (tp) { return tp.vari || "inv"; });
+    } else if (FAMILIA[de.n] && FAMILIA[para.n] && de.args.length === 1) {
+      if (INVARIANTES[para.n]) vari = ["inv"]; else if (COVARIANTES[para.n]) vari = ["out"]; else return false;
+    } else return false;
+    var simples = function (t) { return t && !t.fn && t.n && t.n.length > 1 && t.n !== "*" && (K.PRIMITIVOS[t.n] || self.classes[t.n] || /^(Any|Number|Nothing)$/.test(t.n)) && !(t.args && t.args.length); };
+    for (var i = 0; i < para.args.length; i++) {
+      var a = de.args[i], b = para.args[i];
+      if (!simples(a) || !simples(b) || b.vari || a.vari) continue;
+      if (vari[i] === "inv" && K.nomeT(a) !== K.nomeT(b)) return true;
+      if (vari[i] === "out" && !K.atribuivel(a, b, this.classes)) return true;
+      if (vari[i] === "in" && !K.atribuivel(b, a, this.classes)) return true;
+    }
+    return false;
   };
   // tipo de uma expressão sem gerar código duas vezes (gera e descarta)
   G.tipoExpr = function (e, esc, esperado) {
@@ -403,7 +436,11 @@
     var b = this.expr(e.b, esc);
     return R("((" + t + " = " + a.j + ") != null ? " + t + " : " + b.j + ")", this.unir(a.t ? K.semNul(a.t) : null, b.t));
   };
-  G.e_throw = function (e, esc) { return R("$R.lancar(" + this.expr(e.e, esc).j + ")", T("Nothing")); };
+  G.e_throw = function (e, esc) {
+    var r = this.expr(e.e, esc);
+    if (this.naoLancavel(r.t)) this.erro("type mismatch: inferred type is '" + K.nomeT(r.t) + "', but 'Throwable' was expected.", e.e.p, e.e.f);
+    return R("$R.lancar(" + r.j + ")", T("Nothing"));
+  };
   G.e_return = G.e_break = G.e_continue = function (e, esc) {
     return this.iife(esc, function (esc2, out) { this.salto(e, esc2, out); }, T("Nothing"));
   };
