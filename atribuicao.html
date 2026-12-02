@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Atribuição e Incremento — o =, o += e o ++ | Guia Kotlin</title>
+<meta name="description" content="Atribuição e incremento no Kotlin para quem nunca programou: o = que guarda um valor novo, saldo = saldo + 30, os atalhos += -= *= /= e %=, o += com textos, o ++ e o --, a diferença entre a++ e ++a, o val que não pode mudar e os erros reais do kotlinc 2.5 (val cannot be reassigned, assignment type mismatch, o =+ trocado).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Atribuição e Incremento (+= e ++)</span></h1>
+
+<p class="intro">O saldo do caixa da lojinha muda o dia inteiro: entra dinheiro, sai troco. O estoque diminui a cada venda. O contador de clientes sobe a cada pessoa que entra. Mudar o valor de uma variável é <strong>atribuir</strong> um valor novo a ela, e o Kotlin tem um sinal para isso (<code>=</code>) e vários atalhos para os casos mais comuns: <code>+=</code> ("some e guarde"), <code>-=</code>, <code>++</code> ("mais um") e outros.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que o <code>=</code> faz de verdade: ele não é o "igual" da matemática, é o "recebe".</li>
+  <li>Como uma variável usa o próprio valor para mudar: <code>saldo = saldo + 30</code>.</li>
+  <li>Os atalhos <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> e <code>%=</code>, e o <code>+=</code> com textos.</li>
+  <li>O <code>++</code> e o <code>--</code>, e a diferença entre <code>a++</code> e <code>++a</code>.</li>
+  <li>Por que só uma <code>var</code> pode mudar, e o que o <code>kotlinc</code> diz quando você tenta mudar uma <code>val</code>.</li>
+  <li>Os erros reais: tipo que não combina, variável sem valor inicial, atribuição usada como valor e o <code>=+</code> trocado, que compila e dá resultado errado.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o quadro de giz da padaria</h2>
+<p>Na padaria há um quadro de giz escrito "Pães no cesto: 20". Quando vende 3, o padeiro não escreve um quadro novo: ele <strong>lê</strong> o número que está lá (20), <strong>faz a conta</strong> (20 − 3 = 17), <strong>apaga</strong> o 20 e <strong>escreve</strong> 17 no lugar. O quadro é o mesmo; o número mudou.</p>
+<p>Uma variável <code>var</code> é esse quadro (veja <a href="val-var.html">Variáveis</a>). A atribuição é o apagar e escrever. Uma <code>val</code> é uma placa pintada: escreveu uma vez, fica para sempre.</p>
+
+<hr>
+
+<h2>1. O <code>=</code> guarda um valor novo</h2>
+
+<pre class="file" data-file="caixa.kt">fun main() {
+    var saldo = 0
+    println(saldo)
+    saldo = 50
+    println(saldo)
+    saldo = saldo + 30
+    println(saldo)
+}
+</pre>
+
+<pre class="term">$ kotlinc caixa.kt -include-runtime -d caixa.jar
+$ java -jar caixa.jar
+0
+50
+80
+</pre>
+
+<dl class="anatomy">
+  <dt>var saldo = 0</dt><dd>Cria a variável com o valor inicial 0. É <code>var</code> porque o saldo vai mudar.</dd>
+  <dt>saldo = 50</dt><dd>Uma <strong>atribuição</strong>: "saldo <strong>recebe</strong> 50". O 0 é apagado e o 50 fica no lugar. Sem <code>var</code> na frente: a variável já existe, só o valor muda.</dd>
+  <dt>saldo = saldo + 30</dt><dd>Na matemática isso seria absurdo (nenhum número é igual a ele mais 30). Na programação, lê-se <strong>da direita para a esquerda</strong>: primeiro o Kotlin calcula <code>saldo + 30</code> com o valor atual (50 + 30 = 80); depois guarda o 80 em <code>saldo</code>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Leia o <code>=</code> como "recebe"</strong>
+<p><code>saldo = 50</code> → "saldo recebe 50". Para <strong>perguntar</strong> se dois valores são iguais, o Kotlin usa outro sinal, o <code>==</code> (dois iguais), na aula <a href="operadores-comparacao.html">Comparação</a>.</p>
+</div>
+
+<hr>
+
+<h2>2. Os atalhos: <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> e <code>%=</code></h2>
+<p>"Pegue o valor, faça uma conta com ele e guarde de volta" é tão comum que tem atalho. <code>canetas -= 3</code> quer dizer exatamente <code>canetas = canetas - 3</code>. O estoque de canetas da lojinha da Ana:</p>
+
+<pre class="file" data-file="estoque.kt">fun main() {
+    var canetas = 20
+    canetas -= 3
+    println("Vendeu 3: $canetas")
+    canetas += 10
+    println("Chegaram 10: $canetas")
+    canetas *= 2
+    println("Dobrou: $canetas")
+    canetas /= 4
+    println("Dividiu em 4 caixas: $canetas")
+    canetas %= 5
+    println("Resto em pacotes de 5: $canetas")
+}
+</pre>
+
+<pre class="term">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+Vendeu 3: 17
+Chegaram 10: 27
+Dobrou: 54
+Dividiu em 4 caixas: 13
+Resto em pacotes de 5: 3
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Atalho</th><th>É o mesmo que</th><th>Na lojinha</th><th><code>canetas</code> depois</th></tr>
+<tr><td><code>canetas -= 3</code></td><td><code>canetas = canetas - 3</code></td><td>vendeu 3</td><td>17</td></tr>
+<tr><td><code>canetas += 10</code></td><td><code>canetas = canetas + 10</code></td><td>chegaram 10</td><td>27</td></tr>
+<tr><td><code>canetas *= 2</code></td><td><code>canetas = canetas * 2</code></td><td>o estoque dobrou</td><td>54</td></tr>
+<tr><td><code>canetas /= 4</code></td><td><code>canetas = canetas / 4</code></td><td>quanto vai em cada uma de 4 caixas</td><td>13 (divisão inteira: 54 / 4 = 13,5 vira 13)</td></tr>
+<tr><td><code>canetas %= 5</code></td><td><code>canetas = canetas % 5</code></td><td>o que sobra em pacotes de 5</td><td>3</td></tr>
+</table>
+</div>
+
+<p>O <code>/=</code> com <code>Int</code> faz a divisão inteira, que corta as casas decimais, e o <code>%=</code> guarda o resto: as mesmas regras de <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>. O sinal da conta vem <strong>antes</strong> do <code>=</code>, e os dois ficam grudados, sem espaço: <code>+=</code>.</p>
+
+<div class="trykotlin" data-goal="out:Bolos na vitrine: 15;;src:-=;;src:\+=">
+<p class="try-task"><strong>Missão:</strong> a vitrine começa com 12 bolos. De manhã a Ana vende <strong>5</strong> e, à tarde, chega uma fornada de <strong>8</strong>. Escreva as duas linhas que faltam, com <code>-=</code> e <code>+=</code>, para aparecer quantos bolos ficaram.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var bolos = 12
+    // vendeu 5
+
+    // chegaram 8
+
+    println("Bolos na vitrine: $bolos")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var bolos = 12
+    // vendeu 5
+    bolos -= 5
+    // chegaram 8
+    bolos += 8
+    println("Bolos na vitrine: $bolos")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Bolos na vitrine: 15</code>.</p>
+
+<hr>
+
+<h2>3. O <code>+=</code> com textos e com decimais</h2>
+<p>O <code>+=</code> funciona com qualquer tipo que saiba fazer o <code>+</code>. Com uma <code>String</code>, o <code>+</code> <strong>junta</strong> os textos (veja <a href="strings.html">Strings</a>), então o <code>+=</code> acrescenta um pedaço no fim. Com um <code>Double</code>, o <code>*=</code> serve para aplicar um aumento:</p>
+
+<pre class="file" data-file="texto.kt">fun main() {
+    var recado = "Olá"
+    recado += ", Ana"
+    recado += "!"
+    println(recado)
+    var preco = 10.0
+    preco *= 1.1
+    println(preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc texto.kt -include-runtime -d texto.jar
+$ java -jar texto.jar
+Olá, Ana!
+11.0
+</pre>
+
+<ul>
+  <li><code>recado += ", Ana"</code> é <code>recado = recado + ", Ana"</code>: "Olá" vira "Olá, Ana", e depois "Olá, Ana!".</li>
+  <li><code>preco *= 1.1</code> é um aumento de 10%: 10,0 × 1,1 = 11,0. Aqui <code>preco</code> é <code>Double</code> (o valor inicial é <code>10.0</code>, com ponto). Com um <code>Int</code> esse mesmo atalho dá erro: veja <a href="#errado">Quando dá errado</a>.</li>
+</ul>
+
+<hr>
+
+<h2>4. Mais um, menos um: <code>++</code> e <code>--</code></h2>
+<p>Somar 1 é a conta mais comum de todas: contar clientes, voltas, tentativas. O <code>++</code> (lê-se "mais mais", o <strong>incremento</strong>) soma 1 na variável; o <code>--</code> (o <strong>decremento</strong>) tira 1:</p>
+
+<pre class="file" data-file="mais.kt">fun main() {
+    var clientes = 0
+    clientes++
+    clientes++
+    clientes++
+    println("Clientes: $clientes")
+    clientes--
+    println("Um foi embora: $clientes")
+}
+</pre>
+
+<pre class="term">$ kotlinc mais.kt -include-runtime -d mais.jar
+$ java -jar mais.jar
+Clientes: 3
+Um foi embora: 2
+</pre>
+
+<p><code>clientes++</code>, <code>clientes += 1</code> e <code>clientes = clientes + 1</code> fazem a mesma coisa. Use o <code>++</code> quando a ideia for "contar mais um"; use o <code>+=</code> quando o valor somado for outro (<code>saldo += 30</code>).</p>
+
+<h3><code>a++</code> ou <code>++a</code>?</h3>
+<p>O <code>++</code> pode vir depois da variável (<code>a++</code>, <strong>pós-fixado</strong>) ou antes (<code>++a</code>, <strong>prefixado</strong>). Numa linha sozinha, não há diferença. A diferença aparece quando o <code>++</code> está <strong>dentro</strong> de outra coisa, como um <code>println</code>:</p>
+
+<pre class="file" data-file="prefixo.kt">fun main() {
+    var a = 5
+    println(a++)
+    println(a)
+    var b = 5
+    println(++b)
+    println(b)
+}
+</pre>
+
+<pre class="term">$ kotlinc prefixo.kt -include-runtime -d prefixo.jar
+$ java -jar prefixo.jar
+5
+6
+6
+6
+</pre>
+
+<dl class="anatomy">
+  <dt>println(a++) → 5</dt><dd><code>a++</code> entrega o valor <strong>antigo</strong> (5) para o <code>println</code> e só depois soma 1. Por isso a próxima linha mostra 6.</dd>
+  <dt>println(++b) → 6</dt><dd><code>++b</code> soma 1 <strong>primeiro</strong> e entrega o valor novo (6).</dd>
+</dl>
+
+<div class="tip">
+<strong>Boa prática: <code>++</code> na própria linha</strong>
+<p>Misturar o <code>++</code> com outras contas obriga quem lê a lembrar dessa regra. Escreva <code>contador++</code> numa linha só e use o valor na linha seguinte: o resultado é o mesmo e não tem pegadinha.</p>
+</div>
+
+<hr>
+
+<h2>5. Só a <code>var</code> muda</h2>
+<p>Todo esse capítulo vale para variáveis <code>var</code>. Uma <code>val</code> recebe o valor uma vez, na criação, e o <code>kotlinc</code> não deixa mudar:</p>
+
+<pre class="file" data-file="errval.kt">fun main() {
+    val saldo = 50
+    saldo = 80
+    println(saldo)
+}
+</pre>
+
+<pre class="term">$ kotlinc errval.kt -include-runtime -d errval.jar
+errval.kt:3:5: error: 'val' cannot be reassigned.
+    saldo = 80
+    ^^^^^
+$ echo $?
+1
+</pre>
+
+<p>"Uma <code>val</code> não pode receber outro valor." O <code>^^^^^</code> aponta o nome da variável na linha 3. Os atalhos também são atribuições, então o erro é o mesmo para <code>+=</code> e <code>++</code>:</p>
+
+<pre class="file" data-file="errvalmais.kt">fun main() {
+    val visitas = 0
+    visitas += 1
+    visitas++
+    println(visitas)
+}
+</pre>
+
+<pre class="term">$ kotlinc errvalmais.kt -include-runtime -d errvalmais.jar
+errvalmais.kt:3:5: error: 'val' cannot be reassigned.
+    visitas += 1
+    ^^^^^^^
+errvalmais.kt:4:5: error: 'val' cannot be reassigned.
+    visitas++
+    ^^^^^^^
+</pre>
+
+<p><strong>Como consertar:</strong> se o valor precisa mudar, crie com <code>var</code>. Se não precisa, a <code>val</code> está certa e a linha que tenta mudar é que sobra. As convenções do Kotlin pedem <code>val</code> por padrão e <code>var</code> só quando precisa mudar: assim, o <code>kotlinc</code> avisa quando alguma linha mexe no que não devia.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>As quatro linhas do meio deste programa fazem a mesma coisa: somam 1 em <code>contador</code>.</p>
+<pre class="file" data-file="formas.kt">fun main() {
+    var contador = 0
+    contador = contador + 1
+    contador += 1
+    contador++
+    ++contador
+    println(contador)
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+4
+</pre>
+<p>Existe também a função <code>inc()</code> ("incrementar"), mas ela <strong>não muda</strong> a variável: só devolve o valor mais 1.</p>
+
+<pre class="file" data-file="inc.kt">fun main() {
+    var senha = 41
+    println(senha.inc())
+    println(senha)
+    senha = senha.inc()
+    println(senha)
+}
+</pre>
+
+<pre class="term">$ kotlinc inc.kt -include-runtime -d inc.jar
+$ java -jar inc.jar
+42
+41
+42
+</pre>
+
+<p>O primeiro <code>println</code> mostrou 42, mas <code>senha</code> continuou 41: só a atribuição da linha 5 mudou o valor guardado.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Guardar um valor que não tem nada a ver com o anterior</td><td><code>saldo = 50</code></td></tr>
+<tr><td>Somar, tirar, multiplicar… o valor atual</td><td><code>saldo += 30</code>, <code>estoque -= 3</code>, <code>preco *= 1.1</code></td></tr>
+<tr><td>Contar mais um ou menos um</td><td><code>clientes++</code>, <code>vagas--</code>, numa linha só</td></tr>
+<tr><td>Uma conta que não é "valor atual com outro número" (<code>media = (a + b) / 2</code>)</td><td><code>=</code> com a conta inteira</td></tr>
+<tr><td>O valor nunca muda depois de criado</td><td><code>val</code>, sem atribuição nenhuma depois</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um <code>Double</code> que não cabe no <code>Int</code></strong>
+<pre class="file" data-file="errtipo.kt">fun main() {
+    var preco = 10
+    preco *= 1.1
+    println(preco)
+}
+</pre>
+<pre class="term">$ kotlinc errtipo.kt -include-runtime -d errtipo.jar
+errtipo.kt:3:11: error: assignment type mismatch: actual type is 'Double', but 'Int' was expected.
+    preco *= 1.1
+          ^^
+errtipo.kt:4:5: error: overload resolution ambiguity between candidates:
+fun println(message: Any?): Unit
+fun println(message: Int): Unit
+fun println(message: Double): Unit
+    println(preco)
+    ^^^^^^^
+</pre>
+<dl class="anatomy">
+  <dt>errtipo.kt:3:11: error: assignment type mismatch</dt><dd>"O tipo da atribuição não combina", na linha 3, no <code>*=</code>.</dd>
+  <dt>actual type is 'Double', but 'Int' was expected.</dt><dd>"O tipo que veio é <code>Double</code>, mas era esperado <code>Int</code>." <code>preco</code> nasceu <code>Int</code> (do <code>10</code>, sem ponto), e <code>10 * 1.1</code> dá um <code>Double</code>. Um <code>Int</code> não guarda casas decimais, e o Kotlin não corta nada sem você pedir.</dd>
+  <dt>errtipo.kt:4:5: error: overload resolution ambiguity</dt><dd>Um erro "em cascata": confuso com a linha 3, o <code>kotlinc</code> fica em dúvida sobre qual <code>println</code> usar. Conserte o primeiro erro e este some junto.</dd>
+</dl>
+<p><strong>Como consertar:</strong> crie o preço como decimal desde o começo: <code>var preco = 10.0</code> (como na seção 3).</p>
+</div>
+
+<div class="cenario">
+<strong>Um texto numa variável de número</strong>
+<pre class="file" data-file="errtexto.kt">fun main() {
+    var quantidade = 5
+    quantidade = "cinco"
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc errtexto.kt -include-runtime -d errtexto.jar
+errtexto.kt:3:16: error: assignment type mismatch: actual type is 'String', but 'Int' was expected.
+    quantidade = "cinco"
+               ^
+</pre>
+<p>A <code>var</code> pode mudar de <strong>valor</strong>, mas não de <strong>tipo</strong>. <code>quantidade</code> nasceu <code>Int</code> e vai ser <code>Int</code> para sempre. <strong>Como consertar:</strong> <code>quantidade = 5</code>, ou crie outra variável para o texto.</p>
+</div>
+
+<div class="cenario">
+<strong>Somar numa variável que ainda não tem valor</strong>
+<pre class="file" data-file="errinit.kt">fun main() {
+    var total: Int
+    total += 5
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errinit.kt -include-runtime -d errinit.jar
+errinit.kt:3:5: error: variable 'total' must be initialized.
+    total += 5
+    ^^^^^
+</pre>
+<p>"A variável <code>total</code> precisa ser inicializada", isto é, receber um primeiro valor. <code>total += 5</code> é <code>total = total + 5</code>, e não dá para somar 5 a um valor que não existe. <strong>Como consertar:</strong> <code>var total = 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Usar a atribuição como valor</strong>
+<pre class="file" data-file="errexpr.kt">fun main() {
+    var total = 0
+    val copia = (total = 5)
+    println(copia)
+}
+</pre>
+<pre class="term">$ kotlinc errexpr.kt -include-runtime -d errexpr.jar
+errexpr.kt:3:18: error: only expressions are allowed in this context.
+    val copia = (total = 5)
+                 ^^^^^^^^^
+</pre>
+<p>"Só expressões são permitidas neste lugar." Uma <strong>expressão</strong> é algo que produz um valor (<code>5</code>, <code>total + 1</code>). Em C e em Java, <code>total = 5</code> também produz um valor; no Kotlin, <strong>não</strong>: a atribuição é uma instrução, que fica sozinha na linha. <strong>Como consertar:</strong> duas linhas: <code>total = 5</code> e <code>val copia = total</code>.</p>
+<p>Dentro de um <code>println</code> a mensagem é outra, porque ali <code>nome = valor</code> quer dizer um <em>argumento nomeado</em> (aula <a href="argumentos-nomeados.html">Argumentos Nomeados</a>):</p>
+<pre class="file" data-file="errprint.kt">fun main() {
+    var total = 0
+    println(total = 5)
+}
+</pre>
+<pre class="term">$ kotlinc errprint.kt -include-runtime -d errprint.jar
+errprint.kt:3:5: error: none of the following candidates is applicable:
+
+fun println(message: Any?): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Int): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Long): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Byte): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Short): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Char): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Boolean): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Float): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: Double): Unit:
+  No value passed for parameter 'message'.
+
+fun println(message: CharArray): Unit:
+  No value passed for parameter 'message'.
+
+fun println(): Unit
+    println(total = 5)
+    ^^^^^^^
+errprint.kt:3:13: error: no parameter with name 'total' found.
+    println(total = 5)
+            ^^^^^
+</pre>
+<p>A lista enorme são todas as versões do <code>println</code>, e nenhuma serve. A última linha é a que explica: "não existe parâmetro com o nome <code>total</code>". O Kotlin entendeu <code>total = 5</code> como "passe 5 para o parâmetro chamado <code>total</code>", e o <code>println</code> não tem parâmetro com esse nome. <strong>Como consertar:</strong> atribua antes (<code>total = 5</code>) e mostre depois (<code>println(total)</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>=+</code> trocado: compila e dá errado</strong>
+<p>Este é traiçoeiro, porque o <code>kotlinc</code> não reclama de nada:</p>
+<pre class="file" data-file="invertido.kt">fun main() {
+    var saldo = 100
+    saldo =+ 20
+    println(saldo)
+    saldo =- 30
+    println(saldo)
+}
+</pre>
+<pre class="term">$ kotlinc invertido.kt -include-runtime -d invertido.jar
+$ java -jar invertido.jar
+20
+-30
+</pre>
+<p>A Ana esperava 120 e 90. Com os sinais na ordem trocada, <code>saldo =+ 20</code> quer dizer <code>saldo = +20</code> ("saldo recebe mais vinte"), e <code>saldo =- 30</code> quer dizer <code>saldo = -30</code>. O saldo antigo foi apagado. <strong>Como consertar:</strong> o sinal da conta vem antes do igual: <code>+=</code> e <code>-=</code>. Uma dica para lembrar: lê-se "mais igual", na mesma ordem em que se escreve.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo (<code>x</code> vale 10)</th></tr>
+<tr><td><code>x = valor</code></td><td>Guarda um valor novo (só em <code>var</code>)</td><td><code>x = 3</code> → 3</td></tr>
+<tr><td><code>x += n</code></td><td><code>x = x + n</code></td><td><code>x += 5</code> → 15</td></tr>
+<tr><td><code>x -= n</code></td><td><code>x = x - n</code></td><td><code>x -= 5</code> → 5</td></tr>
+<tr><td><code>x *= n</code></td><td><code>x = x * n</code></td><td><code>x *= 5</code> → 50</td></tr>
+<tr><td><code>x /= n</code></td><td><code>x = x / n</code> (inteira, se for <code>Int</code>)</td><td><code>x /= 4</code> → 2</td></tr>
+<tr><td><code>x %= n</code></td><td><code>x = x % n</code></td><td><code>x %= 4</code> → 2</td></tr>
+<tr><td><code>x++</code> / <code>++x</code></td><td>Soma 1 (o <code>x++</code> entrega o valor antigo; o <code>++x</code>, o novo)</td><td>→ 11</td></tr>
+<tr><td><code>x--</code> / <code>--x</code></td><td>Tira 1</td><td>→ 9</td></tr>
+<tr><td><code>texto += "…"</code></td><td>Acrescenta no fim do texto</td><td><code>"Olá" + ", Ana"</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>'val' cannot be reassigned.</code></td><td>A variável é <code>val</code>; troque por <code>var</code> se ela precisa mudar</td></tr>
+<tr><td><code>assignment type mismatch: actual type is 'Double', but 'Int' was expected.</code></td><td>Conta com decimal guardada num <code>Int</code></td></tr>
+<tr><td><code>variable '…' must be initialized.</code></td><td>Faltou o valor inicial: <code>var total = 0</code></td></tr>
+<tr><td><code>only expressions are allowed in this context.</code></td><td>Atribuição usada como valor, dentro de parênteses</td></tr>
+<tr><td>O valor antigo "sumiu" (deu 20 em vez de 120)</td><td><code>=+</code> no lugar de <code>+=</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete com o atalho que tira 2 do estoque:</p>
+<div class="ex-code">estoque <input data-answer="-=" aria-label="atalho de subtração"> 2</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quanto vale?</h3>
+<p>Quanto vale <code>x</code> no fim? <code>var x = 4</code> / <code>x *= 3</code> / <code>x -= 2</code> / <code>x++</code></p>
+<div class="ex-code">x vale <input data-answer="11" aria-label="valor final de x"></div>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">3. O que mostra <code>var n = 7</code> seguido de <code>println(n++)</code>?</p>
+<label><input type="radio" name="q3"> <code>7</code></label>
+<label><input type="radio" name="q3"> <code>8</code></label>
+<label><input type="radio" name="q3"> Erro de compilação</label>
+<label><input type="radio" name="q3"> <code>n++</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual linha dá o erro <code>'val' cannot be reassigned.</code>, sabendo que <code>val total = 10</code>?</p>
+<label><input type="radio" name="q4"> <code>println(total + 1)</code></label>
+<label><input type="radio" name="q4"> <code>val outro = total * 2</code></label>
+<label><input type="radio" name="q4"> <code>total += 1</code></label>
+<label><input type="radio" name="q4"> <code>val dobro = total.inc()</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Com <code>var saldo = 50</code>, o que <code>saldo =+ 10</code> faz?</p>
+<label><input type="radio" name="q5"> Soma 10: saldo vira 60</label>
+<label><input type="radio" name="q5"> Guarda +10: saldo vira 10</label>
+<label><input type="radio" name="q5"> Dá erro de compilação</label>
+<label><input type="radio" name="q5"> Não muda nada</label>
+</div>
+
+<h3>Missão final: o cofrinho da Ana</h3>
+
+<div class="trykotlin" data-goal="out:Cofrinho: R$ 95;;src:\+=;;src:-=">
+<p class="try-task"><strong>Missão:</strong> a Ana guarda R$ 40 no cofrinho em três semanas seguidas, mas o programa diz que ela tem só R$ 40: cada linha apaga o valor anterior. Troque os <code>=</code> pelo atalho certo para <strong>somar</strong> e, no fim, tire os R$ 25 que ela gastou num presente (com <code>-=</code>), até aparecer <code>Cofrinho: R$ 95</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var cofrinho = 0
+    cofrinho = 40
+    cofrinho = 40
+    cofrinho = 40
+    println("Cofrinho: R$ $cofrinho")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var cofrinho = 0
+    cofrinho += 40
+    cofrinho += 40
+    cofrinho += 40
+    cofrinho -= 25
+    println("Cofrinho: R$ $cofrinho")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Cofrinho: R$ 40</code> e a solução, <code>Cofrinho: R$ 95</code>. (O <code>R$ </code> funciona sem barra no Kotlin porque o <code>$</code> seguido de espaço não é o começo de uma variável; veja <a href="templates.html">String Templates</a>.)</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>=</code> é "recebe": <code>saldo = saldo + 30</code> calcula do lado direito com o valor atual e guarda o resultado.</li>
+  <li><code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> e <code>%=</code> são atalhos de "faça a conta com o valor atual e guarde". O sinal da conta vem antes do <code>=</code>.</li>
+  <li><code>+=</code> também acrescenta texto numa <code>String</code>.</li>
+  <li><code>++</code> soma 1 e <code>--</code> tira 1. <code>a++</code> entrega o valor antigo, <code>++a</code> o novo; numa linha sozinha, tanto faz.</li>
+  <li>Só <code>var</code> muda. Numa <code>val</code>, qualquer atribuição dá <code>'val' cannot be reassigned.</code></li>
+  <li>A variável não muda de tipo: um <code>Int</code> não recebe <code>Double</code> nem <code>String</code>.</li>
+  <li>No Kotlin a atribuição não é um valor: <code>val copia = (total = 5)</code> não compila.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
