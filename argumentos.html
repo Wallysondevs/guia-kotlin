@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Argumentos da Linha de Comando — fun main(args: Array&lt;String&gt;) | Guia Kotlin</title>
+<meta name="description" content="Argumentos da linha de comando no Kotlin para quem nunca programou: fun main(args: Array&lt;String&gt;), java -jar main.jar Ana 3, args.size e args[0], aspas duplas e simples no terminal, converter com toIntOrNull, valores padrão com getOrNull, mensagem de uso com exitProcess, e as exceções reais do Kotlin 2.5 (ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Argumentos da Linha de Comando</span></h1>
+
+<p class="intro">Com o <a href="readln.html"><code>readln</code></a>, o programa pergunta e espera a Ana digitar. Há outro jeito de dar informações a um programa: escrever tudo <strong>na mesma linha</strong> do comando que o roda, como em <code>java -jar pedido.jar Ana 6</code>. As palavras depois do nome do jar são os <strong>argumentos da linha de comando</strong>, e chegam ao programa numa lista de textos, o <code>args</code>. É assim que funcionam os comandos do terminal (<code>cat compras.txt</code>, <code>kotlinc main.kt</code>), e é assim que um programa pode ser chamado por outro, sem ninguém digitando.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>fun main(args: Array&lt;String&gt;)</code>: o <code>main</code> que recebe os argumentos.</li>
+  <li>Rodar com <code>java -jar main.jar Ana 3</code> e ler <code>args.size</code>, <code>args[0]</code>, <code>args[1]</code>.</li>
+  <li>Como o terminal separa os argumentos: espaços, aspas duplas, aspas simples e o <code>$</code>.</li>
+  <li>Converter <code>"3"</code> em número e usar valores padrão com <code>getOrNull</code> e <code>toIntOrNull</code>.</li>
+  <li>Mostrar uma mensagem de uso e sair com <code>exitProcess(2)</code>.</li>
+  <li>As exceções reais quando falta argumento ou o número não é número.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), dentro da pasta <code>~/args</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete junto com o pedido</h2>
+<p>Na padaria, há dois jeitos de fazer um pedido. No balcão, a atendente pergunta "o nome?", "quantos pães?", e a cliente responde uma coisa de cada vez: é o <code>readln</code>. Pelo telefone de entregas, a cliente já diz tudo de uma vez: "Ana, seis pães". A atendente só anota e prepara. Os argumentos da linha de comando são esse pedido de uma vez: o programa começa já sabendo o que fazer.</p>
+
+<hr>
+
+<h2>1. O primeiro <code>main</code> com argumentos</h2>
+
+<pre class="file" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Recebi ${args.size} argumento(s)")
+    for ((i, a) in args.withIndex()) {
+        println("args[$i] = $a")
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/args">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar Ana 3
+Recebi 2 argumento(s)
+args[0] = Ana
+args[1] = 3
+$ java -jar main.jar
+Recebi 0 argumento(s)
+</pre>
+
+<dl class="anatomy">
+  <dt>fun main(args: Array&lt;String&gt;)</dt><dd>O mesmo <code>main</code> de sempre, agora com um parâmetro: <code>args</code> (de <em>arguments</em>, "argumentos"), um <a href="arrays.html">Array</a> de <code>String</code>. O nome <code>args</code> é o costume; o tipo <code>Array&lt;String&gt;</code> é obrigatório.</dd>
+  <dt>java -jar main.jar Ana 3</dt><dd>Tudo o que vem depois de <code>main.jar</code> vai para o <code>args</code>, na ordem: <code>Ana</code> em <code>args[0]</code> e <code>3</code> em <code>args[1]</code>.</dd>
+  <dt>args[1] = 3</dt><dd>O <code>3</code> chega como <strong>texto</strong>, <code>"3"</code>. O terminal não sabe o que é número: todo argumento é <code>String</code>.</dd>
+  <dt>args.size</dt><dd>Quantos argumentos vieram. Sem nenhum, o <code>args</code> é um array vazio (tamanho 0), e o <code>for</code> não roda nenhuma vez.</dd>
+</dl>
+
+<div class="trykotlin" data-args="Bia" data-goal="out:Olá, Bia!;;src:args\[0\]">
+<p class="try-task"><strong>Missão:</strong> esta caixa roda o programa como <code>java -jar main.jar Bia</code>. O programa ignora o argumento e diz <code>Olá, mundo!</code>. Troque <code>"mundo"</code> por <code>args[0]</code> dentro do texto (<code>"Olá, ${args[0]}!"</code>), para cumprimentar quem veio no argumento.</p>
+<pre class="script" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Recebi ${args.size} argumento(s)")
+    println("Olá, mundo!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Recebi ${args.size} argumento(s)")
+    println("Olá, ${args[0]}!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Como o terminal separa os argumentos</h2>
+<p>Quem corta a linha em argumentos é o <strong>terminal</strong> (o bash), antes de o Java começar. A regra básica: <strong>cada espaço separa um argumento</strong>. Para um nome com espaço, use aspas:</p>
+
+<pre class="term" data-cwd="~/args">$ java -jar main.jar Ana Maria 3
+Recebi 3 argumento(s)
+args[0] = Ana
+args[1] = Maria
+args[2] = 3
+$ java -jar main.jar "Ana Maria" 3
+Recebi 2 argumento(s)
+args[0] = Ana Maria
+args[1] = 3
+$ java -jar main.jar "" fim
+Recebi 2 argumento(s)
+args[0] = 
+args[1] = fim
+</pre>
+
+<dl class="anatomy">
+  <dt>Ana Maria 3</dt><dd>Sem aspas, o nome virou dois argumentos.</dd>
+  <dt>"Ana Maria" 3</dt><dd>Com aspas, o espaço faz parte do texto: dois argumentos. As aspas não chegam ao programa: o terminal as tira.</dd>
+  <dt>"" fim</dt><dd>Aspas vazias são um argumento vazio (<code>""</code>): ele existe e conta no <code>size</code>.</dd>
+</dl>
+
+<h3>Aspas duplas × aspas simples</h3>
+<p>Dentro de aspas <strong>duplas</strong>, o terminal ainda troca o que começa com <code>$</code> pelo valor de uma variável dele. Dentro de aspas <strong>simples</strong>, nada é trocado:</p>
+
+<pre class="term" data-cwd="~/args">$ java -jar main.jar "preço: R$5"
+Recebi 1 argumento(s)
+args[0] = preço: R
+$ java -jar main.jar 'preço: R$5'
+Recebi 1 argumento(s)
+args[0] = preço: R$5
+</pre>
+
+<p>Com aspas duplas, o <code>$5</code> sumiu: para o bash, <code>$5</code> é uma variável dele (vazia aqui), e ele a trocou por nada antes de chamar o Java. Com aspas simples, o texto chegou inteiro. Regra prática: texto com <code>$</code>, use aspas simples.</p>
+
+<hr>
+
+<h2>3. Números e argumentos que faltam</h2>
+<p>O programa da padaria recebe a cliente e a quantidade de pães, e calcula o total:</p>
+
+<pre class="file" data-file="pedido.kt">fun main(args: Array&lt;String&gt;) {
+    val cliente = args[0]
+    val quantidade = args[1].toInt()
+    val total = quantidade * 0.75
+    println("Pedido de $cliente: $quantidade pães, R$ %.2f".format(total))
+}
+</pre>
+
+<pre class="term" data-cwd="~/args">$ kotlinc pedido.kt -include-runtime -d pedido.jar
+$ java -jar pedido.jar Ana 6
+Pedido de Ana: 6 pães, R$ 4,50
+</pre>
+
+<p>O <code>toInt()</code> transformou o texto <code>"6"</code> no número 6 (<a href="conversao.html">Conversão de Tipos</a>), e o <code>format</code> mostrou o total com vírgula, por causa do Locale pt_BR (<a href="format.html">Formatando Números</a>). Funciona quando a Ana chama certo. E quando não chama?</p>
+
+<pre class="term" data-cwd="~/args">$ java -jar pedido.jar
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0
+	at PedidoKt.main(pedido.kt:2)
+$ echo $?
+1
+$ java -jar pedido.jar Ana
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1
+	at PedidoKt.main(pedido.kt:3)
+$ java -jar pedido.jar Ana seis
+Exception in thread "main" java.lang.NumberFormatException: For input string: "seis"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at PedidoKt.main(pedido.kt:3)
+</pre>
+
+<dl class="anatomy">
+  <dt>ArrayIndexOutOfBoundsException</dt><dd>"Índice fora dos limites do array." Sem argumentos, o <code>args</code> tem tamanho 0, e não existe <code>args[0]</code>.</dd>
+  <dt>Index 0 out of bounds for length 0</dt><dd>"Índice 0 fora dos limites para o tamanho 0": pediu a posição 0 de um array vazio. A linha 2 é a do <code>args[0]</code>.</dd>
+  <dt>Index 1 out of bounds for length 1</dt><dd>Só com <code>Ana</code>: o tamanho é 1, a posição 1 não existe (a última é a 0). A linha 3 é a do <code>args[1]</code>.</dd>
+  <dt>NumberFormatException: For input string: "seis"</dt><dd>Os dois argumentos vieram, mas <code>"seis"</code> não é um número que o <code>toInt()</code> entenda.</dd>
+  <dt>só um "at PedidoKt.main"</dt><dd>Repare que, com <code>args</code>, falta a última linha "ponte" que aparece nos outros programas (<code>at …Kt.main(arquivo.kt)</code>, sem número). Ela só existe no <code>main</code> sem parâmetros.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Valores padrão: <code>getOrNull</code> e <code>toIntOrNull</code></h2>
+<p>Às vezes, faltar um argumento não é um erro: dá para usar um padrão. O <code>getOrNull(i)</code> devolve o argumento da posição <code>i</code> ou <code>null</code> se ela não existir; com o <a href="elvis.html">Elvis</a>, vira um valor padrão:</p>
+
+<pre class="file" data-file="padrao.kt">fun main(args: Array&lt;String&gt;) {
+    val cliente = args.getOrNull(0) ?: "cliente"
+    val quantidade = args.getOrNull(1)?.toIntOrNull() ?: 1
+    println("Pedido de $cliente: $quantidade pão(es)")
+    println("Todos: ${args.joinToString(", ")}")
+    println("Vazio? ${args.isEmpty()}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/args">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+Pedido de cliente: 1 pão(es)
+Todos: 
+Vazio? true
+$ java -jar padrao.jar Bia
+Pedido de Bia: 1 pão(es)
+Todos: Bia
+Vazio? false
+$ java -jar padrao.jar Bia 4 extra
+Pedido de Bia: 4 pão(es)
+Todos: Bia, 4, extra
+Vazio? false
+</pre>
+
+<dl class="anatomy">
+  <dt>args.getOrNull(0) ?: "cliente"</dt><dd>"O primeiro argumento, ou então <em>cliente</em>." Sem argumentos, nada de exceção.</dd>
+  <dt>args.getOrNull(1)?.toIntOrNull() ?: 1</dt><dd>Três passos: o segundo argumento (ou <code>null</code>); se veio, tenta virar número (ou <code>null</code>, se for <code>"seis"</code>); se qualquer passo deu <code>null</code>, vale 1.</dd>
+  <dt>Bia 4 extra</dt><dd>Argumentos a mais não dão erro: o programa só usa os que procura. O <code>joinToString</code> mostra todos.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Mensagem de uso e código de saída</h2>
+<p>Quando um argumento é obrigatório, o jeito educado é explicar como usar o programa e sair com um código diferente de 0. Programas de terminal costumam usar <strong>2</strong> para "chamaram errado". A mensagem vai para a saída de erros (<code>System.err</code>), separada da saída normal, e o <code>exitProcess</code> ("sair do processo") encerra com o código:</p>
+
+<pre class="file" data-file="seguro.kt">import kotlin.system.exitProcess
+
+fun main(args: Array&lt;String&gt;) {
+    if (args.size != 2) {
+        System.err.println("Uso: java -jar seguro.jar CLIENTE QUANTIDADE")
+        exitProcess(2)
+    }
+    val cliente = args[0]
+    val quantidade = args[1].toIntOrNull()
+    if (quantidade == null || quantidade &lt;= 0) {
+        System.err.println("Quantidade inválida: ${args[1]}")
+        exitProcess(2)
+    }
+    println("Pedido de $cliente: $quantidade pães, R$ %.2f".format(quantidade * 0.75))
+}
+</pre>
+
+<pre class="term" data-cwd="~/args">$ kotlinc seguro.kt -include-runtime -d seguro.jar
+$ java -jar seguro.jar Ana 6
+Pedido de Ana: 6 pães, R$ 4,50
+$ echo $?
+0
+$ java -jar seguro.jar
+Uso: java -jar seguro.jar CLIENTE QUANTIDADE
+$ echo $?
+2
+$ java -jar seguro.jar Ana seis
+Quantidade inválida: seis
+$ echo $?
+2
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlin.system.exitProcess</dt><dd>A função <code>exitProcess</code> precisa de import.</dd>
+  <dt>System.err.println(…)</dt><dd>Escreve na saída de erros. No terminal, aparece igual; mas, se a saída normal for gravada num arquivo (<code>java -jar seguro.jar &gt; pedido.txt</code>), a mensagem de erro continua na tela.</dd>
+  <dt>exitProcess(2)</dt><dd>Encerra o programa ali, com o código 2. Quem chamou (outro programa, ou a Ana com <code>echo $?</code>) fica sabendo que deu errado, e por quê.</dd>
+  <dt>quantidade == null || quantidade &lt;= 0</dt><dd>Recusa o que não é número e também os números sem sentido (zero ou negativo). Depois desse <code>if</code>, o Kotlin sabe que <code>quantidade</code> não é nula (o <a href="is-as.html">smart cast</a>), e a conta compila.</dd>
+</dl>
+
+<h3>Um comando com várias ações</h3>
+<p>O primeiro argumento pode escolher <strong>o que</strong> o programa faz, como os comandos <code>git commit</code> e <code>git log</code>. Um <a href="when.html"><code>when</code></a> resolve:</p>
+
+<pre class="file" data-file="opcoes.kt">fun main(args: Array&lt;String&gt;) {
+    when (args.firstOrNull()) {
+        null, "--ajuda" -&gt; {
+            println("Comandos: precos | total N")
+        }
+        "precos" -&gt; println("pão 0,75 | café 4,50")
+        "total" -&gt; {
+            val n = args.getOrNull(1)?.toIntOrNull() ?: 0
+            println("Total: R$ %.2f".format(n * 0.75))
+        }
+        else -&gt; println("Comando desconhecido: ${args[0]}")
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/args">$ kotlinc opcoes.kt -include-runtime -d opcoes.jar
+$ java -jar opcoes.jar
+Comandos: precos | total N
+$ java -jar opcoes.jar precos
+pão 0,75 | café 4,50
+$ java -jar opcoes.jar total 8
+Total: R$ 6,00
+$ java -jar opcoes.jar vender
+Comando desconhecido: vender
+</pre>
+
+<p>O <code>firstOrNull()</code> dá o primeiro argumento ou <code>null</code>; o ramo <code>null, "--ajuda"</code> cobre "nenhum argumento" e o pedido de ajuda.</p>
+
+<hr>
+
+<h2>Argumentos ou <code>readln</code>?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Use</th></tr>
+<tr><td>O programa conversa com a pessoa, pergunta por pergunta</td><td><a href="readln.html"><code>readln()</code></a></td></tr>
+<tr><td>A pessoa já sabe tudo na hora de rodar (nome do arquivo, quantidade, ação)</td><td>Argumentos: <code>args</code></td></tr>
+<tr><td>O programa vai ser chamado por outro programa ou por um script, sem ninguém digitando</td><td>Argumentos</td></tr>
+<tr><td>O argumento pode faltar</td><td><code>args.getOrNull(i) ?: padrao</code></td></tr>
+<tr><td>O argumento é obrigatório</td><td>Confira <code>args.size</code>, mostre o uso e <code>exitProcess(2)</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>main</code> sem <code>args</code> ignora os argumentos</strong>
+<pre class="file" data-file="semargs.kt">fun main() {
+    println("Bom dia!")
+}
+</pre>
+<pre class="term" data-cwd="~/args">$ kotlinc semargs.kt -include-runtime -d semargs.jar
+$ java -jar semargs.jar Ana 3
+Bom dia!
+</pre>
+<p>Não é erro: o programa roda, e o <code>Ana 3</code> é jogado fora em silêncio. Se o programa precisa dos argumentos e "não está vendo" nada, confira se o <code>main</code> tem o parâmetro <code>args: Array&lt;String&gt;</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>args</code> de outro tipo: o <code>main</code> some</strong>
+<pre class="file" data-file="tipoargs.kt">fun main(args: Array&lt;Int&gt;) {
+    println(args.size)
+}
+</pre>
+<pre class="term" data-cwd="~/args">$ kotlinc tipoargs.kt -include-runtime -d tipoargs.jar
+$ java -jar tipoargs.jar 1 2
+nenhum atributo de manifesto principal em tipoargs.jar
+</pre>
+<p>O <code>kotlinc</code> compilou sem reclamar, mas o <code>java</code> respondeu "nenhum atributo de manifesto principal em <code>tipoargs.jar</code>" (em português: a mensagem é do Java, que segue a língua do sistema). Com <code>Array&lt;Int&gt;</code>, essa função é só uma função comum que se chama <code>main</code>: ela não é o <strong>ponto de partida</strong> do programa, e o jar ficou sem ponto de partida. Os argumentos sempre chegam como texto. <strong>Como consertar:</strong> <code>fun main(args: Array&lt;String&gt;)</code> e converta depois, com <code>toIntOrNull()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou trocar o <code>args</code></strong>
+<pre class="file" data-file="argsval.kt">fun main(args: Array&lt;String&gt;) {
+    args = arrayOf("Ana")
+    println(args[0])
+}
+</pre>
+<pre class="term" data-cwd="~/args">$ kotlinc argsval.kt -include-runtime -d argsval.jar
+argsval.kt:2:5: error: 'val' cannot be reassigned.
+    args = arrayOf("Ana")
+    ^^^^
+</pre>
+<p>"Um <code>'val'</code> não pode receber outro valor." Todo parâmetro de função é <code>val</code> (<a href="parametros.html">Parâmetros e Retorno</a>), e o <code>args</code> também. <strong>Como consertar:</strong> crie outra variável: <code>val nomes = if (args.isEmpty()) arrayOf("Ana") else args</code>.</p>
+</div>
+
+<p>E os casos da seção 3, que são os mais comuns: <code>ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0</code> (faltou argumento) e <code>NumberFormatException: For input string: "seis"</code> (o número não é número).</p>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>fun main(args: Array&lt;String&gt;)</code></td><td>O <code>main</code> que recebe os argumentos</td></tr>
+<tr><td><code>java -jar main.jar Ana 3</code></td><td>Roda com <code>args[0] = "Ana"</code> e <code>args[1] = "3"</code></td></tr>
+<tr><td><code>"Ana Maria"</code> / <code>'R$5'</code></td><td>Um argumento com espaço / sem o terminal trocar o <code>$</code></td></tr>
+<tr><td><code>args.size</code>, <code>args.isEmpty()</code></td><td>Quantos vieram / nenhum?</td></tr>
+<tr><td><code>args[0]</code></td><td>O primeiro; sem argumentos, <code>ArrayIndexOutOfBoundsException</code></td></tr>
+<tr><td><code>args.getOrNull(1) ?: "padrão"</code></td><td>O segundo, ou um padrão</td></tr>
+<tr><td><code>args[1].toIntOrNull()</code></td><td>Converte; <code>null</code> se não for número</td></tr>
+<tr><td><code>System.err.println(…)</code> + <code>exitProcess(2)</code></td><td>Mensagem de uso e saída com código 2</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O tipo do parâmetro</h3>
+<div class="ex-code">fun main(args: <input data-answer="Array&lt;String&gt;" aria-label="tipo">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantos argumentos?</h3>
+<p>Quanto vale <code>args.size</code> em <code>java -jar main.jar "pão doce" 2 bolo</code>?</p>
+<div class="ex-code"><input data-answer="3" aria-label="número"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<p>Com <code>println(args.getOrNull(0) ?: "ninguém")</code>, o que mostra <code>java -jar main.jar</code>?</p>
+<div class="ex-code">Mostra <input data-answer="ninguém" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Em <code>java -jar pedido.jar Ana 6</code>, qual é o tipo de <code>args[1]</code>?</p>
+<label><input type="radio" name="q4"> <code>Int</code></label>
+<label><input type="radio" name="q4"> <code>String</code></label>
+<label><input type="radio" name="q4"> <code>Double</code></label>
+<label><input type="radio" name="q4"> Depende do que foi digitado</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. O que acontece com <code>args[0]</code> quando o programa roda sem argumentos?</p>
+<label><input type="radio" name="q5"> Devolve <code>""</code></label>
+<label><input type="radio" name="q5"> Devolve <code>null</code></label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> não compila</label>
+<label><input type="radio" name="q5"> <code>ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0</code></label>
+</div>
+
+<h3>Missão final: pedido sem quebrar</h3>
+
+<div class="trykotlin" data-args="Ana" data-goal="semerro;;out:Pedido de Ana: 1 pão(es)">
+<p class="try-task"><strong>Missão:</strong> esta caixa roda <code>java -jar main.jar Ana</code>, só com a cliente. O programa quebra com <code>ArrayIndexOutOfBoundsException</code>, porque procura a quantidade em <code>args[1]</code>. Troque <code>args[1].toInt()</code> por <code>args.getOrNull(1)?.toIntOrNull() ?: 1</code>, para a quantidade valer 1 quando faltar. Deve sair <code>Pedido de Ana: 1 pão(es)</code>.</p>
+<pre class="script" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    val cliente = args.getOrNull(0) ?: "cliente"
+    val quantidade = args[1].toInt()
+    println("Pedido de $cliente: $quantidade pão(es)")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    val cliente = args.getOrNull(0) ?: "cliente"
+    val quantidade = args.getOrNull(1)?.toIntOrNull() ?: 1
+    println("Pedido de $cliente: $quantidade pão(es)")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>fun main(args: Array&lt;String&gt;)</code> recebe o que vem depois do jar: <code>java -jar main.jar Ana 3</code> dá <code>args[0] = "Ana"</code> e <code>args[1] = "3"</code>.</li>
+  <li>Todo argumento é <code>String</code>; para número, <code>toInt()</code> ou, melhor, <code>toIntOrNull()</code>.</li>
+  <li>O terminal separa nos espaços; aspas juntam (<code>"Ana Maria"</code>); aspas simples protegem o <code>$</code>.</li>
+  <li>Argumento que falta: <code>ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0</code>. Para um padrão, <code>args.getOrNull(i) ?: …</code>.</li>
+  <li>Argumento obrigatório: mostre o uso com <code>System.err.println</code> e saia com <code>exitProcess(2)</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
