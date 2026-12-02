@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Constantes (const val) — valores fixos conhecidos antes de rodar | Guia Kotlin</title>
+<meta name="description" content="Constantes em Kotlin para quem nunca programou: const val fora da função, nomes em MAIUSCULAS_COM_SUBLINHADO, os tipos permitidos (números, Boolean, Char e String), valor conhecido na compilação, const val × val, e os erros reais do kotlinc 2.5 (modifier 'const' is not applicable to 'local variable', initializer must be a constant value, Only primitive types and 'String' are allowed).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Constantes (const val)</span></h1>
+
+<p class="intro">Todo programa tem alguns valores que são <strong>fixos</strong>: a taxa de entrega da padaria, o nome da loja, a nota mínima para passar de ano. Eles não mudam enquanto o programa roda e já são conhecidos quando você escreve o código. Para esses valores, o Kotlin tem a <strong>constante</strong>: <code>const val</code>. Nesta aula você vai ver onde ela se escreve, como se dá nome a ela, que tipos ela aceita e a diferença entre <code>const val</code> e um <code>val</code> comum.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como criar uma constante com <code>const val</code>, <strong>fora</strong> da <code>fun main</code>.</li>
+  <li>A convenção de nome: <code>TAXA_ENTREGA</code>, em maiúsculas com sublinhado.</li>
+  <li>Os tipos permitidos: números, <code>Boolean</code>, <code>Char</code> e <code>String</code>.</li>
+  <li>A regra principal: o valor precisa ser conhecido <strong>antes</strong> de o programa rodar.</li>
+  <li>Quando usar <code>const val</code> e quando usar um <code>val</code> comum.</li>
+  <li>Os erros reais: <code>const</code> dentro da função, <code>const var</code>, valor calculado na hora, lista numa constante.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o que vem impresso na embalagem</h2>
+<p>O saco de pão da padaria vem da gráfica com o nome <em>Padaria do Bairro</em> já <strong>impresso</strong>. Ninguém escreve o nome à mão a cada venda: ele foi decidido antes, na gráfica, e é igual em todos os sacos. Já o <strong>preço</strong> que a Ana escreve no saco, na hora da venda, depende de quantos pães a cliente levou.</p>
+<p>No Kotlin, o <code>const val</code> é o que vem impresso: o valor é decidido <strong>na compilação</strong>, e o <code>kotlinc</code> copia esse valor para cada lugar do programa onde a constante aparece. Um <code>val</code> comum é o que se escreve na hora: o valor é calculado <strong>com o programa rodando</strong> (e, depois, também não muda, como você viu em <a href="val-var.html">val e var</a>).</p>
+
+<hr>
+
+<h2>1. A primeira constante</h2>
+
+<pre class="file" data-file="taxa.kt">const val TAXA_ENTREGA = 5
+const val NOME_PADARIA = "Padaria do Bairro"
+
+fun main() {
+    val pedido = 30
+    println(NOME_PADARIA)
+    println(pedido + TAXA_ENTREGA)
+}
+</pre>
+
+<pre class="term">$ kotlinc taxa.kt -include-runtime -d taxa.jar
+$ java -jar taxa.jar
+Padaria do Bairro
+35
+</pre>
+
+<dl class="anatomy">
+  <dt>const</dt><dd>"Constante". Um <strong>modificador</strong>: uma palavra que vem antes do <code>val</code> e muda o que ele é. Só existe <code>const val</code>; não há <code>const var</code>.</dd>
+  <dt>val TAXA_ENTREGA = 5</dt><dd>O resto é igual a um <code>val</code>: nome, <code>=</code> e valor. O tipo é inferido (aqui, <code>Int</code>), ou pode ser escrito: <code>const val TAXA_ENTREGA: Int = 5</code>.</dd>
+  <dt>Fora da fun main</dt><dd>As duas constantes estão <strong>antes</strong> da <code>fun main</code>, no "nível de cima" do arquivo (em inglês, <em>top level</em>). Uma constante não pode ser criada dentro de uma função (veja <a href="#errado">Quando dá errado</a>). Assim ela vale para o arquivo todo, e também para outros arquivos do mesmo programa.</dd>
+  <dt>TAXA_ENTREGA, NOME_PADARIA</dt><dd>Constantes se escrevem em <strong>maiúsculas</strong>, com <code>_</code> entre as palavras (a convenção do Kotlin chama isso de <code>SCREAMING_SNAKE_CASE</code>, "cobra gritando"). Quem lê o código já sabe, só pelo nome, que aquele valor é fixo.</dd>
+  <dt>pedido + TAXA_ENTREGA</dt><dd>Usa-se como qualquer variável: 30 + 5 = <code>35</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total: 35;;src:^const\s+val\s+TAXA_ENTREGA\s*=\s*5\b;;src:pedido\s*\+\s*TAXA_ENTREGA">
+<p class="try-task"><strong>Missão:</strong> o <code>5</code> no meio da conta é a taxa de entrega, mas quem lê o código não tem como saber. Crie a constante <code>const val TAXA_ENTREGA = 5</code> na primeira linha do arquivo (fora da <code>fun main</code>) e troque o <code>5</code> da conta por <code>TAXA_ENTREGA</code>. A saída continua <code>Total: 35</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedido = 30
+    println("Total: " + (pedido + 5))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">const val TAXA_ENTREGA = 5
+
+fun main() {
+    val pedido = 30
+    println("Total: " + (pedido + TAXA_ENTREGA))
+}
+</pre>
+</div>
+
+<p>No lab, os dois programas, o original e a solução, mostraram <code>Total: 35</code>. A diferença está no código: um número solto no meio de uma conta (os programadores chamam de <strong>número mágico</strong>) não explica nada; <code>TAXA_ENTREGA</code> explica, e se a taxa mudar, você muda uma linha só.</p>
+
+<hr>
+
+<h2>2. Os tipos que uma constante aceita</h2>
+<p>Uma constante pode ser de qualquer tipo básico: os números (<code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Byte</code>, <code>Short</code>), <code>Boolean</code>, <code>Char</code> e <code>String</code>. E pode ser calculada a partir de <strong>outras constantes</strong>:</p>
+
+<pre class="file" data-file="juntas.kt">const val NOME_PADARIA = "Padaria do Bairro"
+const val SAUDACAO = "Bem-vinda à $NOME_PADARIA!"
+const val TAXA_ENTREGA = 5
+const val TAXA_DOBRADA = TAXA_ENTREGA * 2
+const val PRECO_PAO: Double = 0.80
+const val ABERTA = true
+const val LETRA = 'P'
+const val MAXIMO_PAES = 200L
+
+fun main() {
+    println(SAUDACAO)
+    println(TAXA_DOBRADA)
+    println(PRECO_PAO)
+    println(ABERTA)
+    println(LETRA)
+    println(MAXIMO_PAES)
+}
+</pre>
+
+<pre class="term">$ kotlinc juntas.kt -include-runtime -d juntas.jar
+$ java -jar juntas.jar
+Bem-vinda à Padaria do Bairro!
+10
+0.8
+true
+P
+200
+</pre>
+
+<dl class="anatomy">
+  <dt>"Bem-vinda à $NOME_PADARIA!"</dt><dd>Um texto que encaixa outra constante (o <code>$</code> da aula <a href="templates.html">String Templates</a>). Como <code>NOME_PADARIA</code> é constante, o resultado também é conhecido na compilação.</dd>
+  <dt>TAXA_ENTREGA * 2</dt><dd>Uma conta só com constantes: o próprio <code>kotlinc</code> faz a conta e guarda <code>10</code>.</dd>
+  <dt>const val PRECO_PAO: Double = 0.80</dt><dd>Com o tipo escrito, como num <code>val</code>.</dd>
+  <dt>true, 'P', 200L</dt><dd><code>Boolean</code>, <code>Char</code> e <code>Long</code> também podem.</dd>
+</dl>
+
+<hr>
+
+<h2>3. A regra: o valor precisa existir antes de rodar</h2>
+<p>O <code>kotlinc</code> precisa saber o valor da constante <strong>na hora de compilar</strong>, para copiá-lo onde ela é usada. Por isso o valor tem de ser algo que ele consiga calcular sozinho: números, textos, contas e templates com outras constantes. Uma chamada a uma função sua, por exemplo, não serve, porque funções só rodam com o programa rodando:</p>
+
+<pre class="file" data-file="err_funcao.kt">const val TAXA_ENTREGA = calcularTaxa()
+
+fun calcularTaxa(): Int {
+    return 5
+}
+
+fun main() {
+    println(TAXA_ENTREGA)
+}
+</pre>
+
+<pre class="term">$ kotlinc err_funcao.kt -include-runtime -d err_funcao.jar
+err_funcao.kt:1:26: error: const 'val' initializer must be a constant value.
+const val TAXA_ENTREGA = calcularTaxa()
+                         ^^^^^^^^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>const 'val' initializer must be a constant value.</dt><dd>"O inicializador (o valor depois do <code>=</code>) de um <code>const val</code> precisa ser um valor constante." O <code>^^^^</code> sublinha a chamada <code>calcularTaxa()</code>.</dd>
+  <dt>Mas a função sempre devolve 5!</dt><dd>Você sabe disso lendo; o <code>kotlinc</code> não "roda" as suas funções para descobrir. (As funções têm aula própria: <a href="funcoes.html">Funções</a>.)</dd>
+</dl>
+
+<p>O mesmo erro aparece com qualquer coisa que só existe ao rodar, como a hora do relógio (<code>const val INICIO = System.currentTimeMillis()</code> dá <code>const 'val' initializer must be a constant value.</code>). <strong>Como consertar:</strong> se o valor é calculado ao rodar, use um <code>val</code> comum (seção 4).</p>
+
+<div class="note">
+<strong>Algumas funções da biblioteca podem</strong>
+<p>No Kotlin 2.5 do lab, o <code>kotlinc</code> consegue calcular sozinho algumas funções simples da biblioteca padrão aplicadas a constantes. Por exemplo, <code>const val NOME = "padaria".uppercase()</code> compilou e mostrou <code>PADARIA</code>, e <code>const val TAXA_EM_TEXTO = TAXA_ENTREGA.toString() + " reais"</code> também compilou. Funções escritas por você, nunca.</p>
+</div>
+
+<hr>
+
+<h2>4. <code>const val</code> ou <code>val</code>?</h2>
+<p>Uma lista, por exemplo, não pode ser constante (o <code>kotlinc</code> responde <code>Only primitive types and 'String' are allowed.</code>, veja <a href="#errado">Quando dá errado</a>). Para valores fixos que não cabem numa constante, use um <code>val</code> comum no nível de cima do arquivo:</p>
+
+<pre class="file" data-file="topval.kt">const val TAXA_ENTREGA = 5
+val CARDAPIO = listOf("pão", "bolo", "café")
+val TAXA_EM_TEXTO = TAXA_ENTREGA.toString() + " reais"
+
+fun main() {
+    println(CARDAPIO)
+    println(TAXA_EM_TEXTO)
+}
+</pre>
+
+<pre class="term">$ kotlinc topval.kt -include-runtime -d topval.jar
+$ java -jar topval.jar
+[pão, bolo, café]
+5 reais
+</pre>
+
+<dl class="anatomy">
+  <dt>val CARDAPIO = listOf(…)</dt><dd>Um <code>val</code> fora da função, com uma lista (aula <a href="listas.html">Listas</a>). O valor é montado quando o programa começa a rodar, e não muda mais. A convenção do Kotlin também usa maiúsculas aqui, porque é um valor fixo do programa.</dd>
+  <dt>val TAXA_EM_TEXTO</dt><dd>Um <code>val</code> comum pode usar qualquer função, porque é calculado com o programa rodando.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th><code>const val</code></th><th><code>val</code></th></tr>
+<tr><td>O valor é decidido</td><td>Na compilação (pelo <code>kotlinc</code>)</td><td>Com o programa rodando</td></tr>
+<tr><td>Tipos</td><td>Números, <code>Boolean</code>, <code>Char</code>, <code>String</code></td><td>Qualquer um</td></tr>
+<tr><td>Valor pode vir de uma função sua</td><td>Não</td><td>Sim</td></tr>
+<tr><td>Onde pode ser criado</td><td>Fora das funções (ou dentro de um <code>object</code>)</td><td>Em qualquer lugar</td></tr>
+<tr><td>Pode mudar depois</td><td>Não</td><td>Não</td></tr>
+<tr><td>Nome</td><td><code>TAXA_ENTREGA</code></td><td><code>precoTotal</code> (ou <code>CARDAPIO</code>, se for um valor fixo do programa no nível de cima)</td></tr>
+</table>
+</div>
+
+<p>A regra prática: um número ou texto <strong>fixo</strong>, conhecido quando você escreve o código (taxa, nome, limite, nota mínima), é <code>const val</code>. Todo o resto é <code>val</code> (ou <code>var</code>, se muda).</p>
+
+<div class="note">
+<strong>Constantes dentro de um <code>object</code></strong>
+<p>Além do nível de cima do arquivo, uma constante pode morar dentro de um <code>object</code> ou de um <code>companion object</code>, para agrupar as constantes de um assunto (<code>Padaria.TAXA_ENTREGA</code>). Isso fica para o Nível 2, nas aulas <a href="object.html">object</a> e <a href="companion.html">companion object</a>.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo valor fixo, de três jeitos:</p>
+<pre class="file" data-file="formas.kt">const val TAXA_ENTREGA = 5          // constante (preferido para valores fixos)
+const val TAXA_ENTREGA: Int = 5     // constante, com o tipo escrito
+val TAXA_ENTREGA = 5                // val no nível de cima: funciona, mas é calculado ao rodar
+</pre>
+<p>(São alternativas: num programa, escolha uma.) E, dentro da <code>fun main</code>, o mais parecido com uma constante é um <code>val</code> comum: <code>val taxaEntrega = 5</code>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Número ou texto fixo, conhecido ao escrever o código</td><td><code>const val TAXA_ENTREGA = 5</code></td></tr>
+<tr><td>Valor fixo que é uma lista, ou que vem de uma função</td><td><code>val CARDAPIO = listOf(…)</code> no nível de cima</td></tr>
+<tr><td>Valor que não muda, mas só existe dentro de uma função</td><td><code>val taxaEntrega = 5</code></td></tr>
+<tr><td>Valor que muda</td><td><code>var</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>const</code> dentro da função</strong>
+<pre class="file" data-file="err_local.kt">fun main() {
+    const val TAXA_ENTREGA = 5
+    println(TAXA_ENTREGA)
+}
+</pre>
+<pre class="term">$ kotlinc err_local.kt -include-runtime -d err_local.jar
+err_local.kt:2:5: error: modifier 'const' is not applicable to 'local variable'.
+    const val TAXA_ENTREGA = 5
+    ^^^^^
+</pre>
+<p>"O modificador <code>const</code> não pode ser usado numa variável local." <strong>Local</strong> é a variável criada dentro de uma função. <strong>Como consertar:</strong> leve a linha para fora (antes) da <code>fun main</code>. Ou, se o valor só interessa dentro da função, tire o <code>const</code>: <code>val taxaEntrega = 5</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>const var</code></strong>
+<pre class="file" data-file="err_var.kt">const var TAXA_ENTREGA = 5
+
+fun main() {
+    println(TAXA_ENTREGA)
+}
+</pre>
+<pre class="term">$ kotlinc err_var.kt -include-runtime -d err_var.jar
+err_var.kt:1:1: error: modifier 'const' is not applicable to 'vars'.
+const var TAXA_ENTREGA = 5
+^^^^^
+</pre>
+<p>"O modificador <code>const</code> não pode ser usado em <code>var</code>s." Uma constante que muda não seria constante. <strong>Como consertar:</strong> <code>const val</code>. Se o valor precisa mudar, é uma variável comum (<code>var</code>), e aí sem <code>const</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou mudar a constante</strong>
+<pre class="file" data-file="err_muda.kt">const val TAXA_ENTREGA = 5
+
+fun main() {
+    TAXA_ENTREGA = 6
+    println(TAXA_ENTREGA)
+}
+</pre>
+<pre class="term">$ kotlinc err_muda.kt -include-runtime -d err_muda.jar
+err_muda.kt:4:5: error: 'val' cannot be reassigned.
+    TAXA_ENTREGA = 6
+    ^^^^^^^^^^^^
+</pre>
+<p>O mesmo erro de <a href="val-var.html">val e var</a>: uma constante é um <code>val</code>, e um <code>val</code> não recebe outro valor. <strong>Como consertar:</strong> se a taxa mudou de vez, mude a linha da constante (<code>const val TAXA_ENTREGA = 6</code>) e compile de novo.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma lista numa constante</strong>
+<pre class="file" data-file="err_lista.kt">const val CARDAPIO = listOf("pão", "bolo", "café")
+
+fun main() {
+    println(CARDAPIO)
+}
+</pre>
+<pre class="term">$ kotlinc err_lista.kt -include-runtime -d err_lista.jar
+err_lista.kt:1:1: error: const 'val' has type 'List&lt;String&gt;'. Only primitive types and 'String' are allowed.
+const val CARDAPIO = listOf("pão", "bolo", "café")
+^^^^^
+</pre>
+<p>"O <code>const val</code> tem o tipo <code>List&lt;String&gt;</code> (lista de textos). Só são permitidos os tipos primitivos e <code>String</code>." <strong>Primitivos</strong> são os tipos básicos de número, <code>Boolean</code> e <code>Char</code>. <strong>Como consertar:</strong> tire o <code>const</code>: <code>val CARDAPIO = listOf("pão", "bolo", "café")</code> (seção 4).</p>
+</div>
+
+<div class="cenario">
+<strong>Constante sem valor</strong>
+<pre class="file" data-file="err_semvalor.kt">const val TAXA_ENTREGA: Int
+
+fun main() {
+    println(TAXA_ENTREGA)
+}
+</pre>
+<pre class="term">$ kotlinc err_semvalor.kt -include-runtime -d err_semvalor.jar
+err_semvalor.kt:1:1: error: const 'val' must have an initializer.
+const val TAXA_ENTREGA: Int
+^^^^^
+err_semvalor.kt:1:7: error: property must be initialized.
+const val TAXA_ENTREGA: Int
+      ^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Um <code>const val</code> precisa ter um inicializador" e "a propriedade precisa ser inicializada" (fora das funções, as variáveis se chamam <strong>propriedades</strong>). O truque de "criar agora e dar o valor depois", que funciona com um <code>val</code> dentro da função, não vale aqui. <strong>Como consertar:</strong> <code>const val TAXA_ENTREGA: Int = 5</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>const val TAXA_ENTREGA = 5</code></td><td>Constante, fora das funções</td></tr>
+<tr><td><code>const val PRECO_PAO: Double = 0.80</code></td><td>Constante com o tipo escrito</td></tr>
+<tr><td><code>const val SAUDACAO = "Olá, $NOME"</code></td><td>Constante feita de outra constante</td></tr>
+<tr><td><code>const val DOBRO = TAXA * 2</code></td><td>Conta com constantes, feita pelo <code>kotlinc</code></td></tr>
+<tr><td><code>val CARDAPIO = listOf(…)</code></td><td>Valor fixo que não pode ser <code>const</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem do <code>kotlinc</code></th><th>Causa provável</th></tr>
+<tr><td><code>modifier 'const' is not applicable to 'local variable'.</code></td><td><code>const</code> dentro de uma função</td></tr>
+<tr><td><code>modifier 'const' is not applicable to 'vars'.</code></td><td><code>const var</code>: use <code>const val</code></td></tr>
+<tr><td><code>const 'val' initializer must be a constant value.</code></td><td>Valor que só existe ao rodar (função sua, relógio)</td></tr>
+<tr><td><code>const 'val' has type '…'. Only primitive types and 'String' are allowed.</code></td><td>Lista ou outro tipo não básico: use <code>val</code></td></tr>
+<tr><td><code>const 'val' must have an initializer.</code></td><td>Constante sem valor</td></tr>
+<tr><td><code>'val' cannot be reassigned.</code></td><td>Tentou mudar a constante</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete a constante da nota mínima para passar de ano:</p>
+<div class="ex-code"><input data-answer="const" aria-label="modificador"> val NOTA_MINIMA = 6.0</div>
+</div>
+
+<div class="exercise">
+<h3>2. Dê o nome pela convenção</h3>
+<p>Como se escreve, pela convenção do Kotlin, o nome da constante "limite de pães"?</p>
+<div class="ex-code">const val <input data-answer="LIMITE_PAES|LIMITE_DE_PAES" aria-label="nome da constante"> = 200</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Qual destas constantes o <code>kotlinc</code> aceita?</p>
+<label><input type="radio" name="q3"> <code>const val NOTAS = listOf(7, 8, 9)</code></label>
+<label><input type="radio" name="q3"> <code>const var TAXA = 5</code></label>
+<label><input type="radio" name="q3"> <code>const val TAXA_DOBRADA = TAXA * 2</code> (com <code>const val TAXA = 5</code> antes)</label>
+<label><input type="radio" name="q3"> <code>const val TAXA = calcularTaxa()</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Onde se escreve um <code>const val</code> num arquivo como os desta aula?</p>
+<label><input type="radio" name="q4"> Dentro da <code>fun main</code>, na primeira linha</label>
+<label><input type="radio" name="q4"> Fora da <code>fun main</code>, no nível de cima do arquivo</label>
+<label><input type="radio" name="q4"> Em qualquer lugar</label>
+<label><input type="radio" name="q4"> Só num arquivo separado</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual a diferença principal entre <code>const val</code> e <code>val</code>?</p>
+<label><input type="radio" name="q5"> O valor do <code>const val</code> é decidido na compilação; o do <code>val</code>, com o programa rodando</label>
+<label><input type="radio" name="q5"> O <code>val</code> pode mudar; o <code>const val</code>, não</label>
+<label><input type="radio" name="q5"> O <code>const val</code> aceita listas; o <code>val</code>, não</label>
+<label><input type="radio" name="q5"> Nenhuma: são a mesma coisa</label>
+</div>
+
+<h3>Missão final: as constantes da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Padaria do Bairro;;out:Total: 13.0;;src:^const\s+val\s+NOME_PADARIA\b;;src:^const\s+val\s+PRECO_PAO\b;;src:^const\s+val\s+TAXA_ENTREGA\b;;src:quantidade\s*\*\s*PRECO_PAO">
+<p class="try-task"><strong>Missão:</strong> o programa calcula o total de um pedido de 10 pães com números soltos no meio do código. Crie, antes da <code>fun main</code>, três constantes: <code>NOME_PADARIA</code> (<code>"Padaria do Bairro"</code>), <code>PRECO_PAO</code> (<code>0.80</code>) e <code>TAXA_ENTREGA</code> (<code>5.0</code>). Depois use as constantes no lugar dos valores soltos: <code>quantidade * PRECO_PAO + TAXA_ENTREGA</code> e <code>println(NOME_PADARIA)</code>. A saída continua com <code>Total: 13.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val quantidade = 10
+    val total = quantidade * 0.80 + 5.0
+    println("Padaria do Bairro")
+    println("Pães: $quantidade")
+    println("Total: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">const val NOME_PADARIA = "Padaria do Bairro"
+const val PRECO_PAO = 0.80
+const val TAXA_ENTREGA = 5.0
+
+fun main() {
+    val quantidade = 10
+    val total = quantidade * PRECO_PAO + TAXA_ENTREGA
+    println(NOME_PADARIA)
+    println("Pães: $quantidade")
+    println("Total: $total")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou (o programa original mostrou o mesmo; a missão é deixar o código claro):</p>
+<pre class="term">$ kotlinc padaria2.kt -include-runtime -d padaria2.jar
+$ java -jar padaria2.jar
+Padaria do Bairro
+Pães: 10
+Total: 13.0
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>const val</code> cria uma <strong>constante</strong>: um valor fixo decidido na compilação.</li>
+  <li>Escreva fora das funções, com nome em maiúsculas e sublinhado: <code>const val TAXA_ENTREGA = 5</code>.</li>
+  <li>Só números, <code>Boolean</code>, <code>Char</code> e <code>String</code>; o valor pode usar outras constantes, mas não funções suas nem nada que só exista ao rodar.</li>
+  <li>Não existe <code>const var</code>, nem <code>const</code> dentro de função, nem constante sem valor.</li>
+  <li>Valor fixo que não pode ser <code>const</code> (uma lista): <code>val</code> no nível de cima.</li>
+  <li>Constantes tiram os "números mágicos" do código: o nome explica o valor, e mudar o valor é mudar uma linha.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
