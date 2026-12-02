@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Sobrescrevendo (override e super) — a filha faz do jeito dela | Guia Kotlin</title>
+<meta name="description" content="override e super em Kotlin para quem nunca programou: open fun na mãe e override fun na filha, super.etiqueta() para aproveitar a versão da mãe, a versão escolhida pelo objeto numa List da mãe, final override, sobrescrever propriedades (val, var e no construtor), toString, e os erros reais do Kotlin 2.5 (hides member of supertype and needs an 'override' modifier; is final and cannot be overridden; overrides nothing; return type is not a subtype; var cannot be overridden by val).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Sobrescrevendo (override e super)</span></h1>
+
+<p class="intro">Na aula de <a href="heranca.html">Herança</a>, o bolo usou a etiqueta da classe mãe, <code>Produto</code>: "Bolo de fubá: R$ 25,00". Só que a Ana quer que a etiqueta do bolo mostre também o sabor. A filha precisa fazer a mesma coisa (uma etiqueta) <strong>do jeito dela</strong>. Isso se chama <strong>sobrescrever</strong> (em inglês, <em>override</em>): a filha escreve a sua versão de uma função da mãe, e passa a valer a dela. Nesta aula você vai ver as duas palavras que o Kotlin exige para isso, <code>open</code> e <code>override</code>, como aproveitar a versão da mãe com <code>super</code>, e os erros reais de quem esquece uma delas.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Sobrescrever uma função: <code>open fun</code> na mãe e <code>override fun</code> na filha.</li>
+  <li>Que o Kotlin escolhe a versão pelo <strong>objeto</strong>, mesmo numa <code>List&lt;Produto&gt;</code>.</li>
+  <li>Chamar a versão da mãe de dentro da filha com <code>super.etiqueta()</code>.</li>
+  <li>Proibir que as netas mudem de novo, com <code>final override</code>.</li>
+  <li>Sobrescrever propriedades (<code>open val</code> e <code>override val</code>), inclusive no construtor, e o <code>toString()</code>.</li>
+  <li>Os erros reais: <code>needs an 'override' modifier</code>, <code>is final and cannot be overridden</code>, <code>overrides nothing</code>, o tipo de retorno diferente e o <code>var</code> trocado por <code>val</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a receita da família</h2>
+<p>A avó da Ana tem uma receita de bolo. Cada filha faz o bolo a partir dela, e uma delas troca o açúcar por mel: o bolo continua sendo "o bolo da família", mas aquele passo é do jeito dela. Só que a avó é exigente: no caderno, ela marca com um asterisco os passos que <strong>podem</strong> ser mudados. Os outros, ninguém mexe.</p>
+<p>No Kotlin é igual, com duas marcas:</p>
+<ul>
+  <li>a mãe marca a função que pode ser mudada com <code>open</code> ("aberta");</li>
+  <li>a filha, ao escrever a versão dela, marca com <code>override</code> ("passar por cima", "sobrescrever").</li>
+</ul>
+<p>As duas marcas são obrigatórias. Assim ninguém troca uma função da mãe sem querer, e quem lê a filha vê na hora que aquela função substitui outra.</p>
+
+<hr>
+
+<h2>1. A primeira sobrescrita</h2>
+
+<pre class="file" data-file="etiqueta.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome (sabor $sabor): R$ $valor"
+    }
+}
+
+fun main() {
+    val cafe = Produto("Café", 4.5)
+    val bolo = Bolo("Bolo de fubá", 25.0, "fubá")
+    println(cafe.etiqueta())
+    println(bolo.etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc etiqueta.kt -include-runtime -d etiqueta.jar
+$ java -jar etiqueta.jar
+Café: R$ 4,50
+Bolo de fubá (sabor fubá): R$ 25,00
+</pre>
+
+<dl class="anatomy">
+  <dt>open fun etiqueta()</dt><dd>Na mãe: "esta função pode ser sobrescrita pelas filhas". A classe também precisa ser <code>open</code> (sem filhas, não há quem sobrescreva).</dd>
+  <dt>override fun etiqueta()</dt><dd>Na filha: "esta é a minha versão de <code>etiqueta</code>". O nome, os parâmetros e o tipo de retorno são os mesmos da mãe; muda só o corpo.</dd>
+  <dt>cafe.etiqueta() → Café: R$ 4,50</dt><dd>O café é um <code>Produto</code> comum: usa a versão da mãe.</dd>
+  <dt>bolo.etiqueta() → … (sabor fubá) …</dt><dd>O bolo usa a versão dele. A da mãe nem chega a rodar.</dd>
+  <dt>R$ 4,50</dt><dd>A vírgula vem do <code>"%.2f".format</code>, que segue o idioma da máquina da Ana, português do Brasil (<a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>2. As duas marcas são obrigatórias</h2>
+<p>Faltando qualquer uma delas, o programa não compila. Primeiro, a filha sem <code>override</code> (a mãe tem o <code>open</code>):</p>
+
+<pre class="file" data-file="semoverride.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    fun etiqueta(): String {
+        return "$nome (sabor $sabor): R$ $preco"
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc semoverride.kt -include-runtime -d semoverride.jar
+semoverride.kt:8:9: error: 'etiqueta' hides member of supertype 'Produto' and needs an 'override' modifier.
+    fun etiqueta(): String {
+        ^^^^^^^^
+</pre>
+
+<p>"<code>'etiqueta'</code> esconde um membro da mãe <code>'Produto'</code> e precisa do modificador <code>'override'</code>." (<em>Supertype</em>, "supertipo", é a mãe.) O Kotlin percebeu que a filha tem uma função com o mesmo nome e os mesmos parâmetros de uma da mãe, e quer que você diga que foi de propósito.</p>
+
+<p>Agora o contrário: a filha tem o <code>override</code>, mas a mãe não marcou a função com <code>open</code>:</p>
+
+<pre class="file" data-file="semopen.kt">open class Produto(val nome: String, val preco: Double) {
+    fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        return "$nome (sabor $sabor): R$ $preco"
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc semopen.kt -include-runtime -d semopen.jar
+semopen.kt:8:5: error: 'etiqueta' in 'Produto' is final and cannot be overridden.
+    override fun etiqueta(): String {
+    ^^^^^^^^
+</pre>
+
+<p>"<code>'etiqueta'</code> em <code>'Produto'</code> é final e não pode ser sobrescrita." Como as classes, as funções nascem fechadas (<code>final</code>): mesmo numa <code>open class</code>, cada função que pode mudar precisa do seu <code>open</code>. É o passo sem asterisco no caderno da avó.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Bolo de fubá (sabor fubá): R$ 25,00">
+<p class="try-task"><strong>Missão:</strong> rode e veja o erro. Coloque as duas marcas que faltam: <code>open</code> na função <code>etiqueta</code> do <code>Produto</code> e <code>override</code> na do <code>Bolo</code>. A segunda linha da saída deve ser <code>Bolo de fubá (sabor fubá): R$ 25,00</code>.</p>
+<pre class="script" data-file="main.kt">open class Produto(val nome: String, val preco: Double) {
+    fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome (sabor $sabor): R$ $valor"
+    }
+}
+
+fun main() {
+    println(Produto("Café", 4.5).etiqueta())
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome (sabor $sabor): R$ $valor"
+    }
+}
+
+fun main() {
+    println(Produto("Café", 4.5).etiqueta())
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>super</code>: aproveitar a versão da mãe</h2>
+<p>Na seção 1, a etiqueta do bolo repetiu o trabalho da mãe (o <code>format</code>, o nome, o preço) só para acrescentar o sabor. Dá para pedir à mãe a parte dela e só completar: <code>super.etiqueta()</code> chama a versão da mãe (<em>super</em> é a classe "de cima"):</p>
+
+<pre class="file" data-file="superr.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        return super.etiqueta() + " (sabor $sabor)"
+    }
+}
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        return "${super.etiqueta()} a unidade de $gramas g"
+    }
+}
+
+fun main() {
+    val vitrine: List&lt;Produto&gt; = listOf(
+        Produto("Café", 4.5),
+        Bolo("Bolo de fubá", 25.0, "fubá"),
+        Pao("Pão francês", 0.75, 50),
+    )
+    for (p in vitrine) {
+        println(p.etiqueta())
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc superr.kt -include-runtime -d superr.jar
+$ java -jar superr.jar
+Café: R$ 4,50
+Bolo de fubá: R$ 25,00 (sabor fubá)
+Pão francês: R$ 0,75 a unidade de 50 g
+</pre>
+
+<dl class="anatomy">
+  <dt>super.etiqueta()</dt><dd>"Faça a etiqueta do jeito da mãe." Devolve <code>"Bolo de fubá: R$ 25,00"</code>, e o bolo junta o sabor no fim. Se um dia a Ana mudar a etiqueta do <code>Produto</code>, o bolo e o pão acompanham sozinhos.</dd>
+  <dt>"${super.etiqueta()} a unidade…"</dt><dd>O <code>super</code> também funciona dentro de um template, entre <code>${ }</code>.</dd>
+  <dt>for (p in vitrine) p.etiqueta()</dt><dd>A variável <code>p</code> é do tipo <code>Produto</code>, e mesmo assim cada item usou a <strong>sua</strong> versão. O Kotlin escolhe a função pelo objeto que está lá (um bolo, um pão), na hora de rodar, e não pelo tipo escrito na lista.</dd>
+</dl>
+
+<p>Essa última ideia tem um nome comprido, <strong>polimorfismo</strong> ("muitas formas"): o mesmo pedido, <code>p.etiqueta()</code>, dá resultados diferentes conforme o objeto. É ela que deixa o laço <code>for</code> curto: ele não precisa de <code>if (p is Bolo)</code> para cada tipo, como na aula de <a href="heranca.html">Herança</a>.</p>
+
+<hr>
+
+<h2>4. <code>final override</code>: daqui para baixo, ninguém muda</h2>
+<p>Uma função com <code>override</code> continua aberta para as netas. Se o <code>Bolo</code> também for <code>open</code>, um <code>BoloDeFesta</code> pode sobrescrever a etiqueta de novo:</p>
+
+<pre class="file" data-file="abertopadrao.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+open class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        return super.etiqueta() + " (sabor $sabor)"
+    }
+}
+
+class BoloDeFesta(nome: String, preco: Double, sabor: String) : Bolo(nome, preco, sabor) {
+    override fun etiqueta(): String {
+        return "Festa! " + super.etiqueta()
+    }
+}
+
+fun main() {
+    println(BoloDeFesta("Bolo da Bia", 120.0, "chocolate").etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc abertopadrao.kt -include-runtime -d abertopadrao.jar
+$ java -jar abertopadrao.jar
+Festa! Bolo da Bia: R$ 120.0 (sabor chocolate)
+</pre>
+
+<p>Repare na corrente de <code>super</code>: o <code>BoloDeFesta</code> chamou a versão do <code>Bolo</code>, que chamou a do <code>Produto</code>. (Aqui o preço saiu <code>120.0</code>, com ponto, porque foi direto para o texto, sem <code>format</code>.)</p>
+<p>Se a Ana quiser que a etiqueta do bolo seja a última palavra, ela escreve <code>final override</code> no <code>Bolo</code>. A neta que tentar mudar recebe um erro:</p>
+
+<pre class="file" data-file="finalover.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+open class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    final override fun etiqueta(): String {
+        return super.etiqueta() + " (sabor $sabor)"
+    }
+}
+
+class BoloDeFesta(nome: String, preco: Double, sabor: String) : Bolo(nome, preco, sabor) {
+    override fun etiqueta(): String {
+        return "Festa! " + super.etiqueta()
+    }
+}
+
+fun main() {
+    println(BoloDeFesta("Bolo da Bia", 120.0, "chocolate").etiqueta())
+}
+</pre>
+
+<pre class="term">$ kotlinc finalover.kt -include-runtime -d finalover.jar
+finalover.kt:14:5: error: 'etiqueta' in 'Bolo' is final and cannot be overridden.
+    override fun etiqueta(): String {
+    ^^^^^^^^
+</pre>
+
+<p>A mesma mensagem da seção 2, agora falando do <code>Bolo</code>: o <code>final</code> fechou a função de novo. O <code>BoloDeFesta</code> continua podendo existir; ele só não pode mudar a etiqueta.</p>
+
+<hr>
+
+<h2>5. Sobrescrevendo propriedades</h2>
+<p>Propriedades também podem ser sobrescritas, com as mesmas marcas. Na padaria, cada tipo de produto tem uma categoria e uma validade:</p>
+
+<pre class="file" data-file="propriedade.kt">open class Produto(val nome: String) {
+    open val categoria: String = "mercearia"
+    open val validadeDias: Int = 30
+}
+
+class Bolo(nome: String) : Produto(nome) {
+    override val categoria: String = "confeitaria"
+    override val validadeDias = 3
+}
+
+class Pao(nome: String, override val validadeDias: Int) : Produto(nome) {
+    override val categoria = "padaria"
+}
+
+fun main() {
+    val itens = listOf(Produto("Café"), Bolo("Bolo de fubá"), Pao("Pão francês", 2))
+    for (p in itens) {
+        println("${p.nome}: ${p.categoria}, vale ${p.validadeDias} dias")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc propriedade.kt -include-runtime -d propriedade.jar
+$ java -jar propriedade.jar
+Café: mercearia, vale 30 dias
+Bolo de fubá: confeitaria, vale 3 dias
+Pão francês: padaria, vale 2 dias
+</pre>
+
+<dl class="anatomy">
+  <dt>open val categoria: String = "mercearia"</dt><dd>Na mãe: uma propriedade com valor padrão, que as filhas podem trocar.</dd>
+  <dt>override val categoria: String = "confeitaria"</dt><dd>No bolo: o valor dele. O tipo pode ficar de fora (<code>override val validadeDias = 3</code>), porque o Kotlin deduz, como em qualquer <code>val</code>.</dd>
+  <dt>class Pao(nome: String, override val validadeDias: Int)</dt><dd>A sobrescrita pode ir direto no construtor: cada pão informa a sua validade ao ser criado.</dd>
+</dl>
+
+<p>Uma regra sobre <code>val</code> e <code>var</code>: a filha pode <strong>trocar um <code>val</code> por <code>var</code></strong> (ela promete mais: além de ler, deixa mudar), mas <strong>não</strong> o contrário. Com <code>open val estoque: Int = 0</code> na mãe e <code>override var estoque: Int = 5</code> no bolo, o programa compilou, e <code>b.estoque = b.estoque - 1</code> mostrou <code>4</code>. O contrário dá erro:</p>
+
+<pre class="file" data-file="varval.kt">open class Produto(val nome: String) {
+    open var estoque: Int = 0
+}
+
+class Bolo(nome: String) : Produto(nome) {
+    override val estoque: Int = 5
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá").estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc varval.kt -include-runtime -d varval.jar
+varval.kt:6:14: error: 'var' property 'var estoque: Int' defined in 'Produto' cannot be overridden by 'val' property 'val estoque: Int'.
+    override val estoque: Int = 5
+             ^^^
+</pre>
+
+<p>"A propriedade <code>var</code> definida em <code>'Produto'</code> não pode ser sobrescrita por uma propriedade <code>val</code>." Quem tem um <code>Produto</code> nas mãos pode fazer <code>p.estoque = 10</code>; se o bolo tirasse esse direito, esse código quebraria quando o produto fosse um bolo. <strong>Como consertar:</strong> <code>override var estoque</code> no bolo.</p>
+
+<h3>O <code>toString()</code> que todo objeto tem</h3>
+<p>Toda classe herda de <code>Any</code> (aula de <a href="heranca.html">Herança</a>) uma função <code>open fun toString()</code>, que diz como o objeto vira texto. Sobrescrevendo, o <code>println</code> e os templates passam a mostrar o que você quiser:</p>
+
+<pre class="file" data-file="tostr.kt">open class Produto(val nome: String, val preco: Double) {
+    override fun toString(): String {
+        return "Produto($nome, $preco)"
+    }
+}
+
+fun main() {
+    val cafe = Produto("Café", 4.5)
+    println(cafe)
+    println("Na sacola: $cafe")
+}
+</pre>
+
+<pre class="term">$ kotlinc tostr.kt -include-runtime -d tostr.jar
+$ java -jar tostr.jar
+Produto(Café, 4.5)
+Na sacola: Produto(Café, 4.5)
+</pre>
+
+<p>Sem esse <code>override</code>, o <code>println(cafe)</code> mostraria o nome da classe e um código que muda a cada execução. Os detalhes (e o <code>equals</code>) ficam em <a href="tostring-equals.html">toString, equals e hashCode</a>.</p>
+
+<hr>
+
+<h2 id="formas">Sobrescrever do zero ou com <code>super</code>?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>A filha faz algo totalmente diferente da mãe</td><td><code>override fun</code> com um corpo novo</td></tr>
+<tr><td>A filha faz o mesmo que a mãe e <strong>mais</strong> alguma coisa</td><td><code>override fun</code> que chama <code>super.funcao()</code></td></tr>
+<tr><td>Só um valor muda de filha para filha (categoria, validade)</td><td><code>open val</code> na mãe e <code>override val</code> na filha (ou no construtor)</td></tr>
+<tr><td>As netas não devem mudar mais nada</td><td><code>final override fun</code></td></tr>
+<tr><td>Toda filha <strong>tem</strong> de escrever a sua versão (a mãe não tem uma boa)</td><td>Uma função <code>abstract</code>: <a href="abstract.html">Classes Abstratas</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Errou o nome: <code>overrides nothing</code></strong>
+<pre class="file" data-file="nada.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiquetta(): String {
+        return "$nome (sabor $sabor): R$ $preco"
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+<pre class="term">$ kotlinc nada.kt -include-runtime -d nada.jar
+nada.kt:8:5: error: 'etiquetta' overrides nothing.
+    override fun etiquetta(): String {
+    ^^^^^^^^
+</pre>
+<p>"<code>'etiquetta'</code> não sobrescreve nada." Um <code>t</code> a mais, e a mãe não tem função com esse nome. Aqui o <code>override</code> mostra para que serve: sem ele, o erro de digitação passaria, o bolo ganharia uma função nova que ninguém chama, e a etiqueta continuaria a da mãe. <strong>Como consertar:</strong> escreva o nome igual ao da mãe, <code>etiqueta</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudou o tipo de retorno</strong>
+<pre class="file" data-file="tipo.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        return "$nome: R$ $preco"
+    }
+}
+
+class Bolo(nome: String, preco: Double, val sabor: String) : Produto(nome, preco) {
+    override fun etiqueta(): Int {
+        return 1
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá", 25.0, "fubá").etiqueta())
+}
+</pre>
+<pre class="term">$ kotlinc tipo.kt -include-runtime -d tipo.jar
+tipo.kt:8:30: error: return type of 'fun etiqueta(): Int' is not a subtype of the return type of the overridden member 'fun etiqueta(): String' defined in 'Produto'.
+    override fun etiqueta(): Int {
+                             ^^^
+</pre>
+<p>"O tipo de retorno de <code>'fun etiqueta(): Int'</code> não é um subtipo do tipo de retorno do membro sobrescrito, <code>'fun etiqueta(): String'</code>, definido em <code>'Produto'</code>." Quem pede a etiqueta de um produto espera um texto, e o bolo não pode responder com um número. <strong>Como consertar:</strong> devolva <code>String</code>, como a mãe.</p>
+</div>
+
+<div class="cenario">
+<strong>A função aberta chamada no <code>init</code> da mãe (compila, mas mostra <code>null</code>)</strong>
+<p>Este é traiçoeiro: compila sem erro nem aviso.</p>
+<pre class="file" data-file="armadilha.kt">open class Produto(val nome: String) {
+    init {
+        println("Novo: " + descricao())
+    }
+
+    open fun descricao(): String {
+        return nome
+    }
+}
+
+class Bolo(nome: String, val sabor: String) : Produto(nome) {
+    override fun descricao(): String {
+        return "$nome de $sabor"
+    }
+}
+
+fun main() {
+    val b = Bolo("Bolo", "fubá")
+    println("Depois: " + b.descricao())
+}
+</pre>
+<pre class="term">$ kotlinc armadilha.kt -include-runtime -d armadilha.jar
+$ java -jar armadilha.jar
+Novo: Bolo de null
+Depois: Bolo de fubá
+</pre>
+<p>O <code>sabor</code> é um <code>String</code> sem <code>?</code>, e mesmo assim apareceu <code>null</code>. Lembre da ordem de <a href="heranca.html">Herança</a>: o <code>init</code> da mãe roda <strong>antes</strong> da parte do bolo ser montada. O <code>init</code> chamou <code>descricao()</code>, o Kotlin escolheu a versão do objeto (o bolo, seção 3), e essa versão leu o <code>sabor</code> quando ele ainda não tinha sido guardado. Na segunda linha, com o bolo pronto, deu <code>Bolo de fubá</code>. <strong>Como evitar:</strong> no <code>init</code> e no construtor da mãe, não chame funções <code>open</code>. Mostre a mensagem depois de criar o objeto, como no <code>Depois:</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Onde</th><th>O que faz</th></tr>
+<tr><td><code>open fun etiqueta()</code></td><td>Mãe</td><td>Deixa as filhas sobrescreverem a função</td></tr>
+<tr><td><code>override fun etiqueta()</code></td><td>Filha</td><td>A versão da filha; continua aberta para as netas</td></tr>
+<tr><td><code>final override fun etiqueta()</code></td><td>Filha</td><td>A versão da filha, fechada para as netas</td></tr>
+<tr><td><code>super.etiqueta()</code></td><td>Filha</td><td>Chama a versão da mãe</td></tr>
+<tr><td><code>open val categoria = "…"</code></td><td>Mãe</td><td>Propriedade que as filhas podem trocar</td></tr>
+<tr><td><code>override val categoria = "…"</code></td><td>Filha</td><td>O valor da filha</td></tr>
+<tr><td><code>class Pao(override val validadeDias: Int)</code></td><td>Filha</td><td>Sobrescreve no construtor</td></tr>
+<tr><td><code>override var</code> no lugar de <code>open val</code></td><td>Filha</td><td>Pode (<code>val</code> → <code>var</code>); o contrário, não</td></tr>
+<tr><td><code>override fun toString()</code></td><td>Qualquer classe</td><td>Como o objeto aparece no <code>println</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A marca da filha</h3>
+<p>Complete a função da filha que substitui a da mãe:</p>
+<div class="ex-code"><input data-answer="override" aria-label="palavra que sobrescreve"> fun etiqueta(): String = "Bolo $sabor"</div>
+</div>
+
+<div class="exercise">
+<h3>2. A versão da mãe</h3>
+<p>Complete para a etiqueta do pão começar com a etiqueta da mãe:</p>
+<div class="ex-code">override fun etiqueta(): String = <input data-answer="super.etiqueta()" aria-label="chamada da versão da mãe"> + " ($gramas g)"</div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual erro?</h3>
+<p>A mãe tem <code>fun etiqueta()</code>, sem <code>open</code>, e a filha escreveu <code>override fun etiqueta()</code>. O erro termina com "is final and cannot be ...". Complete a última palavra:</p>
+<div class="ex-code">is final and cannot be <input data-answer="overridden" aria-label="última palavra do erro"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>val p: Produto = Bolo("Bolo de fubá", 25.0, "fubá")</code>, e o <code>Bolo</code> sobrescrevendo <code>etiqueta()</code>, qual versão roda em <code>p.etiqueta()</code>?</p>
+<label><input type="radio" name="q4"> A do <code>Produto</code>, porque a variável é do tipo <code>Produto</code></label>
+<label><input type="radio" name="q4"> A do <code>Bolo</code>, porque o objeto é um bolo</label>
+<label><input type="radio" name="q4"> As duas, uma depois da outra</label>
+<label><input type="radio" name="q4"> Nenhuma: dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. A mãe tem <code>open val estoque: Int = 0</code>. O que a filha pode escrever?</p>
+<label><input type="radio" name="q5"> <code>override val estoque = 5</code> ou <code>override var estoque = 5</code></label>
+<label><input type="radio" name="q5"> Só <code>override val estoque = 5</code></label>
+<label><input type="radio" name="q5"> Só <code>val estoque = 5</code>, sem <code>override</code></label>
+<label><input type="radio" name="q5"> Nada: propriedade não se sobrescreve</label>
+</div>
+
+<h3>Missão final: a etiqueta do pão</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Pão francês: R$ 0,75 (50 g);;src:super\.etiqueta\(\)">
+<p class="try-task"><strong>Missão:</strong> o <code>Pao</code> ainda usa a etiqueta da mãe. Sobrescreva <code>etiqueta()</code> no <code>Pao</code>, aproveitando a versão da mãe com <code>super.etiqueta()</code> e acrescentando o peso, para a etiqueta do pão sair <code>Pão francês: R$ 0,75 (50 g)</code>. A etiqueta do café não deve mudar.</p>
+<pre class="script" data-file="main.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco)
+
+fun main() {
+    val vitrine = listOf(Produto("Café", 4.5), Pao("Pão francês", 0.75, 50))
+    for (p in vitrine) {
+        println(p.etiqueta())
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">open class Produto(val nome: String, val preco: Double) {
+    open fun etiqueta(): String {
+        val valor = "%.2f".format(preco)
+        return "$nome: R$ $valor"
+    }
+}
+
+class Pao(nome: String, preco: Double, val gramas: Int) : Produto(nome, preco) {
+    override fun etiqueta(): String {
+        return super.etiqueta() + " ($gramas g)"
+    }
+}
+
+fun main() {
+    val vitrine = listOf(Produto("Café", 4.5), Pao("Pão francês", 0.75, 50))
+    for (p in vitrine) {
+        println(p.etiqueta())
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Café: R$ 4,50</code> e <code>Pão francês: R$ 0,75 (50 g)</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Sobrescrever é a filha escrever a sua versão de uma função ou propriedade da mãe. Precisa de <code>open</code> na mãe e <code>override</code> na filha.</li>
+  <li>Sem <code>override</code>: <code>hides member of supertype … needs an 'override' modifier</code>. Sem <code>open</code>: <code>is final and cannot be overridden</code>. Nome errado: <code>overrides nothing</code>.</li>
+  <li>O Kotlin escolhe a versão pelo objeto, na hora de rodar: numa <code>List&lt;Produto&gt;</code>, cada item usa a sua (polimorfismo).</li>
+  <li><code>super.etiqueta()</code> chama a versão da mãe; <code>final override</code> impede as netas de mudar de novo.</li>
+  <li>Propriedades: <code>open val</code> e <code>override val</code> (ou no construtor); <code>val</code> pode virar <code>var</code>, mas não o contrário. O <code>toString()</code> vem de <code>Any</code> e também se sobrescreve.</li>
+  <li>Não chame função <code>open</code> no <code>init</code> da mãe: a parte da filha ainda não existe.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
