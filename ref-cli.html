@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Comandos kotlinc, kotlin e gradle — referência das opções | Guia Kotlin</title>
+<meta name="description" content="Referência dos comandos do Kotlin 2.5 e do Gradle 9.9.3: kotlinc (-d, -include-runtime, -cp, -script, -e, -version, -Werror, -Wextra, -nowarn, -jvm-target, -X), kotlinr e o kotlin deprecated, java -jar e java -cp, e gradle/gradlew (init, run, build, test, clean, dependencies, tasks, installDist, --stop, -q, --args, --tests), com as saídas reais.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Comandos kotlinc, kotlin e gradle</span></h1>
+
+<p class="intro">Uma página de consulta com os comandos de terminal do guia: o <code>kotlinc</code> (o compilador), o <code>kotlinr</code> (o executor do Kotlin, novo nome do <code>kotlin</code>), o <code>java</code> (que roda os programas compilados) e o <code>gradle</code>/<code>./gradlew</code> (os projetos). As opções das tabelas são as que os próprios comandos listam com <code>-help</code>, e os exemplos rodaram na máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), com o <strong>Kotlin 2.5.0</strong>, o <strong>JDK Temurin 25</strong> e o <strong>Gradle 9.9.3</strong>. Para aprender cada um com calma, veja as aulas <a href="compilar-executar.html">Compilando e Rodando</a> e <a href="gradle.html">Projetos com Gradle</a>.</p>
+
+<h2 id="resumo">Os comandos, de relance</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>kotlinc</code></td><td>Compila arquivos <code>.kt</code> (gera <code>.class</code> ou um <code>.jar</code>); roda scripts <code>.kts</code></td><td><code>kotlinc main.kt -include-runtime -d main.jar</code></td></tr>
+<tr><td><code>java</code></td><td>Roda um programa compilado (jar ou classe)</td><td><code>java -jar main.jar</code></td></tr>
+<tr><td><code>kotlinr</code></td><td>Roda classes, jars e scripts, já com a biblioteca do Kotlin</td><td><code>kotlinr -cp classes MainKt</code></td></tr>
+<tr><td><code>kotlin</code></td><td>O mesmo que o <code>kotlinr</code>, com um aviso de que vai sair</td><td>(use <code>kotlinr</code>)</td></tr>
+<tr><td><code>gradle</code></td><td>O Gradle instalado: cria projetos</td><td><code>gradle init</code></td></tr>
+<tr><td><code>./gradlew</code></td><td>O Gradle do projeto (o wrapper): roda as tarefas</td><td><code>./gradlew run</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="kotlinc">kotlinc</h2>
+
+<pre class="term">$ kotlinc -version
+info: kotlinc-jvm 2.5.0 (JRE 25.0.5.1+2-LTS)
+</pre>
+<p>"Compilador Kotlin para a JVM, versão 2.5.0, rodando no Java 25." O <code>kotlinc -help</code> lista as opções comuns (em inglês); estas são as que mais aparecem:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Opção</th><th>O que faz (tradução do <code>-help</code>)</th><th>Exemplo</th></tr>
+<tr><td><code>-d &lt;pasta|jar&gt;</code></td><td>Onde gravar o resultado: uma pasta (com os <code>.class</code>) ou um arquivo <code>.jar</code></td><td><code>-d main.jar</code>, <code>-d classes</code></td></tr>
+<tr><td><code>-include-runtime</code></td><td>Põe a biblioteca do Kotlin dentro do jar (para o <code>java -jar</code> funcionar sozinho)</td><td><code>-include-runtime -d main.jar</code></td></tr>
+<tr><td><code>-classpath</code> (<code>-cp</code>) <code>&lt;caminho&gt;</code></td><td>Pastas e jars onde procurar classes de outros (bibliotecas)</td><td><code>-cp precos.jar</code></td></tr>
+<tr><td><code>-script</code></td><td>Roda um script Kotlin (<code>.kts</code>)</td><td><code>kotlinc -script ola.kts</code></td></tr>
+<tr><td><code>-expression</code> (<code>-e</code>)</td><td>Roda o texto dado como um script</td><td><code>kotlinc -e 'println(2 + 2)'</code></td></tr>
+<tr><td><code>-Werror</code></td><td>Trata aviso como erro: com qualquer <code>warning</code>, a compilação falha</td><td><code>kotlinc -Werror main.kt …</code></td></tr>
+<tr><td><code>-Wextra</code></td><td>Liga verificações extras do K2 (como variável sem uso)</td><td><code>kotlinc -Wextra main.kt …</code></td></tr>
+<tr><td><code>-nowarn</code></td><td>Não mostra avisos</td><td><code>kotlinc -nowarn main.kt …</code></td></tr>
+<tr><td><code>-jvm-target &lt;versão&gt;</code></td><td>A versão de JVM do código gerado (1.8 e de 9 a 28; o padrão é 1.8)</td><td><code>-jvm-target 25</code></td></tr>
+<tr><td><code>-language-version &lt;versão&gt;</code></td><td>Compila como uma versão mais antiga da linguagem</td><td><code>-language-version 2.3</code></td></tr>
+<tr><td><code>-opt-in &lt;anotação&gt;</code></td><td>Aceita usar uma API marcada como experimental</td><td>(raro no começo)</td></tr>
+<tr><td><code>-verbose</code></td><td>Mostra detalhes do que o compilador está fazendo</td><td></td></tr>
+<tr><td><code>-version</code></td><td>Mostra a versão</td><td><code>kotlinc -version</code></td></tr>
+<tr><td><code>-help</code> (<code>-h</code>)</td><td>Lista as opções comuns</td><td><code>kotlinc -help</code></td></tr>
+<tr><td><code>-X</code></td><td>Lista as opções avançadas (todas começam com <code>-X</code>)</td><td><code>kotlinc -X</code></td></tr>
+<tr><td><code>-J&lt;opção&gt;</code></td><td>Passa uma opção para a JVM que roda o compilador</td><td><code>-J-Xmx2g</code> (mais memória)</td></tr>
+<tr><td><code>@&lt;arquivo&gt;</code></td><td>Lê as opções e os nomes dos arquivos de um arquivo de texto</td><td><code>kotlinc @opcoes.txt</code></td></tr>
+</table>
+</div>
+
+<p>A lista completa e a explicação em inglês estão em <code>kotlinc -help</code> e no endereço que ele mostra no fim, <code>https://kotl.in/cli</code>.</p>
+
+<h3 id="avisos">Avisos: o normal, <code>-Werror</code>, <code>-nowarn</code> e <code>-Wextra</code></h3>
+<p>Este <code>main.kt</code> usa o <code>readLine()</code>, que no Kotlin 2.5 gera um aviso (o certo hoje é <code>readln()</code>; veja <a href="readln.html">Lendo do Teclado</a>):</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    print("Seu nome: ")
+    val nome = readLine()
+    println("Olá, $nome!")
+}
+</pre>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:3:16: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val nome = readLine()
+               ^^^^^^^^
+$ echo $?
+0
+$ rm -f main.jar
+$ kotlinc -Werror main.kt -include-runtime -d main.jar
+error: warnings found and -Werror specified
+main.kt:3:16: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val nome = readLine()
+               ^^^^^^^^
+$ echo $?
+1
+$ ls
+main.kt
+sobra.kt
+$ kotlinc -nowarn main.kt -include-runtime -d main.jar
+$ echo $?
+0
+</pre>
+
+<ul>
+  <li>Sem opção: o aviso aparece, mas compila (código 0).</li>
+  <li><code>-Werror</code>: <code>error: warnings found and -Werror specified</code>, "avisos encontrados e <code>-Werror</code> pedido". Código 1, e o <code>ls</code> mostra que o <code>main.jar</code> não foi gerado (o <code>rm -f</code> antes apagou o jar da compilação anterior). Útil para não deixar nenhum aviso passar.</li>
+  <li><code>-nowarn</code>: compila em silêncio. Cuidado: esconder um aviso não conserta o problema.</li>
+</ul>
+
+<p>O <code>-Wextra</code> liga avisos que o K2 não dá sozinho. Com uma variável que nunca é usada:</p>
+
+<pre class="file" data-file="sobra.kt">fun main() {
+    val preco = 4.5
+    println("Café: R$ 3,00")
+}
+</pre>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc sobra.kt -include-runtime -d sobra.jar
+$ kotlinc -Wextra sobra.kt -include-runtime -d sobra.jar
+sobra.kt:2:9: warning: variable is unused.
+    val preco = 4.5
+        ^^^^^
+$ echo $?
+0
+</pre>
+
+<p>Sem a opção, nada; com <code>-Wextra</code>, <code>variable is unused</code> ("variável sem uso").</p>
+
+<h3 id="cp">Usando uma biblioteca: <code>-cp</code></h3>
+<p>A Ana compilou um arquivo de funções, <code>Precos.kt</code>, num jar próprio (sem <code>-include-runtime</code>: é uma biblioteca, não um programa), e um programa, <code>caixa.kt</code>, que usa a função <code>comTaxa</code> de lá:</p>
+
+<pre class="file" data-file="Precos.kt">fun comTaxa(preco: Double): Double {
+    return preco * 1.1
+}
+</pre>
+<pre class="file" data-file="caixa.kt">fun main() {
+    println("Bolo com taxa: R$ " + "%.2f".format(comTaxa(30.0)))
+}
+</pre>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc Precos.kt -d precos.jar
+$ kotlinc -cp precos.jar caixa.kt -include-runtime -d caixa.jar
+$ java -jar caixa.jar
+Exception in thread "main" java.lang.NoClassDefFoundError: PrecosKt
+	at CaixaKt.main(caixa.kt:2)
+	at CaixaKt.main(caixa.kt)
+Caused by: java.lang.ClassNotFoundException: PrecosKt
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 2 more
+$ echo $?
+1
+$ java -cp caixa.jar:precos.jar CaixaKt
+Bolo com taxa: R$ 33,00
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlinc -cp precos.jar caixa.kt …</dt><dd>O <code>-cp</code> mostra ao compilador onde está a <code>comTaxa</code>. Compilou.</dd>
+  <dt>java -jar caixa.jar → NoClassDefFoundError: PrecosKt</dt><dd>Na hora de rodar, o <code>java -jar</code> só olha dentro do <code>caixa.jar</code>, e a classe <code>PrecosKt</code> (a do arquivo <code>Precos.kt</code>) está no outro jar. "Definição de classe não encontrada."</dd>
+  <dt>java -cp caixa.jar:precos.jar CaixaKt</dt><dd>Com <code>-cp</code>, o <code>java</code> procura nos dois jars (separados por <code>:</code> no Linux e no macOS; no Windows, por <code>;</code>), e o último nome diz qual classe tem o <code>main</code>: <code>CaixaKt</code>, de <code>caixa.kt</code>.</dd>
+</dl>
+
+<p>É o mesmo caminho das bibliotecas de verdade baixadas à mão (como o jar das coroutines). Num projeto, o Gradle faz tudo isso sozinho (veja <a href="dependencias.html">Dependências</a>).</p>
+
+<h3 id="varios">Vários arquivos e a pasta de classes</h3>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc caixa.kt Precos.kt -include-runtime -d tudo.jar
+$ java -jar tudo.jar
+Bolo com taxa: R$ 33,00
+$ kotlinc caixa.kt Precos.kt -d classes
+$ ls classes
+CaixaKt.class
+META-INF
+PrecosKt.class
+</pre>
+
+<p>Vários <code>.kt</code> no mesmo <code>kotlinc</code> viram um programa só (veja <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>). Com <code>-d classes</code> (uma pasta, não um <code>.jar</code>), cada arquivo vira um <code>.class</code>: <code>caixa.kt</code> → <code>CaixaKt.class</code>.</p>
+
+<div class="trykotlin" data-goal="out:Bolo com taxa: R$ 36,00">
+<p class="try-task"><strong>Missão:</strong> as duas abas são compiladas juntas, como no <code>kotlinc caixa.kt Precos.kt</code>. A taxa subiu para 20%: mude a conta no <code>Precos.kt</code> (para <code>1.2</code>) e rode. O bolo de R$ 30,00 deve sair <code>R$ 36,00</code>.</p>
+<pre class="script" data-file="caixa.kt">fun main() {
+    println("Bolo com taxa: R$ " + "%.2f".format(comTaxa(30.0)))
+}
+</pre>
+<pre class="script" data-file="Precos.kt">fun comTaxa(preco: Double): Double {
+    return preco * 1.1
+}
+</pre>
+<pre class="solucao" data-file="caixa.kt">fun main() {
+    println("Bolo com taxa: R$ " + "%.2f".format(comTaxa(30.0)))
+}
+</pre>
+<pre class="solucao" data-file="Precos.kt">fun comTaxa(preco: Double): Double {
+    return preco * 1.2
+}
+</pre>
+</div>
+
+<h3 id="script">Scripts: <code>-script</code> e <code>-e</code></h3>
+
+<pre class="file" data-file="ola.kts">val nome = "Ana"
+println("Olá, $nome! Isto é um script.")
+</pre>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc -script ola.kts
+Olá, Ana! Isto é um script.
+$ kotlinr ola.kts
+Olá, Ana! Isto é um script.
+</pre>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc -e 'println(2 + 2)'
+4
+$ kotlinr -e '2 + 2'
+4
+</pre>
+<p>O <code>-e</code> roda um texto curto, entre aspas simples (para o terminal não mexer nos caracteres). No <code>kotlinc -e</code>, a Ana usou o <code>println</code> para mostrar a conta; no <code>kotlinr -e</code>, o resultado da expressão aparece sozinho, como numa calculadora (a ajuda dele diz: <em>Evaluates the expression and prints the result</em>, "calcula a expressão e mostra o resultado").</p>
+
+<p>Um script não tem <code>fun main</code>: as linhas rodam de cima para baixo. Mais em <a href="scripts.html">Scripts Kotlin (.main.kts)</a>.</p>
+
+<h3 id="avancadas">As opções avançadas: <code>-X</code></h3>
+
+<pre class="term" data-cwd="~/cli">$ kotlinc -X 2&gt;&amp;1 | head -15
+Usage: kotlinc-jvm &lt;options&gt; &lt;source files&gt;
+where advanced options include:
+  -Xabi-stability={stable|unstable}
+                             When using unstable compiler features such as FIR, use 'stable' to mark generated class files as stable
+                             to prevent diagnostics from being reported when using stable compilers at the call site.
+                             When using the JVM IR backend, conversely, use 'unstable' to mark generated class files as unstable
+                             to force diagnostics to be reported.
+  -Xadd-modules=&lt;module[,]&gt;  Root modules to resolve in addition to the initial modules, or all modules on the module path if &lt;module&gt; is ALL-MODULE-PATH.
+  -Xallow-no-source-files    Allow the set of source files to be empty.
+  -Xallow-unstable-dependencies Do not report errors on classes in dependencies that were compiled by an unstable version of the Kotlin compiler.
+  -Xannotations-in-metadata  Write annotations on declarations into the metadata (in addition to the JVM bytecode), and read annotations from the metadata if they are present.
+  -Xassertions={always-enable|always-disable|jvm|legacy}
+                             'kotlin.assert' call behavior:
+                             -Xassertions=always-enable:  enable, ignore JVM assertion settings;
+                             -Xassertions=always-disable: disable, ignore JVM assertion settings;
+</pre>
+<p>O <code>| head -15</code> mostra só as 15 primeiras linhas: a lista é enorme. As opções <code>-X</code> são para casos especiais e podem mudar de uma versão para outra; no começo, você não precisa delas.</p>
+
+<hr>
+
+<h2 id="kotlinr">kotlinr (e o antigo kotlin)</h2>
+<p>O <code>kotlinr</code> roda programas Kotlin já compilados e scripts, pondo a biblioteca do Kotlin no caminho sozinho. No Kotlin 2.5, o comando antigo, <code>kotlin</code>, ainda funciona, mas avisa que vai sair:</p>
+
+<pre class="term" data-cwd="~/cli">$ kotlinr -cp classes CaixaKt
+Bolo com taxa: R$ 33,00
+$ kotlin -cp classes CaixaKt
+warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead to avoid ambiguity with the Kotlin toolchain's 'kotlin' command.
+Bolo com taxa: R$ 33,00
+$ java -cp classes CaixaKt
+Exception in thread "main" java.lang.NoClassDefFoundError: kotlin/jvm/internal/Intrinsics
+	at CaixaKt.main(caixa.kt:2)
+	at CaixaKt.main(caixa.kt)
+Caused by: java.lang.ClassNotFoundException: kotlin.jvm.internal.Intrinsics
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 2 more
+</pre>
+
+<ul>
+  <li><code>kotlinr -cp classes CaixaKt</code>: roda a classe <code>CaixaKt</code> da pasta <code>classes</code>.</li>
+  <li><code>kotlin</code>: o mesmo resultado, com o aviso "o executável <code>kotlin</code> está obsoleto; use <code>kotlinr</code> para não confundir com o comando <code>kotlin</code> da toolchain do Kotlin".</li>
+  <li><code>java -cp classes CaixaKt</code>: o <code>java</code> sozinho não conhece a biblioteca do Kotlin (<code>kotlin/jvm/internal/Intrinsics</code> é uma classe dela). É por isso que, com o <code>java</code>, se usa o jar com <code>-include-runtime</code>.</li>
+</ul>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Opção do <code>kotlinr</code></th><th>O que faz</th></tr>
+<tr><td><code>-classpath</code> (<code>-cp</code>) <code>&lt;caminho&gt;</code></td><td>Onde procurar as classes do programa</td></tr>
+<tr><td><code>-howtorun &lt;jeito&gt;</code></td><td>Como rodar: <code>guess</code> (adivinhar, o padrão), <code>classfile</code>, <code>jar</code> ou <code>script</code></td></tr>
+<tr><td><code>-expression</code> (<code>-e</code>) <code>'…'</code></td><td>Calcula a expressão e mostra o resultado</td></tr>
+<tr><td><code>-Dnome=valor</code></td><td>Define uma propriedade de sistema da JVM</td></tr>
+<tr><td><code>-J&lt;opção&gt;</code></td><td>Passa uma opção para a JVM</td></tr>
+<tr><td><code>-no-stdlib</code>, <code>-no-reflect</code></td><td>Não põe a biblioteca padrão / a de reflexão no caminho</td></tr>
+<tr><td><code>-version</code>, <code>-help</code></td><td>A versão e a lista de opções</td></tr>
+</table>
+</div>
+
+<p>No modo <code>guess</code>, o <code>kotlinr</code> decide pelo que recebe: um nome como <code>foo.Bar</code> roda o <code>main</code> dessa classe; <code>app.jar</code> roda o jar "como o <code>java -jar</code> faria" (sem acrescentar a biblioteca do Kotlin); <code>script.kts</code> compila e roda o script.</p>
+
+<hr>
+
+<h2 id="java">java</h2>
+
+<pre class="term">$ java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+</pre>
+<p>O Java da Ana: o OpenJDK 25 da distribuição Temurin (veja <a href="kotlin-jvm.html">Kotlin e a JVM</a>). O <code>java</code> é quem roda os programas que o <code>kotlinc</code> compila.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>O que faz</th></tr>
+<tr><td><code>java -jar arquivo.jar [args…]</code></td><td>Roda o jar; a classe principal vem do manifesto de dentro dele (o <code>kotlinc … -d main.jar</code> escreve)</td></tr>
+<tr><td><code>java -cp a.jar:b.jar Classe [args…]</code></td><td>Roda o <code>main</code> da <code>Classe</code>, procurando as classes nos jars e pastas do <code>-cp</code> (<code>:</code> no Linux e macOS, <code>;</code> no Windows)</td></tr>
+<tr><td><code>java -version</code></td><td>A versão do Java</td></tr>
+<tr><td><code>java -help</code></td><td>A lista de opções (em português, no computador da Ana)</td></tr>
+</table>
+</div>
+
+<pre class="term">$ java -help 2&gt;&amp;1 | head -20
+Uso: java [options] &lt;mainclass&gt; [args...]
+           (para executar uma classe)
+   ou  java [options] -jar &lt;jarfile&gt; [args...]
+           (para executar um arquivo jar)
+   ou  java [options] -m &lt;module&gt;[/&lt;mainclass&gt;] [args...]
+       java [options] --module &lt;module&gt;[/&lt;mainclass&gt;] [args...]
+           (para executar a classe principal em um módulo)
+
+ Os argumentos após a classe principal, -jar &lt;jarfile&gt;, -m ou --module
+ &lt;module&gt;/&lt;mainclass&gt; são especificados como os argumentos para a classe principal.
+
+ em que as opções incluem:
+
+    -cp &lt;caminho de pesquisa de classe de diretórios e arquivos zip/jar&gt;
+    -classpath &lt;caminho de pesquisa de classe de diretórios e arquivos zip/jar&gt;
+    --class-path &lt;caminho de pesquisa de classe de diretórios e arquivos zip/jar&gt;
+                  Uma lista separada por : de diretórios, arquivos compactados JAR
+                  e arquivos compactados ZIP para procurar arquivos de classe.
+    -p &lt;caminho do módulo&gt;
+    --module-path &lt;caminho do módulo&gt;...
+</pre>
+
+<p>Repare: o <code>java</code> fala português (a JVM usa o idioma do computador), e o <code>kotlinc</code>, inglês.</p>
+
+<hr>
+
+<h2 id="gradle">gradle e ./gradlew</h2>
+<p>O <code>gradle</code> instalado serve para criar projetos (<code>gradle init</code>). Dentro de um projeto, use o <code>./gradlew</code> (no Windows, <code>gradlew.bat</code>), que tem as mesmas opções e usa a versão do Gradle anotada no projeto. As tarefas de um projeto Kotlin de aplicativo:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando</th><th>O que faz</th><th>Aula</th></tr>
+<tr><td><code>gradle init</code></td><td>Cria um projeto novo na pasta atual (com perguntas)</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew run</code></td><td>Compila e roda o programa</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew run --args="Bia 3"</code></td><td>Roda passando argumentos ao <code>main</code></td><td>abaixo</td></tr>
+<tr><td><code>./gradlew build</code></td><td>Compila, testa e monta o jar e as distribuições</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew test</code></td><td>Roda os testes</td><td><a href="testes.html">Testes</a></td></tr>
+<tr><td><code>./gradlew test --tests "*desconto*"</code></td><td>Só os testes cujo nome casa com o padrão (diferencia maiúsculas)</td><td><a href="testes.html">Testes</a></td></tr>
+<tr><td><code>./gradlew clean</code></td><td>Apaga a pasta <code>build</code></td><td>abaixo</td></tr>
+<tr><td><code>./gradlew installDist</code></td><td>Monta o programa pronto em <code>app/build/install</code></td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew :app:dependencies</code></td><td>A árvore de dependências do subprojeto <code>app</code></td><td><a href="dependencias.html">Dependências</a></td></tr>
+<tr><td><code>./gradlew tasks</code></td><td>Lista as tarefas do projeto</td><td>abaixo</td></tr>
+<tr><td><code>./gradlew help --task init</code></td><td>Explica uma tarefa e as opções dela</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew --stop</code></td><td>Desliga o daemon</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+<tr><td><code>./gradlew --version</code></td><td>A versão do Gradle (e do Java)</td><td><a href="gradle.html">Projetos com Gradle</a></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Opção</th><th>O que faz</th></tr>
+<tr><td><code>-q</code> (<code>--quiet</code>)</td><td>Mostra só os erros (e a saída do programa, no <code>run</code>)</td></tr>
+<tr><td><code>--console=plain</code></td><td>Sem cores e sem barra de progresso (bom para programas que leem o teclado)</td></tr>
+<tr><td><code>--offline</code></td><td>Não usa a internet (só o que já foi baixado)</td></tr>
+<tr><td><code>--stacktrace</code> (<code>-s</code>)</td><td>Mostra o caminho completo de um erro do próprio Gradle</td></tr>
+<tr><td><code>--info</code> (<code>-i</code>) / <code>--debug</code> (<code>-d</code>)</td><td>Mais detalhes do que o Gradle está fazendo</td></tr>
+<tr><td><code>--continue</code></td><td>Continua as outras tarefas depois de uma falha</td></tr>
+<tr><td><code>--rerun-tasks</code></td><td>Roda tudo de novo, mesmo o que está em dia</td></tr>
+<tr><td><code>--no-daemon</code></td><td>Roda sem deixar o daemon ligado depois</td></tr>
+<tr><td><code>-x &lt;tarefa&gt;</code></td><td>Pula uma tarefa (ex.: <code>./gradlew build -x test</code>)</td></tr>
+<tr><td><code>--help</code> (<code>-h</code>)</td><td>A lista de opções</td></tr>
+</table>
+</div>
+
+<h3 id="args">Argumentos para o programa: <code>--args</code></h3>
+
+<p>Para um <code>main</code> que recebe <a href="argumentos.html">argumentos</a>, como este <code>App.kt</code>:</p>
+<pre class="file" data-file="app/src/main/kotlin/org/example/App.kt">package org.example
+
+fun main(args: Array&lt;String&gt;) {
+    println("Cliente: ${args[0]}, pães: ${args[1]}")
+}
+</pre>
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q --args="Bia 3"
+Cliente: Bia, pães: 3
+</pre>
+<p>Tudo que vai entre as aspas do <code>--args</code> chega ao programa, separado por espaços: <code>args[0]</code> é <code>"Bia"</code> e <code>args[1]</code> é <code>"3"</code>. É o equivalente, no Gradle, a <code>java -jar main.jar Bia 3</code>.</p>
+
+<div class="trykotlin" data-args="Bia 3" data-goal="out:Cliente: Bia, pães: 3;;src:args\[1\]">
+<p class="try-task"><strong>Missão:</strong> esta caixa roda o programa como <code>java -jar main.jar Bia 3</code> (ou <code>./gradlew run --args="Bia 3"</code>). Hoje ele mostra só o cliente. Acrescente <code>, pães: ${args[1]}</code> no texto para sair <code>Cliente: Bia, pães: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Cliente: ${args[0]}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Cliente: ${args[0]}, pães: ${args[1]}")
+}
+</pre>
+</div>
+
+<h3 id="tasks">A lista de tarefas: <code>./gradlew tasks</code></h3>
+
+<pre class="term" data-cwd="~/padaria">$ ./gradlew tasks
+Calculating task graph as no cached configuration is available for tasks: tasks
+
+&gt; Task :tasks
+
+------------------------------------------------------------
+Tasks runnable from root project 'padaria'
+------------------------------------------------------------
+
+Application tasks
+-----------------
+run - Runs this project as a JVM application
+
+Build tasks
+-----------
+assemble - Assembles the outputs of this project.
+build - Assembles and tests this project.
+buildDependents - Assembles and tests this project and all projects that depend on it.
+buildKotlinToolingMetadata - Build metadata json file containing information about the used Kotlin tooling
+buildNeeded - Assembles and tests this project and all projects it depends on.
+classes - Assembles main classes.
+clean - Deletes the build directory.
+jar - Assembles a jar archive containing the classes of the 'main' feature.
+kotlinSourcesJar - Assembles a jar archive containing the sources of target 'kotlin'.
+testClasses - Assembles test classes.
+
+Build Setup tasks
+-----------------
+init - Initializes a new Gradle build.
+updateDaemonJvm - Generates or updates the Gradle Daemon JVM criteria.
+wrapper - Generates Gradle wrapper files.
+
+Distribution tasks
+------------------
+assembleDist - Assembles the main distributions
+distTar - Bundles the project as a distribution.
+distZip - Bundles the project as a distribution.
+installDist - Installs the project as a distribution as-is.
+
+Documentation tasks
+-------------------
+javadoc - Generates Javadoc API documentation for the 'main' feature.
+
+Help tasks
+----------
+artifactTransforms - Displays the Artifact Transforms that can be executed in root project 'padaria'.
+buildEnvironment - Displays all buildscript dependencies declared in root project 'padaria'.
+dependencies - Displays all dependencies declared in root project 'padaria'.
+dependencyInsight - Displays the insight into a specific dependency in root project 'padaria'.
+help - Displays a help message.
+javaToolchains - Displays the detected java toolchains.
+kotlinDslAccessorsReport - Prints the Kotlin code for accessing the currently available project extensions.
+outgoingVariants - Displays the outgoing variants of root project 'padaria'.
+projects - Displays the sub-projects of root project 'padaria'.
+properties - Displays the properties of root project 'padaria'.
+resolvableConfigurations - Displays the configurations that can be resolved in root project 'padaria'.
+tasks - Displays the tasks runnable from root project 'padaria' (some of the displayed tasks may belong to subprojects).
+
+Verification tasks
+------------------
+check - Runs all checks.
+checkKotlinGradlePluginConfigurationErrors - Checks that Kotlin Gradle Plugin hasn't reported project configuration errors, failing otherwise. This task always runs before compileKotlin* or similar tasks.
+test - Runs the test suite.
+
+To see all tasks and more detail, run gradlew tasks --all
+
+To see more detail about a task, run gradlew help --task &lt;task&gt;
+
+BUILD SUCCESSFUL in 5s
+1 actionable task: 1 executed
+Configuration cache entry stored.
+</pre>
+
+<p>Cada linha é "nome - descrição", em grupos: <em>Application</em> (aplicativo), <em>Build</em> (construção), <em>Build Setup</em> (preparar o projeto), <em>Distribution</em> (distribuição), <em>Documentation</em>, <em>Help</em> (ajuda) e <em>Verification</em> (verificação: os testes). A tarefa <code>wrapper</code>, de <em>Build Setup</em>, é a que troca a versão do Gradle do projeto (<code>./gradlew wrapper --gradle-version …</code>).</p>
+
+<h3 id="clean">Limpando: <code>./gradlew clean</code></h3>
+
+<pre class="term" data-cwd="~/padaria">$ ./gradlew clean
+Calculating task graph as no cached configuration is available for tasks: clean
+&gt; Task :app:clean
+
+BUILD SUCCESSFUL in 627ms
+1 actionable task: 1 executed
+Configuration cache entry stored.
+</pre>
+
+<p>Apaga a pasta <code>app/build</code> inteira (o jar, as classes, os relatórios). O próximo build compila tudo de novo.</p>
+
+<hr>
+
+<h2 id="qual">Qual usar?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Comando</th></tr>
+<tr><td>compilar e rodar um arquivo</td><td><code>kotlinc main.kt -include-runtime -d main.jar</code> e <code>java -jar main.jar</code></td></tr>
+<tr><td>compilar vários arquivos juntos</td><td><code>kotlinc a.kt b.kt -include-runtime -d app.jar</code></td></tr>
+<tr><td>usar um jar de biblioteca, sem Gradle</td><td><code>kotlinc -cp lib.jar main.kt -include-runtime -d main.jar</code> e <code>java -cp main.jar:lib.jar MainKt</code></td></tr>
+<tr><td>rodar um script</td><td><code>kotlinc -script ola.kts</code> ou <code>kotlinr ola.kts</code></td></tr>
+<tr><td>não deixar nenhum aviso passar</td><td><code>kotlinc -Werror …</code></td></tr>
+<tr><td>um projeto com bibliotecas e testes</td><td><code>gradle init</code>, depois <code>./gradlew run</code>, <code>./gradlew test</code>, <code>./gradlew build</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>kotlinc</code> compila: <code>-d</code> (destino), <code>-include-runtime</code> (biblioteca do Kotlin no jar), <code>-cp</code> (bibliotecas), <code>-script</code>, <code>-Werror</code>/<code>-Wextra</code>/<code>-nowarn</code> (avisos), <code>-version</code>, <code>-help</code> e <code>-X</code>.</li>
+  <li><code>java -jar</code> roda um jar completo; <code>java -cp a.jar:b.jar Classe</code> junta jars. Sem a biblioteca do Kotlin, dá <code>NoClassDefFoundError</code>.</li>
+  <li><code>kotlinr</code> roda classes, jars e scripts com a biblioteca do Kotlin; o <code>kotlin</code> ainda funciona, com aviso de obsoleto.</li>
+  <li>No projeto, <code>./gradlew</code> + tarefa (<code>run</code>, <code>build</code>, <code>test</code>, <code>clean</code>, <code>tasks</code>, <code>:app:dependencies</code>) e opções como <code>-q</code>, <code>--args</code>, <code>--tests</code> e <code>--stop</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
