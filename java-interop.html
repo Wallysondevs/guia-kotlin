@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Usando Classes do Java — LocalDate, Scanner, Math e String! | Guia Kotlin</title>
+<meta name="description" content="Usando classes do Java no Kotlin para quem nunca programou: java.time.LocalDate (of, plusDays, dayOfWeek), getters do Java como propriedades (getYear() vira year), setters (maximumFractionDigits = 1), Math.max e Integer.parseInt, java.util.Scanner com System.`in`, os tipos de plataforma (String!) nas mensagens e os erros reais do Kotlin 2.5 (NullPointerException getProperty(...) must not be null, InputMismatchException, Invalid date).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Usando Classes do Java</span></h1>
+
+<p class="intro">O Kotlin que você usa neste guia roda na <strong>JVM</strong>, a máquina virtual do Java. Por isso, além da biblioteca do próprio Kotlin, o seu programa pode usar <strong>todas</strong> as classes do Java: datas do calendário, formatação de números, leitura do teclado, e milhares de outras, escritas ao longo de quase 30 anos. Nesta aula você vai usar algumas delas e ver as regras que o Kotlin segue para "conversar" com o Java: os getters que viram propriedades, o <code>System.`in`</code> com crases e os tipos com ponto de exclamação (<code>String!</code>) que aparecem nas mensagens de erro.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A importar e usar uma classe do Java: <code>java.time.LocalDate</code>.</li>
+  <li>Que <code>getYear()</code> do Java vira a propriedade <code>year</code> no Kotlin, e um par <code>get</code>/<code>set</code> vira uma propriedade que você altera com <code>=</code>.</li>
+  <li>A chamar funções "da classe" do Java: <code>Math.max</code>, <code>Integer.parseInt</code>.</li>
+  <li>A ler o teclado com <code>java.util.Scanner</code> e por que o <code>System.`in`</code> leva crases.</li>
+  <li>O que é um <strong>tipo de plataforma</strong> (<code>String!</code>) e como o <code>null</code> do Java pode derrubar o programa.</li>
+  <li>Os erros reais: <code>Invalid date</code>, <code>InputMismatchException</code>, <code>getProperty(...) must not be null</code>, <code>'val' cannot be reassigned</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a vizinha que fala outra língua</h2>
+<p>A padaria da Ana fica ao lado de um mercadinho antigo, cheio de coisas úteis. A dona do mercadinho fala com um sotaque diferente: chama o preço de "getPreço", usa nomes compridos. A Ana não precisa reformar o mercadinho para comprar lá; ela só aprende algumas regras de conversa, e o Kotlin faz a tradução no meio do caminho.</p>
+<p>O mercadinho é a biblioteca do Java (o <strong>JDK</strong>, que já está instalado junto com o <code>java</code>). Você não instala nada: basta o <code>import</code>, como em <a href="pacotes.html">Pacotes e import</a>.</p>
+
+<hr>
+
+<h2>1. Uma classe do Java: <code>LocalDate</code></h2>
+<p>O Kotlin não tem uma classe própria para datas do calendário na biblioteca padrão da JVM: usa-se a do Java, <code>LocalDate</code> ("data local", sem hora e sem fuso), do pacote <code>java.time</code>. A Ana quer saber em que dia da semana cai o Natal e quando é a semana seguinte:</p>
+
+<pre class="file" data-file="datas.kt">import java.time.LocalDate
+
+fun main() {
+    val natal = LocalDate.of(2026, 12, 25)
+    println(natal)
+    println(natal.year)
+    println(natal.monthValue)
+    println(natal.dayOfWeek)
+    println(natal.getYear())
+    val reveillon = natal.plusDays(7)
+    println(reveillon)
+    println(natal.isBefore(reveillon))
+    println(natal.isLeapYear)
+}
+</pre>
+
+<pre class="term">$ kotlinc datas.kt -include-runtime -d datas.jar
+$ java -jar datas.jar
+2026-12-25
+2026
+12
+FRIDAY
+2026
+2027-01-01
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>import java.time.LocalDate</dt><dd>Traz a classe do Java. O pacote começa com <code>java.</code>: é do JDK, não do Kotlin.</dd>
+  <dt>LocalDate.of(2026, 12, 25)</dt><dd>Cria a data: ano, mês, dia. O <code>of</code> ("de") é uma função da <strong>classe</strong> (no Java, um método <em>static</em>), por isso é chamada com o nome da classe na frente, sem ter uma data antes.</dd>
+  <dt>println(natal) → 2026-12-25</dt><dd>O <code>toString</code> do <code>LocalDate</code> usa o formato internacional ano-mês-dia.</dd>
+  <dt>natal.year → 2026</dt><dd>O ano. No Java, isso é o método <code>getYear()</code>; o Kotlin deixa usar como propriedade (seção 2).</dd>
+  <dt>natal.dayOfWeek → FRIDAY</dt><dd>O dia da semana, uma constante de um <a href="enum.html">enum</a> do Java (<code>DayOfWeek</code>), por isso em inglês: sexta-feira.</dd>
+  <dt>natal.plusDays(7)</dt><dd>"Mais 7 dias": devolve uma data <strong>nova</strong>, 1º de janeiro de 2027. A data <code>natal</code> não muda (o <code>LocalDate</code> é imutável, como uma <code>val</code>).</dd>
+  <dt>isBefore / isLeapYear</dt><dd>"É antes de?" (<code>true</code>) e "é ano bissexto?" (2026 não é: <code>false</code>).</dd>
+</dl>
+
+<div class="tip">
+<strong>E a data de hoje?</strong>
+<p><code>LocalDate.now()</code> dá a data do relógio do computador. Na máquina da Ana, o programa <code>println("Hoje é ${LocalDate.now()}")</code> mostrou <code>Hoje é 2026-12-02</code>, o dia em que esta aula foi escrita. No seu computador, sai a data de hoje. Por isso as missões desta página usam datas fixas, com <code>LocalDate.of</code>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:2027-01-01;;src:plusDays">
+<p class="try-task"><strong>Missão:</strong> a Ana quer a data uma semana depois do Natal. Troque <code>println(natal)</code> por <code>println(natal.plusDays(7))</code> e rode. Deve sair <code>2027-01-01</code>.</p>
+<pre class="script" data-file="main.kt">import java.time.LocalDate
+
+fun main() {
+    val natal = LocalDate.of(2026, 12, 25)
+    println(natal)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import java.time.LocalDate
+
+fun main() {
+    val natal = LocalDate.of(2026, 12, 25)
+    println(natal.plusDays(7))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Getters e setters viram propriedades</h2>
+<p>No Java, é costume guardar os dados escondidos e oferecer métodos para ler (<em>getters</em>, "pegadores": <code>getYear()</code>) e para mudar (<em>setters</em>, "definidores": <code>setYear(…)</code>). No Kotlin, você usa <a href="propriedades.html">propriedades</a>. Para juntar os dois mundos, o Kotlin faz uma tradução automática:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>No Java</th><th>No Kotlin</th></tr>
+<tr><td><code>natal.getYear()</code></td><td><code>natal.year</code></td></tr>
+<tr><td><code>natal.getDayOfWeek()</code></td><td><code>natal.dayOfWeek</code></td></tr>
+<tr><td><code>natal.isLeapYear()</code></td><td><code>natal.isLeapYear</code> (o nome começa com <code>is</code> e fica igual)</td></tr>
+<tr><td><code>df.getMaximumFractionDigits()</code> e <code>df.setMaximumFractionDigits(1)</code></td><td><code>df.maximumFractionDigits</code> e <code>df.maximumFractionDigits = 1</code></td></tr>
+</table>
+</div>
+
+<p>Os dois jeitos funcionam (o <code>natal.getYear()</code> da seção 1 também deu <code>2026</code>), mas o estilo do Kotlin é a propriedade. Um método que não começa com <code>get</code>/<code>is</code>, como <code>plusDays</code> ou <code>lengthOfMonth()</code>, continua sendo chamado com parênteses.</p>
+
+<h3>Um setter de verdade: <code>DecimalFormat</code></h3>
+<p>O <code>LocalDate</code> só tem getters (ele é imutável). A classe <code>DecimalFormat</code> ("formato decimal"), que formata números, tem getters e setters:</p>
+
+<pre class="file" data-file="formato.kt">import java.text.DecimalFormat
+
+fun main() {
+    val df = DecimalFormat("#,##0.00")
+    println(df.format(1234.5))
+    println(df.maximumFractionDigits)
+    df.maximumFractionDigits = 1
+    println(df.format(1234.56))
+    println(df.isGroupingUsed)
+    df.isGroupingUsed = false
+    println(df.format(1234.56))
+}
+</pre>
+
+<pre class="term">$ kotlinc formato.kt -include-runtime -d formato.jar
+$ java -jar formato.jar
+1.234,50
+2
+1.234,6
+true
+1234,6
+</pre>
+
+<dl class="anatomy">
+  <dt>DecimalFormat("#,##0.00")</dt><dd>Cria o formatador sem <code>new</code> (no Kotlin, criar um objeto do Java é igual a criar um do Kotlin). O molde quer separador de milhar e duas casas.</dd>
+  <dt>1.234,50</dt><dd>Ponto no milhar e <strong>vírgula</strong> nos decimais: o Java da Ana usa o idioma do sistema (pt_BR), como no <code>"%.2f".format</code> de <a href="format.html">Formatando Números</a>.</dd>
+  <dt>df.maximumFractionDigits = 1</dt><dd>Um <code>=</code> comum, que o Kotlin traduz para <code>setMaximumFractionDigits(1)</code>. Daí em diante, só uma casa: <code>1.234,6</code>.</dd>
+  <dt>df.isGroupingUsed = false</dt><dd>O par <code>isGroupingUsed()</code>/<code>setGroupingUsed(…)</code> ("usar agrupamento?") vira a propriedade <code>isGroupingUsed</code>. Sem agrupamento, some o ponto do milhar: <code>1234,6</code>.</dd>
+</dl>
+
+<p>Quando a classe do Java só tem o getter, a propriedade é só de leitura, como uma <code>val</code>. Tentar <code>natal.year = 2027</code> dá erro (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>3. Funções da classe: <code>Math</code> e <code>Integer</code></h2>
+<p>Algumas classes do Java são só uma "caixa de ferramentas": você nunca cria um objeto delas, e chama as funções direto pelo nome da classe. As mais conhecidas são <code>Math</code> ("matemática") e <code>Integer</code> ("inteiro"), do pacote <code>java.lang</code>, que já vem importado:</p>
+
+<pre class="file" data-file="math.kt">fun main() {
+    println(Math.max(12, 30))
+    println(Math.abs(-4.5))
+    println(Math.pow(2.0, 10.0))
+    println(Math.PI)
+    println(Integer.MAX_VALUE)
+    println(Integer.parseInt("42") + 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc math.kt -include-runtime -d math.jar
+$ java -jar math.jar
+30
+4.5
+1024.0
+3.141592653589793
+2147483647
+43
+</pre>
+
+<dl class="anatomy">
+  <dt>Math.max(12, 30) → 30</dt><dd>O maior dos dois.</dd>
+  <dt>Math.abs(-4.5) → 4.5</dt><dd>O valor sem o sinal.</dd>
+  <dt>Math.pow(2.0, 10.0) → 1024.0</dt><dd>"Potência": 2 elevado a 10, com <code>Double</code>.</dd>
+  <dt>Math.PI e Integer.MAX_VALUE</dt><dd>Constantes da classe: o π e o maior <code>Int</code> possível (2.147.483.647).</dd>
+  <dt>Integer.parseInt("42") → 42</dt><dd>Converte texto em número, como o <code>"42".toInt()</code> do Kotlin. O <code>+ 1</code> prova que virou número: <code>43</code>.</dd>
+</dl>
+
+<p>Tudo isso tem um equivalente no Kotlin (<code>maxOf</code>, <code>abs</code> e <code>PI</code> do <code>kotlin.math</code>, <code>Int.MAX_VALUE</code>, <code>toInt()</code>), e o código Kotlin costuma preferir esses. As versões do Java aparecem muito em exemplos antigos da internet, e é bom saber que funcionam.</p>
+
+<hr>
+
+<h2>4. Lendo o teclado com <code>Scanner</code></h2>
+<p>Antes do <code>readln()</code> do Kotlin (veja <a href="readln.html">Lendo o Teclado</a>), o jeito clássico de ler o teclado na JVM era a classe <code>Scanner</code> ("leitor") do Java. Você vai encontrá-la em muitos exemplos:</p>
+
+<pre class="file" data-file="scanner.kt">import java.util.Scanner
+
+fun main() {
+    val entrada = Scanner(System.`in`)
+    print("Seu nome: ")
+    val nome = entrada.nextLine()
+    print("Quantos pães? ")
+    val paes = entrada.nextInt()
+    println("Oi, $nome! São ${paes * 0.75} reais.")
+}
+</pre>
+
+<pre class="term">$ kotlinc scanner.kt -include-runtime -d scanner.jar
+$ java -jar scanner.jar
+Seu nome: <b>Ana</b>
+Quantos pães? <b>4</b>
+Oi, Ana! São 3.0 reais.
+</pre>
+
+<dl class="anatomy">
+  <dt>Scanner(System.`in`)</dt><dd>Cria um leitor da <strong>entrada padrão</strong> (o teclado). No Java, ela se chama <code>System.in</code>.</dd>
+  <dt>As crases em `in`</dt><dd><code>in</code> é uma palavra reservada do Kotlin (do <code>for (x in lista)</code>). Para usar um nome do Java que é palavra reservada no Kotlin, você o escreve entre crases. Sem elas, o código não compila (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>entrada.nextLine()</dt><dd>Lê a linha inteira que a Ana digitou (<code>Ana</code>, em negrito na tela).</dd>
+  <dt>entrada.nextInt()</dt><dd>Lê um número inteiro (<code>4</code>). Se vier um texto, lança uma exceção.</dd>
+</dl>
+
+<p>No Kotlin de hoje, prefira <code>readln()</code> e <code>toIntOrNull()</code>: são mais curtos e deixam você decidir o que fazer com um texto que não é número. Compare:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Com <code>Scanner</code> (Java)</th><th>Com o Kotlin</th></tr>
+<tr><td><code>val entrada = Scanner(System.`in`)</code></td><td>(não precisa)</td></tr>
+<tr><td><code>val nome = entrada.nextLine()</code></td><td><code>val nome = readln()</code></td></tr>
+<tr><td><code>val paes = entrada.nextInt()</code></td><td><code>val paes = readln().toInt()</code> ou <code>readln().toIntOrNull()</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>5. O <code>null</code> que vem do Java: tipos de plataforma (<code>String!</code>)</h2>
+<p>No Kotlin, cada tipo diz se pode ser nulo: <code>String</code> nunca é, <code>String?</code> pode ser (veja <a href="null-safety.html">Null Safety</a>). O Java não tem essa marcação: um método do Java que devolve texto pode devolver um texto ou <code>null</code>, e o Kotlin não tem como saber. Para esses valores, ele usa um tipo especial, o <strong>tipo de plataforma</strong>, escrito com ponto de exclamação: <code>String!</code> ("String, e talvez nula, eu não sei").</p>
+
+<p>Você nunca escreve <code>String!</code> no código, mas ele aparece nas mensagens. A função <code>System.getProperty("…")</code> do Java lê uma configuração da JVM pelo nome e devolve <code>null</code> quando ela não existe. Veja o tipo dela num erro:</p>
+
+<pre class="file" data-file="plataforma.kt">fun main() {
+    val cor = System.getProperty("cor.favorita")
+    println(cor)
+    println(cor?.length)
+    val tamanho: Int = System.getProperty("cor.favorita")
+}
+</pre>
+
+<pre class="term">$ kotlinc plataforma.kt -include-runtime -d plataforma.jar
+plataforma.kt:5:31: error: initializer type mismatch: expected 'Int', actual 'String!'.
+    val tamanho: Int = System.getProperty("cor.favorita")
+                              ^^^^^^^^^^^
+</pre>
+
+<p>"O tipo do valor inicial não combina: esperado <code>'Int'</code>, veio <code>'String!'</code>." O erro é de propósito (um texto não cabe num <code>Int</code>), só para o <code>kotlinc</code> mostrar o tipo: <code>String!</code>. É assim que você reconhece um valor que veio do Java.</p>
+
+<h3>O que você faz com um <code>String!</code></h3>
+<p>O Kotlin deixa você escolher. Se você disser que é <code>String</code> (nunca nulo), ele acredita, e confere na hora de rodar:</p>
+
+<pre class="file" data-file="plataforma2.kt">fun main() {
+    val cor: String = System.getProperty("cor.favorita")
+    println("Cor: $cor")
+}
+</pre>
+
+<pre class="term">$ kotlinc plataforma2.kt -include-runtime -d plataforma2.jar
+$ java -jar plataforma2.jar
+Exception in thread "main" java.lang.NullPointerException: getProperty(...) must not be null
+	at Plataforma2Kt.main(plataforma2.kt:2)
+	at Plataforma2Kt.main(plataforma2.kt)
+$ echo $?
+1
+</pre>
+
+<p>Compilou sem aviso, mas a configuração <code>cor.favorita</code> não existe e o Java devolveu <code>null</code>. Na própria linha 2, o Kotlin conferiu e parou o programa: "<code>getProperty(...)</code> não pode ser nulo". O <code>NullPointerException</code> ("exceção de ponteiro nulo") é justamente o erro que o Kotlin evita no código dele; com valores do Java, a responsabilidade é sua.</p>
+
+<p>O jeito seguro é tratar o valor do Java como <strong>anulável</strong>: declarar <code>String?</code> e usar <code>?.</code> e <code>?:</code>, como em <a href="elvis.html">O Operador Elvis</a>:</p>
+
+<pre class="file" data-file="plataforma4.kt">fun main() {
+    val cor: String? = System.getProperty("cor.favorita")
+    println(cor?.length ?: 0)
+    val padrao = System.getProperty("cor.favorita", "azul")
+    println(padrao)
+    println(System.getProperty("cor.favorita") ?: "verde")
+}
+</pre>
+
+<pre class="term">$ kotlinc plataforma4.kt -include-runtime -d plataforma4.jar
+$ java -jar plataforma4.jar
+0
+azul
+verde
+$ java -Dcor.favorita=roxo -jar plataforma4.jar
+4
+roxo
+roxo
+</pre>
+
+<dl class="anatomy">
+  <dt>val cor: String? = …</dt><dd>"Pode ser nulo": o Kotlin passa a exigir <code>?.</code> ou <code>?:</code>, e o programa nunca quebra por isso.</dd>
+  <dt>getProperty("cor.favorita", "azul")</dt><dd>Uma versão do próprio Java com valor padrão: sem a configuração, devolve <code>"azul"</code>.</dd>
+  <dt>?: "verde"</dt><dd>O Elvis também funciona direto num <code>String!</code>.</dd>
+  <dt>java -Dcor.favorita=roxo</dt><dd>O <code>-D</code> do <code>java</code> cria uma configuração antes de rodar. Com ela, as três linhas usam <code>roxo</code> (4 letras).</dd>
+</dl>
+
+<div class="warning">
+<strong>Regra prática</strong>
+<p>Quando um método do Java pode devolver <code>null</code> (a documentação dele costuma dizer "<em>or null if…</em>", "ou null se…"), guarde o valor num tipo com <code>?</code>. Se você deixar o Kotlin adivinhar (<code>val cor = System.getProperty(…)</code>, sem tipo), a variável fica <code>String!</code> e um <code>cor.length</code> compila, mas quebra ao rodar com <code>NullPointerException: Cannot invoke "String.length()" because "cor" is null</code> (saída real, num programa igual com <code>println(cor.length)</code>).</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Muita coisa existe nos dois mundos. A tabela mostra o que usar num programa Kotlin:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tarefa</th><th>Do Java</th><th>Do Kotlin (prefira)</th></tr>
+<tr><td>Maior de dois números</td><td><code>Math.max(a, b)</code></td><td><code>maxOf(a, b)</code></td></tr>
+<tr><td>Texto para número</td><td><code>Integer.parseInt(t)</code></td><td><code>t.toInt()</code> ou <code>t.toIntOrNull()</code></td></tr>
+<tr><td>Ler o teclado</td><td><code>Scanner(System.`in`).nextLine()</code></td><td><code>readln()</code></td></tr>
+<tr><td>Lista que cresce</td><td><code>java.util.ArrayList&lt;String&gt;()</code></td><td><code>mutableListOf&lt;String&gt;()</code></td></tr>
+<tr><td>Formatar com 2 casas</td><td><code>String.format("%.2f", x)</code></td><td><code>"%.2f".format(x)</code></td></tr>
+<tr><td>Datas do calendário</td><td><code>java.time.LocalDate</code></td><td>Use o do Java mesmo: não há outro na biblioteca padrão da JVM</td></tr>
+</table>
+</div>
+
+<p>As duas colunas funcionam no mesmo programa. Um <code>ArrayList&lt;String&gt;()</code> do Java, com <code>add("Ana")</code> e <code>add("Bia")</code>, mostrou <code>[Ana, Bia]</code> e <code>size</code> 2, como uma lista do Kotlin; e <code>String.format("%.2f", 3.5)</code> deu <code>3,50</code>, com a vírgula do pt_BR.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>System.in</code> sem as crases</strong>
+<pre class="file" data-file="scanner.kt">import java.util.Scanner
+
+fun main() {
+    val entrada = Scanner(System.in)
+    print("Seu nome: ")
+    val nome = entrada.nextLine()
+    println("Oi, $nome!")
+}
+</pre>
+<pre class="term">$ kotlinc scanner.kt -include-runtime -d scanner.jar
+scanner.kt:4:19: error: none of the following candidates is applicable:
+
+constructor(p0: Readable!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'Readable!' was expected.
+
+constructor(p0: InputStream!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'InputStream!' was expected.
+
+constructor(p0: File!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'File!' was expected.
+
+constructor(p0: Path!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'Path!' was expected.
+
+constructor(p0: String!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'String!' was expected.
+
+constructor(p0: ReadableByteChannel!): Scanner:
+  Argument type mismatch: actual type is 'Unit', but 'ReadableByteChannel!' was expected.
+    val entrada = Scanner(System.in)
+                  ^^^^^^^
+scanner.kt:4:27: error: classifier 'class System : Any' does not have a companion object, so it cannot be used as an expression.
+    val entrada = Scanner(System.in)
+                          ^^^^^^
+scanner.kt:4:34: error: syntax error: Expecting an element.
+    val entrada = Scanner(System.in)
+                                 ^^
+scanner.kt:6:24: error: unresolved reference 'nextLine'.
+    val nome = entrada.nextLine()
+                       ^^^^^^^^
+</pre>
+<p>Quatro erros por causa de duas crases. Leia de trás para a frente: o terceiro é a causa, "erro de sintaxe: esperava um elemento", com o <code>^^</code> embaixo do <code>in</code>. O Kotlin leu <code>in</code> como a palavra reservada, e não como um nome. O segundo diz que <code>System</code> sozinho não é um valor. O primeiro lista os <strong>construtores</strong> do <code>Scanner</code> (as formas de criar um), todos com tipos de plataforma (<code>InputStream!</code>, <code>File!</code>…): nenhum aceita o que sobrou. O último é a cascata: sem <code>entrada</code>, não existe <code>nextLine</code>. <strong>Como consertar:</strong> <code>Scanner(System.`in`)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>nextInt()</code> recebeu um texto</strong>
+<pre class="term">$ java -jar scanner.jar
+Seu nome: <b>Bia</b>
+Quantos pães? <b>quatro</b>
+Exception in thread "main" java.util.InputMismatchException
+	at java.base/java.util.Scanner.throwFor(Scanner.java:977)
+	at java.base/java.util.Scanner.next(Scanner.java:1632)
+	at java.base/java.util.Scanner.nextInt(Scanner.java:2297)
+	at java.base/java.util.Scanner.nextInt(Scanner.java:2251)
+	at ScannerKt.main(scanner.kt:8)
+	at ScannerKt.main(scanner.kt)
+</pre>
+<p>"Entrada que não combina", sem mensagem. As quatro primeiras linhas <code>at java.base/…</code> são de dentro do Java (o arquivo <code>Scanner.java</code>); a sua linha é a <code>at ScannerKt.main(scanner.kt:8)</code>, a do <code>nextInt()</code>. <strong>Como consertar:</strong> leia a linha como texto e converta com <code>toIntOrNull()</code>, tratando o <code>null</code> (veja <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Uma data que não existe</strong>
+<pre class="file" data-file="dataerrada.kt">import java.time.LocalDate
+
+fun main() {
+    val data = LocalDate.of(2026, 2, 30)
+    println(data)
+}
+</pre>
+<pre class="term">$ kotlinc dataerrada.kt -include-runtime -d dataerrada.jar
+$ java -jar dataerrada.jar
+Exception in thread "main" java.time.DateTimeException: Invalid date 'FEBRUARY 30'
+	at java.base/java.time.LocalDate.create(LocalDate.java:461)
+	at java.base/java.time.LocalDate.of(LocalDate.java:277)
+	at DataerradaKt.main(dataerrada.kt:4)
+	at DataerradaKt.main(dataerrada.kt)
+</pre>
+<p>"Data inválida: 30 de fevereiro." O compilador não confere datas (para ele, são só três números); quem reclama é o <code>LocalDate.of</code>, ao rodar. A exceção é do pacote <code>java.time</code>, e o stack trace passa por dentro do Java antes de chegar na sua linha 4. <strong>Como consertar:</strong> use uma data que existe; se ela vem do usuário, trate a exceção com <a href="excecoes.html"><code>try</code>/<code>catch</code></a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudar uma propriedade que só tem getter</strong>
+<pre class="file" data-file="setano.kt">import java.time.LocalDate
+
+fun main() {
+    val natal = LocalDate.of(2026, 12, 25)
+    natal.year = 2027
+}
+</pre>
+<pre class="term">$ kotlinc setano.kt -include-runtime -d setano.jar
+setano.kt:5:11: error: 'val' cannot be reassigned.
+    natal.year = 2027
+          ^^^^
+</pre>
+<p>"Uma <code>val</code> não pode receber outro valor." O <code>LocalDate</code> tem <code>getYear()</code>, mas não tem <code>setYear</code>, então o Kotlin trata o <code>year</code> como uma <code>val</code>. <strong>Como consertar:</strong> crie uma data nova, com <code>natal.withYear(2027)</code> ou <code>natal.plusYears(1)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>null</code> do Java num tipo sem <code>?</code></strong>
+<p>Você viu na seção 5: <code>val cor: String = System.getProperty("cor.favorita")</code> compila, mas para com <code>java.lang.NullPointerException: getProperty(...) must not be null</code>. <strong>Como consertar:</strong> <code>val cor: String? = …</code>, e <code>?.</code>/<code>?:</code> no uso.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>import java.time.LocalDate</code></td><td>Traz uma classe do Java (o JDK já vem com o <code>java</code>)</td></tr>
+<tr><td><code>LocalDate.of(2026, 12, 25)</code></td><td>Chama uma função da classe (<em>static</em> no Java)</td></tr>
+<tr><td><code>DecimalFormat("#,##0.00")</code></td><td>Cria um objeto do Java, sem <code>new</code></td></tr>
+<tr><td><code>natal.year</code></td><td>O getter <code>getYear()</code> usado como propriedade</td></tr>
+<tr><td><code>df.maximumFractionDigits = 1</code></td><td>O setter <code>setMaximumFractionDigits(1)</code> usado com <code>=</code></td></tr>
+<tr><td><code>System.`in`</code></td><td>Nome do Java que é palavra reservada no Kotlin: entre crases</td></tr>
+<tr><td><code>String!</code> (só nas mensagens)</td><td>Tipo de plataforma: veio do Java, pode ser <code>null</code> ou não</td></tr>
+<tr><td><code>val x: String? = metodoDoJava()</code></td><td>O jeito seguro de guardar um valor que pode ser <code>null</code></td></tr>
+<tr><td><code>java -Dnome=valor -jar app.jar</code></td><td>Cria uma configuração lida por <code>System.getProperty("nome")</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O getter como propriedade</h3>
+<p>No Java, o mês de uma data é <code>natal.getMonthValue()</code>. Complete o jeito do Kotlin:</p>
+<div class="ex-code">natal.<input data-answer="monthValue" aria-label="nome da propriedade"></div>
+</div>
+
+<div class="exercise">
+<h3>2. As crases</h3>
+<p>Complete a criação do <code>Scanner</code> que lê o teclado:</p>
+<div class="ex-code">Scanner(System.<input data-answer="`in`" aria-label="entrada padrão com crases">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<p><code>println(LocalDate.of(2026, 12, 25).plusDays(1))</code> mostra:</p>
+<div class="ex-code"><input data-answer="2026-12-26" aria-label="data"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Numa mensagem de erro, o tipo <code>String!</code> quer dizer:</p>
+<label><input type="radio" name="q4"> Um texto que nunca é nulo</label>
+<label><input type="radio" name="q4"> Um texto que veio do Java, e o Kotlin não sabe se pode ser nulo</label>
+<label><input type="radio" name="q4"> Um texto com um ponto de exclamação no fim</label>
+<label><input type="radio" name="q4"> Um erro de digitação no código</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. <code>val cor: String = System.getProperty("nao.existe")</code>. O que acontece?</p>
+<label><input type="radio" name="q5"> Não compila</label>
+<label><input type="radio" name="q5"> Compila e <code>cor</code> vale <code>"null"</code></label>
+<label><input type="radio" name="q5"> Compila e para ao rodar com <code>NullPointerException</code></label>
+<label><input type="radio" name="q5"> Compila e <code>cor</code> vale <code>""</code></label>
+</div>
+
+<h3>Missão final: a cor que talvez não exista</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Cor: sem cor;;out:Letras: 0">
+<p class="try-task"><strong>Missão:</strong> o programa para com <code>NullPointerException: getProperty(...) must not be null</code>, porque a configuração <code>cor.favorita</code> não existe e o Java devolve <code>null</code>. Troque o tipo de <code>cor</code> para <code>String?</code>, mostre <code>Cor: sem cor</code> com o Elvis (<code>${cor ?: "sem cor"}</code>) e o número de letras com <code>${cor?.length ?: 0}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val cor: String = System.getProperty("cor.favorita")
+    println("Cor: $cor")
+    println("Letras: ${cor.length}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val cor: String? = System.getProperty("cor.favorita")
+    println("Cor: ${cor ?: "sem cor"}")
+    println("Letras: ${cor?.length ?: 0}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Na JVM, o Kotlin usa qualquer classe do Java com um <code>import</code> (<code>java.time.LocalDate</code>, <code>java.util.Scanner</code>…); objetos se criam sem <code>new</code>.</li>
+  <li><code>getYear()</code> vira <code>year</code>, <code>isLeapYear()</code> vira <code>isLeapYear</code>, e um par <code>get</code>/<code>set</code> vira uma propriedade que se muda com <code>=</code>. Só com getter, é como uma <code>val</code>.</li>
+  <li>Funções da classe (<code>Math.max</code>, <code>Integer.parseInt</code>, <code>LocalDate.of</code>) se chamam pelo nome da classe; num programa Kotlin, prefira os equivalentes do Kotlin quando existem.</li>
+  <li>Nomes do Java que são palavras reservadas do Kotlin vão entre crases: <code>System.`in`</code>.</li>
+  <li>Valores do Java têm tipo de plataforma (<code>String!</code>): podem ser <code>null</code>. Guarde-os com <code>?</code> e use <code>?.</code> e <code>?:</code>; um tipo sem <code>?</code> quebra com <code>NullPointerException</code> se vier <code>null</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
