@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin repeat — fazer a mesma coisa N vezes | Guia Kotlin</title>
+<meta name="description" content="A função repeat do Kotlin para quem nunca programou: repeat(3) { … }, o it que conta as voltas a partir de 0, dar nome à volta, acumular, um repeat dentro de outro, repeat(0), pular uma volta com return@repeat, a diferença para o &quot;-&quot;.repeat(20) de String e para o for, e os erros reais do Kotlin 2.5 (sem parênteses, Double e String no lugar do Int, break fora de laço, it com nome e sem chaves).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">repeat</span></h1>
+
+<p class="intro">A receita do bolo diz "bata a massa 3 vezes", "dobre a massa 5 vezes". Ninguém pergunta "de que número até que número?": é só repetir uma quantidade de vezes. O <a href="for.html">for</a> faz isso, mas pede um intervalo (<code>for (i in 1..3)</code>) mesmo quando você não vai usar o número. Para esse caso, o Kotlin tem uma função pronta, o <code>repeat</code> ("repetir"): <code>repeat(3) { … }</code> roda o bloco 3 vezes. É o laço mais curto do Kotlin.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma do <code>repeat</code>: <code>repeat(vezes) { … }</code>.</li>
+  <li>O <code>it</code>, que diz em que volta você está (começando em 0), e como dar outro nome a ele.</li>
+  <li>Usar uma variável como quantidade, acumular valores e pôr um <code>repeat</code> dentro de outro.</li>
+  <li>O que acontece com <code>repeat(0)</code> e com um número negativo.</li>
+  <li>Pular uma volta com <code>return@repeat</code>, e por que o <code>break</code> não funciona aqui.</li>
+  <li>A diferença entre <code>repeat(20) { print("-") }</code> e <code>"-".repeat(20)</code>, e quando usar <code>repeat</code> ou <code>for</code>.</li>
+  <li>Os erros reais: sem parênteses, sem chaves, um <code>Double</code> ou um <code>String</code> no lugar do número, o <code>break</code> e o <code>it</code> que sumiu.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "bata 3 vezes"</h2>
+<p>A Ana está ensinando o filho a fazer pão. Ela não diz "bata a massa pela primeira vez, pela segunda, pela terceira". Ela diz "bata 3 vezes" e mostra o movimento <strong>uma</strong> vez. O <code>repeat</code> é assim: você escreve o movimento uma vez, entre chaves, e diz quantas vezes ele acontece.</p>
+
+<hr>
+
+<h2>1. O primeiro <code>repeat</code></h2>
+
+<pre class="file" data-file="hurra.kt">fun main() {
+    repeat(3) {
+        println("Hip, hip, hurra!")
+    }
+    println("Parabéns, Ana!")
+}
+</pre>
+
+<pre class="term">$ kotlinc hurra.kt -include-runtime -d hurra.jar
+$ java -jar hurra.jar
+Hip, hip, hurra!
+Hip, hip, hurra!
+Hip, hip, hurra!
+Parabéns, Ana!
+</pre>
+
+<dl class="anatomy">
+  <dt>repeat</dt><dd>"Repetir". Não é uma palavra especial da linguagem, como o <code>for</code>: é uma <strong>função</strong> da biblioteca padrão do Kotlin, que já vem pronta (como o <code>println</code>).</dd>
+  <dt>(3)</dt><dd>Quantas vezes. Tem de ser um <code>Int</code> (um número inteiro).</dd>
+  <dt>{ println("Hip, hip, hurra!") }</dt><dd>O bloco que se repete. Ele fica <strong>depois</strong> dos parênteses, não dentro. (Esse bloco é uma <a href="lambdas.html">lambda</a>, um pedaço de código que se passa para uma função; por enquanto, pense nele como o corpo do laço.)</dd>
+  <dt>Parabéns, Ana!</dt><dd>Depois das 3 voltas, o programa segue para a linha de baixo, uma vez só.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="outre:^(Hip, hip, hurra!\n){3}Parabéns, Ana!\n?$">
+<p class="try-task"><strong>Missão:</strong> a festa está fraca: só um "hurra". Use o <code>repeat</code> para mostrar <code>Hip, hip, hurra!</code> <strong>3</strong> vezes antes do <code>Parabéns, Ana!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Hip, hip, hurra!")
+    println("Parabéns, Ana!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    repeat(3) {
+        println("Hip, hip, hurra!")
+    }
+    println("Parabéns, Ana!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Em que volta estou? O <code>it</code></h2>
+<p>Dentro do bloco, o nome <code>it</code> ("isso", em inglês) guarda o número da volta. Atenção: ele começa em <strong>0</strong>, como as posições de uma lista:</p>
+
+<pre class="file" data-file="it.kt">fun main() {
+    repeat(4) {
+        println("Volta $it")
+    }
+    repeat(3) {
+        println("Bolo ${it + 1} no forno")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc it.kt -include-runtime -d it.jar
+$ java -jar it.jar
+Volta 0
+Volta 1
+Volta 2
+Volta 3
+Bolo 1 no forno
+Bolo 2 no forno
+Bolo 3 no forno
+</pre>
+
+<p>O <code>repeat(4)</code> deu as voltas 0, 1, 2 e 3: quatro voltas, mas a última é a 3. Para contar como as pessoas contam (1, 2, 3), use <code>it + 1</code>, como no segundo <code>repeat</code>. O <code>${ … }</code> é o template com conta, de <a href="templates.html">Templates de String</a>.</p>
+
+<h3>Dar um nome à volta</h3>
+<p>O <code>it</code> é o nome padrão. Se quiser um nome que diga mais, escreva o nome e uma seta logo depois da chave:</p>
+
+<pre class="file" data-file="nome.kt">fun main() {
+    repeat(3) { fornada -&gt;
+        println("Fornada ${fornada + 1} pronta")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc nome.kt -include-runtime -d nome.jar
+$ java -jar nome.jar
+Fornada 1 pronta
+Fornada 2 pronta
+Fornada 3 pronta
+</pre>
+
+<p><code>{ fornada -&gt; … }</code> quer dizer "chame o número da volta de <code>fornada</code>". Com nome próprio, o <code>it</code> deixa de existir nesse bloco (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<div class="trykotlin" data-goal="out:Bolo 1 no forno;;out:Bolo 5 no forno">
+<p class="try-task"><strong>Missão:</strong> a Ana quer os bolos numerados de 1 a 5, mas o programa mostra de <code>Bolo 0</code> a <code>Bolo 4</code>. Corrija com <code>${it + 1}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    repeat(5) {
+        println("Bolo $it no forno")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    repeat(5) {
+        println("Bolo ${it + 1} no forno")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. A quantidade numa variável, e acumular</h2>
+<p>O número de vezes pode vir de uma variável ou de uma conta. E, como no <code>for</code>, dá para somar numa variável criada <strong>antes</strong> do laço. Cada convidado da festa ganha 3 docinhos:</p>
+
+<pre class="file" data-file="docinhos.kt">fun main() {
+    val convidados = 5
+    var docinhos = 0
+    repeat(convidados) {
+        docinhos += 3
+    }
+    println("Docinhos para a festa: $docinhos")
+}
+</pre>
+
+<pre class="term">$ kotlinc docinhos.kt -include-runtime -d docinhos.jar
+$ java -jar docinhos.jar
+Docinhos para a festa: 15
+</pre>
+
+<p>Cinco voltas, e em cada uma <code>docinhos += 3</code>: 0 → 3 → 6 → 9 → 12 → 15. O bloco do <code>repeat</code> enxerga e muda as variáveis de fora dele.</p>
+
+<h3>Um <code>repeat</code> dentro de outro</h3>
+
+<pre class="file" data-file="triangulo.kt">fun main() {
+    repeat(4) { linha -&gt;
+        repeat(linha + 1) {
+            print("*")
+        }
+        println()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc triangulo.kt -include-runtime -d triangulo.jar
+$ java -jar triangulo.jar
+*
+**
+***
+****
+</pre>
+
+<p>O <code>repeat</code> de fora dá 4 voltas (linha 0, 1, 2 e 3). Em cada uma, o de dentro desenha <code>linha + 1</code> estrelas com <code>print</code> (que não pula linha), e o <code>println()</code> pula a linha no fim. Dar o nome <code>linha</code> ao de fora é importante: dentro do <code>repeat</code> de dentro, o <code>it</code> seria a volta <strong>de dentro</strong>.</p>
+
+<h3>Zero vezes, ou menos</h3>
+
+<pre class="file" data-file="zero.kt">fun main() {
+    repeat(0) {
+        println("nunca aparece")
+    }
+    repeat(-2) {
+        println("também não")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc zero.kt -include-runtime -d zero.jar
+$ java -jar zero.jar
+Fim
+</pre>
+
+<p>Com 0 ou com um número negativo, o bloco não roda nenhuma vez, e não dá erro. Se a quantidade vier de uma conta que pode dar zero (nenhum convidado), o programa continua funcionando.</p>
+
+<hr>
+
+<h2>4. Pular uma volta: <code>return@repeat</code></h2>
+<p>No <code>for</code>, o <code>continue</code> pula para a próxima volta (<a href="break-continue.html">break, continue e Rótulos</a>). Dentro do bloco do <code>repeat</code>, o jeito é <code>return@repeat</code>: "termine <strong>esta</strong> volta do <code>repeat</code> aqui". O pão 2 queimou e não vai para a vitrine:</p>
+
+<pre class="file" data-file="pular.kt">fun main() {
+    repeat(5) {
+        if (it == 2) return@repeat
+        println("Pão $it")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc pular.kt -include-runtime -d pular.jar
+$ java -jar pular.jar
+Pão 0
+Pão 1
+Pão 3
+Pão 4
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>return@repeat</dt><dd>O <code>@repeat</code> é um <strong>rótulo</strong>: diz de qual bloco você está saindo. Sem ele, o <code>return</code> sairia do <code>main</code> inteiro, e o programa acabaria ali.</dd>
+  <dt>Pão 3, Pão 4</dt><dd>Só a volta 2 foi pulada: o <code>repeat</code> continuou com a 3 e a 4.</dd>
+</dl>
+
+<p>Para <strong>parar</strong> de vez no meio (o <code>break</code>), o <code>repeat</code> não é a ferramenta certa: use um <code>for</code> ou um <a href="while.html">while</a>, que aceitam <code>break</code>. Tentar o <code>break</code> no <code>repeat</code> dá erro (veja abaixo).</p>
+
+<hr>
+
+<h2>5. <code>repeat(20) { … }</code> ou <code>"-".repeat(20)</code>?</h2>
+<p>Existem dois "repeat" no Kotlin, e é fácil confundir. Um é a função que <strong>repete um bloco</strong>; o outro é um método de <code>String</code> que <strong>monta um texto</strong> repetido:</p>
+
+<pre class="file" data-file="linha.kt">fun main() {
+    repeat(20) {
+        print("-")
+    }
+    println()
+    println("-".repeat(20))
+    println("ab".repeat(3))
+}
+</pre>
+
+<pre class="term">$ kotlinc linha.kt -include-runtime -d linha.jar
+$ java -jar linha.jar
+--------------------
+--------------------
+ababab
+</pre>
+
+<dl class="anatomy">
+  <dt>repeat(20) { print("-") }</dt><dd>A função: roda o bloco 20 vezes, e cada volta imprime um traço.</dd>
+  <dt>"-".repeat(20)</dt><dd>O método de texto (veja <a href="strings-metodos.html">Métodos de String</a>): devolve <strong>um</strong> texto novo, com o traço 20 vezes. Nada é impresso até o <code>println</code>.</dd>
+  <dt>"ab".repeat(3) → ababab</dt><dd>Funciona com textos de qualquer tamanho.</dd>
+</dl>
+
+<p>As duas primeiras linhas ficaram iguais. Para montar um texto repetido, o <code>"-".repeat(20)</code> é mais curto e dá um valor que você pode guardar numa variável.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>"Três vezes" pode ser escrito de três jeitos. Os três rodam o bloco 3 vezes:</p>
+
+<pre class="file" data-file="formas.kt">repeat(3) { println("Volta ${it + 1}") }
+
+for (i in 0..&lt;3) println("Volta ${i + 1}")
+
+for (i in 1..3) println("Volta $i")
+</pre>
+<p>(São trechos, para ler.) O <code>repeat</code> diz a intenção ("três vezes") com menos sinais. O <code>for</code> é melhor quando o número da volta importa de verdade, quando você quer contar a partir de 1 sem o <code>+ 1</code>, ou quando precisa de <code>break</code>.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Fazer a mesma coisa N vezes</td><td><code>repeat(n) { … }</code></td></tr>
+<tr><td>Usar o número da volta, de 1 em diante</td><td><code>for (i in 1..n)</code> (<a href="for.html">for</a>)</td></tr>
+<tr><td>Percorrer uma lista ou um texto</td><td><code>for (item in lista)</code></td></tr>
+<tr><td>Parar no meio, quando algo acontecer</td><td><code>for</code> ou <code>while</code> com <code>break</code></td></tr>
+<tr><td>Repetir sem saber quantas vezes</td><td><code>while</code> (<a href="while.html">while e do-while</a>)</td></tr>
+<tr><td>Montar um texto repetido (<code>"----"</code>)</td><td><code>"-".repeat(n)</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Sem os parênteses</strong>
+<pre class="file" data-file="repsemparenteses.kt">fun main() {
+    repeat 3 {
+        println("Hurra!")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc repsemparenteses.kt -include-runtime -d repsemparenteses.jar
+repsemparenteses.kt:2:5: error: function invocation 'repeat(...)' expected.
+    repeat 3 {
+    ^^^^^^
+repsemparenteses.kt:2:5: error: no value passed for parameter 'times'.
+    repeat 3 {
+    ^^^^^^
+repsemparenteses.kt:2:5: error: no value passed for parameter 'action'.
+    repeat 3 {
+    ^^^^^^
+repsemparenteses.kt:2:12: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    repeat 3 {
+           ^
+</pre>
+<p>O primeiro erro diz tudo: "esperava a chamada da função <code>'repeat(...)'</code>". Como o <code>repeat</code> é uma função, o número vai entre parênteses, como no <code>println(…)</code>. Os outros contam o que ficou faltando: nenhum valor para <code>'times'</code> ("vezes", o número) nem para <code>'action'</code> ("ação", o bloco). <strong>Como consertar:</strong> <code>repeat(3) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem as chaves</strong>
+<pre class="file" data-file="repsemchaves.kt">fun main() {
+    repeat(3) println("Hurra!")
+}
+</pre>
+<pre class="term">$ kotlinc repsemchaves.kt -include-runtime -d repsemchaves.jar
+repsemchaves.kt:2:5: error: no value passed for parameter 'action'.
+    repeat(3) println("Hurra!")
+    ^^^^^^
+repsemchaves.kt:2:15: error: unresolved reference 'println' on receiver of type 'Unit'.
+    repeat(3) println("Hurra!")
+              ^^^^^^^
+</pre>
+<p>No <code>for</code> e no <code>if</code>, uma linha só dispensa as chaves. No <code>repeat</code>, não: as chaves <strong>são</strong> o bloco que a função recebe. Sem elas, "nenhum valor para o parâmetro <code>'action'</code>". <strong>Como consertar:</strong> <code>repeat(3) { println("Hurra!") }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um número com vírgula</strong>
+<pre class="file" data-file="repdecimal.kt">fun main() {
+    repeat(2.5) {
+        println("Hurra!")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc repdecimal.kt -include-runtime -d repdecimal.jar
+repdecimal.kt:2:12: error: argument type mismatch: actual type is 'Double', but 'Int' was expected.
+    repeat(2.5) {
+           ^^^
+</pre>
+<p>"Tipo do argumento não combina: veio <code>'Double'</code>, esperava <code>'Int'</code>." Não existe "duas vezes e meia". <strong>Como consertar:</strong> use um inteiro; se o número vem de uma conta com <code>Double</code>, converta com <code>toInt()</code> (<a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Um texto no lugar do número</strong>
+<pre class="file" data-file="reptexto.kt">fun main() {
+    val vezes = "3"
+    repeat(vezes) {
+        println("Hurra!")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc reptexto.kt -include-runtime -d reptexto.jar
+reptexto.kt:3:12: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    repeat(vezes) {
+           ^^^^^
+</pre>
+<p>Acontece muito quando o número vem do teclado: o <code>readln()</code> sempre devolve texto (<a href="readln.html">Lendo o Teclado</a>). <code>"3"</code>, com aspas, é um <code>String</code>. <strong>Como consertar:</strong> <code>repeat(vezes.toInt()) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>break</code> dentro do <code>repeat</code></strong>
+<pre class="file" data-file="repbreak.kt">fun main() {
+    repeat(5) {
+        if (it == 2) break
+        println("Pão $it")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc repbreak.kt -include-runtime -d repbreak.jar
+repbreak.kt:3:22: error: 'break' and 'continue' are only allowed inside loops.
+        if (it == 2) break
+                     ^^^^^
+</pre>
+<p>"<code>break</code> e <code>continue</code> só são permitidos dentro de laços." Para o Kotlin, o <code>repeat</code> é uma função comum, não um laço da linguagem. <strong>Como consertar:</strong> para pular a volta, <code>return@repeat</code>; para parar de vez, troque por <code>for (i in 0..&lt;5) { if (i == 2) break; … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Deu nome, mas usou o <code>it</code></strong>
+<pre class="file" data-file="repit.kt">fun main() {
+    repeat(3) { fornada -&gt;
+        println("Fornada $it")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc repit.kt -include-runtime -d repit.jar
+repit.kt:3:27: error: unresolved reference 'it'.
+        println("Fornada $it")
+                          ^^
+</pre>
+<p>Quando você escreve <code>fornada -&gt;</code>, o número da volta passa a se chamar <code>fornada</code>, e o <code>it</code> deixa de existir: "referência não resolvida: <code>'it'</code>". <strong>Como consertar:</strong> use o nome que você deu (<code>$fornada</code>), ou apague o <code>fornada -&gt;</code> e fique com o <code>it</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>repeat(n) { … }</code></td><td>Roda o bloco <code>n</code> vezes (<code>n</code> é um <code>Int</code>)</td></tr>
+<tr><td><code>it</code></td><td>O número da volta: 0, 1, …, <code>n - 1</code></td></tr>
+<tr><td><code>repeat(n) { volta -&gt; … }</code></td><td>O mesmo, com o nome <code>volta</code> no lugar do <code>it</code></td></tr>
+<tr><td><code>repeat(0) { … }</code>, <code>repeat(-1) { … }</code></td><td>Não roda nenhuma vez (sem erro)</td></tr>
+<tr><td><code>return@repeat</code></td><td>Termina a volta atual e passa para a próxima</td></tr>
+<tr><td><code>"-".repeat(n)</code></td><td>Outra coisa: o texto <code>"-"</code> repetido <code>n</code> vezes</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar "Oi!" 4 vezes:</p>
+<div class="ex-code"><input data-answer="repeat" aria-label="nome da função"><input data-answer="(4)" aria-label="quantidade entre parênteses"> { println("Oi!") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. A última volta</h3>
+<p>No <code>repeat(4) { println(it) }</code>, qual é o último número mostrado?</p>
+<div class="ex-code">Mostra <input data-answer="3" aria-label="último número"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantos docinhos?</h3>
+<pre class="file" data-file="ex3.kt">var docinhos = 0
+repeat(5) {
+    docinhos += 3
+}
+println(docinhos)
+</pre>
+<div class="ex-code">Mostra <input data-answer="15" aria-label="total de docinhos"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println("=".repeat(3))</code>?</p>
+<label><input type="radio" name="q4"> <code>=</code> três vezes, um por linha</label>
+<label><input type="radio" name="q4"> <code>===</code></label>
+<label><input type="radio" name="q4"> Erro: falta o bloco entre chaves</label>
+<label><input type="radio" name="q4"> <code>3</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Como pular a volta 2 dentro de um <code>repeat</code>?</p>
+<label><input type="radio" name="q5"> <code>if (it == 2) break</code></label>
+<label><input type="radio" name="q5"> <code>if (it == 2) continue</code></label>
+<label><input type="radio" name="q5"> <code>if (it == 2) return@repeat</code></label>
+<label><input type="radio" name="q5"> <code>if (it == 2) return</code></label>
+</div>
+
+<h3>Missão final: a pirâmide de pães</h3>
+
+<div class="trykotlin" data-goal="outre:^\*\n\*\*\n\*\*\*\n\*\*\*\*\n\*\*\*\*\*\n?$">
+<p class="try-task"><strong>Missão:</strong> a vitrine da padaria vai ter uma pirâmide de 5 andares: 1 pão no primeiro, 2 no segundo… até 5. Hoje o programa só desenha uma linha de 5. Ponha esse <code>repeat</code> dentro de outro, <code>repeat(5) { andar -&gt; … }</code>, desenhe <code>andar + 1</code> estrelas e pule a linha no fim de cada andar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    repeat(5) {
+        print("*")
+    }
+    println()
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    repeat(5) { andar -&gt;
+        repeat(andar + 1) {
+            print("*")
+        }
+        println()
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>repeat(n) { … }</code> roda o bloco <code>n</code> vezes. É uma função da biblioteca padrão, e o bloco vai entre chaves, depois dos parênteses.</li>
+  <li>O <code>it</code> é o número da volta, de 0 a <code>n - 1</code>; para contar de 1, use <code>it + 1</code>. Com <code>{ volta -&gt; … }</code>, o nome passa a ser <code>volta</code>.</li>
+  <li><code>repeat(0)</code> e números negativos não rodam o bloco, sem erro.</li>
+  <li><code>return@repeat</code> pula para a próxima volta; <code>break</code> e <code>continue</code> não funcionam no <code>repeat</code>.</li>
+  <li><code>"-".repeat(20)</code> é outra coisa: um texto repetido.</li>
+  <li>Use <code>repeat</code> para "N vezes"; <code>for</code> quando o número da volta importa ou quando precisa parar no meio.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
