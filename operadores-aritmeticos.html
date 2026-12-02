@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Operadores Aritméticos — somar, subtrair, multiplicar, dividir e o resto | Guia Kotlin</title>
+<meta name="description" content="Os operadores aritméticos do Kotlin para quem nunca programou: + - * / e %, a divisão inteira que corta as casas (7 / 2 dá 3), o resto da divisão, a ordem das contas e os parênteses, rem e mod com números negativos, a divisão por zero no Int (ArithmeticException) e no Double (Infinity e NaN) e os erros reais do kotlinc 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Operadores Aritméticos</span></h1>
+
+<p class="intro">A Ana assou 17 pães e quer colocá-los em sacolas de 5. Quantas sacolas ficam cheias? Quantos pães sobram? Para responder, o programa faz contas, e as contas se escrevem com os <strong>operadores aritméticos</strong>: os sinais <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> e <code>%</code>. Quatro deles você conhece da escola. O que surpreende é a divisão: no Kotlin, <code>17 / 5</code> dá <strong>3</strong>, e não 3,4.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Os cinco operadores: soma, subtração, multiplicação, divisão e resto.</li>
+  <li>A <strong>divisão inteira</strong>: por que <code>7 / 2</code> dá <code>3</code> e como obter <code>3.5</code>.</li>
+  <li>O <strong>resto</strong> da divisão (<code>%</code>) e para que ele serve: par ou ímpar, horas e minutos, o que sobra.</li>
+  <li>A <strong>ordem das contas</strong> (multiplicação antes da soma) e os parênteses.</li>
+  <li>A diferença entre <code>rem</code> e <code>mod</code> quando o número é negativo.</li>
+  <li>O que acontece ao <strong>dividir por zero</strong>: no <code>Int</code>, o programa para com uma exceção; no <code>Double</code>, sai <code>Infinity</code> ou <code>NaN</code>.</li>
+  <li>Os erros reais do <code>kotlinc</code>: o <code>^</code> que não é potência, o <code>x</code> que não é vezes e o <code>Int</code> que não entra num <code>Double</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a calculadora e a divisão "de cabeça"</h2>
+<p>Na escola você aprendeu dois jeitos de dividir. Um é o da calculadora: 17 ÷ 5 = 3,4. O outro é a divisão "de chave", a do primário: 17 dividido por 5 dá <strong>3</strong> e sobra <strong>2</strong>. Esse segundo jeito é o que serve na padaria: ninguém vende 0,4 de sacola.</p>
+<p>O Kotlin faz os dois. Quem escolhe é o <strong>tipo</strong> dos números:</p>
+<ul>
+  <li>com números inteiros (<code>Int</code>, veja <a href="inteiros.html">Números Inteiros</a>), a divisão é a "de chave": dá o <strong>quociente</strong> sem vírgula, e o <code>%</code> dá o <strong>resto</strong>;</li>
+  <li>com números decimais (<code>Double</code>, veja <a href="decimais.html">Números Decimais</a>), a divisão é a da calculadora: <code>17.0 / 5</code> dá <code>3.4</code>.</li>
+</ul>
+
+<hr>
+
+<h2>1. Os cinco operadores</h2>
+
+<pre class="file" data-file="padaria.kt">fun main() {
+    val paes = 17
+    val porSacola = 5
+    println(paes + porSacola)
+    println(paes - porSacola)
+    println(paes * porSacola)
+    println(paes / porSacola)
+    println(paes % porSacola)
+}
+</pre>
+
+<pre class="term">$ kotlinc padaria.kt -include-runtime -d padaria.jar
+$ java -jar padaria.jar
+22
+12
+85
+3
+2
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th></tr>
+<tr><td><code>+</code></td><td>soma (adição)</td><td><code>17 + 5</code></td><td><code>22</code></td></tr>
+<tr><td><code>-</code></td><td>subtração</td><td><code>17 - 5</code></td><td><code>12</code></td></tr>
+<tr><td><code>*</code></td><td>multiplicação (o asterisco faz o papel do "×")</td><td><code>17 * 5</code></td><td><code>85</code></td></tr>
+<tr><td><code>/</code></td><td>divisão (a barra faz o papel do "÷")</td><td><code>17 / 5</code></td><td><code>3</code> (com <code>Int</code>, sem as casas decimais)</td></tr>
+<tr><td><code>%</code></td><td>resto da divisão</td><td><code>17 % 5</code></td><td><code>2</code></td></tr>
+</table>
+</div>
+
+<p>Os espaços em volta dos operadores não são obrigatórios (<code>paes+porSacola</code> também funciona), mas as convenções do Kotlin pedem <strong>um espaço de cada lado</strong>: a conta fica mais fácil de ler. A conta pode ter números escritos direto (<code>17 + 5</code>), variáveis (<code>paes + porSacola</code>) ou as duas coisas (<code>paes + 1</code>).</p>
+
+<hr>
+
+<h2>2. A divisão inteira corta as casas decimais</h2>
+<p>Quando os dois lados da <code>/</code> são inteiros, o resultado também é inteiro. O Kotlin faz a conta e <strong>joga fora</strong> o que viria depois da vírgula. Ele não arredonda:</p>
+
+<pre class="file" data-file="divisao.kt">fun main() {
+    println(7 / 2)
+    println(9 / 10)
+    println(19 / 10)
+    println(-7 / 2)
+}
+</pre>
+
+<pre class="term">$ kotlinc divisao.kt -include-runtime -d divisao.jar
+$ java -jar divisao.jar
+3
+0
+1
+-3
+</pre>
+
+<dl class="anatomy">
+  <dt>7 / 2 → 3</dt><dd>3,5 sem a parte ",5".</dd>
+  <dt>9 / 10 → 0</dt><dd>0,9 vira <strong>0</strong>. Não arredondou para 1: só cortou.</dd>
+  <dt>19 / 10 → 1</dt><dd>1,9 vira 1. De novo, cortou.</dd>
+  <dt>-7 / 2 → -3</dt><dd>−3,5 vira −3: o corte vai sempre <strong>em direção ao zero</strong>, também com negativos.</dd>
+</dl>
+
+<p>Isso não é defeito: é a divisão que conta coisas inteiras. Na padaria, ela responde "quantas sacolas ficam <strong>cheias</strong>". E o <code>%</code> responde o resto da pergunta:</p>
+
+<pre class="file" data-file="sacolas.kt">fun main() {
+    val paes = 17
+    val porSacola = 5
+    val sacolas = paes / porSacola
+    val sobra = paes % porSacola
+    println("$sacolas sacolas cheias e $sobra pães soltos")
+}
+</pre>
+
+<pre class="term">$ kotlinc sacolas.kt -include-runtime -d sacolas.jar
+$ java -jar sacolas.jar
+3 sacolas cheias e 2 pães soltos
+</pre>
+
+<p>A prova dos nove da escola vale aqui: <code>sacolas * porSacola + sobra</code> = 3 × 5 + 2 = 17, os pães do começo. (O <code>$sacolas</code> dentro do texto põe o valor da variável ali; veja <a href="templates.html">String Templates</a>.)</p>
+
+<div class="trykotlin" data-goal="out:3 sacolas cheias e 5 pães soltos;;src:%">
+<p class="try-task"><strong>Missão:</strong> no sábado a Ana assou <strong>23</strong> pães, e as sacolas novas levam <strong>6</strong>. Mude os dois números e rode: quantas sacolas cheias e quantos pães soltos?</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 17
+    val porSacola = 5
+    val sacolas = paes / porSacola
+    val sobra = paes % porSacola
+    println("$sacolas sacolas cheias e $sobra pães soltos")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val paes = 23
+    val porSacola = 6
+    val sacolas = paes / porSacola
+    val sobra = paes % porSacola
+    println("$sacolas sacolas cheias e $sobra pães soltos")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>3 sacolas cheias e 5 pães soltos</code>.</p>
+
+<hr>
+
+<h2>3. Para que serve o resto (<code>%</code>)</h2>
+<p>O <code>%</code> (lê-se "módulo" ou "resto") aparece em muito mais lugar do que parece:</p>
+
+<pre class="file" data-file="resto.kt">fun main() {
+    println(10 % 2)
+    println(7 % 2)
+    println(1234 % 10)
+    val minutos = 135
+    println("${minutos / 60} h e ${minutos % 60} min")
+}
+</pre>
+
+<pre class="term">$ kotlinc resto.kt -include-runtime -d resto.jar
+$ java -jar resto.jar
+0
+1
+4
+2 h e 15 min
+</pre>
+
+<dl class="anatomy">
+  <dt>10 % 2 → 0 e 7 % 2 → 1</dt><dd><strong>Par ou ímpar</strong>: se o resto da divisão por 2 é 0, o número é par; se é 1, é ímpar. É o teste mais usado do <code>%</code>.</dd>
+  <dt>1234 % 10 → 4</dt><dd>O resto da divisão por 10 é o <strong>último algarismo</strong> do número.</dd>
+  <dt>minutos / 60 e minutos % 60</dt><dd>A dupla <code>/</code> e <code>%</code> converte unidades: 135 minutos = 2 horas (135 / 60) e 15 minutos que sobram (135 % 60). Dentro do texto, a conta vai entre <code>${ }</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Quando você quer a vírgula: o <code>Double</code></h2>
+<p>Para a divisão da calculadora, <strong>pelo menos um</strong> dos lados precisa ser decimal:</p>
+
+<pre class="file" data-file="decimal.kt">fun main() {
+    println(7.0 / 2)
+    println(7 / 2.0)
+    println(7 / 2)
+    val conta = 7
+    val pessoas = 2
+    println(conta / pessoas)
+    println(conta.toDouble() / pessoas)
+    println(17.5 % 5)
+}
+</pre>
+
+<pre class="term">$ kotlinc decimal.kt -include-runtime -d decimal.jar
+$ java -jar decimal.jar
+3.5
+3.5
+3
+3
+3.5
+2.5
+</pre>
+
+<dl class="anatomy">
+  <dt>7.0 / 2 e 7 / 2.0 → 3.5</dt><dd>Um <code>Double</code> de um lado basta: o Kotlin faz a conta em <code>Double</code>, e o resultado também é <code>Double</code>.</dd>
+  <dt>7 / 2 → 3</dt><dd>Dois <code>Int</code>: divisão inteira, como na seção 2.</dd>
+  <dt>conta / pessoas → 3</dt><dd>Com variáveis acontece igual: as duas são <code>Int</code> (o Kotlin descobriu pelo <code>7</code> e pelo <code>2</code>), então a divisão é inteira.</dd>
+  <dt>conta.toDouble() / pessoas → 3.5</dt><dd>Quando os números já estão em variáveis <code>Int</code>, converta um deles com <code>.toDouble()</code> (veja <a href="conversao.html">Conversão de Tipos</a>) antes de dividir.</dd>
+  <dt>17.5 % 5 → 2.5</dt><dd>O <code>%</code> também funciona com decimais: 17,5 = 3 × 5 + <strong>2,5</strong>.</dd>
+</dl>
+
+<div class="warning">
+<strong>Converter depois não adianta</strong>
+<p><code>(conta / pessoas).toDouble()</code> dá <code>3.0</code>, e não <code>3.5</code>: a divisão inteira já aconteceu dentro dos parênteses e cortou o ",5"; o <code>toDouble()</code> só converte o 3 que sobrou. Converta <strong>antes</strong> de dividir.</p>
+</div>
+
+<p>Repare que o <code>println</code> mostra <code>3.5</code> com <strong>ponto</strong>: é o jeito do Kotlin escrever números. Para mostrar <code>3,5</code> com vírgula, como no Brasil, use <code>"%.1f".format(...)</code> (veja <a href="format.html">Formatando Números</a>).</p>
+
+<hr>
+
+<h2>5. A ordem das contas e os parênteses</h2>
+<p>Como na matemática da escola, <code>*</code>, <code>/</code> e <code>%</code> são feitos <strong>antes</strong> de <code>+</code> e <code>-</code>. Operadores do mesmo grupo vão da <strong>esquerda para a direita</strong>. Para mudar a ordem, use parênteses:</p>
+
+<pre class="file" data-file="precedencia.kt">fun main() {
+    val nota1 = 7.0
+    val nota2 = 8.0
+    println(nota1 + nota2 / 2)
+    println((nota1 + nota2) / 2)
+    println(2 + 3 * 4)
+    println((2 + 3) * 4)
+    println(10 - 4 - 3)
+    val temperatura = 5
+    println(-temperatura)
+}
+</pre>
+
+<pre class="term">$ kotlinc precedencia.kt -include-runtime -d precedencia.jar
+$ java -jar precedencia.jar
+11.0
+7.5
+14
+20
+3
+-5
+</pre>
+
+<dl class="anatomy">
+  <dt>nota1 + nota2 / 2 → 11.0</dt><dd>O erro clássico da média: o Kotlin dividiu só o 8 por 2 (dá 4) e depois somou o 7. A média da Ana não é 11!</dd>
+  <dt>(nota1 + nota2) / 2 → 7.5</dt><dd>Com parênteses, a soma vem primeiro: 15 / 2 = 7,5. Esta é a média certa.</dd>
+  <dt>2 + 3 * 4 → 14 e (2 + 3) * 4 → 20</dt><dd>Primeiro a multiplicação (3 × 4 = 12, mais 2); com parênteses, primeiro a soma.</dd>
+  <dt>10 - 4 - 3 → 3</dt><dd>Da esquerda para a direita: (10 − 4) − 3. Não é 10 − (4 − 3), que daria 9.</dd>
+  <dt>-temperatura → -5</dt><dd>O <code>-</code> na frente de um valor só (o "menos unário") troca o sinal. Ele vem antes de todas as contas acima: <code>-2 * 3</code> é (−2) × 3.</dd>
+</dl>
+
+<div class="tip">
+<strong>Na dúvida, parênteses</strong>
+<p>Parênteses a mais não custam nada e deixam a intenção clara para quem lê. <code>(preco * quantidade) + taxa</code> é mais fácil de conferir do que <code>preco * quantidade + taxa</code>, mesmo dando o mesmo resultado.</p>
+</div>
+
+<hr>
+
+<h2>6. Números negativos: <code>rem</code> e <code>mod</code></h2>
+<p>Com números positivos, o resto é sempre o da escola. Com negativos, há duas respostas possíveis, e o Kotlin tem uma função para cada:</p>
+
+<pre class="file" data-file="remmod.kt">fun main() {
+    println(7 % 3)
+    println(-7 % 3)
+    println((-7).rem(3))
+    println((-7).mod(3))
+    println(-7.mod(3))
+    println(-7 / 2)
+    println((-7).floorDiv(2))
+}
+</pre>
+
+<pre class="term">$ kotlinc remmod.kt -include-runtime -d remmod.jar
+$ java -jar remmod.jar
+1
+-1
+-1
+2
+-1
+-3
+-4
+</pre>
+
+<dl class="anatomy">
+  <dt>-7 % 3 → -1</dt><dd>O <code>%</code> dá o resto com o <strong>sinal do número da esquerda</strong> (o dividendo): −7 = (−2) × 3 + (<strong>−1</strong>). Isso combina com a divisão que corta em direção ao zero (−7 / 3 dá −2).</dd>
+  <dt>(-7).rem(3) → -1</dt><dd><code>rem</code> (de <em>remainder</em>, "resto") é o nome do <code>%</code> como função: <code>a % b</code> e <code>a.rem(b)</code> são a mesma coisa.</dd>
+  <dt>(-7).mod(3) → 2</dt><dd><code>mod</code> (de "módulo") dá o resto com o <strong>sinal do número da direita</strong> (o divisor): −7 = (−3) × 3 + <strong>2</strong>. Com divisor positivo, o resultado fica sempre entre 0 e o divisor menos 1, como num relógio.</dd>
+  <dt>-7.mod(3) → -1</dt><dd>Pegadinha: sem os parênteses, o Kotlin faz primeiro <code>7.mod(3)</code> (dá 1) e só depois troca o sinal. A chamada com ponto vem antes do menos unário. Por isso o número negativo vai entre parênteses: <code>(-7).mod(3)</code>.</dd>
+  <dt>(-7).floorDiv(2) → -4</dt><dd>A divisão "irmã" do <code>mod</code>: em vez de cortar em direção ao zero (−3), arredonda <strong>para baixo</strong> (−4).</dd>
+</dl>
+
+<p>Para que serve? Para "dar a volta" num ciclo, como os dias da semana. Hoje é quarta-feira (dia 3, contando o domingo como 0). Que dia foi 5 dias atrás?</p>
+
+<pre class="file" data-file="semana.kt">fun main() {
+    val hoje = 3 // 0 = domingo, 1 = segunda, 2 = terça, 3 = quarta...
+    val diasAtras = 5
+    println((hoje - diasAtras) % 7)
+    println((hoje - diasAtras).mod(7))
+}
+</pre>
+
+<pre class="term">$ kotlinc semana.kt -include-runtime -d semana.jar
+$ java -jar semana.jar
+-2
+5
+</pre>
+
+<p>3 − 5 = −2. O <code>%</code> responde <code>-2</code>, que não é dia nenhum. O <code>mod</code> dá a volta na semana e responde <code>5</code>: <strong>sexta-feira</strong>. Regra prática: com números que podem ficar negativos e um ciclo (dias, horas, posições numa roda), use <code>mod</code>; no resto dos casos, o <code>%</code> de sempre.</p>
+
+<div class="trykotlin" data-goal="out:Dia: 5;;src:\.mod\(">
+<p class="try-task"><strong>Missão:</strong> o programa diz <code>Dia: -2</code>, que não existe. Troque o <code>%</code> pela função <code>mod</code> para ele responder o dia certo (5, sexta-feira).</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val hoje = 3
+    val diasAtras = 5
+    println("Dia: ${(hoje - diasAtras) % 7}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val hoje = 3
+    val diasAtras = 5
+    println("Dia: ${(hoje - diasAtras).mod(7)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>7. Dividir por zero</h2>
+<p>Na escola, dividir por zero "não pode". No Kotlin, o que acontece depende do tipo.</p>
+
+<h3>Com <code>Int</code>: o programa para</h3>
+
+<pre class="file" data-file="zero.kt">fun main() {
+    val paes = 17
+    val sacolas = 0
+    println("Dividindo...")
+    println(paes / sacolas)
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc zero.kt -include-runtime -d zero.jar
+$ java -jar zero.jar
+Dividindo...
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at ZeroKt.main(zero.kt:5)
+	at ZeroKt.main(zero.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>Dividindo...</dt><dd>A linha 4 rodou normalmente: o problema só aparece quando o programa <strong>chega</strong> na divisão.</dd>
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução principal": o programa encontrou uma situação que não sabe resolver e parou ali.</dd>
+  <dt>java.lang.ArithmeticException: / by zero</dt><dd>O tipo da exceção (<em>ArithmeticException</em>, "exceção aritmética") e a mensagem: "divisão por zero". O nome começa com <code>java.lang</code> porque o programa roda na JVM, a máquina do Java (veja <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>).</dd>
+  <dt>at ZeroKt.main(zero.kt:5)</dt><dd>Onde aconteceu: na função <code>main</code> do arquivo <code>zero.kt</code>, <strong>linha 5</strong>, a do <code>paes / sacolas</code>. (<code>ZeroKt</code> é o nome que o <code>kotlinc</code> dá ao código do arquivo <code>zero.kt</code>.) A última linha, sem número, é uma parte interna e pode ser ignorada.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>java</code> terminou com o código 1, "deu errado". O <code>Fim</code> nunca apareceu.</dd>
+</dl>
+
+<p>O resto também é uma divisão, então <code>paes % 0</code> dá a <strong>mesma</strong> exceção:</p>
+
+<pre class="file" data-file="zeroresto.kt">fun main() {
+    val paes = 17
+    val porSacola = 0
+    println(paes % porSacola)
+}
+</pre>
+
+<pre class="term">$ kotlinc zeroresto.kt -include-runtime -d zeroresto.jar
+$ java -jar zeroresto.jar
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at ZerorestoKt.main(zeroresto.kt:4)
+	at ZerorestoKt.main(zeroresto.kt)
+</pre>
+
+<p>Quando o zero está escrito direto no código, o <code>kotlinc</code> percebe e <strong>avisa</strong>, mas compila assim mesmo:</p>
+
+<pre class="file" data-file="zerolit.kt">fun main() {
+    println(10 / 0)
+}
+</pre>
+
+<pre class="term">$ kotlinc zerolit.kt -include-runtime -d zerolit.jar
+zerolit.kt:2:13: warning: division by zero.
+    println(10 / 0)
+            ^^^^^^
+$ java -jar zerolit.jar
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at ZerolitKt.main(zerolit.kt:2)
+	at ZerolitKt.main(zerolit.kt)
+$ echo $?
+1
+</pre>
+
+<p>O <code>warning:</code> ("aviso") não impede o jar de ser criado: o programa roda e quebra do mesmo jeito. Quando o zero vem de uma variável, como no <code>zero.kt</code>, nem o aviso aparece. Para não quebrar, confira antes de dividir (<code>if (sacolas != 0)</code>, nas aulas <a href="operadores-comparacao.html">Comparação</a> e <a href="if-else.html">if e else</a>) ou trate a exceção (<a href="excecoes.html">Exceções</a>).</p>
+
+<h3>Com <code>Double</code>: <code>Infinity</code> e <code>NaN</code>, sem parar</h3>
+
+<pre class="file" data-file="zerodouble.kt">fun main() {
+    println(10.0 / 0)
+    println(-10.0 / 0)
+    println(0.0 / 0)
+    println(10.0 % 0)
+    println(10 / 0.0)
+}
+</pre>
+
+<pre class="term">$ kotlinc zerodouble.kt -include-runtime -d zerodouble.jar
+$ java -jar zerodouble.jar
+Infinity
+-Infinity
+NaN
+NaN
+Infinity
+</pre>
+
+<p>Com decimais não há exceção nenhuma: <code>10.0 / 0</code> dá <code>Infinity</code> ("infinito"), com sinal, e <code>0.0 / 0</code> e <code>10.0 % 0</code> dão <code>NaN</code> (<em>Not a Number</em>, "não é um número"). O programa continua, e esses valores "contaminam" as contas seguintes. A aula <a href="decimais.html">Números Decimais</a> mostra como reconhecê-los.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Conta</th><th>Com <code>Int</code></th><th>Com <code>Double</code></th></tr>
+<tr><td><code>10 / 0</code></td><td><code>ArithmeticException: / by zero</code></td><td><code>Infinity</code></td></tr>
+<tr><td><code>-10 / 0</code></td><td><code>ArithmeticException: / by zero</code></td><td><code>-Infinity</code></td></tr>
+<tr><td><code>0 / 0</code></td><td><code>ArithmeticException: / by zero</code></td><td><code>NaN</code></td></tr>
+<tr><td><code>10 % 0</code></td><td><code>ArithmeticException: / by zero</code></td><td><code>NaN</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Cada operador é, por baixo, uma <strong>função</strong> com nome em inglês: <code>a + b</code> é o mesmo que <code>a.plus(b)</code>. Quase sempre o operador é a melhor escolha; os nomes aparecem em documentação e em funções como <code>mod</code>, que não têm sinal próprio. Para <strong>potência</strong> (2³), o Kotlin não tem operador: use a função <code>pow</code> da biblioteca <code>kotlin.math</code>, que trabalha com <code>Double</code>.</p>
+
+<pre class="file" data-file="funcoes.kt">import kotlin.math.pow
+
+fun main() {
+    println(17.plus(5))
+    println(17.div(5))
+    println(17.rem(5))
+    println(2.0.pow(3))
+    println(Math.floorMod(-7, 3))
+}
+</pre>
+
+<pre class="term">$ kotlinc funcoes.kt -include-runtime -d funcoes.jar
+$ java -jar funcoes.jar
+22
+3
+2
+8.0
+2
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer</th><th>Use</th><th>Também existe</th></tr>
+<tr><td>Somar, subtrair, multiplicar</td><td><code>a + b</code>, <code>a - b</code>, <code>a * b</code></td><td><code>a.plus(b)</code>, <code>a.minus(b)</code>, <code>a.times(b)</code></td></tr>
+<tr><td>Quantas vezes cabe (divisão inteira)</td><td><code>a / b</code> com <code>Int</code></td><td><code>a.div(b)</code>; <code>a.floorDiv(b)</code> arredonda para baixo com negativos</td></tr>
+<tr><td>Divisão com vírgula</td><td><code>a.toDouble() / b</code> ou <code>7.0 / 2</code></td><td>—</td></tr>
+<tr><td>O que sobra (números positivos)</td><td><code>a % b</code></td><td><code>a.rem(b)</code></td></tr>
+<tr><td>Dar a volta num ciclo (pode ficar negativo)</td><td><code>a.mod(b)</code></td><td><code>Math.floorMod(a, b)</code>, do Java</td></tr>
+<tr><td>Potência</td><td><code>base.pow(expoente)</code> (com <code>import kotlin.math.pow</code>)</td><td><code>Math.pow(2.0, 3.0)</code>, do Java</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>A média que não entra no <code>Double</code></strong>
+<pre class="file" data-file="errmedia.kt">fun main() {
+    val media: Double = (7 + 8) / 2
+    println(media)
+}
+</pre>
+<pre class="term">$ kotlinc errmedia.kt -include-runtime -d errmedia.jar
+errmedia.kt:2:23: error: initializer type mismatch: expected 'Double', actual 'Int'.
+    val media: Double = (7 + 8) / 2
+                      ^
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>errmedia.kt:2:23: error:</dt><dd>Arquivo <code>errmedia.kt</code>, linha 2, coluna 23 (onde está o <code>^</code>): um erro de compilação. O jar não é criado.</dd>
+  <dt>initializer type mismatch</dt><dd>"O tipo do valor inicial não combina." O valor inicial (<em>initializer</em>) é o que vem depois do <code>=</code>.</dd>
+  <dt>expected 'Double', actual 'Int'.</dt><dd>"Esperado <code>Double</code>, veio <code>Int</code>." <code>(7 + 8) / 2</code> é uma conta entre inteiros, e o resultado (7) é <code>Int</code>. O Kotlin não transforma um <code>Int</code> em <code>Double</code> sozinho.</dd>
+</dl>
+<p>Esse erro é uma ajuda: sem o <code>: Double</code>, o programa compilaria e mostraria <code>7</code>, uma média errada e silenciosa. <strong>Como consertar:</strong> faça a conta em <code>Double</code>: <code>(7 + 8) / 2.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>^</code> não é potência</strong>
+<pre class="file" data-file="errpot.kt">fun main() {
+    val area = 3 ^ 2
+    println(area)
+}
+</pre>
+<pre class="term">$ kotlinc errpot.kt -include-runtime -d errpot.jar
+errpot.kt:2:18: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val area = 3 ^ 2
+                 ^^^
+</pre>
+<p>"Erro de sintaxe: símbolos inesperados (use <code>;</code> para separar expressões na mesma linha)." O Kotlin não conhece o <code>^</code>: para ele, a instrução terminou no <code>3</code>, e o <code>^ 2</code> que sobrou não faz sentido. A sugestão do <code>;</code> não ajuda aqui. <strong>Como consertar:</strong> <code>3 * 3</code>, ou <code>3.0.pow(2)</code> com <code>import kotlin.math.pow</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>x</code> não é vezes</strong>
+<pre class="file" data-file="errx.kt">fun main() {
+    val total = 3 x 4
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errx.kt -include-runtime -d errx.jar
+errx.kt:2:19: error: unresolved reference 'x' on receiver of type 'Int'.
+    val total = 3 x 4
+                  ^
+</pre>
+<p>"Referência não resolvida: <code>x</code>, sobre um valor do tipo <code>Int</code>." O Kotlin achou que <code>x</code> era o nome de uma função que se escreve entre dois valores, sem ponto nem parênteses (como o <code>downTo</code> de <a href="intervalos.html">Intervalos</a>), e não achou nenhuma com esse nome. <strong>Como consertar:</strong> a multiplicação é o asterisco: <code>3 * 4</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>pow</code> num <code>Int</code></strong>
+<pre class="file" data-file="errpowint.kt">import kotlin.math.pow
+
+fun main() {
+    println(2.pow(3))
+}
+</pre>
+<pre class="term">$ kotlinc errpowint.kt -include-runtime -d errpowint.jar
+errpowint.kt:4:15: error: none of the following candidates is applicable:
+
+fun Double.pow(x: Double): Double:
+  Candidate 'fun Double.pow(x: Double): Double' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun Double.pow(n: Int): Double:
+  Candidate 'fun Double.pow(n: Int): Double' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun Float.pow(x: Float): Float:
+  Candidate 'fun Float.pow(x: Float): Float' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun Float.pow(n: Int): Float:
+  Candidate 'fun Float.pow(n: Int): Float' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+    println(2.pow(3))
+              ^^^
+</pre>
+<p>A mensagem é longa, mas diz uma coisa só: "nenhuma das opções serve". O <code>kotlinc</code> lista as quatro funções <code>pow</code> que conhece, todas para <code>Double</code> ou <code>Float</code>, e explica que cada uma não serve porque o valor da frente (o <em>receiver</em>, "receptor") é <code>Int</code>. <strong>Como consertar:</strong> <code>2.0.pow(3)</code>, que dá <code>8.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O zero que só aparece com o programa rodando</strong>
+<p>O <code>zero.kt</code> da seção 7 compila sem nenhum aviso e quebra na hora de rodar, com <code>java.lang.ArithmeticException: / by zero</code> e código de saída 1. O <code>kotlinc</code> não tem como saber que a variável vai valer zero. <strong>Como evitar:</strong> confira o divisor antes da conta, ou use <code>Double</code> se <code>Infinity</code> for uma resposta aceitável.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>a + b</code></td><td>Soma</td><td><code>17 + 5</code> → <code>22</code></td></tr>
+<tr><td><code>a - b</code></td><td>Subtração</td><td><code>17 - 5</code> → <code>12</code></td></tr>
+<tr><td><code>a * b</code></td><td>Multiplicação</td><td><code>17 * 5</code> → <code>85</code></td></tr>
+<tr><td><code>a / b</code></td><td>Divisão; com dois <code>Int</code>, corta as casas</td><td><code>17 / 5</code> → <code>3</code>; <code>17.0 / 5</code> → <code>3.4</code></td></tr>
+<tr><td><code>a % b</code></td><td>Resto (sinal de <code>a</code>)</td><td><code>17 % 5</code> → <code>2</code>; <code>-7 % 3</code> → <code>-1</code></td></tr>
+<tr><td><code>a.mod(b)</code></td><td>Resto com o sinal de <code>b</code></td><td><code>(-7).mod(3)</code> → <code>2</code></td></tr>
+<tr><td><code>-a</code></td><td>Troca o sinal</td><td><code>-temperatura</code></td></tr>
+<tr><td><code>( … )</code></td><td>Faz aquela parte primeiro</td><td><code>(7.0 + 8) / 2</code> → <code>7.5</code></td></tr>
+<tr><td><code>x.toDouble() / y</code></td><td>Divisão com vírgula entre dois <code>Int</code></td><td><code>7.toDouble() / 2</code> → <code>3.5</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td>A conta deu um número menor que o esperado (<code>3</code> em vez de <code>3.5</code>)</td><td>Divisão inteira: os dois lados são <code>Int</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Double', actual 'Int'.</code></td><td>Conta entre inteiros guardada num <code>Double</code></td></tr>
+<tr><td><code>ArithmeticException: / by zero</code></td><td>Divisão ou resto por zero com <code>Int</code></td></tr>
+<tr><td><code>Infinity</code> ou <code>NaN</code> na saída</td><td>Divisão por zero com <code>Double</code></td></tr>
+<tr><td><code>syntax error: Unexpected tokens</code> numa conta</td><td>Um sinal que o Kotlin não conhece, como o <code>^</code></td></tr>
+<tr><td>Resto negativo onde você esperava positivo</td><td>Use <code>mod</code> em vez de <code>%</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Quanto dá?</h3>
+<p>O que o <code>println(25 / 4)</code> mostra?</p>
+<div class="ex-code"><input data-answer="6" aria-label="resultado de 25 / 4"></div>
+</div>
+
+<div class="exercise">
+<h3>2. E o resto?</h3>
+<p>O que o <code>println(25 % 4)</code> mostra?</p>
+<div class="ex-code"><input data-answer="1" aria-label="resultado de 25 % 4"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Complete</h3>
+<p>Complete para o número ser par quando o resultado for 0:</p>
+<div class="ex-code">println(numero <input data-answer="%" aria-label="operador do resto"> 2)</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que <code>println(2 + 6 / 2)</code> mostra?</p>
+<label><input type="radio" name="q4"> <code>4</code></label>
+<label><input type="radio" name="q4"> <code>4.0</code></label>
+<label><input type="radio" name="q4"> <code>5</code></label>
+<label><input type="radio" name="q4"> <code>5.0</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que acontece com <code>val zero = 0</code> e depois <code>println(10 / zero)</code>?</p>
+<label><input type="radio" name="q5"> Mostra <code>Infinity</code></label>
+<label><input type="radio" name="q5"> Compila, e o programa para com <code>ArithmeticException: / by zero</code></label>
+<label><input type="radio" name="q5"> Mostra <code>0</code></label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> recusa com um <code>error:</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">6. Qual destas mostra <code>2</code>?</p>
+<label><input type="radio" name="q6"> <code>println(-7 % 3)</code></label>
+<label><input type="radio" name="q6"> <code>println((-7).rem(3))</code></label>
+<label><input type="radio" name="q6"> <code>println(-7.mod(3))</code></label>
+<label><input type="radio" name="q6"> <code>println((-7).mod(3))</code></label>
+</div>
+
+<h3>Missão final: a média da Ana</h3>
+
+<div class="trykotlin" data-goal="out:Média: 7.5;;semerro">
+<p class="try-task"><strong>Missão:</strong> a Ana tirou 7 e 8 nas provas, mas o programa diz que a média é <code>7</code>. Conserte a conta para aparecer <code>Média: 7.5</code>, sem mudar as notas.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 8
+    val media = (nota1 + nota2) / 2
+    println("Média: $media")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 8
+    val media = (nota1 + nota2) / 2.0
+    println("Média: $media")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Média: 7</code> e a solução, <code>Média: 7.5</code>. Outras soluções também servem, como <code>(nota1 + nota2).toDouble() / 2</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Os operadores são <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> e <code>%</code>, com um espaço de cada lado.</li>
+  <li>Entre dois <code>Int</code>, a <code>/</code> <strong>corta</strong> as casas decimais (em direção ao zero): <code>7 / 2</code> é <code>3</code>. Para <code>3.5</code>, um dos lados tem de ser <code>Double</code>: <code>7 / 2.0</code> ou <code>x.toDouble() / y</code>.</li>
+  <li><code>%</code> é o resto: par ou ímpar (<code>n % 2</code>), o último algarismo (<code>n % 10</code>), minutos que sobram (<code>m % 60</code>).</li>
+  <li><code>*</code>, <code>/</code> e <code>%</code> vêm antes de <code>+</code> e <code>-</code>; parênteses mudam a ordem: a média é <code>(a + b) / 2</code>.</li>
+  <li>Com negativos, <code>%</code> (<code>rem</code>) segue o sinal da esquerda e <code>mod</code> segue o da direita: <code>(-7).mod(3)</code> é <code>2</code>.</li>
+  <li>Dividir um <code>Int</code> por zero lança <code>ArithmeticException: / by zero</code> (código 1); um <code>Double</code> dá <code>Infinity</code> ou <code>NaN</code> e segue.</li>
+  <li>Não há operador de potência: <code>^</code> é erro de sintaxe; use <code>2.0.pow(3)</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
