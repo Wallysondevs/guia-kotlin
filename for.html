@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin for — repetir para cada número, item ou letra | Guia Kotlin</title>
+<meta name="description" content="O laço for do Kotlin para quem nunca programou: for (i in 1..5), percorrer uma lista e as letras de uma String, indices, withIndex, step, downTo e ..&lt;, somar com um acumulador, laços dentro de laços, e os erros reais do Kotlin 2.5 (o for (;;) e o for (int i = 0; …) do C e do Java, a variável do laço fora dele, val cannot be reassigned, 1 to 5 e o índice que passa do fim).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">for</span></h1>
+
+<p class="intro">Para mostrar a tabuada do 7, você poderia escrever dez <code>println</code>, um embaixo do outro. Para mostrar uma lista de compras com 50 itens, cinquenta. Programar é justamente fazer o computador repetir por você. O <code>for</code> ("para") é o <strong>laço</strong> (em inglês, <em>loop</em>) que repete um pedaço de código <strong>para cada</strong> número de um intervalo, para cada item de uma lista ou para cada letra de um texto. Nesta aula você vai ver todas essas formas, e também por que o <code>for (int i = 0; i &lt; 5; i++)</code> do C e do Java não existe no Kotlin.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma do <code>for</code>: <code>for (i in 1..5) { … }</code>, e o que é a variável do laço.</li>
+  <li>Percorrer uma lista (<code>for (item in compras)</code>) e as letras de um texto (<code>for (letra in nome)</code>).</li>
+  <li>As posições com <code>indices</code> e <code>withIndex()</code>.</li>
+  <li>Contar de outro jeito: <code>step</code>, <code>downTo</code> e <code>..&lt;</code> (ou <code>until</code>).</li>
+  <li>Somar valores dentro do laço com uma variável acumuladora, e um laço dentro de outro.</li>
+  <li>Os erros reais: o <code>for</code> do C e do Java, a variável do laço usada fora dele, <code>'val' cannot be reassigned</code>, o <code>1 to 5</code>, o intervalo vazio e o índice que passa do fim da lista.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: carimbar cada pãozinho</h2>
+<p>Na padaria, a Ana recebe uma bandeja com os pedidos do dia e precisa carimbar a data em cada saquinho. Ela não pensa "agora o primeiro, agora o segundo…". Ela pensa: "<strong>para cada</strong> saquinho da bandeja, carimbe". A instrução é uma só; a repetição vem da bandeja. O <code>for</code> é essa frase: "para cada coisa daqui, faça isto".</p>
+
+<hr>
+
+<h2>1. O primeiro <code>for</code>: contar de 1 a 5</h2>
+
+<pre class="file" data-file="contar.kt">fun main() {
+    for (i in 1..5) {
+        println("Volta $i")
+    }
+    println("Fim da corrida")
+}
+</pre>
+
+<pre class="term">$ kotlinc contar.kt -include-runtime -d contar.jar
+$ java -jar contar.jar
+Volta 1
+Volta 2
+Volta 3
+Volta 4
+Volta 5
+Fim da corrida
+</pre>
+
+<dl class="anatomy">
+  <dt>for</dt><dd>"Para": a palavra que começa o laço.</dd>
+  <dt>(i in 1..5)</dt><dd>"Para cada <code>i</code> <strong>em</strong> (<code>in</code>) 1 até 5". O <code>1..5</code> é um <a href="intervalos.html">intervalo</a>, com o 1 e o 5 incluídos. O <code>i</code> é a <strong>variável do laço</strong>: a cada volta, ela recebe o próximo valor (1, depois 2, depois 3…). O nome é livre; <code>i</code> (de "índice") é o costume para números.</dd>
+  <dt>{ println("Volta $i") }</dt><dd>O <strong>corpo</strong> do laço: as linhas entre chaves que se repetem. Ele rodou 5 vezes, uma para cada valor.</dd>
+  <dt>Fim da corrida</dt><dd>Quando os valores acabam, o laço termina, e o programa segue para a linha de baixo, uma vez só.</dd>
+</dl>
+
+<p>Com uma linha só no corpo, as chaves podem ficar de fora (<code>for (i in 1..5) println("Volta $i")</code>), como no <a href="if-else.html">if</a>. Com mais de uma, são obrigatórias.</p>
+
+<h3>A tabuada</h3>
+<p>O corpo pode ter várias linhas e fazer contas com a variável do laço:</p>
+
+<pre class="file" data-file="tabuada.kt">fun main() {
+    val numero = 7
+    for (i in 1..10) {
+        val resultado = numero * i
+        println("$numero x $i = $resultado")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc tabuada.kt -include-runtime -d tabuada.jar
+$ java -jar tabuada.jar
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+7 x 4 = 28
+7 x 5 = 35
+7 x 6 = 42
+7 x 7 = 49
+7 x 8 = 56
+7 x 9 = 63
+7 x 10 = 70
+</pre>
+
+<p>Três linhas de código, dez linhas na tela. O <code>val resultado</code> é criado de novo a cada volta, com o valor daquela volta (por isso pode ser <code>val</code>).</p>
+
+<div class="trykotlin" data-goal="out:9 x 10 = 90;;src:for\s*\(">
+<p class="try-task"><strong>Missão:</strong> o filho da Ana precisa estudar a tabuada do <strong>9</strong>, e este programa só vai até o 3 da tabuada do 7. Mude o número para 9 e o intervalo para ir até 10. A última linha deve ser <code>9 x 10 = 90</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val numero = 7
+    for (i in 1..3) {
+        println("$numero x $i = ${numero * i}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val numero = 9
+    for (i in 1..10) {
+        println("$numero x $i = ${numero * i}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Para cada item de uma lista</h2>
+<p>O <code>for</code> não precisa de números. Com uma <a href="listas.html">lista</a>, a variável do laço recebe cada <strong>item</strong>, na ordem:</p>
+
+<pre class="file" data-file="lista.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (item in compras) {
+        println("- $item")
+    }
+    println("Total: ${compras.size} itens")
+}
+</pre>
+
+<pre class="term">$ kotlinc lista.kt -include-runtime -d lista.jar
+$ java -jar lista.jar
+- pão
+- leite
+- café
+Total: 3 itens
+</pre>
+
+<p>Leia como "para cada <code>item</code> em <code>compras</code>, mostre o item". Na primeira volta, <code>item</code> é <code>"pão"</code>; na segunda, <code>"leite"</code>; na terceira, <code>"café"</code>. Não há número nenhum: o laço anda pela lista do começo ao fim. Dê à variável um nome que diga o que ela guarda (<code>item</code>, <code>nota</code>, <code>aluno</code>): o código fica legível.</p>
+
+<h3>Para cada letra de um texto</h3>
+<p>Um texto (<code>String</code>) também é uma sequência: de letras. O <code>for</code> anda por ele uma letra (um <a href="char.html">Char</a>) por vez:</p>
+
+<pre class="file" data-file="letras.kt">fun main() {
+    val nome = "Ana"
+    for (letra in nome) {
+        println(letra)
+    }
+    var vogais = 0
+    for (letra in "padaria") {
+        if (letra in "aeiou") vogais++
+    }
+    println("A palavra padaria tem $vogais vogais")
+}
+</pre>
+
+<pre class="term">$ kotlinc letras.kt -include-runtime -d letras.jar
+$ java -jar letras.jar
+A
+n
+a
+A palavra padaria tem 4 vogais
+</pre>
+
+<p>O primeiro laço mostrou uma letra por linha. O segundo conferiu cada letra de "padaria": o <code>letra in "aeiou"</code> pergunta se a letra está no texto <code>"aeiou"</code> (o mesmo <code>in</code> do <code>for</code>, agora como pergunta), e o <code>vogais++</code> soma 1 (de <a href="atribuicao.html">Atribuição e Incremento</a>). As vogais de "p<strong>a</strong>d<strong>a</strong>r<strong>i</strong><strong>a</strong>" são 4.</p>
+
+<hr>
+
+<h2>3. Somando dentro do laço: o acumulador</h2>
+<p>Um uso muito comum do <code>for</code> é juntar valores: somar as notas, contar os itens, achar o maior. Para isso, crie <strong>antes</strong> do laço uma variável que começa em zero (o <strong>acumulador</strong>) e vá somando nela a cada volta:</p>
+
+<pre class="file" data-file="soma.kt">fun main() {
+    val notas = listOf(7.5, 8.0, 6.0, 9.5)
+    var soma = 0.0
+    for (nota in notas) {
+        soma += nota
+    }
+    val media = soma / notas.size
+    println("Soma: $soma")
+    println("Média: $media")
+}
+</pre>
+
+<pre class="term">$ kotlinc soma.kt -include-runtime -d soma.jar
+$ java -jar soma.jar
+Soma: 31.0
+Média: 7.75
+</pre>
+
+<dl class="anatomy">
+  <dt>var soma = 0.0</dt><dd>O acumulador, <strong>fora</strong> do laço e com <code>var</code>, porque vai mudar. Se ele fosse criado dentro do laço, voltaria a zero em toda volta.</dd>
+  <dt>soma += nota</dt><dd>A cada volta, soma a nota daquela volta: 0.0 → 7.5 → 15.5 → 21.5 → 31.0.</dd>
+  <dt>soma / notas.size</dt><dd>Depois do laço, a soma está completa: 31.0 dividido por 4 notas dá 7.75.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total: R$ 11.25;;src:\+=">
+<p class="try-task"><strong>Missão:</strong> o programa mostra os preços das compras, mas o total sai zero. Dentro do laço, some cada preço no <code>total</code> com <code>total += preco</code>. A saída deve terminar com <code>Total: R$ 11.25</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = listOf(0.75, 4.5, 6.0)
+    var total = 0.0
+    for (preco in precos) {
+        println("Item: R$ $preco")
+    }
+    println("Total: R$ $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = listOf(0.75, 4.5, 6.0)
+    var total = 0.0
+    for (preco in precos) {
+        println("Item: R$ $preco")
+        total += preco
+    }
+    println("Total: R$ $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. As posições: <code>indices</code> e <code>withIndex()</code></h2>
+<p>Às vezes você precisa saber <strong>em que posição</strong> o item está. Lembre que as posições de uma lista começam em <strong>0</strong>: o primeiro item é o 0, o segundo é o 1. O <code>indices</code> ("índices") é o intervalo das posições da lista:</p>
+
+<pre class="file" data-file="indices.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (i in compras.indices) {
+        println("$i: ${compras[i]}")
+    }
+    println(compras.indices)
+}
+</pre>
+
+<pre class="term">$ kotlinc indices.kt -include-runtime -d indices.jar
+$ java -jar indices.jar
+0: pão
+1: leite
+2: café
+0..2
+</pre>
+
+<p>A última linha mostra o que o <code>indices</code> é: o intervalo <code>0..2</code>, as três posições da lista. Dentro do laço, <code>compras[i]</code> pega o item da posição <code>i</code>.</p>
+
+<p>Quando você quer a posição <strong>e</strong> o item, o <code>withIndex()</code> ("com índice") entrega os dois de uma vez:</p>
+
+<pre class="file" data-file="withindex.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for ((posicao, item) in compras.withIndex()) {
+        println("${posicao + 1}. $item")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc withindex.kt -include-runtime -d withindex.jar
+$ java -jar withindex.jar
+1. pão
+2. leite
+3. café
+</pre>
+
+<dl class="anatomy">
+  <dt>compras.withIndex()</dt><dd>Transforma cada item num par "posição e item": (0, pão), (1, leite), (2, café).</dd>
+  <dt>(posicao, item)</dt><dd>Os parênteses separam o par em duas variáveis, uma para cada parte (isso se chama <a href="pair-desestruturacao.html">desestruturação</a>).</dd>
+  <dt>${posicao + 1}</dt><dd>A posição começa em 0; para a lista numerada que as pessoas esperam (1, 2, 3), some 1.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Contar de outro jeito: <code>step</code>, <code>downTo</code> e <code>..&lt;</code></h2>
+<p>Os intervalos da aula <a href="intervalos.html">Intervalos</a> funcionam todos no <code>for</code>:</p>
+
+<pre class="file" data-file="passos.kt">fun main() {
+    for (i in 0..20 step 5) print("$i ")
+    println()
+    for (i in 10 downTo 1) print("$i ")
+    println()
+    for (i in 10 downTo 0 step 2) print("$i ")
+    println()
+    for (i in 0..&lt;5) print("$i ")
+    println()
+    for (i in 0 until 5) print("$i ")
+    println()
+}
+</pre>
+
+<pre class="term">$ kotlinc passos.kt -include-runtime -d passos.jar
+$ java -jar passos.jar
+0 5 10 15 20 
+10 9 8 7 6 5 4 3 2 1 
+10 8 6 4 2 0 
+0 1 2 3 4 
+0 1 2 3 4 
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Valores</th><th>Leia como</th></tr>
+<tr><td><code>0..20 step 5</code></td><td>0 5 10 15 20</td><td>de 0 a 20, de 5 em 5 (<code>step</code> = "passo")</td></tr>
+<tr><td><code>10 downTo 1</code></td><td>10 9 … 1</td><td>de 10 descendo até 1 (<code>downTo</code> = "descendo até")</td></tr>
+<tr><td><code>10 downTo 0 step 2</code></td><td>10 8 6 4 2 0</td><td>descendo, de 2 em 2</td></tr>
+<tr><td><code>0..&lt;5</code></td><td>0 1 2 3 4</td><td>de 0 até antes do 5 (o 5 fica de fora)</td></tr>
+<tr><td><code>0 until 5</code></td><td>0 1 2 3 4</td><td>o mesmo que <code>0..&lt;5</code>, a forma antiga (<code>until</code> = "até")</td></tr>
+</table>
+</div>
+
+<p>Aqui o corpo de cada laço é um <code>print</code> (sem "ln"), que não pula linha: os números ficam lado a lado, com um espaço depois de cada um. O <code>println()</code> vazio, fora do laço, pula a linha no fim (veja <a href="print-println.html">print e println</a>).</p>
+
+<hr>
+
+<h2>6. Um laço dentro de outro</h2>
+<p>O corpo de um <code>for</code> pode ter outro <code>for</code>. O teatro da escola tem 3 filas com 4 cadeiras cada:</p>
+
+<pre class="file" data-file="aninhado.kt">fun main() {
+    for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            print("[$fila-$cadeira] ")
+        }
+        println()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc aninhado.kt -include-runtime -d aninhado.jar
+$ java -jar aninhado.jar
+[1-1] [1-2] [1-3] [1-4] 
+[2-1] [2-2] [2-3] [2-4] 
+[3-1] [3-2] [3-3] [3-4] 
+</pre>
+
+<p>Para <strong>cada</strong> fila, o laço de dentro anda pelas 4 cadeiras inteiras; só depois a fila muda. São 3 × 4 = 12 voltas do laço de dentro. O <code>println()</code> fica no laço de fora: pula a linha no fim de cada fila. Para sair dos dois laços de uma vez, veja <a href="break-continue.html">break, continue e Rótulos</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Para mostrar a lista numerada, há três caminhos. Os três dão <code>1. pão</code>, <code>2. leite</code>, <code>3. café</code>:</p>
+
+<pre class="file" data-file="formas.kt">for (i in compras.indices) println("${i + 1}. ${compras[i]}")
+
+for ((i, item) in compras.withIndex()) println("${i + 1}. $item")
+
+for (i in 0..&lt;compras.size) println("${i + 1}. ${compras[i]}")
+</pre>
+<p>(São trechos, para ler.) O <code>withIndex()</code> é o mais claro: não precisa do <code>compras[i]</code>. O terceiro funciona, mas é fácil errar o fim do intervalo (veja o último erro de <a href="#errado">Quando dá errado</a>). E as listas têm ainda o <code>forEach</code>, que faz o mesmo papel do <code>for</code> com uma <a href="lambdas.html">lambda</a> (<a href="map-filter.html">map, filter e forEach</a>).</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Contar de um número até outro</td><td><code>for (i in 1..10)</code></td></tr>
+<tr><td>Cada item de uma lista, sem precisar da posição</td><td><code>for (item in lista)</code></td></tr>
+<tr><td>A posição e o item</td><td><code>for ((i, item) in lista.withIndex())</code></td></tr>
+<tr><td>Só as posições (para mexer em duas listas, por exemplo)</td><td><code>for (i in lista.indices)</code></td></tr>
+<tr><td>Contar para trás ou pulando</td><td><code>downTo</code>, <code>step</code></td></tr>
+<tr><td>Repetir N vezes, sem ligar para o número</td><td><code>repeat(N) { … }</code> (<a href="repeat.html">repeat</a>)</td></tr>
+<tr><td>Repetir enquanto uma condição for verdadeira (sem saber quantas vezes)</td><td><code>while</code> (<a href="while.html">while e do-while</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>for</code> do C e do Java</strong>
+<p>Quem vem do C, do Java ou do JavaScript escreve o <code>for</code> com três partes separadas por <code>;</code>. No Kotlin, isso não existe:</p>
+<pre class="file" data-file="estilo-c.kt">fun main() {
+    for (int i = 0; i &lt; 5; i++) {
+        println(i)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc estilo-c.kt -include-runtime -d estilo-c.jar
+estilo-c.kt:2:5: error: only expressions are allowed here.
+    for (int i = 0; i &lt; 5; i++) {
+    ^^^^^^^^^^^
+estilo-c.kt:2:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun &lt;T&gt; Enumeration&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;T&gt; Iterator&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;K, V&gt; Map&lt;out K, V&gt;.iterator(): Iterator&lt;Map.Entry&lt;K, V&gt;&gt;
+fun &lt;K, V&gt; MutableMap&lt;K, V&gt;.iterator(): MutableIterator&lt;MutableMap.MutableEntry&lt;K, V&gt;&gt;
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for (int i = 0; i &lt; 5; i++) {
+    ^^^^^^^^^^^
+estilo-c.kt:2:5: error: variable expected.
+    for (int i = 0; i &lt; 5; i++) {
+    ^^^^^^^^^^^
+estilo-c.kt:2:14: error: syntax error: Expecting 'in'.
+    for (int i = 0; i &lt; 5; i++) {
+             ^
+estilo-c.kt:2:15: error: syntax error: Expecting ')'.
+    for (int i = 0; i &lt; 5; i++) {
+              ^
+estilo-c.kt:2:16: error: syntax error: Expecting an expression.
+    for (int i = 0; i &lt; 5; i++) {
+               ^
+estilo-c.kt:2:16: error: assignment type mismatch: actual type is 'Int', but 'Unit' was expected.
+    for (int i = 0; i &lt; 5; i++) {
+               ^
+estilo-c.kt:2:21: error: unresolved reference 'i'.
+    for (int i = 0; i &lt; 5; i++) {
+                    ^
+estilo-c.kt:2:28: error: unresolved reference 'i'.
+    for (int i = 0; i &lt; 5; i++) {
+                           ^
+estilo-c.kt:2:29: error: unresolved reference 'i'.
+    for (int i = 0; i &lt; 5; i++) {
+                            ^^
+estilo-c.kt:2:31: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    for (int i = 0; i &lt; 5; i++) {
+                              ^
+estilo-c.kt:3:17: error: unresolved reference 'i'.
+        println(i)
+                ^
+</pre>
+<p>Doze erros para uma linha! Não se assuste: quando o começo de uma linha não faz sentido para o compilador, ele se perde e reclama de tudo que vem depois (é a <strong>cascata</strong>; veja <a href="erros.html">Lendo uma Mensagem de Erro</a>). O erro que explica o problema é o <code>syntax error: Expecting 'in'.</code> na coluna 14: depois de <code>for (int i</code>, o Kotlin esperava a palavra <code>in</code>. Ele entendeu <code>int</code> como o nome da variável do laço, e o <code>i</code> como sobra. O <code>for</code> do Kotlin tem sempre a forma "para cada X em Y". <strong>Como consertar:</strong> <code>for (i in 0..&lt;5) { println(i) }</code> (de 0 até antes do 5, os mesmos valores do <code>i = 0; i &lt; 5; i++</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>O laço infinito <code>for (;;)</code></strong>
+<pre class="file" data-file="infinito-c.kt">fun main() {
+    for (;;) {
+        println("de novo")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc infinito-c.kt -include-runtime -d infinito-c.jar
+infinito-c.kt:2:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun &lt;T&gt; Enumeration&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;T&gt; Iterator&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;K, V&gt; Map&lt;out K, V&gt;.iterator(): Iterator&lt;Map.Entry&lt;K, V&gt;&gt;
+fun &lt;K, V&gt; MutableMap&lt;K, V&gt;.iterator(): MutableIterator&lt;MutableMap.MutableEntry&lt;K, V&gt;&gt;
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for (;;) {
+    ^^^^^^^^^^
+infinito-c.kt:2:10: error: syntax error: Expecting a variable name.
+    for (;;) {
+         ^^
+infinito-c.kt:2:12: error: syntax error: Expecting 'in'.
+    for (;;) {
+           ^
+</pre>
+<p>No C e no Java, <code>for (;;)</code> é o jeito de repetir "para sempre". No Kotlin, o <code>for</code> precisa de uma variável e de um <code>in</code>: "<code>Expecting a variable name</code>" (esperava o nome de uma variável) e "<code>Expecting 'in'</code>". O primeiro erro, sobre <code>iterator()</code>, é a cascata: sem saber <strong>em que</strong> o laço anda, o compilador lista as coisas que ele saberia percorrer (mapas, textos…). <strong>Como consertar:</strong> para repetir sem fim, use <code>while (true) { … }</code> (veja <a href="while.html">while e do-while</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses</strong>
+<pre class="file" data-file="semparenteses.kt">fun main() {
+    for i in 1..5 {
+        println(i)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc semparenteses.kt -include-runtime -d semparenteses.jar
+semparenteses.kt:2:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun &lt;T&gt; Enumeration&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;T&gt; Iterator&lt;T&gt;.iterator(): Iterator&lt;T&gt;
+fun &lt;K, V&gt; Map&lt;out K, V&gt;.iterator(): Iterator&lt;Map.Entry&lt;K, V&gt;&gt;
+fun &lt;K, V&gt; MutableMap&lt;K, V&gt;.iterator(): MutableIterator&lt;MutableMap.MutableEntry&lt;K, V&gt;&gt;
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for i in 1..5 {
+    ^^^^^^^^^^^^^^^
+semparenteses.kt:2:8: error: syntax error: Expecting '(' to open a loop range.
+    for i in 1..5 {
+       ^
+</pre>
+<p>Quem vem do Python escreve <code>for i in …</code> sem parênteses. O segundo erro diz o que falta: "esperava <code>(</code> para abrir o intervalo do laço". <strong>Como consertar:</strong> <code>for (i in 1..5)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A variável do laço só existe dentro dele</strong>
+<pre class="file" data-file="forafora.kt">fun main() {
+    for (i in 1..3) {
+        println(i)
+    }
+    println("Última volta: $i")
+}
+</pre>
+<pre class="term">$ kotlinc forafora.kt -include-runtime -d forafora.jar
+forafora.kt:5:29: error: unresolved reference 'i'.
+    println("Última volta: $i")
+                            ^
+</pre>
+<p>"Referência não resolvida: <code>'i'</code>" quer dizer "não conheço nenhum <code>i</code> aqui". A variável do laço nasce no <code>for</code> e some quando ele termina. <strong>Como consertar:</strong> se você precisa de um valor depois do laço, crie uma variável <strong>antes</strong> dele (como o acumulador da seção 3) e atualize-a dentro.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudar a variável do laço: <code>'val' cannot be reassigned</code></strong>
+<pre class="file" data-file="mudar.kt">fun main() {
+    for (i in 1..3) {
+        i = i * 10
+        println(i)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc mudar.kt -include-runtime -d mudar.jar
+mudar.kt:3:9: error: 'val' cannot be reassigned.
+        i = i * 10
+        ^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." A variável do laço funciona como um <code>val</code> (veja <a href="val-var.html">Variáveis</a>): é o <code>for</code> que decide o valor dela a cada volta, não você. <strong>Como consertar:</strong> use outra variável, <code>val dezenas = i * 10</code>, e mostre essa.</p>
+</div>
+
+<div class="cenario">
+<strong><code>1 to 5</code> não é um intervalo</strong>
+<pre class="file" data-file="to.kt">fun main() {
+    for (i in 1 to 5) {
+        println(i)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc to.kt -include-runtime -d to.jar
+to.kt:2:15: error: for-loop range must have an 'iterator()' method.
+    for (i in 1 to 5) {
+              ^^^^^^
+</pre>
+<p>Em inglês, "1 to 5" parece "de 1 a 5", mas no Kotlin o <code>to</code> cria um <strong>par</strong> de dois valores, o 1 e o 5 (<a href="pair-desestruturacao.html">Pair</a>), e um par não é uma coisa que dê para percorrer. "O intervalo do laço precisa ter um método <code>iterator()</code>" é o jeito do compilador dizer "não sei andar por isso". <strong>Como consertar:</strong> <code>for (i in 1..5)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O intervalo ao contrário (sem erro nenhum)</strong>
+<p>Este compila e roda, mas não faz o que a Ana queria (uma contagem regressiva):</p>
+<pre class="file" data-file="vazio.kt">fun main() {
+    for (i in 5..1) {
+        println("Contagem: $i")
+    }
+    println("Acabou")
+}
+</pre>
+<pre class="term">$ kotlinc vazio.kt -include-runtime -d vazio.jar
+$ java -jar vazio.jar
+Acabou
+</pre>
+<p>Nenhuma contagem! O <code>5..1</code> é "de 5 subindo até 1", e isso é um intervalo <strong>vazio</strong>: o corpo do laço não rodou nenhuma vez. O Kotlin não avisa. <strong>Como consertar:</strong> para descer, use <code>for (i in 5 downTo 1)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma volta a mais: o índice que passa do fim</strong>
+<pre class="file" data-file="passou.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (i in 0..compras.size) {
+        println(compras[i])
+    }
+}
+</pre>
+<pre class="term">$ kotlinc passou.kt -include-runtime -d passou.jar
+$ java -jar passou.jar
+pão
+leite
+café
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at java.base/java.util.Arrays$ArrayList.get(Arrays.java:4225)
+	at PassouKt.main(passou.kt:4)
+	at PassouKt.main(passou.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>0..compras.size</dt><dd>A lista tem 3 itens, então isso é <code>0..3</code>: as posições 0, 1, 2 <strong>e 3</strong>. Mas a última posição de uma lista de 3 itens é a 2.</dd>
+  <dt>pão, leite, café</dt><dd>As três primeiras voltas deram certo.</dd>
+  <dt>java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3</dt><dd>Na quarta volta, <code>compras[3]</code>: "índice 3 fora dos limites para o tamanho 3". É uma <strong>exceção</strong>: o programa compilou, mas parou no meio, com código 1. (O nome fala em <em>Array</em> porque, por dentro, o <code>listOf</code> guarda os itens num array do Java.)</dd>
+  <dt>at PassouKt.main(passou.kt:4)</dt><dd>Onde aconteceu: linha 4, o <code>println(compras[i])</code>. A linha de cima (<code>java.base/java.util.Arrays$ArrayList.get</code>) é o código do Java que pegou o item e descobriu o problema.</dd>
+</dl>
+<p><strong>Como consertar:</strong> <code>for (i in compras.indices)</code> ou <code>for (i in 0..&lt;compras.size)</code> (até <strong>antes</strong> do tamanho). Melhor ainda, se não precisa da posição: <code>for (item in compras)</code>, que nunca passa do fim.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>for (i in 1..5) { … }</code></td><td>Repete o corpo com <code>i</code> = 1, 2, 3, 4, 5</td></tr>
+<tr><td><code>for (item in lista)</code></td><td>Uma volta para cada item da lista, na ordem</td></tr>
+<tr><td><code>for (letra in texto)</code></td><td>Uma volta para cada <code>Char</code> do texto</td></tr>
+<tr><td><code>for (i in lista.indices)</code></td><td>As posições da lista: 0 até o tamanho − 1</td></tr>
+<tr><td><code>for ((i, item) in lista.withIndex())</code></td><td>A posição e o item juntos</td></tr>
+<tr><td><code>for (i in 0..20 step 5)</code></td><td>De 5 em 5</td></tr>
+<tr><td><code>for (i in 10 downTo 1)</code></td><td>Descendo</td></tr>
+<tr><td><code>for (i in 0..&lt;n)</code> ou <code>for (i in 0 until n)</code></td><td>De 0 até antes de <code>n</code></td></tr>
+<tr><td>A variável do laço</td><td>Só existe dentro do laço e não pode receber outro valor</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra que falta</h3>
+<p>Complete o laço que mostra cada aluno:</p>
+<div class="ex-code">for (aluno <input data-answer="in" aria-label="palavra do for"> alunos) println(aluno)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas voltas?</h3>
+<p>Quantas vezes o corpo de <code>for (i in 0..20 step 5)</code> roda?</p>
+<div class="ex-code">Roda <input data-answer="5" aria-label="número de voltas"> vezes.</div>
+</div>
+
+<div class="exercise">
+<h3>3. Contagem regressiva</h3>
+<p>Complete para contar 3, 2, 1:</p>
+<div class="ex-code">for (i in 3 <input data-answer="downTo" aria-label="palavra para descer"> 1) println(i)</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>for (i in 5..1) println(i)</code>?</p>
+<label><input type="radio" name="q4"> 5 4 3 2 1, um por linha</label>
+<label><input type="radio" name="q4"> Nada: o intervalo é vazio</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> 1 2 3 4 5, um por linha</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual destes é um <code>for</code> válido no Kotlin?</p>
+<label><input type="radio" name="q5"> <code>for (int i = 0; i &lt; 3; i++)</code></label>
+<label><input type="radio" name="q5"> <code>for (;;)</code></label>
+<label><input type="radio" name="q5"> <code>for i in 0..2</code></label>
+<label><input type="radio" name="q5"> <code>for (i in 0..&lt;3)</code></label>
+</div>
+
+<h3>Missão final: o ranking da turma</h3>
+
+<div class="trykotlin" data-goal="out:3º Duda;;src:withIndex|indices">
+<p class="try-task"><strong>Missão:</strong> a professora quer os alunos numerados pela ordem de chegada: <code>1º Bia</code>, <code>2º Caio</code>, <code>3º Duda</code>. Troque o laço por <code>for ((i, aluno) in alunos.withIndex())</code> e mostre <code>"${i + 1}º $aluno"</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val alunos = listOf("Bia", "Caio", "Duda")
+    for (aluno in alunos) {
+        println(aluno)
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val alunos = listOf("Bia", "Caio", "Duda")
+    for ((i, aluno) in alunos.withIndex()) {
+        println("${i + 1}º $aluno")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>for (x in coisas) { … }</code> ("para cada x em coisas") repete o corpo uma vez para cada valor de um intervalo, cada item de uma lista ou cada letra de um texto.</li>
+  <li>A variável do laço só existe dentro dele e não pode ser mudada à mão.</li>
+  <li><code>indices</code> dá as posições (começando em 0); <code>withIndex()</code> dá a posição e o item juntos.</li>
+  <li><code>step</code> pula, <code>downTo</code> desce, <code>..&lt;</code> (ou <code>until</code>) para antes do fim. <code>5..1</code> é vazio: para descer, <code>downTo</code>.</li>
+  <li>Para juntar valores, crie o acumulador <strong>antes</strong> do laço (<code>var soma = 0.0</code>) e some dentro (<code>soma += nota</code>).</li>
+  <li>O <code>for (int i = 0; i &lt; n; i++)</code> e o <code>for (;;)</code> do C e do Java não existem no Kotlin: use <code>for (i in 0..&lt;n)</code> e <code>while (true)</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
