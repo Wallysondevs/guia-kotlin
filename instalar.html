@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Instalar — o JDK (Temurin 25) e o compilador kotlinc | Guia Kotlin</title>
+<meta name="description" content="Como instalar o Kotlin para quem nunca programou: o JDK Temurin 25 LTS (apt da Adoptium ou openjdk-25-jdk), o zip oficial do Kotlin 2.5.0 baixado com curl e descompactado com unzip na pasta pessoal, a conferência do sha256, o PATH no .bashrc, kotlinc -version e o primeiro teste. SDKMAN, snap, Windows e macOS como alternativas, e os erros reais (comando não encontrado, zip vazio sem o -L, java faltando).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Instalar</span> o JDK e o Kotlin</h1>
+
+<p class="intro">Para rodar programas Kotlin no seu computador, você precisa de <strong>duas</strong> coisas: o <strong>JDK</strong>, que traz o <code>java</code> (quem roda o programa), e o <strong>Kotlin</strong>, que traz o <code>kotlinc</code> (quem traduz o programa). Nesta aula a Ana instala o Kotlin do jeito mais simples e que funciona em qualquer Linux: baixando o arquivo oficial, descompactando na pasta pessoal dela e avisando o terminal onde ele ficou. Sem precisar de senha de administrador.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como conferir se o Java e o Kotlin já estão instalados (<code>java -version</code> e <code>kotlinc -version</code>).</li>
+  <li>Como instalar o JDK <strong>Temurin 25</strong> no Ubuntu.</li>
+  <li>Como baixar o Kotlin com o <code>curl</code>, conferir o arquivo com o <code>sha256sum</code> e descompactar com o <code>unzip</code>.</li>
+  <li>O que é o <strong>PATH</strong> e como pôr o Kotlin nele, de vez, pelo <code>~/.bashrc</code>.</li>
+  <li>Outros caminhos: SDKMAN, snap, Windows e macOS.</li>
+  <li>Os erros reais da instalação: "comando não encontrado", o zip vazio e o Java que falta.</li>
+</ul>
+</div>
+
+<div class="tip">
+<strong>Ainda não quer instalar nada?</strong>
+<p>Tudo bem: as caixas <strong>Experimente</strong> deste guia rodam no navegador, e dá para fazer o Nível 1 inteiro só com elas. Volte aqui quando quiser repetir as aulas no terminal.</p>
+</div>
+
+<p>Os comandos marcados como <strong>ilustrativos</strong> não puderam rodar na máquina das aulas (eles pedem senha de administrador ou outro sistema). Todos os outros rodaram de verdade na máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>, Ubuntu 26.04), e as respostas foram copiadas como saíram.</p>
+
+<hr>
+
+<h2>A ideia: o fogão e o tradutor</h2>
+<p>Lembra da receita da aula <a href="introducao.html">O que é Kotlin</a>? Para o bolo sair, a cozinha precisa de um <strong>fogão</strong> e de alguém que <strong>traduza</strong> a receita para o cozinheiro:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Peça</th><th>O que é</th><th>Comando que ela traz</th></tr>
+<tr><td>O fogão</td><td>O <strong>JDK</strong> (<em>Java Development Kit</em>, "kit de desenvolvimento Java"). Neste guia, o <strong>Eclipse Temurin 25</strong>, uma versão gratuita do Java feita pela fundação Eclipse Adoptium.</td><td><code>java</code> (e <code>javac</code>, <code>javap</code>…)</td></tr>
+<tr><td>O tradutor</td><td>O <strong>compilador do Kotlin</strong>, versão 2.5.0.</td><td><code>kotlinc</code> (e <code>kotlinr</code>)</td></tr>
+</table>
+</div>
+<p>A ordem importa: <strong>primeiro o JDK</strong>. O próprio <code>kotlinc</code> é um programa que roda na JVM (veja <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>); sem o <code>java</code>, ele nem liga.</p>
+<p>O 25 do Temurin 25 é a versão do Java. Ela é <strong>LTS</strong> (<em>long-term support</em>, "suporte longo"): recebe correções de segurança por anos. Para estudar, escolha sempre uma versão LTS.</p>
+
+<hr>
+
+<h2>1. O que já está instalado?</h2>
+<p>Antes de instalar, pergunte ao terminal. O <code>-version</code> pede a cada programa que diga a sua versão:</p>
+
+<pre class="term">$ java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+</pre>
+
+<dl class="anatomy">
+  <dt>openjdk version "25.0.5.1"</dt><dd>A versão do Java: a 25, com as correções da 25.0.5.1. <strong>OpenJDK</strong> é o projeto aberto do Java; o Temurin é uma das versões prontas dele.</dd>
+  <dt>2026-11-17 LTS</dt><dd>A data em que essa versão saiu, e o lembrete de que é uma versão de suporte longo.</dd>
+  <dt>Temurin-25.0.5.1+2</dt><dd>Quem montou este Java: o Eclipse Temurin. O <code>+2</code> é o número da montagem.</dd>
+  <dt>64-Bit Server VM</dt><dd>A <strong>JVM</strong>, a máquina virtual que roda os programas.</dd>
+</dl>
+
+<p>Se aparecer algo assim, com 17 ou mais no lugar do 25, o Java já está aí e você pode pular para a seção 3. E o Kotlin? Num computador que ainda não tem o Kotlin, a resposta é esta:</p>
+
+<pre class="term">$ kotlinc -version   « num computador sem o Kotlin
+bash: kotlinc: comando não encontrado
+</pre>
+
+<p>O <code>bash</code> (o programa que lê o que você digita no terminal) procurou um programa chamado <code>kotlinc</code> e não achou. É o que a seção 3 resolve. (No Ubuntu, às vezes o terminal acrescenta uma sugestão de pacote para instalar; isso varia de um computador para outro.)</p>
+
+<hr>
+
+<h2>2. Instalar o JDK no Ubuntu (ilustrativo)</h2>
+<div class="warning">
+<strong>Ilustrativo</strong>
+<p>Os comandos desta seção usam <code>sudo</code> (rodar como administrador, pedindo a sua senha) e o <code>apt</code>, o instalador de programas do Ubuntu. A máquina das aulas não deixa usar o <code>sudo</code>, então eles <strong>não</strong> rodaram nela. Os comandos são os da página oficial da Adoptium (adoptium.net); as respostas do <code>apt</code> não aparecem aqui porque não foram colhidas.</p>
+</div>
+
+<p>O jeito oficial do Temurin é acrescentar o repositório da Adoptium ao <code>apt</code> e instalar o pacote <code>temurin-25-jdk</code>:</p>
+
+<pre class="cmd">sudo apt install -y wget apt-transport-https gpg
+wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg &gt; /dev/null
+echo "deb https://packages.adoptium.net/artifactory/deb $(awk -F= '/^VERSION_CODENAME/{print$2}' /etc/os-release) main" | sudo tee /etc/apt/sources.list.d/adoptium.list
+sudo apt update
+sudo apt install temurin-25-jdk
+</pre>
+
+<dl class="anatomy">
+  <dt>sudo apt install -y wget apt-transport-https gpg</dt><dd>Instala as ferramentas que os próximos passos usam (o <code>-y</code> responde "sim" sozinho).</dd>
+  <dt>wget … | gpg --dearmor | sudo tee …adoptium.gpg</dt><dd>Baixa a <strong>chave</strong> da Adoptium e a guarda no sistema. Com ela, o <code>apt</code> confere que os pacotes vieram mesmo da Adoptium.</dd>
+  <dt>echo "deb …" | sudo tee …adoptium.list</dt><dd>Diz ao <code>apt</code> o endereço do repositório. O <code>$(awk …)</code> descobre o "apelido" da sua versão do Ubuntu.</dd>
+  <dt>sudo apt update</dt><dd>Atualiza a lista de pacotes, agora com os da Adoptium.</dd>
+  <dt>sudo apt install temurin-25-jdk</dt><dd>Instala o JDK 25. Ele fica em <code>/usr/lib/jvm/temurin-25-jdk-amd64</code>.</dd>
+</dl>
+
+<p>Há um caminho mais curto: o próprio Ubuntu tem um pacote do OpenJDK 25, montado pela equipe do Ubuntu em vez da Adoptium. Para este guia, os dois servem:</p>
+
+<pre class="cmd">sudo apt install openjdk-25-jdk
+</pre>
+
+<p>Depois de instalar, confira com <code>java -version</code> (seção 1). Na máquina da Ana, o <code>readlink -f</code> mostra para onde o comando <code>java</code> aponta de verdade, e é a pasta do pacote da Adoptium:</p>
+
+<pre class="term">$ readlink -f "$(which java)"
+/usr/lib/jvm/temurin-25-jdk-amd64/bin/java
+</pre>
+
+<hr>
+
+<h2>3. Baixar o Kotlin: o zip oficial</h2>
+<p>A JetBrains publica cada versão do Kotlin como um arquivo <strong>zip</strong> na página do projeto no GitHub (github.com/JetBrains/kotlin, na parte <em>Releases</em>). O nome do arquivo é <code>kotlin-compiler-</code> seguido da versão. A Ana baixou o da versão 2.5.0 na pasta pessoal dela, com o <code>curl</code>, um programa que baixa arquivos da internet:</p>
+
+<pre class="term">$ cd ~
+$ curl -LO https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+100 87.25M 100 87.25M   0      0 77.99M      0   00:01   00:01              0
+$ ls -lh kotlin-compiler-2.5.0.zip
+-rw-r--r-- 1 ana ana 88M Dec  2 14:25 kotlin-compiler-2.5.0.zip
+</pre>
+
+<dl class="anatomy">
+  <dt>curl</dt><dd>O programa que baixa. O nome vem de "<em>see URL</em>", "veja o endereço".</dd>
+  <dt>-L</dt><dd>"Siga os redirecionamentos" (<em>location</em>). O GitHub não entrega o arquivo nesse endereço: ele responde "vá buscar em outro lugar". Sem o <code>-L</code>, o <code>curl</code> não vai, e você fica com um arquivo vazio (veja "Quando dá errado").</dd>
+  <dt>-O</dt><dd>"Grave com o mesmo nome do arquivo remoto" (<em>remote name</em>). Sem ele, o <code>curl</code> despeja o zip na tela.</dd>
+  <dt>https://github.com/…/v2.5.0/kotlin-compiler-2.5.0.zip</dt><dd>O endereço do arquivo. Para outra versão, troque os dois <code>2.5.0</code>.</dd>
+  <dt>100 87.25M …</dt><dd>O medidor de progresso do <code>curl</code>: 100% de 87,25 MB recebidos. No seu computador os números de velocidade e tempo serão outros.</dd>
+</dl>
+
+<h3>Conferir o arquivo (opcional, mas recomendado)</h3>
+<p>Junto com o zip, a JetBrains publica a <strong>impressão digital</strong> dele: um código SHA-256, que muda por completo se um único byte do arquivo mudar. Se o código do seu arquivo for igual ao publicado, o download chegou inteiro e é o arquivo verdadeiro. O <code>-s</code> deixa o <code>curl</code> quieto (sem o medidor), e o <code>; echo</code> só pula uma linha no fim, porque esse arquivo não termina com uma quebra de linha:</p>
+
+<pre class="term">$ curl -sLO https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip.sha256
+$ cat kotlin-compiler-2.5.0.zip.sha256; echo
+eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27
+$ sha256sum kotlin-compiler-2.5.0.zip
+eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27  kotlin-compiler-2.5.0.zip
+</pre>
+
+<p>Os dois códigos são iguais: o arquivo está bom.</p>
+
+<h3>Descompactar</h3>
+<p>O <code>unzip</code> abre o zip na pasta atual. O <code>-q</code> (<em>quiet</em>, "quieto") evita que ele liste os mais de 60 arquivos que tira de dentro:</p>
+
+<pre class="term">$ unzip -q kotlin-compiler-2.5.0.zip
+$ ls
+ Documentos   Música       kotlin-compiler-2.5.0.zip
+ Downloads    Público      kotlin-compiler-2.5.0.zip.sha256
+ Imagens      Vídeos       kotlinc
+ Modelos      frutas.txt   'Área de trabalho'
+$ ls ~/kotlinc
+bin  build.txt  lib  license
+$ ls ~/kotlinc/bin
+kapt      kotlin.bat  kotlinc-js.bat   kotlinc-wasm      kotlinr
+kapt.bat  kotlinc     kotlinc-jvm      kotlinc-wasm.bat  kotlinr.bat
+kotlin    kotlinc-js  kotlinc-jvm.bat  kotlinc.bat
+</pre>
+
+<p>Apareceu a pasta <code>kotlinc</code>. Dentro dela:</p>
+<dl class="anatomy">
+  <dt>bin/</dt><dd>Os programas (<em>binaries</em>). Os que você vai usar são o <code>kotlinc</code> (o compilador) e o <code>kotlinr</code> (roda programas já compilados; aula <a href="compilar-executar.html">Compilando e Rodando</a>). Os terminados em <code>.bat</code> são as versões para Windows. O <code>kotlinc-js</code> e o <code>kotlinc-wasm</code> traduzem para a web, e o <code>kapt</code> é usado por algumas bibliotecas: nenhum deles aparece no guia.</dd>
+  <dt>lib/</dt><dd>As bibliotecas (<em>libraries</em>): o próprio compilador (<code>kotlin-compiler.jar</code>) e a biblioteca padrão do Kotlin, que vai junto nos seus programas.</dd>
+  <dt>build.txt</dt><dd>Um arquivo de texto com a versão: <code>2.5.0</code>.</dd>
+  <dt>license/</dt><dd>As licenças. O Kotlin é gratuito e de código aberto (licença Apache 2.0).</dd>
+</dl>
+<p>Depois de descompactar, o zip e o <code>.sha256</code> podem ser apagados (<code>rm kotlin-compiler-2.5.0.zip*</code>); quem importa é a pasta <code>kotlinc</code>.</p>
+
+<hr>
+
+<h2>4. Pôr o Kotlin no PATH</h2>
+<p>O programa agora existe em <code>/home/ana/kotlinc/bin/kotlinc</code>, mas digitar <code>kotlinc</code> ainda daria "comando não encontrado". Por quê? Quando você digita um comando, o <code>bash</code> não procura no computador inteiro: ele procura só numa lista de pastas, guardada numa variável chamada <strong><code>PATH</code></strong> ("caminho"). É como a lista de lugares onde você procura as chaves de casa: se as chaves estão na gaveta da cozinha e a gaveta não está na lista, você não acha.</p>
+
+<p>Para pôr a pasta <code>bin</code> do Kotlin no começo da lista:</p>
+
+<pre class="term">$ export PATH="$HOME/kotlinc/bin:$PATH"
+$ which kotlinc
+/home/ana/kotlinc/bin/kotlinc
+$ kotlinc -version
+info: kotlinc-jvm 2.5.0 (JRE 25.0.5.1+2-LTS)
+</pre>
+
+<dl class="anatomy">
+  <dt>export PATH="…"</dt><dd>Muda a variável <code>PATH</code> (o <code>export</code> faz a mudança valer também para os programas que este terminal abrir).</dd>
+  <dt>$HOME/kotlinc/bin</dt><dd>A pasta nova. <code>$HOME</code> é a sua pasta pessoal (<code>/home/ana</code>).</dd>
+  <dt>:$PATH</dt><dd>Os <code>:</code> separam as pastas da lista, e <code>$PATH</code> é a lista antiga. Ou seja: "a pasta nova, e depois tudo o que já estava lá". Sem o <code>:$PATH</code>, você apagaria a lista e perderia os outros comandos.</dd>
+  <dt>which kotlinc</dt><dd>"Qual <code>kotlinc</code> o <code>bash</code> vai usar?" A resposta é o arquivo dentro da pasta da Ana.</dd>
+  <dt>info: kotlinc-jvm 2.5.0</dt><dd>O compilador respondeu: é o <code>kotlinc</code> para a JVM, versão 2.5.0.</dd>
+  <dt>(JRE 25.0.5.1+2-LTS)</dt><dd>O Java em que o compilador está rodando: o Temurin 25 da seção 1. <strong>JRE</strong> é <em>Java Runtime Environment</em>, "ambiente para rodar Java".</dd>
+</dl>
+
+<h3>Para valer em todo terminal novo</h3>
+<p>O <code>export</code> vale só para este terminal: feche-o e a mudança some. Para ela valer sempre, escreva a mesma linha no fim do arquivo <code>~/.bashrc</code>, que o <code>bash</code> lê toda vez que abre um terminal:</p>
+
+<pre class="term">$ echo 'export PATH="$HOME/kotlinc/bin:$PATH"' &gt;&gt; ~/.bashrc
+$ tail -1 ~/.bashrc
+export PATH="$HOME/kotlinc/bin:$PATH"
+</pre>
+
+<dl class="anatomy">
+  <dt>echo '…'</dt><dd>Escreve o texto. As aspas <strong>simples</strong> guardam o <code>$HOME</code> e o <code>$PATH</code> como estão, sem trocar pelos valores de agora.</dd>
+  <dt>&gt;&gt; ~/.bashrc</dt><dd><strong>Acrescenta</strong> no fim do arquivo. Cuidado: com um <code>&gt;</code> só, o arquivo inteiro seria apagado e trocado por essa linha.</dd>
+  <dt>tail -1 ~/.bashrc</dt><dd>Mostra a última linha do arquivo, para conferir.</dd>
+</dl>
+
+<p>Num terminal novo, sem digitar o <code>export</code> de novo:</p>
+
+<pre class="term">$ which kotlinc
+/home/ana/kotlinc/bin/kotlinc
+$ which java
+/usr/bin/java
+</pre>
+
+<hr>
+
+<h2>5. O teste final</h2>
+<p>Com os dois no lugar, a Ana fez um programa de teste. Ela criou o arquivo <code>ola.kt</code> com um editor de texto (no terminal, o <code>nano ola.kt</code> serve):</p>
+
+<pre class="file" data-file="ola.kt">fun main() {
+    println("O Kotlin da Ana está funcionando!")
+}
+</pre>
+
+<pre class="term">$ kotlinc ola.kt -include-runtime -d ola.jar
+$ java -jar ola.jar
+O Kotlin da Ana está funcionando!
+</pre>
+
+<p>Se apareceu a frase, a instalação está completa. O <code>kotlinc</code> demora uns 5 segundos e não escreve nada quando dá certo; o que cada parte desses dois comandos faz é o assunto de <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<div class="trykotlin" data-goal="out:O Kotlin da Bia está funcionando!">
+<p class="try-task"><strong>Missão:</strong> a Bia, amiga da Ana, também instalou o Kotlin. Mude o programa de teste para ele dizer <code>O Kotlin da Bia está funcionando!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("O Kotlin da Ana está funcionando!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("O Kotlin da Bia está funcionando!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">6. Outros jeitos de instalar (ilustrativo)</h2>
+<div class="warning">
+<strong>Ilustrativo</strong>
+<p>Nenhum comando desta seção rodou na máquina das aulas (eles pedem <code>sudo</code>, ou são de outros sistemas). Eles seguem a documentação oficial de cada ferramenta. Depois de qualquer um deles, confira com <code>java -version</code> e <code>kotlinc -version</code>.</p>
+</div>
+
+<h3>SDKMAN (Linux e macOS)</h3>
+<p>O SDKMAN (sdkman.io) é um instalador de ferramentas de Java que não pede <code>sudo</code> e deixa ter várias versões ao mesmo tempo. Depois de instalá-lo (o primeiro comando) e abrir um terminal novo:</p>
+<pre class="cmd">curl -s "https://get.sdkman.io" | bash
+sdk install java
+sdk install kotlin
+</pre>
+<p>Sem número de versão, o <code>sdk install</code> pega a versão recomendada do momento; o <code>sdk list java</code> mostra todas.</p>
+
+<h3>snap (Ubuntu)</h3>
+<pre class="cmd">sudo snap install --classic kotlin
+</pre>
+<p>O <code>--classic</code> deixa o Kotlin enxergar os seus arquivos fora da "caixinha" do snap. O JDK continua vindo do <code>apt</code> (seção 2).</p>
+
+<h3>Windows</h3>
+<ol class="passo">
+  <li>JDK: baixe o instalador <code>.msi</code> do Temurin 25 em adoptium.net e, durante a instalação, marque a opção de ajustar o <code>PATH</code> e o <code>JAVA_HOME</code>. Quem usa o <code>winget</code> pode digitar <code>winget install EclipseAdoptium.Temurin.25.JDK</code>.</li>
+  <li>Kotlin: baixe o mesmo <code>kotlin-compiler-2.5.0.zip</code> do GitHub e descompacte, por exemplo, em <code>C:\kotlinc</code>.</li>
+  <li>PATH: em "Editar as variáveis de ambiente do sistema", acrescente <code>C:\kotlinc\bin</code> à variável <code>Path</code> do seu usuário.</li>
+  <li>Abra um <strong>novo</strong> Prompt de Comando ou PowerShell e teste com <code>kotlinc -version</code>. No Windows, o comando que roda é o <code>kotlinc.bat</code> da pasta <code>bin</code>.</li>
+</ol>
+
+<h3>macOS</h3>
+<p>Com o Homebrew (brew.sh):</p>
+<pre class="cmd">brew install --cask temurin
+brew install kotlin
+</pre>
+
+<h3>Qual escolher?</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Precisa de administrador?</th><th>Quando usar</th></tr>
+<tr><td>Zip oficial na pasta pessoal (seções 3 e 4)</td><td>Não</td><td>Para seguir este guia: funciona em qualquer Linux, você escolhe a versão exata e vê onde cada coisa fica</td></tr>
+<tr><td>SDKMAN</td><td>Não</td><td>Para quem vai ter várias versões do Java e do Kotlin e quer trocar entre elas</td></tr>
+<tr><td>snap</td><td>Sim</td><td>Para instalar com um comando só no Ubuntu e receber atualizações automáticas</td></tr>
+<tr><td>Homebrew (macOS) e o zip ou <code>winget</code> (Windows)</td><td>Depende</td><td>Nesses sistemas</td></tr>
+<tr><td>IntelliJ IDEA</td><td>Não</td><td>Ele já traz o Kotlin dentro, para projetos com Gradle (aula <a href="intellij.html">Kotlin no IntelliJ IDEA</a>); o <code>kotlinc</code> do terminal continua à parte</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>"comando não encontrado" depois de descompactar</strong>
+<pre class="term">$ kotlinc -version
+bash: kotlinc: comando não encontrado
+</pre>
+<p>"<code>kotlinc</code>: comando não encontrado". A pasta <code>~/kotlinc/bin</code> não está no <code>PATH</code>. As causas mais comuns:</p>
+<ul>
+  <li>Você descompactou mas ainda não fez a seção 4.</li>
+  <li>Você pôs a linha no <code>~/.bashrc</code> mas está num terminal que já estava aberto antes. Abra um terminal novo, ou leia o arquivo de novo neste: <code>source ~/.bashrc</code>.</li>
+  <li>O caminho tem um erro de digitação (<code>$HOME/kotlin/bin</code> em vez de <code>$HOME/kotlinc/bin</code>). Confira com <code>ls ~/kotlinc/bin</code> e com <code>echo $PATH</code>.</li>
+</ul>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>-L</code> do <code>curl</code>: o zip veio vazio</strong>
+<pre class="term">$ mkdir -p ~/teste &amp;&amp; cd ~/teste
+$ curl -O https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0
+$ ls -l
+total 0
+-rw-r--r-- 1 ana ana 0 Dec  2 14:37 kotlin-compiler-2.5.0.zip
+$ unzip -q kotlin-compiler-2.5.0.zip
+[kotlin-compiler-2.5.0.zip]
+  End-of-central-directory signature not found.  Either this file is not
+  a zipfile, or it constitutes one disk of a multi-part archive.  In the
+  latter case the central directory and zipfile comment will be found on
+  the last disk(s) of this archive.
+unzip:  cannot find zipfile directory in one of kotlin-compiler-2.5.0.zip or
+        kotlin-compiler-2.5.0.zip.zip, and cannot find kotlin-compiler-2.5.0.zip.ZIP, period.
+$ echo $?
+9
+</pre>
+<p>O medidor do <code>curl</code> parou em 0, e o <code>ls -l</code> mostra um arquivo de <strong>0 bytes</strong>. Sem o <code>-L</code>, o <code>curl</code> gravou só a resposta "vá buscar em outro lugar" do GitHub, que não tem conteúdo. O <code>unzip</code> então reclama: "assinatura do fim do diretório central não encontrada: ou este arquivo não é um zip, ou é um pedaço de um zip dividido". Ele tentou até os nomes com <code>.zip</code> e <code>.ZIP</code> a mais e desistiu ("<em>period</em>", "e ponto final"). <strong>Como consertar:</strong> apague o arquivo vazio (<code>rm kotlin-compiler-2.5.0.zip</code>) e baixe de novo com <code>curl -LO</code>. A mesma mensagem do <code>unzip</code> aparece se o download for interrompido no meio: por isso vale conferir o <code>sha256sum</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O Kotlin está no PATH, mas o Java não está instalado</strong>
+<p>Para mostrar este erro, a Ana rodou o <code>kotlinc</code> com um <code>PATH</code> sem o <code>java</code> (como num computador que ainda não tem o JDK):</p>
+<pre class="term">$ kotlinc -version   « com um PATH sem o java
+/home/ana/kotlinc/bin/kotlinc: linha 102: java: comando não encontrado
+$ echo $?
+127
+</pre>
+<p>Desta vez quem foi encontrado foi o <code>kotlinc</code>: o erro vem de <strong>dentro</strong> dele. O <code>kotlinc</code> é um pequeno programa do <code>bash</code> que, na linha 102, chama o <code>java</code> para rodar o compilador de verdade, e o <code>java</code> não existe. O código 127 é o que o <code>bash</code> usa para "comando não encontrado". <strong>Como consertar:</strong> instale o JDK (seção 2) e confira com <code>java -version</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando</th><th>O que faz</th></tr>
+<tr><td><code>java -version</code></td><td>Mostra a versão do Java (ou "comando não encontrado")</td></tr>
+<tr><td><code>kotlinc -version</code></td><td>Mostra a versão do Kotlin e do Java em que ele roda</td></tr>
+<tr><td><code>sudo apt install temurin-25-jdk</code></td><td>Instala o JDK 25 da Adoptium (depois de configurar o repositório)</td></tr>
+<tr><td><code>curl -LO endereço</code></td><td>Baixa um arquivo, seguindo redirecionamentos, com o nome original</td></tr>
+<tr><td><code>sha256sum arquivo</code></td><td>Calcula a impressão digital do arquivo, para comparar com a publicada</td></tr>
+<tr><td><code>unzip -q arquivo.zip</code></td><td>Descompacta na pasta atual, sem listar os arquivos</td></tr>
+<tr><td><code>export PATH="$HOME/kotlinc/bin:$PATH"</code></td><td>Põe a pasta do Kotlin na lista de busca deste terminal</td></tr>
+<tr><td><code>echo '…' &gt;&gt; ~/.bashrc</code></td><td>Acrescenta a linha ao <code>.bashrc</code>, para valer em todo terminal novo</td></tr>
+<tr><td><code>which kotlinc</code></td><td>Mostra qual arquivo o terminal vai rodar</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A opção que faltou</h3>
+<p>Complete o comando para baixar o zip seguindo o redirecionamento do GitHub e gravar com o nome original:</p>
+<div class="ex-code">$ curl <input data-answer="-LO|-OL|-L -O|-O -L" aria-label="opções do curl"> https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip</div>
+</div>
+
+<div class="exercise">
+<h3>2. A lista de pastas</h3>
+<p>Qual é o nome da variável com a lista de pastas onde o terminal procura os comandos?</p>
+<div class="ex-code">$ echo $<input data-answer="PATH" aria-label="nome da variável"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O que instalar primeiro?</p>
+<label><input type="radio" name="q3"> O Kotlin, porque ele traz o Java dentro</label>
+<label><input type="radio" name="q3"> O JDK, porque o próprio <code>kotlinc</code> precisa do <code>java</code> para rodar</label>
+<label><input type="radio" name="q3"> Tanto faz: um não depende do outro</label>
+<label><input type="radio" name="q3"> O IntelliJ IDEA</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. A Ana escreveu <code>echo 'export PATH="$HOME/kotlinc/bin:$PATH"' &gt; ~/.bashrc</code>, com um <code>&gt;</code> só. O que aconteceu?</p>
+<label><input type="radio" name="q4"> Nada de diferente: <code>&gt;</code> e <code>&gt;&gt;</code> fazem o mesmo</label>
+<label><input type="radio" name="q4"> Deu erro de sintaxe</label>
+<label><input type="radio" name="q4"> O <code>.bashrc</code> antigo foi apagado e ficou só essa linha</label>
+<label><input type="radio" name="q4"> A linha foi acrescentada no começo do arquivo</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O <code>kotlinc -version</code> respondeu <code>info: kotlinc-jvm 2.5.0 (JRE 25.0.5.1+2-LTS)</code>. O que é o <code>25.0.5.1</code>?</p>
+<label><input type="radio" name="q5"> A versão do Java em que o compilador está rodando</label>
+<label><input type="radio" name="q5"> A versão do Kotlin</label>
+<label><input type="radio" name="q5"> A data da instalação</label>
+<label><input type="radio" name="q5"> O tamanho do zip</label>
+</div>
+
+<h3>Missão final: a lista da instalação</h3>
+
+<div class="trykotlin" data-goal="out:3. kotlinc no PATH">
+<p class="try-task"><strong>Missão:</strong> a Ana fez um programa com a lista do que já instalou, mas esqueceu o último passo. Acrescente uma terceira linha, que mostre <code>3. kotlinc no PATH</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("1. JDK Temurin 25 instalado")
+    println("2. Kotlin 2.5.0 descompactado em ~/kotlinc")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("1. JDK Temurin 25 instalado")
+    println("2. Kotlin 2.5.0 descompactado em ~/kotlinc")
+    println("3. kotlinc no PATH")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Para rodar Kotlin no computador: o <strong>JDK</strong> (o <code>java</code>; neste guia, o Temurin 25 LTS) e o <strong>Kotlin</strong> (o <code>kotlinc</code>; versão 2.5.0). Primeiro o JDK.</li>
+  <li>Confira o que já existe com <code>java -version</code> e <code>kotlinc -version</code>.</li>
+  <li>O Kotlin sem administrador: <code>curl -LO …/kotlin-compiler-2.5.0.zip</code>, conferir com <code>sha256sum</code>, <code>unzip -q</code> na pasta pessoal.</li>
+  <li>O terminal só acha comandos nas pastas do <code>PATH</code>: <code>export PATH="$HOME/kotlinc/bin:$PATH"</code>, e a mesma linha no <code>~/.bashrc</code> para valer sempre.</li>
+  <li>"comando não encontrado" para o <code>kotlinc</code> = PATH; um zip de 0 bytes = faltou o <code>-L</code>; <code>java: comando não encontrado</code> vindo de dentro do <code>kotlinc</code> = falta o JDK.</li>
+  <li>SDKMAN, snap, Homebrew e o Windows são outros caminhos, para depois conferir com as mesmas duas versões.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
