@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin O que é — a linguagem, de onde veio e para que serve | Guia Kotlin</title>
+<meta name="description" content="O que é o Kotlin, para quem nunca programou: o que é uma linguagem de programação, um programa Kotlin de verdade e a saída dele, a história (JetBrains, 2011, Kotlin 1.0 em 2016, Android, Kotlin 2 e o compilador K2), onde o Kotlin é usado e o que acontece com o arquivo antes de rodar: erro de compilação e exceção, com as mensagens reais do Kotlin 2.5.0.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">O que é</span></h1>
+
+<p class="intro">O <strong>Kotlin</strong> é uma linguagem de programação: um jeito de escrever instruções que o computador consegue seguir. Ele foi criado pela <strong>JetBrains</strong>, uma empresa que faz ferramentas para programadores, e hoje é a linguagem que o Google recomenda para criar aplicativos <strong>Android</strong>. Mas o Kotlin também serve para programas de terminal, servidores, scripts e até para páginas da web. Nesta aula você vê a cara de um programa Kotlin, de onde ele veio e o que acontece com o seu arquivo antes de ele rodar.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma linguagem de programação e o que é um programa.</li>
+  <li>Como é um programa Kotlin de verdade, e a saída que ele mostra.</li>
+  <li>De onde veio o Kotlin e para que ele é usado hoje.</li>
+  <li>O que o <code>kotlinc</code> faz com o seu arquivo antes de o programa rodar.</li>
+  <li>A diferença entre um <strong>erro de compilação</strong> (o programa nem começa) e uma <strong>exceção</strong> (o programa para no meio).</li>
+  <li>O que você precisa para acompanhar o guia.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula foram rodados com o <strong>Kotlin 2.5.0</strong> e o Java <strong>Temurin 25</strong> na máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>, com Ubuntu), com os comandos <code>kotlinc</code> e <code>java</code>. Você vai aprender esses comandos na aula <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: uma receita escrita para o computador</h2>
+<p>Pense numa receita de bolo. Ela é uma lista de passos, na ordem certa: "misture os ovos com o açúcar", "acrescente a farinha", "asse por 40 minutos". Quem segue a receita não precisa pensar, só obedecer, um passo de cada vez.</p>
+<p>Um <strong>programa</strong> é uma receita para o computador. E uma <strong>linguagem de programação</strong> é o idioma em que a receita é escrita. O computador é um cozinheiro muito rápido e muito literal: ele faz exatamente o que está escrito, nem mais nem menos. Por isso a linguagem tem regras rígidas de escrita, e boa parte de aprender a programar é aprender essas regras.</p>
+<p>No Kotlin, a receita passa por duas pessoas. Primeiro um <strong>tradutor</strong> lê o texto inteiro, confere se está tudo escrito direito e o traduz para a língua que a máquina entende. Depois, o <strong>cozinheiro</strong> executa a tradução, passo a passo:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Na cozinha</th><th>No Kotlin</th></tr>
+<tr><td>A receita escrita no papel</td><td>O <strong>código-fonte</strong>: um arquivo de texto terminado em <code>.kt</code></td></tr>
+<tr><td>O idioma da receita</td><td>A linguagem <strong>Kotlin</strong></td></tr>
+<tr><td>O tradutor, que confere e traduz</td><td>O <strong>compilador</strong> <code>kotlinc</code> ("Kotlin compiler"), que gera um arquivo <code>.jar</code></td></tr>
+<tr><td>O cozinheiro que lê a tradução e faz</td><td>O <code>java</code>, que roda o <code>.jar</code></td></tr>
+<tr><td>O bolo pronto</td><td>A <strong>saída</strong>: o que aparece na tela quando o programa roda</td></tr>
+</table>
+</div>
+<p>O <code>kotlinc</code> vem no pacote do Kotlin, e o <code>java</code> vem no <strong>JDK</strong> (<em>Java Development Kit</em>, "kit de desenvolvimento Java"). Por que um programa Kotlin é rodado pelo Java é o assunto da aula <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>. A aula <a href="instalar.html">Instalar o JDK e o Kotlin</a> mostra como colocar os dois no seu computador.</p>
+
+<hr>
+
+<h2>1. Um programa Kotlin de verdade</h2>
+<p>Este é um programa Kotlin completo, no arquivo <code>ola.kt</code>. Ele mostra uma frase na tela:</p>
+
+<pre class="file" data-file="ola.kt">fun main() {
+    println("Olá, Ana!")
+}
+</pre>
+
+<pre class="term">$ cd ~/intro
+$ kotlinc ola.kt -include-runtime -d ola.jar
+$ java -jar ola.jar
+Olá, Ana!
+</pre>
+
+<p>A primeira linha de comando traduz (o <code>kotlinc</code> não escreve nada quando dá tudo certo); a segunda roda, e o programa escreve <code>Olá, Ana!</code>. Ainda não precisa entender cada pedaço: a aula <a href="primeiro-programa.html">Seu Primeiro Programa</a> explica tudo com calma. Por enquanto, repare em três coisas:</p>
+
+<dl class="anatomy">
+  <dt>fun main() { … }</dt><dd>O <strong>ponto de partida</strong> do programa. Todo programa Kotlin começa a rodar pelo que está entre as chaves <code>{ }</code> do <code>main</code> (em inglês, "principal"). O <code>fun</code> quer dizer "função" (<em>function</em>).</dd>
+  <dt>println("Olá, Ana!")</dt><dd>A instrução que <strong>mostra</strong> um texto na tela (<code>println</code> = <em>print line</em>, "imprimir e pular linha"). O texto vai entre aspas duplas, e as aspas não aparecem na saída.</dd>
+  <dt>(sem ;)</dt><dd>A linha não termina com ponto e vírgula. Em muitas linguagens (Java, C, JavaScript) ele é obrigatório; no Kotlin, o fim da linha já fecha a instrução. A aula <a href="sintaxe.html">Instruções, Blocos e Chaves</a> mostra o que acontece se você puser um.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Olá, Bia!">
+<p class="try-task"><strong>Missão:</strong> troque <code>Ana</code> por <code>Bia</code> e clique em Rodar.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Olá, Ana!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Olá, Bia!")
+}
+</pre>
+</div>
+
+<h3>Um pouco mais: a lista de compras</h3>
+<p>Programas de verdade guardam informações e repetem tarefas. Este aqui guarda a lista de compras da Ana, mostra cada item e conta quantos são:</p>
+
+<pre class="file" data-file="compras.kt">fun main() {
+    val itens = listOf("pão", "leite", "café")
+    println("Lista de compras da Ana:")
+    for (item in itens) {
+        println("- $item")
+    }
+    println("Total de itens: ${itens.size}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/intro">$ kotlinc compras.kt -include-runtime -d compras.jar
+$ java -jar compras.jar
+Lista de compras da Ana:
+- pão
+- leite
+- café
+Total de itens: 3
+</pre>
+
+<p>Leia em voz alta, quase como português: "os itens (<code>val itens</code>) são uma lista de (<code>listOf</code>) pão, leite e café; mostre o título; <strong>para cada</strong> (<code>for</code>) item <strong>em</strong> (<code>in</code>) itens, mostre um tracinho e o item; mostre o total". Cada novidade deste programa tem a sua aula: <a href="val-var.html">val</a>, <a href="listas.html">listas</a>, <a href="for.html">for</a> e <a href="templates.html">o <code>$</code> dentro do texto</a>.</p>
+
+<hr>
+
+<h2>2. De onde veio o Kotlin</h2>
+<p>A JetBrains, que nasceu em Praga e tinha um grande escritório em São Petersburgo, na Rússia, fazia as suas ferramentas em Java. Os programadores dela queriam uma linguagem mais curta e mais segura, mas que funcionasse junto com todo o código Java que já existia. Como não acharam uma do jeito que queriam, criaram o Kotlin. O nome vem da <strong>ilha de Kotlin</strong>, perto de São Petersburgo (o Java também tem nome de ilha: Java, na Indonésia, famosa pelo café). Os marcos que importam para você:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quando</th><th>O que aconteceu</th></tr>
+<tr><td>2011</td><td>A JetBrains apresenta o Kotlin.</td></tr>
+<tr><td>2016</td><td><strong>Kotlin 1.0</strong>, a primeira versão estável.</td></tr>
+<tr><td>2017</td><td>O Google anuncia o Kotlin como linguagem oficial do Android.</td></tr>
+<tr><td>2018</td><td>Kotlin 1.3: as <a href="coroutines.html">coroutines</a> ficam estáveis.</td></tr>
+<tr><td>2019</td><td>O Google declara o Android "Kotlin-first": o Kotlin passa a ser a primeira escolha para aplicativos novos.</td></tr>
+<tr><td>2023</td><td>O <a href="multiplataforma.html">Kotlin Multiplatform</a> (o mesmo código em Android, iPhone, computador e web) fica estável.</td></tr>
+<tr><td>2024</td><td><strong>Kotlin 2.0</strong>, com o compilador novo, chamado <strong>K2</strong>: mais rápido e com mensagens de erro mais claras.</td></tr>
+<tr><td>hoje</td><td>Este guia usa o <strong>Kotlin 2.5.0</strong>, ainda da família Kotlin 2.</td></tr>
+</table>
+</div>
+<p>A história versão por versão está em <a href="versoes.html">Versões do Kotlin</a>, e o que chegou de novo no Kotlin 2, em <a href="novidades.html">Novidades do Kotlin 2</a>.</p>
+
+<hr>
+
+<h2>3. Onde o Kotlin é usado</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Uso</th><th>Como</th><th>Neste guia</th></tr>
+<tr><td>Aplicativos Android</td><td>O Android Studio cria os aplicativos em Kotlin; a tela pode ser feita com o Jetpack Compose, também em Kotlin.</td><td>Aula <a href="android.html">Kotlin e Android</a>, como visão geral (não há Android na máquina das aulas: o que for da tela do celular é ilustrativo).</td></tr>
+<tr><td>Programas de terminal</td><td><code>kotlinc</code> gera um <code>.jar</code>, e o <code>java</code> o roda.</td><td><strong>O guia inteiro.</strong></td></tr>
+<tr><td>Servidores</td><td>Programas que respondem pela rede, com bibliotecas como Ktor e Spring.</td><td>Citado de passagem.</td></tr>
+<tr><td>Vários sistemas com um código só</td><td>O Kotlin Multiplatform traduz o código para Android, iPhone, computador e web.</td><td>Aula <a href="multiplataforma.html">Kotlin Multiplatform</a>, como visão geral.</td></tr>
+<tr><td>Scripts</td><td>Arquivos <code>.main.kts</code>, que rodam direto, sem gerar <code>.jar</code>.</td><td>Aula <a href="scripts.html">Scripts Kotlin</a>.</td></tr>
+</table>
+</div>
+
+<div class="tip">
+<strong>Por que aprender o Kotlin pelo terminal, e não direto no Android?</strong>
+<p>Porque um aplicativo Android é <em>muita</em> coisa ao mesmo tempo: telas, botões, o emulador do celular, permissões. Se você não sabe o que é uma variável, uma lista ou uma classe, cada erro vira um mistério. No terminal, só existe a linguagem: você escreve, roda e vê a resposta. Quando chegar ao Android, o Kotlin já vai ser velho conhecido.</p>
+</div>
+
+<hr>
+
+<h2>4. O que acontece com o seu arquivo antes de rodar</h2>
+<p>Quando a Ana digita <code>kotlinc ola.kt …</code>, o compilador não traduz uma linha de cada vez, às cegas. Ele faz duas coisas, nesta ordem:</p>
+<ol class="passo">
+  <li><strong>Lê e confere o arquivo inteiro.</strong> Procura erros de escrita (uma aspa que não fechou, uma vírgula faltando) e de <strong>tipo</strong> (um texto onde devia ir um número). Se achar um, ele para e mostra a mensagem: nenhum <code>.jar</code> é gerado e nada do programa roda.</li>
+  <li><strong>Traduz</strong> o programa e grava o <code>.jar</code>.</li>
+</ol>
+<p>Só depois vem o <code>java -jar</code>, que <strong>roda</strong> o programa, começando pelo <code>main</code>. Aqui ainda pode acontecer um problema que só aparece na hora, como uma divisão por zero.</p>
+<p>Essa conferência antes de rodar é uma das marcas do Kotlin. Cada valor tem um <strong>tipo</strong>: <code>Int</code> para números inteiros, <code>String</code> para textos, e assim por diante (aula <a href="tipos.html">Os Tipos Básicos</a>). Se você diz que uma coisa é número e tenta guardar um texto nela, o Kotlin percebe <strong>antes</strong> de rodar.</p>
+
+<h3>Quando dá errado antes de rodar: erro de compilação</h3>
+<div class="cenario">
+<strong>Um texto onde devia ir um número</strong>
+<pre class="file" data-file="quantidade.kt">fun main() {
+    val quantidade: Int = "três"
+    println("Quantidade: $quantidade")
+}
+</pre>
+<pre class="term" data-cwd="~/intro">$ kotlinc quantidade.kt -include-runtime -d quantidade.jar
+quantidade.kt:2:25: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val quantidade: Int = "três"
+                        ^
+$ echo $?
+1
+</pre>
+<p>Linha por linha:</p>
+<dl class="anatomy">
+  <dt>quantidade.kt:2:25:</dt><dd>Onde está o problema: no arquivo <code>quantidade.kt</code>, <strong>linha 2</strong>, <strong>coluna 25</strong> (a coluna é a posição do caractere na linha, contando os espaços do começo).</dd>
+  <dt>error:</dt><dd>É um <strong>erro</strong>: o <code>kotlinc</code> se recusa a gerar o programa. (Existe também o <code>warning:</code>, "aviso", que não impede nada; você vai ver avisos nas próximas aulas.)</dd>
+  <dt>initializer type mismatch: expected 'Int', actual 'String'.</dt><dd>"Tipo do valor inicial não combina: esperado <code>Int</code>, recebido <code>String</code>." O <code>: Int</code> prometeu um número inteiro, mas o valor depois do <code>=</code> é um texto.</dd>
+  <dt>    val quantidade: Int = "três"</dt><dd>A linha com o problema, copiada do seu arquivo.</dd>
+  <dt>^</dt><dd>A setinha embaixo aponta o lugar exato: o <code>=</code>, onde o valor errado começa a ser guardado.</dd>
+  <dt>echo $? → 1</dt><dd>O <strong>código de saída</strong> do <code>kotlinc</code>: 0 quer dizer "deu tudo certo"; 1 quer dizer "deu erro". Nenhum <code>quantidade.jar</code> foi criado.</dd>
+</dl>
+<p><strong>Como consertar:</strong> guarde um número de verdade, sem aspas: <code>val quantidade: Int = 3</code>.</p>
+</div>
+
+<h3>Quando dá errado durante: exceção</h3>
+<p>Alguns problemas só aparecem com o programa rodando. Aqui a Ana divide 12 pães entre as pessoas da fila, mas a fila está vazia:</p>
+<div class="cenario">
+<strong>Dividir por zero</strong>
+<pre class="file" data-file="divisao.kt">fun main() {
+    val paes = 12
+    val pessoas = 0
+    println("Começando a divisão dos pães")
+    println("Cada pessoa leva ${paes / pessoas} pães")
+    println("Fim")
+}
+</pre>
+<pre class="term" data-cwd="~/intro">$ kotlinc divisao.kt -include-runtime -d divisao.jar
+$ java -jar divisao.jar
+Começando a divisão dos pães
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at DivisaoKt.main(divisao.kt:5)
+	at DivisaoKt.main(divisao.kt)
+$ echo $?
+1
+</pre>
+<p>Desta vez o <code>kotlinc</code> não reclamou: o programa está escrito direitinho. Ele rodou a linha 4 (<code>Começando a divisão dos pães</code> apareceu) e, na linha 5, parou:</p>
+<dl class="anatomy">
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução principal": aconteceu um problema enquanto o programa rodava. <strong>Exceção</strong> é o nome que o Kotlin e o Java dão a um erro desse tipo.</dd>
+  <dt>java.lang.ArithmeticException: / by zero</dt><dd>O tipo da exceção (<code>ArithmeticException</code>, "exceção de aritmética") e a explicação: "divisão por zero". O nome começa com <code>java.lang</code> porque quem roda o programa é o Java.</dd>
+  <dt>at DivisaoKt.main(divisao.kt:5)</dt><dd>Onde foi: na função <code>main</code>, arquivo <code>divisao.kt</code>, <strong>linha 5</strong>. O <code>DivisaoKt</code> é o nome que o Kotlin deu ao programa dentro do <code>.jar</code> (a aula <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a> conta de onde ele vem).</dd>
+  <dt>echo $? → 1</dt><dd>O programa terminou com código 1, e o <code>Fim</code> nunca apareceu.</dd>
+</dl>
+<p>As aulas <a href="erros.html">Lendo uma Mensagem de Erro</a> e <a href="excecoes.html">Exceções</a> ensinam a ler e a tratar esses problemas.</p>
+</div>
+
+<h3>Uma proteção especial: o valor vazio</h3>
+<p>O erro mais famoso da programação é usar um valor que está "vazio", chamado <code>null</code>. Em muitas linguagens, ele só aparece com o programa rodando, às vezes na mão do cliente. No Kotlin, um texto comum (<code>String</code>) <strong>não pode</strong> ficar vazio, e o compilador confere isso antes de rodar:</p>
+<div class="cenario">
+<strong>Guardar <code>null</code> num texto</strong>
+<pre class="file" data-file="nulo.kt">fun main() {
+    val nome: String = null
+    println(nome)
+}
+</pre>
+<pre class="term" data-cwd="~/intro">$ kotlinc nulo.kt -include-runtime -d nulo.jar
+nulo.kt:2:24: error: null cannot be a value of a non-null type 'String'.
+    val nome: String = null
+                       ^^^^
+$ echo $?
+1
+</pre>
+<p>"<code>null</code> não pode ser o valor de um tipo não nulo, <code>String</code>." Os <code>^^^^</code> marcam a palavra <code>null</code> inteira. Quando um valor pode mesmo faltar, o Kotlin tem um jeito próprio de dizer isso (<code>String?</code>). Esse é o <strong>null safety</strong>, "segurança contra o nulo", assunto do grupo de aulas que começa em <a href="null-safety.html">Null Safety: o que é</a>.</p>
+</div>
+
+<hr>
+
+<h2>5. O que você precisa para acompanhar</h2>
+<p>Para começar, só deste site: cada aula tem caixas <strong>Experimente</strong> onde você roda os programas no navegador. Para rodar no seu computador, há três caminhos:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>O que precisa</th><th>Quando usar</th></tr>
+<tr><td>As caixas Experimente deste guia</td><td>Só o navegador</td><td>Para estudar as aulas e fazer as missões, em qualquer computador (veja <a href="simulador.html">O Editor do Guia</a>)</td></tr>
+<tr><td>O terminal, com <code>kotlinc</code> e <code>java</code></td><td>O JDK e o Kotlin instalados (aula <a href="instalar.html">Instalar o JDK e o Kotlin</a>)</td><td>Para repetir as aulas do jeito que elas foram feitas e para os projetos com arquivos e o Gradle</td></tr>
+<tr><td>Um editor de programas completo (IDE), como o IntelliJ IDEA</td><td>Instalar o IntelliJ IDEA</td><td>Para projetos grandes, com o Gradle e o Android (aula <a href="intellij.html">Kotlin no IntelliJ IDEA</a>)</td></tr>
+</table>
+</div>
+<p>Este guia usa o terminal porque nele dá para ver cada passo: o que você escreveu, o que o compilador respondeu e o que o programa mostrou. Não é preciso saber nada de Java: o guia explica a parte do Java que aparecer.</p>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Palavra</th><th>O que é</th></tr>
+<tr><td>Programa</td><td>Uma lista de instruções que o computador segue, na ordem</td></tr>
+<tr><td>Linguagem de programação</td><td>O idioma em que o programa é escrito (Kotlin, Java, Python…)</td></tr>
+<tr><td>Código-fonte</td><td>O texto do programa; no Kotlin, um arquivo <code>.kt</code></td></tr>
+<tr><td>Compilar</td><td>Conferir e traduzir o código-fonte; no Kotlin, quem faz isso é o <code>kotlinc</code></td></tr>
+<tr><td><code>.jar</code></td><td>O pacote com o programa traduzido, que o <code>java</code> roda</td></tr>
+<tr><td>JDK</td><td>O kit do Java, que traz o <code>java</code></td></tr>
+<tr><td>Saída</td><td>O que o programa mostra na tela</td></tr>
+<tr><td>Erro de compilação (<code>error:</code>)</td><td>Um problema achado pelo <code>kotlinc</code> antes de rodar: o programa nem começa</td></tr>
+<tr><td>Exceção (<code>Exception in thread "main"</code>)</td><td>Um problema que aparece com o programa rodando: ele para no meio</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A extensão do arquivo</h3>
+<p>Programas Kotlin são guardados em arquivos que terminam com qual extensão? Escreva com o ponto.</p>
+<div class="ex-code">ola<input data-answer=".kt" aria-label="extensão do arquivo Kotlin"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O compilador</h3>
+<p>Qual é o nome do comando que confere e traduz o arquivo <code>.kt</code>?</p>
+<div class="ex-code">$ <input data-answer="kotlinc" aria-label="nome do compilador"> ola.kt -include-runtime -d ola.jar</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Quem criou o Kotlin?</p>
+<label><input type="radio" name="q3"> O Google</label>
+<label><input type="radio" name="q3"> A JetBrains</label>
+<label><input type="radio" name="q3"> A Oracle, dona do Java</label>
+<label><input type="radio" name="q3"> A Microsoft</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O programa mostrou a primeira linha e depois apareceu <code>Exception in thread "main" java.lang.ArithmeticException: / by zero</code>. O que aconteceu?</p>
+<label><input type="radio" name="q4"> Um erro de compilação: o programa nem começou</label>
+<label><input type="radio" name="q4"> Um aviso: o programa continuou normalmente</label>
+<label><input type="radio" name="q4"> Uma exceção: o programa começou a rodar e parou no meio</label>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> não está instalado</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O <code>kotlinc</code> mostrou <code>main.kt:2:25: error: …</code> e terminou com código 1. O que acontece se a Ana rodar o programa?</p>
+<label><input type="radio" name="q5"> Não há programa novo para rodar: com erro, o <code>kotlinc</code> não gera o <code>.jar</code></label>
+<label><input type="radio" name="q5"> O programa roda até a linha 2 e para</label>
+<label><input type="radio" name="q5"> O programa roda normalmente, pulando a linha 2</label>
+<label><input type="radio" name="q5"> O computador desliga</label>
+</div>
+
+<h3>Missão final: conserte o programa</h3>
+
+<div class="trykotlin" data-goal="out:Quantidade: 3;;semerro">
+<p class="try-task"><strong>Missão:</strong> este é o programa da seção 4, que não compila. Rode, leia a mensagem de erro e conserte a linha 2 para guardar o <strong>número</strong> 3 (sem aspas). Rode de novo até aparecer <code>Quantidade: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val quantidade: Int = "três"
+    println("Quantidade: $quantidade")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val quantidade: Int = 3
+    println("Quantidade: $quantidade")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Quantidade: 3</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <strong>programa</strong> é uma receita para o computador, e o <strong>Kotlin</strong> é uma linguagem para escrever essas receitas, em arquivos <code>.kt</code>.</li>
+  <li>O Kotlin foi criado pela <strong>JetBrains</strong> (apresentado em 2011, versão 1.0 em 2016) e é a linguagem recomendada pelo Google para o Android. O guia usa o <strong>Kotlin 2.5.0</strong>.</li>
+  <li>Todo programa começa pelo <code>fun main() { … }</code>; o <code>println("…")</code> mostra um texto na tela; as linhas não precisam de <code>;</code>.</li>
+  <li>O <code>kotlinc</code> confere e traduz o arquivo para um <code>.jar</code>; o <code>java</code> roda o <code>.jar</code>.</li>
+  <li><strong>Erro de compilação</strong> (<code>error:</code>): o <code>kotlinc</code> para, não gera o <code>.jar</code> e termina com código 1. <strong>Exceção</strong> (<code>Exception in thread "main"</code>): o programa começa, para no meio e termina com código 1.</li>
+  <li>O Kotlin não deixa um <code>String</code> comum ficar <code>null</code>: é o <strong>null safety</strong>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
