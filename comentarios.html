@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Comentários — //, /* */ aninhados e KDoc /** */ | Guia Kotlin</title>
+<meta name="description" content="Comentários no Kotlin para quem nunca programou: o comentário de linha //, o de bloco /* */ (que no Kotlin pode ficar um dentro do outro, ao contrário do Java), comentar código para desligá-lo, o KDoc /** */ com @param e @return, o // dentro de um texto, boas práticas e os erros reais do Kotlin 2.5.0 (Unclosed comment, */ sobrando, # do Python).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Comentários</span></h1>
+
+<p class="intro">Um <strong>comentário</strong> é um recado escrito dentro do programa para quem vai <strong>ler</strong> o código: você mesma daqui a um mês, ou outra pessoa da equipe. O compilador pula os comentários como se eles não existissem, então eles não mudam em nada o que o programa faz. O Kotlin tem três tipos: o de linha (<code>//</code>), o de bloco (<code>/* */</code>) e o de documentação, o KDoc (<code>/** */</code>).</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O comentário de linha <code>//</code>, sozinho na linha ou no fim de uma instrução.</li>
+  <li>O comentário de bloco <code>/* … */</code>, para várias linhas, e por que no Kotlin um pode ficar dentro do outro.</li>
+  <li>Como "desligar" uma linha de código transformando-a em comentário.</li>
+  <li>O <strong>KDoc</strong> <code>/** … */</code>, que documenta funções, com <code>@param</code> e <code>@return</code>.</li>
+  <li>Por que um <code>//</code> dentro das aspas não é comentário.</li>
+  <li>O que vale a pena comentar, e os erros reais: comentário que não fecha, <code>*/</code> sobrando e o <code>#</code> de outras linguagens.</li>
+</ul>
+</div>
+
+<p>Os programas desta aula rodaram na máquina da Ana com o <strong>Kotlin 2.5.0</strong>, na pasta <code>~/comentarios</code>.</p>
+
+<hr>
+
+<h2>A ideia: anotações a lápis na receita</h2>
+<p>A Ana tem um caderno de receitas da padaria. Nas margens, ela escreve a lápis: "o forno da padaria esquenta mais que o de casa", "dobrar a receita na sexta". Quem faz a receita lê as anotações, mas elas <strong>não são passos</strong>: ninguém vai "fazer" a frase "dobrar na sexta" junto com a massa.</p>
+<p>Com o programa é igual. O <code>kotlinc</code> é o cozinheiro que só faz os passos: ele ignora tudo o que estiver marcado como comentário. As pessoas que leem o código, não.</p>
+
+<hr>
+
+<h2>1. O comentário de linha: <code>//</code></h2>
+<p>Duas barras, <code>//</code>, começam um comentário que vai <strong>até o fim da linha</strong>. Ele pode ocupar a linha inteira ou ficar depois de uma instrução:</p>
+
+<pre class="file" data-file="linha.kt">// Programa da padaria da Ana
+fun main() {
+    // mostra o nome da padaria
+    println("Padaria do Bairro")
+    println("Pão francês") // o mais vendido
+    // println("Bolo de chocolate")
+}
+</pre>
+
+<pre class="term">$ cd ~/comentarios
+$ kotlinc linha.kt -include-runtime -d linha.jar
+$ java -jar linha.jar
+Padaria do Bairro
+Pão francês
+</pre>
+
+<dl class="anatomy">
+  <dt>// Programa da padaria da Ana</dt><dd>Um comentário na linha inteira, antes do <code>main</code>. Comentários podem ficar em qualquer lugar do arquivo, até fora das funções.</dd>
+  <dt>    // mostra o nome da padaria</dt><dd>Dentro do <code>main</code>, com o mesmo recuo das instruções. Ele explica a linha de baixo.</dd>
+  <dt>println("Pão francês") // o mais vendido</dt><dd>Um comentário no <strong>fim</strong> de uma instrução. A instrução roda normalmente; do <code>//</code> em diante, o Kotlin ignora. Deixe um espaço antes e outro depois das barras.</dd>
+  <dt>    // println("Bolo de chocolate")</dt><dd>Uma instrução <strong>desligada</strong>: com o <code>//</code> na frente, ela virou comentário, e o bolo não apareceu na saída.</dd>
+</dl>
+
+<p>Repare na saída: só duas linhas. Nenhuma palavra dos comentários apareceu.</p>
+
+<h3>Desligar uma linha ("comentar")</h3>
+<p>O último uso acima é muito comum quando se está testando: em vez de apagar uma linha, você a <strong>comenta</strong>, e para religar basta tirar o <code>//</code>. Os editores de programação fazem isso com um atalho (no IntelliJ IDEA, <kbd>Ctrl</kbd>+<kbd>/</kbd>).</p>
+
+<div class="trykotlin" data-goal="outre:^Pão francês\nCafé\n?$;;src://">
+<p class="try-task"><strong>Missão:</strong> o bolo de cenoura acabou. <strong>Sem apagar</strong> a linha do bolo, desligue-a com um comentário <code>//</code>, para a saída mostrar só <code>Pão francês</code> e <code>Café</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Pão francês")
+    println("Bolo de cenoura")
+    println("Café")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Pão francês")
+    // println("Bolo de cenoura")
+    println("Café")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O comentário de bloco: <code>/* … */</code></h2>
+<p>Para um recado de várias linhas, use <code>/*</code> para abrir e <code>*/</code> para fechar. Tudo o que fica entre os dois é comentário, quantas linhas forem. Ele também serve para um trecho curto no meio de uma linha:</p>
+
+<pre class="file" data-file="bloco.kt">/*
+  Cardápio da Padaria do Bairro
+  Autora: Ana
+  Os preços mudam toda segunda-feira.
+*/
+fun main() {
+    println("Pão francês")
+    /* println("Sonho") */
+    println("Café com leite")
+}
+</pre>
+
+<pre class="term" data-cwd="~/comentarios">$ kotlinc bloco.kt -include-runtime -d bloco.jar
+$ java -jar bloco.jar
+Pão francês
+Café com leite
+</pre>
+
+<dl class="anatomy">
+  <dt>/*</dt><dd>Abre o comentário de bloco: barra e asterisco.</dd>
+  <dt>Cardápio da Padaria do Bairro …</dt><dd>As linhas do recado. Não precisam de nada no começo.</dd>
+  <dt>*/</dt><dd>Fecha o comentário: asterisco e barra, na ordem inversa da abertura.</dd>
+  <dt>/* println("Sonho") */</dt><dd>Um comentário de bloco numa linha só: desligou o sonho.</dd>
+</dl>
+
+<h3>Um comentário dentro do outro</h3>
+<p>Aqui o Kotlin é diferente do Java. A Ana quis desligar um trecho de três linhas, mas no meio dele já havia um comentário de bloco:</p>
+
+<pre class="file" data-file="aninhado.kt">fun main() {
+    println("Pão francês")
+    /*
+    println("Bolo de cenoura")
+    /* o bolo só sai às sextas */
+    println("Torta de frango")
+    */
+    println("Café com leite")
+}
+</pre>
+
+<pre class="term" data-cwd="~/comentarios">$ kotlinc aninhado.kt -include-runtime -d aninhado.jar
+$ java -jar aninhado.jar
+Pão francês
+Café com leite
+</pre>
+
+<p>Funcionou: o bolo e a torta sumiram. No Kotlin, os comentários de bloco podem ficar <strong>um dentro do outro</strong> (dizemos que eles são <em>aninhados</em>, como ninhos de passarinho um dentro do outro). O Kotlin conta: o primeiro <code>/*</code> abre, o segundo <code>/*</code> abre mais um nível, o primeiro <code>*/</code> fecha o de dentro e o segundo <code>*/</code> fecha o de fora.</p>
+<p>No Java, o primeiro <code>*/</code> fecha tudo. A Ana conferiu escrevendo o mesmo trecho em Java e compilando com o <code>javac</code>:</p>
+
+<pre class="file" data-file="Aninhado.java">public class Aninhado {
+    public static void main(String[] args) {
+        System.out.println("Pão francês");
+        /*
+        System.out.println("Bolo de cenoura");
+        /* o bolo só sai às sextas */
+        System.out.println("Torta de frango");
+        */
+        System.out.println("Café com leite");
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/comentarios">$ javac Aninhado.java
+Aninhado.java:8: error: illegal start of expression
+        */
+        ^
+Aninhado.java:8: error: illegal start of expression
+        */
+         ^
+2 errors
+</pre>
+
+<p>Para o Java, o comentário acabou no <code>*/</code> da linha 6; a torta virou código de novo, e o <code>*/</code> da linha 8 sobrou como lixo ("início ilegal de expressão"). No Kotlin, não há esse problema.</p>
+
+<hr>
+
+<h2>3. O KDoc: <code>/** … */</code>, o comentário que vira manual</h2>
+<p>Um comentário de bloco que começa com <strong>dois</strong> asteriscos, <code>/**</code>, é um comentário de <strong>documentação</strong>: o <strong>KDoc</strong> (<em>Kotlin documentation</em>). Ele fica logo <strong>acima</strong> de uma função (ou de uma classe) e explica para que ela serve. Aqui a Ana documentou uma função que calcula o preço dos pães (as funções têm a sua própria aula, <a href="funcoes.html">Funções</a>; por enquanto, repare só nos comentários):</p>
+
+<pre class="file" data-file="kdoc.kt">/**
+ * Calcula quanto o cliente paga pelos pães.
+ *
+ * @param quantidade quantos pães o cliente levou.
+ * @param preco o preço de um pão, em reais.
+ * @return o total a pagar, em reais.
+ */
+fun precoTotal(quantidade: Int, preco: Int): Int {
+    return quantidade * preco
+}
+
+/** A porta de entrada do programa da padaria. */
+fun main() {
+    print("Total: R$ ")
+    println(precoTotal(3, 2))
+}
+</pre>
+
+<pre class="term" data-cwd="~/comentarios">$ kotlinc kdoc.kt -include-runtime -d kdoc.jar
+$ java -jar kdoc.jar
+Total: R$ 6
+</pre>
+
+<dl class="anatomy">
+  <dt>/**</dt><dd>Abre o KDoc: barra e <strong>dois</strong> asteriscos.</dd>
+  <dt> * Calcula quanto o cliente paga pelos pães.</dt><dd>A primeira frase é o <strong>resumo</strong>: o que a função faz. O <code>*</code> no começo de cada linha é costume (deixa o bloco alinhado), não obrigação.</dd>
+  <dt> *</dt><dd>Uma linha vazia separa o resumo dos detalhes.</dd>
+  <dt>@param quantidade …</dt><dd>Uma <strong>etiqueta</strong> (<em>tag</em>): <code>@param</code> explica um <strong>parâmetro</strong>, um valor que a função recebe. Vem o nome do parâmetro e a explicação.</dd>
+  <dt>@return …</dt><dd>Explica o que a função <strong>devolve</strong>.</dd>
+  <dt> */</dt><dd>Fecha o KDoc, como um comentário de bloco comum.</dd>
+  <dt>/** A porta de entrada … */</dt><dd>Um KDoc de uma linha só, para o <code>main</code>.</dd>
+</dl>
+
+<p>Para o <code>kotlinc</code>, o KDoc é um comentário como outro qualquer: o programa rodou igual e mostrou <code>Total: R$ 6</code>. A diferença está nas ferramentas em volta:</p>
+<ul>
+  <li>os editores de programação, como o IntelliJ IDEA, mostram o texto do KDoc numa janelinha quando você para o mouse em cima do nome da função, em qualquer lugar do projeto (ilustrativo: não há editor gráfico na máquina das aulas);</li>
+  <li>o <strong>Dokka</strong>, a ferramenta oficial de documentação do Kotlin, lê os KDocs de um projeto e monta um site com o manual dele (é assim que é feito o manual da biblioteca padrão do Kotlin, em kotlinlang.org).</li>
+</ul>
+<p>Outras etiquetas comuns são <code>@throws</code> (que erro a função pode lançar; aula <a href="throw.html">Lançando Exceções</a>) e <code>@see</code> ("veja também"). Dentro do KDoc, um nome entre colchetes, como <code>[precoTotal]</code>, vira um link para a função com esse nome.</p>
+
+<hr>
+
+<h2>4. Dentro das aspas, não é comentário</h2>
+<p>As barras e asteriscos só começam um comentário quando estão <strong>fora</strong> de um texto. Entre aspas, eles são letras como quaisquer outras:</p>
+
+<pre class="file" data-file="texto.kt">fun main() {
+    println("// isto não é comentário")
+    println("/* nem isto */")
+    println("http://padaria.exemplo") // mas isto é
+}
+</pre>
+
+<pre class="term" data-cwd="~/comentarios">$ kotlinc texto.kt -include-runtime -d texto.jar
+$ java -jar texto.jar
+// isto não é comentário
+/* nem isto */
+http://padaria.exemplo
+</pre>
+
+<p>É por isso que endereços da internet, com o seu <code>//</code>, podem ficar dentro de textos sem problema. Só o <code>// mas isto é</code>, fora das aspas, foi ignorado.</p>
+
+<hr>
+
+<h2 id="formas">5. Qual comentário usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Escrita</th><th>Quando usar</th></tr>
+<tr><td>De linha</td><td><code>// recado</code></td><td><strong>O mais comum.</strong> Um recado curto sobre a linha de baixo ou a do lado; desligar uma linha</td></tr>
+<tr><td>De bloco</td><td><code>/* recado */</code></td><td>Um recado de várias linhas; desligar um trecho inteiro (mesmo que ele já tenha comentários de bloco dentro)</td></tr>
+<tr><td>KDoc</td><td><code>/** resumo … */</code></td><td>Logo acima de uma função ou classe, para explicar o que ela faz, o que recebe e o que devolve</td></tr>
+</table>
+</div>
+
+<h3>O que vale a pena comentar</h3>
+<ul>
+  <li><strong>Explique o porquê, não o quê.</strong> <code>println("Pão francês") // mostra pão francês</code> não ajuda ninguém: o código já diz isso. Já <code>// o forno só liga depois das 6h, por isso o pão começa às 6h30</code> conta algo que o código não conta.</li>
+  <li><strong>Mantenha os comentários verdadeiros.</strong> Se você mudar o código, mude o comentário junto. Um comentário errado é pior do que nenhum.</li>
+  <li><strong>Não acumule código desligado.</strong> Comentar uma linha para testar é ótimo; deixar dezenas de linhas comentadas "para garantir" deixa o programa difícil de ler. Quando o teste acabar, apague ou religue.</li>
+  <li><strong>Documente com KDoc</strong> as funções e classes que outras pessoas vão usar.</li>
+</ul>
+<p>Neste guia, os comentários dos exemplos às vezes explicam mais do que o normal, porque o leitor está aprendendo. Num programa de verdade, eles costumam ser mais raros.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O comentário de bloco que não fecha</strong>
+<pre class="file" data-file="aberto.kt">fun main() {
+    println("Pão francês")
+    /* println("Sonho")
+    println("Café com leite")
+}
+</pre>
+<pre class="term" data-cwd="~/comentarios">$ kotlinc aberto.kt -include-runtime -d aberto.jar
+aberto.kt:2:27: error: syntax error: Expecting '}'.
+    println("Pão francês")
+                          ^
+aberto.kt:6:1: error: syntax error: Unclosed comment.
+
+^
+$ echo $?
+1
+</pre>
+<p>Linha por linha:</p>
+<dl class="anatomy">
+  <dt>aberto.kt:6:1: error: syntax error: Unclosed comment.</dt><dd>O erro de verdade: "comentário não fechado". O arquivo tem 5 linhas; a linha 6 é o fim do arquivo, onde o Kotlin chegou ainda procurando o <code>*/</code>. Por isso a linha mostrada embaixo está vazia.</dd>
+  <dt>aberto.kt:2:27: error: syntax error: Expecting '}'.</dt><dd>Consequência: o comentário engoliu tudo até o fim, inclusive o café e a <code>}</code> que fecha o <code>main</code>. O Kotlin aponta o último lugar antes do comentário onde a chave poderia estar. Este erro aparece <strong>primeiro</strong> na lista, mas é o segundo que explica o problema.</dd>
+</dl>
+<p><strong>Como consertar:</strong> feche o comentário onde ele deve acabar: <code>/* println("Sonho") */</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>*/</code> sobrando</strong>
+<pre class="file" data-file="sobra.kt">fun main() {
+    println("Pão francês")
+    println("Sonho") */
+}
+</pre>
+<pre class="term" data-cwd="~/comentarios">$ kotlinc sobra.kt -include-runtime -d sobra.jar
+sobra.kt:3:22: error: unresolved reference 'times' for operator '*' on receiver of type 'Unit'.
+    println("Sonho") */
+                     ^
+sobra.kt:3:23: error: syntax error: Expecting an element.
+    println("Sonho") */
+                      ^
+</pre>
+<p>A Ana apagou o <code>/*</code> e esqueceu o <code>*/</code>. Sem um comentário aberto, o Kotlin leu o <code>*</code> como o sinal de <strong>vezes</strong> e a <code>/</code> como o sinal de <strong>dividir</strong>. A primeira mensagem diz: "não achei o <code>times</code> (o "vezes") para o operador <code>*</code> num valor do tipo <code>Unit</code>": ele tentou multiplicar o resultado do <code>println</code> por alguma coisa. A segunda diz que, depois da <code>/</code>, faltou o número: "era esperado um elemento". <strong>Como consertar:</strong> apague o <code>*/</code> que sobrou.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>#</code> de outras linguagens</strong>
+<pre class="file" data-file="cerquilha.kt">fun main() {
+    # mostra o pão
+    println("Pão francês")
+}
+</pre>
+<pre class="term" data-cwd="~/comentarios">$ kotlinc cerquilha.kt -include-runtime -d cerquilha.jar
+cerquilha.kt:2:5: error: syntax error: Expecting an element.
+    # mostra o pão
+    ^
+cerquilha.kt:2:7: error: unresolved reference 'mostra'.
+    # mostra o pão
+      ^^^^^^
+cerquilha.kt:2:16: error: unresolved reference 'pão'.
+    # mostra o pão
+               ^^^
+</pre>
+<p>No Python, no Bash e no Ruby, o <code>#</code> começa um comentário. No Kotlin, não: ele não quer dizer nada, e o Kotlin ainda tentou entender as palavras <code>mostra</code> e <code>pão</code> como nomes, que não existem. Com uma barra só, <code>/ mostra o pão</code>, as mensagens são as mesmas: a <code>/</code> sozinha é o sinal de dividir. <strong>Como consertar:</strong> <code>// mostra o pão</code>, com duas barras.</p>
+</div>
+
+<div class="cenario">
+<strong>O comentário que cortou a conta</strong>
+<p>Este não dá erro nenhum, e por isso é perigoso:</p>
+<pre class="file" data-file="cortou.kt">fun main() {
+    val total = 3 * 2 // + 3 do café
+    print("Total: ")
+    println(total)
+}
+</pre>
+<pre class="term" data-cwd="~/comentarios">$ kotlinc cortou.kt -include-runtime -d cortou.jar
+$ java -jar cortou.jar
+Total: 6
+</pre>
+<p>A Ana queria anotar que o <code>+ 3</code> era o café, mas pôs o <code>//</code> antes dele: do <code>//</code> em diante, tudo virou comentário, inclusive o <code>+ 3</code>. O total saiu 6, sem erro e sem aviso. <strong>Como consertar:</strong> o comentário vai <strong>depois</strong> do código inteiro: <code>val total = 3 * 2 + 3 // 3 pães e 1 café</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que é</th></tr>
+<tr><td><code>// recado</code></td><td>Comentário de linha: do <code>//</code> até o fim da linha</td></tr>
+<tr><td><code>instrução // recado</code></td><td>Comentário no fim de uma instrução; a instrução roda</td></tr>
+<tr><td><code>/* recado */</code></td><td>Comentário de bloco: tudo entre <code>/*</code> e <code>*/</code>, em uma ou várias linhas</td></tr>
+<tr><td><code>/* … /* … */ … */</code></td><td>Comentários de bloco aninhados: no Kotlin, funciona (no Java, não)</td></tr>
+<tr><td><code>/** resumo … */</code></td><td>KDoc: documentação, logo acima de uma função ou classe</td></tr>
+<tr><td><code>@param nome …</code> / <code>@return …</code></td><td>Etiquetas do KDoc: um parâmetro / o que a função devolve</td></tr>
+<tr><td><code>"// texto"</code></td><td>Entre aspas, não é comentário: aparece na tela</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>Unclosed comment</code></td><td>Um <code>/*</code> sem o <code>*/</code></td></tr>
+<tr><td><code>unresolved reference 'times' for operator '*'</code></td><td>Um <code>*/</code> sobrando, sem comentário aberto</td></tr>
+<tr><td><code>Expecting an element</code> numa linha que começa com <code>#</code> ou <code>/</code></td><td>Comentário escrito com <code>#</code> ou com uma barra só</td></tr>
+<tr><td>A conta deu errado, sem erro</td><td>Um <code>//</code> no meio da instrução cortou o resto da linha</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O comentário de linha</h3>
+<p>Complete para transformar a linha em comentário:</p>
+<div class="ex-code"><input data-answer="//" aria-label="marca do comentário de linha"> println("Bolo de cenoura")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Fechando o bloco</h3>
+<p>Complete o comentário de bloco:</p>
+<div class="ex-code">/* Os doces só saem à tarde <input data-answer="*/" aria-label="fecha o comentário de bloco"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Quantas linhas aparecem na tela? <code>println("A") // println("B")</code> / <code>// println("C")</code> / <code>println("D")</code></p>
+<label><input type="radio" name="q3"> 4</label>
+<label><input type="radio" name="q3"> 3</label>
+<label><input type="radio" name="q3"> 2: o <code>A</code> e o <code>D</code></label>
+<label><input type="radio" name="q3"> 1</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. Num arquivo <code>.kt</code>, um comentário <code>/* … */</code> que tem outro <code>/* … */</code> dentro dele…</p>
+<label><input type="radio" name="q4"> funciona: no Kotlin, os comentários de bloco podem ser aninhados</label>
+<label><input type="radio" name="q4"> dá erro, como no Java</label>
+<label><input type="radio" name="q4"> termina no primeiro <code>*/</code></label>
+<label><input type="radio" name="q4"> vira um KDoc</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual destes começa um comentário de documentação (KDoc)?</p>
+<label><input type="radio" name="q5"> <code>//</code></label>
+<label><input type="radio" name="q5"> <code>#</code></label>
+<label><input type="radio" name="q5"> <code>/*</code></label>
+<label><input type="radio" name="q5"> <code>/**</code></label>
+</div>
+
+<h3>Missão final: o comentário que não fechou</h3>
+
+<div class="trykotlin" data-goal="out:Pão francês;;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila. A Ana quis desligar os doces com um comentário de bloco, mas esqueceu de fechá-lo. Rode, leia a mensagem e feche o comentário logo depois da linha do bolo, para o programa mostrar <code>Cardápio</code> e <code>Pão francês</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Cardápio")
+    /* Os doces só saem à tarde:
+    println("Sonho")
+    println("Bolo de cenoura")
+    println("Pão francês")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Cardápio")
+    /* Os doces só saem à tarde:
+    println("Sonho")
+    println("Bolo de cenoura") */
+    println("Pão francês")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Cardápio</code> e <code>Pão francês</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Comentários são recados para quem lê o código; o compilador os ignora e o programa roda igual.</li>
+  <li><code>//</code> comenta até o fim da linha; serve para recados curtos e para desligar uma linha.</li>
+  <li><code>/* … */</code> comenta um bloco, de uma ou várias linhas. No Kotlin, um pode ficar dentro do outro (no Java, não).</li>
+  <li><code>/** … */</code> é o <strong>KDoc</strong>: fica acima de funções e classes, com <code>@param</code> e <code>@return</code>, e as ferramentas (IntelliJ IDEA, Dokka) o mostram como documentação.</li>
+  <li>Dentro das aspas, <code>//</code> e <code>/*</code> são texto comum.</li>
+  <li>Comente o porquê, mantenha os comentários verdadeiros e não acumule código desligado. Um <code>/*</code> sem <code>*/</code> dá <code>Unclosed comment</code>; o <code>#</code> não é comentário no Kotlin.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
