@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Os Tipos Básicos e a Inferência — Int, Double, String, Char e Boolean | Guia Kotlin</title>
+<meta name="description" content="Os tipos básicos do Kotlin para quem nunca programou: Int, Long, Double, Float, String, Char e Boolean; a inferência de tipo (o Kotlin descobre sozinho), o tipo escrito com : Int, como ver o tipo com ::class.simpleName e os erros reais do kotlinc 2.5 (initializer type mismatch, Double que não aceita 5, Char com aspas duplas, número + texto).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Os Tipos Básicos e a Inferência</span></h1>
+
+<p class="intro">Toda variável do Kotlin guarda <strong>um tipo</strong> de coisa: número inteiro, número com vírgula, texto, uma letra, sim ou não. O <strong>tipo</strong> diz o que o valor é e o que dá para fazer com ele (somar números faz sentido; somar "sim" com "não", não). Nesta aula você vai conhecer os tipos básicos, ver como o Kotlin <strong>descobre o tipo sozinho</strong> (a inferência), como <strong>escrever o tipo</strong> você mesmo com <code>: Int</code>, e o erro que aparece quando o valor não combina com o tipo.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Os tipos básicos: <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>String</code>, <code>Char</code> e <code>Boolean</code>.</li>
+  <li>O que é <strong>inferência de tipo</strong>: <code>val idade = 30</code> já é um <code>Int</code>.</li>
+  <li>Como escrever o tipo: <code>val idade: Int = 30</code>, e quando vale a pena.</li>
+  <li>Como perguntar ao Kotlin o tipo de um valor (<code>::class.simpleName</code>).</li>
+  <li>O erro real de tipo errado: <code>initializer type mismatch</code>, inclusive o caso que surpreende (<code>val preco: Double = 5</code>).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as formas da padaria</h2>
+<p>Na cozinha da padaria cada massa vai numa <strong>forma</strong> própria: bolo na forma redonda, pão de forma na forma comprida, pudim na forma com furo. Ninguém tenta assar um pudim na forma de pão: não cabe, e o resultado seria um desastre.</p>
+<p>Em Kotlin, o <strong>tipo</strong> é a forma da variável. Uma variável do tipo <code>Int</code> é uma forma de números inteiros: aceita <code>12</code>, mas não aceita <code>"doze"</code> (texto) nem <code>4.5</code> (número com vírgula). Quem confere se o valor cabe na forma é o <code>kotlinc</code>, <strong>antes</strong> de o programa rodar. Por isso se diz que o Kotlin tem <strong>tipagem estática</strong>: o tipo de cada variável é decidido no código e não muda mais.</p>
+
+<hr>
+
+<h2>1. Os tipos básicos</h2>
+<p>Estes são os tipos que você vai usar o tempo todo. Cada um tem uma aula própria, mais adiante:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Guarda</th><th>Exemplos de valor</th><th>Aula</th></tr>
+<tr><td><code>Int</code></td><td>número inteiro (de cerca de −2,1 bilhões a +2,1 bilhões)</td><td><code>12</code>, <code>-3</code>, <code>0</code></td><td rowspan="2"><a href="inteiros.html">Números Inteiros</a></td></tr>
+<tr><td><code>Long</code></td><td>número inteiro bem maior</td><td><code>8_000_000_000</code>, <code>5L</code></td></tr>
+<tr><td><code>Double</code></td><td>número com casas decimais (com ponto, não vírgula)</td><td><code>4.5</code>, <code>7.0</code></td><td rowspan="2"><a href="decimais.html">Números Decimais</a></td></tr>
+<tr><td><code>Float</code></td><td>número decimal com menos precisão</td><td><code>2.5f</code></td></tr>
+<tr><td><code>String</code></td><td>texto, entre aspas duplas</td><td><code>"Pão de queijo"</code>, <code>""</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>Char</code></td><td>um caractere só, entre aspas simples</td><td><code>'P'</code>, <code>'7'</code></td><td><a href="char.html">Caracteres</a></td></tr>
+<tr><td><code>Boolean</code></td><td>sim ou não: só <code>true</code> ou <code>false</code></td><td><code>true</code>, <code>false</code></td><td><a href="boolean.html">Booleanos</a></td></tr>
+</table>
+</div>
+
+<p>Os nomes dos tipos começam com letra <strong>maiúscula</strong>: <code>Int</code>, e não <code>int</code>. Em Kotlin, <code>int</code> não existe.</p>
+
+<hr>
+
+<h2>2. A inferência: o Kotlin descobre o tipo</h2>
+<p>Na aula de <a href="val-var.html">val e var</a> você criou variáveis sem dizer o tipo, e tudo funcionou. É que o Kotlin olha o valor do lado direito do <code>=</code> e <strong>deduz</strong> o tipo: isso é a <strong>inferência de tipo</strong>. Para ver o que ele deduziu, dá para perguntar o nome do tipo de cada valor com <code>::class.simpleName</code>:</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val quantidade = 12
+    val preco = 4.5
+    val nome = "Pão de queijo"
+    val letra = 'P'
+    val fresquinho = true
+    println(quantidade::class.simpleName)
+    println(preco::class.simpleName)
+    println(nome::class.simpleName)
+    println(letra::class.simpleName)
+    println(fresquinho::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+Int
+Double
+String
+Char
+Boolean
+</pre>
+
+<dl class="anatomy">
+  <dt>12 → Int</dt><dd>Um número <strong>sem ponto</strong> vira <code>Int</code>.</dd>
+  <dt>4.5 → Double</dt><dd>Um número <strong>com ponto</strong> vira <code>Double</code>. (O ponto é o separador decimal no código, mesmo no Brasil.)</dd>
+  <dt>"Pão de queijo" → String</dt><dd>Entre <strong>aspas duplas</strong>: texto.</dd>
+  <dt>'P' → Char</dt><dd>Entre <strong>aspas simples</strong>: um caractere só.</dd>
+  <dt>true → Boolean</dt><dd>As palavras <code>true</code> ("verdadeiro") e <code>false</code> ("falso") são do tipo <code>Boolean</code>.</dd>
+  <dt>quantidade::class.simpleName</dt><dd>Lê-se "a classe de <code>quantidade</code>, pelo nome simples". Uma <strong>classe</strong> é, por enquanto, o nome técnico de um tipo (as classes têm aulas próprias no Nível 2). Aqui ele serve só de lupa, para você ver o que o Kotlin deduziu; num programa do dia a dia você quase nunca vai precisar disso.</dd>
+</dl>
+
+<div class="tip">
+<strong>Inferir não é "o tipo pode mudar"</strong>
+<p>A inferência acontece <strong>uma vez</strong>, na criação. Depois de <code>var paes = 20</code>, a variável <code>paes</code> é <code>Int</code> para sempre: guardar um texto nela dá erro (você viu isso em <a href="val-var.html">val e var</a>). O Kotlin só poupa você de escrever o tipo; ele não deixa de conferir.</p>
+</div>
+
+<hr>
+
+<h2>3. Escrevendo o tipo: <code>val idade: Int = 30</code></h2>
+<p>Você também pode <strong>dizer</strong> o tipo, com dois-pontos depois do nome. O programa abaixo é igual ao anterior, só que com os tipos escritos:</p>
+
+<pre class="file" data-file="explicito.kt">fun main() {
+    val quantidade: Int = 12
+    val preco: Double = 4.5
+    val nome: String = "Pão de queijo"
+    val letra: Char = 'P'
+    val fresquinho: Boolean = true
+    println(quantidade)
+    println(preco)
+    println(nome)
+    println(letra)
+    println(fresquinho)
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>val quantidade</dt><dd>Cria a variável, como antes.</dd>
+  <dt>: Int</dt><dd>"Do tipo <code>Int</code>". O dois-pontos fica colado no nome e há um espaço depois dele (<code>quantidade: Int</code>), como pedem as convenções do Kotlin.</dd>
+  <dt>= 12</dt><dd>O valor. O <code>kotlinc</code> confere se ele cabe no tipo escrito.</dd>
+</dl>
+
+<pre class="term">$ kotlinc explicito.kt -include-runtime -d explicito.jar
+$ java -jar explicito.jar
+12
+4.5
+Pão de queijo
+P
+true
+</pre>
+
+<p>O <code>println</code> mostra o <strong>valor</strong>, sem as aspas: <code>Pão de queijo</code> e <code>P</code>. As aspas só existem no código, para marcar onde o texto começa e termina.</p>
+
+<hr>
+
+<h2>4. Quando o tipo escrito muda o resultado</h2>
+<p>Na maioria das vezes, escrever o tipo ou deixar o Kotlin inferir dá na mesma. Mas há casos em que o tipo escrito escolhe um tipo <strong>diferente</strong> do que a inferência escolheria:</p>
+
+<pre class="file" data-file="outros.kt">fun main() {
+    val populacao = 3000000000
+    val peso = 2.5f
+    val vendas: Long = 5
+    val nota: Double = 7.0
+    println(populacao::class.simpleName)
+    println(peso::class.simpleName)
+    println(vendas::class.simpleName)
+    println(nota)
+    println(populacao)
+    println(peso)
+}
+</pre>
+
+<pre class="term">$ kotlinc outros.kt -include-runtime -d outros.jar
+$ java -jar outros.jar
+Long
+Float
+Long
+7.0
+3000000000
+2.5
+</pre>
+
+<dl class="anatomy">
+  <dt>val populacao = 3000000000 → Long</dt><dd>Três bilhões não cabem num <code>Int</code> (o máximo é 2.147.483.647), então a inferência escolhe <code>Long</code> sozinha.</dd>
+  <dt>val peso = 2.5f → Float</dt><dd>O <code>f</code> no fim de um número com ponto pede um <code>Float</code> em vez de <code>Double</code> (detalhes em <a href="decimais.html">Números Decimais</a>).</dd>
+  <dt>val vendas: Long = 5 → Long</dt><dd>Sem o <code>: Long</code>, o <code>5</code> seria <code>Int</code>. Com ele, o número inteiro <code>5</code> é guardado como <code>Long</code>: um número inteiro escrito no código se ajusta ao tipo inteiro pedido.</dd>
+  <dt>val nota: Double = 7.0</dt><dd>Para um <code>Double</code>, escreva o número <strong>com ponto</strong>: <code>7.0</code>. Escrever só <code>7</code> aqui dá erro, como você vai ver na próxima seção.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Long;;src:quantidade\s*:\s*Long">
+<p class="try-task"><strong>Missão:</strong> o programa mostra que <code>quantidade</code> é <code>Int</code>. Escreva o tipo na criação da variável para que ela seja um <code>Long</code>, e rode de novo: a segunda linha da saída deve virar <code>Long</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val quantidade = 12
+    println(quantidade)
+    println(quantidade::class.simpleName)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val quantidade: Long = 12
+    println(quantidade)
+    println(quantidade::class.simpleName)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. O erro de tipo errado</h2>
+<p>Se o valor não cabe na forma, o <code>kotlinc</code> recusa o programa. O caso mais simples: texto numa variável de número.</p>
+
+<pre class="file" data-file="errtipo1.kt">fun main() {
+    val idade: Int = "trinta"
+    println(idade)
+}
+</pre>
+
+<pre class="term">$ kotlinc errtipo1.kt -include-runtime -d errtipo1.jar
+errtipo1.kt:2:20: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val idade: Int = "trinta"
+                   ^
+</pre>
+
+<dl class="anatomy">
+  <dt>errtipo1.kt:2:20</dt><dd>Linha 2, coluna 20: o <code>=</code> da linha (o <code>^</code> aponta para ele).</dd>
+  <dt>initializer type mismatch</dt><dd>"O tipo do inicializador não confere." O <strong>inicializador</strong> é o valor dado na criação, o que vem depois do <code>=</code>.</dd>
+  <dt>expected 'Int'</dt><dd>"Era esperado <code>Int</code>": o tipo que você escreveu.</dd>
+  <dt>actual 'String'</dt><dd>"O que veio de verdade foi <code>String</code>": <code>"trinta"</code> está entre aspas, então é texto, não número.</dd>
+</dl>
+<p>Como o erro é de compilação, o jar não é gerado e nada roda. <strong>Como consertar:</strong> <code>val idade: Int = 30</code>.</p>
+
+<h3>O caso que surpreende: <code>Double</code> não aceita <code>5</code></h3>
+<p>Na matemática, 5 e 5,0 são o mesmo número. Para o Kotlin, <code>5</code> é um <code>Int</code> e <code>5.0</code> é um <code>Double</code>, e ele <strong>não converte sozinho</strong> de um para o outro:</p>
+
+<pre class="file" data-file="errtipo2.kt">fun main() {
+    val preco: Double = 5
+    println(preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc errtipo2.kt -include-runtime -d errtipo2.jar
+errtipo2.kt:2:23: error: initializer type mismatch: expected 'Double', actual 'Int'.
+    val preco: Double = 5
+                      ^
+</pre>
+
+<p>"Esperado <code>Double</code>, veio <code>Int</code>." Outras linguagens aceitam isso e convertem em silêncio; o Kotlin prefere avisar, para nenhuma conversão acontecer sem você saber. <strong>Como consertar:</strong> <code>val preco: Double = 5.0</code>. (Converter de propósito, com <code>toDouble()</code>, é o assunto de <a href="conversao.html">Conversão de Tipos</a>.)</p>
+
+<p>O contrário também não vale: <code>val quantidade: Int = 4.5</code> dá <code>expected 'Int', actual 'Double'</code>. O Kotlin não joga fora o <code>.5</code> por conta própria.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>A mesma variável, com e sem o tipo escrito:</p>
+<pre class="file" data-file="formas.kt">val preco = 4.5            // inferido: Double
+val preco: Double = 4.5    // escrito: Double
+
+val vendas = 5L            // inferido: Long (pelo L no fim, veja Números Inteiros)
+val vendas: Long = 5       // escrito: Long
+
+val total: Int             // sem valor: aqui o tipo é obrigatório
+</pre>
+<p>(São alternativas: num programa, escolha uma de cada.)</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>O valor deixa o tipo óbvio (<code>12</code>, <code>"Ana"</code>, <code>true</code>)</td><td>Deixe o Kotlin inferir: <code>val quantidade = 12</code>. É o mais comum no código Kotlin.</td></tr>
+<tr><td>Você quer um tipo diferente do que seria inferido</td><td>Escreva: <code>val vendas: Long = 5</code></td></tr>
+<tr><td>A variável é criada sem valor</td><td>Escreva sempre: <code>val total: Int</code></td></tr>
+<tr><td>O tipo não fica claro só de olhar o valor</td><td>Escreva, para ajudar quem vai ler o código</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Uma letra entre aspas duplas</strong>
+<pre class="file" data-file="errtipo7.kt">fun main() {
+    val letra: Char = "P"
+    println(letra)
+}
+</pre>
+<pre class="term">$ kotlinc errtipo7.kt -include-runtime -d errtipo7.jar
+errtipo7.kt:2:21: error: initializer type mismatch: expected 'Char', actual 'String'.
+    val letra: Char = "P"
+                    ^
+</pre>
+<p>"Esperado <code>Char</code>, veio <code>String</code>." Mesmo com uma letra só, <code>"P"</code> entre aspas <strong>duplas</strong> é um texto. Um <code>Char</code> vai entre aspas <strong>simples</strong>. <strong>Como consertar:</strong> <code>val letra: Char = 'P'</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou um decimal num <code>var</code> que era inteiro</strong>
+<pre class="file" data-file="errtipo5.kt">fun main() {
+    var total = 10
+    total = 10.5
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errtipo5.kt -include-runtime -d errtipo5.jar
+errtipo5.kt:3:11: error: assignment type mismatch: actual type is 'Double', but 'Int' was expected.
+    total = 10.5
+          ^
+errtipo5.kt:4:5: error: overload resolution ambiguity between candidates:
+fun println(message: Any?): Unit
+fun println(message: Int): Unit
+fun println(message: Double): Unit
+    println(total)
+    ^^^^^^^
+</pre>
+<dl class="anatomy">
+  <dt>assignment type mismatch: actual type is 'Double', but 'Int' was expected.</dt><dd>"Tipo errado na atribuição: veio <code>Double</code>, era esperado <code>Int</code>." A inferência fez <code>total</code> ser <code>Int</code> na linha 2 (o <code>10</code> não tem ponto), e na linha 3 chegou um <code>10.5</code>.</dd>
+  <dt>overload resolution ambiguity between candidates:</dt><dd>"Ambiguidade: há várias versões candidatas." Existem várias versões do <code>println</code> (uma para <code>Int</code>, uma para <code>Double</code>…), e o primeiro erro deixou o <code>kotlinc</code> confuso sobre qual usar. É só efeito do primeiro.</dd>
+</dl>
+<p><strong>Leia sempre a primeira mensagem</strong>: as seguintes costumam ser consequência dela. <strong>Como consertar:</strong> se o total pode ter centavos, comece com um <code>Double</code>: <code>var total = 10.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Somou um número com um texto</strong>
+<pre class="file" data-file="errtipo6.kt">fun main() {
+    val idade = 30
+    val texto = idade + " anos"
+    println(texto)
+}
+</pre>
+<pre class="term">$ kotlinc errtipo6.kt -include-runtime -d errtipo6.jar
+errtipo6.kt:3:23: error: none of the following candidates is applicable:
+
+fun plus(other: Byte): Int:
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun plus(other: Short): Int:
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun plus(other: Int): Int:
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun plus(other: Long): Long:
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun plus(other: Float): Float:
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+
+fun plus(other: Double): Double:
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+    val texto = idade + " anos"
+                      ^
+</pre>
+<dl class="anatomy">
+  <dt>none of the following candidates is applicable:</dt><dd>"Nenhuma das candidatas abaixo serve." Para o Kotlin, o <code>+</code> de um <code>Int</code> é uma função chamada <code>plus</code> ("mais").</dd>
+  <dt>fun plus(other: Byte): Int … fun plus(other: Double): Double</dt><dd>A lista de tudo o que pode vir depois do <code>+</code> de um <code>Int</code>: só números (<code>Byte</code>, <code>Short</code>, <code>Int</code>, <code>Long</code>, <code>Float</code>, <code>Double</code>).</dd>
+  <dt>Argument type mismatch: actual type is 'String'</dt><dd>Em cada candidata, o mesmo motivo: o que veio foi um <code>String</code> (<code>" anos"</code>).</dd>
+</dl>
+<p>Curiosidade: com o texto <strong>na frente</strong>, funciona. <code>"Idade: " + idade</code> compila, porque o <code>+</code> de um <code>String</code> aceita qualquer coisa e transforma em texto:</p>
+<pre class="file" data-file="tp_mais.kt">fun main() {
+    val idade = 30
+    println("Idade: " + idade)
+    println(idade.toString() + " anos")
+    println("$idade anos")
+}
+</pre>
+<pre class="term">$ kotlinc tp_mais.kt -include-runtime -d tp_mais.jar
+$ java -jar tp_mais.jar
+Idade: 30
+30 anos
+30 anos
+</pre>
+<p><strong>Como consertar:</strong> o jeito preferido em Kotlin é o template, <code>"$idade anos"</code> (aula <a href="templates.html">String Templates</a>); ou converta o número em texto com <code>idade.toString()</code> (aula <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Valor escrito no código</th><th>Tipo inferido</th></tr>
+<tr><td><code>12</code>, <code>-3</code>, <code>1_000</code></td><td><code>Int</code></td></tr>
+<tr><td><code>3000000000</code> (maior que o <code>Int</code>), <code>5L</code></td><td><code>Long</code></td></tr>
+<tr><td><code>4.5</code>, <code>7.0</code></td><td><code>Double</code></td></tr>
+<tr><td><code>2.5f</code></td><td><code>Float</code></td></tr>
+<tr><td><code>"Ana"</code>, <code>""</code></td><td><code>String</code></td></tr>
+<tr><td><code>'A'</code></td><td><code>Char</code></td></tr>
+<tr><td><code>true</code>, <code>false</code></td><td><code>Boolean</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem do <code>kotlinc</code></th><th>Causa provável</th></tr>
+<tr><td><code>initializer type mismatch: expected 'Int', actual 'String'.</code></td><td>O valor da criação não cabe no tipo escrito</td></tr>
+<tr><td><code>initializer type mismatch: expected 'Double', actual 'Int'.</code></td><td>Faltou o ponto: escreva <code>5.0</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Char', actual 'String'.</code></td><td>Um caractere com aspas duplas: use <code>'P'</code></td></tr>
+<tr><td><code>assignment type mismatch: actual type is 'Double', but 'Int' was expected.</code></td><td>Mudou um <code>var</code> para um valor de outro tipo</td></tr>
+<tr><td><code>none of the following candidates is applicable:</code> com <code>fun plus(…)</code></td><td><code>numero + "texto"</code>: use um template</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o tipo</h3>
+<p>Complete com o tipo certo para o preço do pão:</p>
+<div class="ex-code">val preco: <input data-answer="Double" aria-label="tipo do preço"> = 0.80</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual tipo o Kotlin infere?</h3>
+<p>Em <code>val inicial = 'A'</code>, a variável <code>inicial</code> é do tipo:</p>
+<div class="ex-code"><input data-answer="Char" aria-label="tipo inferido"></div>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">3. Qual destas linhas o <code>kotlinc</code> <strong>recusa</strong>?</p>
+<label><input type="radio" name="q3"> <code>val nota: Double = 7.0</code></label>
+<label><input type="radio" name="q3"> <code>val vendas: Long = 5</code></label>
+<label><input type="radio" name="q3"> <code>val aberta = true</code></label>
+<label><input type="radio" name="q3"> <code>val nota: Double = 7</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que a inferência de tipo faz?</p>
+<label><input type="radio" name="q4"> Deixa a variável trocar de tipo quando quiser</label>
+<label><input type="radio" name="q4"> Descobre o tipo da variável pelo valor dado na criação</label>
+<label><input type="radio" name="q4"> Converte textos em números sozinha</label>
+<label><input type="radio" name="q4"> Só funciona com <code>var</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual o tipo de <code>val populacao = 3000000000</code>?</p>
+<label><input type="radio" name="q5"> <code>Long</code>, porque não cabe num <code>Int</code></label>
+<label><input type="radio" name="q5"> <code>Int</code></label>
+<label><input type="radio" name="q5"> <code>Double</code></label>
+<label><input type="radio" name="q5"> Dá erro: número grande demais</label>
+</div>
+
+<h3>Missão final: a ficha do produto</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Pão de queijo;;out:4.5;;out:12;;out:true;;src:preco\s*:\s*Double;;src:quantidade\s*:\s*Int;;src:fresquinho\s*:\s*Boolean">
+<p class="try-task"><strong>Missão:</strong> a ficha do pão de queijo não compila: três variáveis estão com o tipo ou o valor errado. Rode, leia as mensagens <code>initializer type mismatch</code> e conserte cada linha, mantendo os tipos escritos: o preço é <code>4.5</code> (um <code>Double</code>), a quantidade é <code>12</code> (um <code>Int</code>) e <code>fresquinho</code> é <code>true</code> (um <code>Boolean</code>).</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome: String = "Pão de queijo"
+    val preco: Int = 4.5
+    val quantidade: String = 12
+    val fresquinho: Boolean = "sim"
+    println(nome)
+    println(preco)
+    println(quantidade)
+    println(fresquinho)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nome: String = "Pão de queijo"
+    val preco: Double = 4.5
+    val quantidade: Int = 12
+    val fresquinho: Boolean = true
+    println(nome)
+    println(preco)
+    println(quantidade)
+    println(fresquinho)
+}
+</pre>
+</div>
+
+<p>No lab, o programa original deu três erros, um por linha errada:</p>
+<pre class="term">$ kotlinc ficha.kt -include-runtime -d ficha.jar
+ficha.kt:3:20: error: initializer type mismatch: expected 'Int', actual 'Double'.
+    val preco: Int = 4.5
+                   ^
+ficha.kt:4:28: error: initializer type mismatch: expected 'String', actual 'Int'.
+    val quantidade: String = 12
+                           ^
+ficha.kt:5:29: error: initializer type mismatch: expected 'Boolean', actual 'String'.
+    val fresquinho: Boolean = "sim"
+                            ^
+</pre>
+<p>E a solução mostrou:</p>
+<pre class="term">$ kotlinc ficha.kt -include-runtime -d ficha.jar
+$ java -jar ficha.jar
+Pão de queijo
+4.5
+12
+true
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O tipo diz o que o valor é: <code>Int</code> e <code>Long</code> (inteiros), <code>Double</code> e <code>Float</code> (decimais), <code>String</code> (texto), <code>Char</code> (um caractere), <code>Boolean</code> (<code>true</code>/<code>false</code>).</li>
+  <li><strong>Inferência</strong>: sem tipo escrito, o Kotlin deduz pelo valor (<code>12</code> → <code>Int</code>, <code>4.5</code> → <code>Double</code>). O tipo fica fixo depois disso.</li>
+  <li>Para escrever o tipo: <code>val nome: Tipo = valor</code>. É obrigatório quando a variável nasce sem valor.</li>
+  <li>Valor que não cabe no tipo dá <code>initializer type mismatch</code> (na criação) ou <code>assignment type mismatch</code> (num <code>var</code>), e o programa não compila.</li>
+  <li>O Kotlin não converte sozinho: <code>val preco: Double = 5</code> é erro; escreva <code>5.0</code>.</li>
+  <li>Com vários erros, leia o primeiro.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
