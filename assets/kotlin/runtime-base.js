@@ -218,7 +218,7 @@
       var f = (cand[0] || casos[0])[0];
       return f.apply(self, Array.prototype.slice.call(args, 0, Math.max(n, 0)));
     };
-    R.despacharCtor = function (o, casos, args) {
+    R.despacharCtor = function (o, casos, args, P) {
       var n = args.length;
       while (n > 0 && args[n - 1] === undefined) n--;
       var cand = casos.filter(function (c) { return n >= c[1] && n <= c[2]; });
@@ -228,7 +228,7 @@
         var c3 = cand.filter(function (c) { return c[2] === n; });
         if (c3.length) cand = c3;
       }
-      return o[(cand[0] || casos[0])[0]].apply(o, Array.prototype.slice.call(args, 0, n));
+      return (P || o)[(cand[0] || casos[0])[0]].apply(o, Array.prototype.slice.call(args, 0, n));
     };
     // data class
     R.dataClass = function (C, nome, props) {
@@ -360,11 +360,18 @@
         s += "\tat " + f.n + "(" + f.a.replace(/^.*\//, "") + (f.l ? ":" + f.l : "") + ")\n";
       }
       if (R.ponte && fs.length && fs.length <= 1024 && fs[fs.length - 1].n === R.ponteNome) s += "\tat " + R.ponte + "\n";
-      var c = e.p_cause;
-      if (c && c !== e) {
+      // causas, como o Java: os quadros em comum com a de fora viram "... N more"
+      var c = e.p_cause, fora = fs, vistos = [e];
+      while (c && vistos.indexOf(c) < 0) {
+        vistos.push(c);
         s += "Caused by: " + R.str(c) + "\n";
-        (c.$pilha || []).slice(0, 3).forEach(function (f) { s += "\tat " + f.n + "(" + f.a + (f.l ? ":" + f.l : "") + ")\n"; });
-        if ((c.$pilha || []).length > 3) s += "\t... " + ((c.$pilha || []).length - 3) + " more\n";
+        var cf = c.$pilha || [];
+        (c.$nativos || []).forEach(function (l) { s += "\tat " + l + "\n"; });
+        var m = cf.length - 1, n = fora.length - 1;
+        while (m >= 0 && n >= 0 && cf[m].n === fora[n].n && cf[m].a === fora[n].a && cf[m].l === fora[n].l) { m--; n--; }
+        for (var k = 0; k <= m; k++) s += "\tat " + cf[k].n + "(" + cf[k].a.replace(/^.*\//, "") + (cf[k].l ? ":" + cf[k].l : "") + ")\n";
+        if (cf.length - 1 - m > 0) s += "\t... " + (cf.length - 1 - m) + " more\n";
+        fora = cf; c = c.p_cause;
       }
       return s;
     };

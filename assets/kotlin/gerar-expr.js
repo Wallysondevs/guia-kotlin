@@ -171,6 +171,9 @@
           // membros que vêm do runtime (Exception.message, enum name…)
           if (this.temBaseRt(x.rec.classe) && /^(message|cause|stackTrace|printStackTrace|localizedMessage|addSuppressed)$/.test(nome)) return { k: "dinamico", recs: x.rec.js, um: true };
           if (x.rec.classe.enum && /^(name|ordinal)$/.test(nome)) return { k: "dinamico", recs: x.rec.js, um: true };
+          // entries dentro do enum ou do companion dele
+          var en0 = x.rec.classe.enum ? x.rec.classe : (x.rec.classe.dono && x.rec.classe.dono.enum && x.rec.classe.dono.companion === x.rec.classe ? x.rec.classe.dono : null);
+          if (en0 && nome === "entries" && !this.membro(x.rec.classe, nome)) return { k: "js", js: "$R.lista(e_" + en0.js + "())", t: T("List", [T(en0.nome)]) };
           if (/^(toString|hashCode|equals)$/.test(nome)) return { k: "dinamico", recs: x.rec.js, um: true };
           // companion
           var comp = x.rec.classe.companion || (x.rec.classe.dono && x.rec.classe.dono.companion);
@@ -208,6 +211,7 @@
         return R(v.js, v.t);
       }
       if (v.k === "fun") return R(v.js, null);
+      if (v.k === "js") return R(v.js, v.t);
       if (v.k === "prop") {
         for (var xp = esc; xp; xp = xp.pai) if (xp.pendentes) { if (xp.fn === esc.fn && xp.pendentes[nome] && v.d.decl === xp.pendentes[nome]) this.erro("variable '" + nome + "' must be initialized.", e.p, e.f); break; }
         return R(v.alvoJs, v.t);
@@ -228,11 +232,11 @@
     }
     // globais do runtime (PI, E, Int, …)
     if (K.CONST_GLOBAIS && Object.prototype.hasOwnProperty.call(K.CONST_GLOBAIS, nome)) {
-      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.p, e.f); return R("null"); }
+      if (!(e.qual || this.importado(nome))) { this.erro("unresolved reference '" + nome + "'.", e.p, e.f); return R("null"); }
       return R("$B." + nome, K.CONST_GLOBAIS[nome] ? T(K.CONST_GLOBAIS[nome]) : null);
     }
     if (K.OBJ_GLOBAIS && Object.prototype.hasOwnProperty.call(K.OBJ_GLOBAIS, nome)) {
-      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.p, e.f); return R("null"); }
+      if (!(e.qual || this.importado(nome))) { this.erro("unresolved reference '" + nome + "'.", e.p, e.f); return R("null"); }
       return R("$K[" + q(nome) + "]", T("$classe:" + nome));
     }
     if (this.funcs[nome]) return R(this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js, null);
@@ -380,6 +384,12 @@
   };
   G.e_elvis = function (e, esc) {
     var a = this.expr(e.a, esc);
+    if (e.a.k === "null" || (e.a.k === "lit" && e.a.v === null)) this.aviso("elvis operator (?:) is redundant if the left operand is always null.", e.a.p, e.po + 2);
+    else if (e.a.k === "id") {
+      var va = esc.busca(e.a.nome);
+      var tdecl = va && va.k === "var" && va.decl && va.decl.tipo ? va.decl.tipo : null;
+      if (tdecl && !tdecl.nul && !this.aliases[tdecl.n] && a.t && !a.t.nul) this.aviso("elvis operator (?:) always returns the left operand of non-nullable type '" + K.nomeT(a.t) + "'.", e.po, e.b.f);
+    }
     var t = this.temp(esc);
     if (this.ehSalto(e.b)) {
       // x ?: return / throw dentro de uma expressão
@@ -445,6 +455,10 @@
   /* ---------- membros ---------- */
   G.e_membro = function (e, esc) {
     var self = this;
+    var sp = this.semPacote(e, esc);
+    if (sp) return this.expr(sp, esc);
+    var spe = this.semPacote(e.e, esc);
+    if (spe) e = Object.assign({}, e, { e: spe });
     // Classe.membro (companion, enum, objeto, aninhada)
     var est = this.membroEstatico(e, esc);
     if (est) return est;
@@ -461,6 +475,7 @@
     if (info) {
       var m = this.membro(info, nome);
       if (m && m.k === "prop") {
+        if (m.d.protegido && !this.dentroDaHeranca(esc, m.dono)) { var tq0 = this.tipoDecl(m.d.tipo) || m.d.tipoInf || (m.d.decl && m.d.decl.init ? this.tipoExpr(m.d.decl.init, this.escopoTopo()) : null); this.erro("cannot access '" + (m.d.mut ? "var " : "val ") + nome + (tq0 ? ": " + K.nomeT(tq0) : "") + "': it is protected in '" + m.dono.nome + "'.", e.pn, e.f); }
         if (m.d.privado && !this.dentroDaClasse(esc, m.dono)) { var tp0 = this.tipoDecl(m.d.tipo) || m.d.tipoInf || (m.d.init ? this.tipoExpr(m.d.init, this.escopoTopo()) : null); this.erro("cannot access '" + (m.d.mut ? "var " : "val ") + nome + (tp0 ? ": " + K.nomeT(tp0) : "") + "': it is private in '" + m.dono.nome + "'.", e.pn, e.f); }
         tr = this.tipoDecl(m.d.tipo) || m.d.tipoInf || null;
         acesso = function (x) { return x + ".p_" + jsId(nome); };

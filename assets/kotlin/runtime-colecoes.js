@@ -304,6 +304,9 @@
 
     /* ---------- comparadores ---------- */
     function comparador(f) { f.$cmp = true; return f; }
+    // object X : Comparator<T> { override fun compare(…) } também serve onde se espera um comparador
+    function fnCmp(k) { return typeof k === "function" ? k : (k && typeof k.m_compare === "function" ? function (a, b) { return k.m_compare(a, b); } : k); }
+    R.fnCmp = fnCmp;
     function porChave(seletores, desc) {
       return comparador(function (a, b) {
         for (var i = 0; i < seletores.length; i++) { var x = seletores[i](a), y = seletores[i](b); var c = cmpNul(x, y); if (c) return desc ? -c : c; }
@@ -415,13 +418,13 @@
     TI.minOf = function (c, f) { var a = els(c); if (!a.length) throw semElem(c); return maxMin(a.map(function (x) { return f(x); }), -1, null, false); };
     TI.maxOfOrNull = function (c, f) { var a = els(c); return a.length ? TI.maxOf(c, f) : null; };
     TI.minOfOrNull = function (c, f) { var a = els(c); return a.length ? TI.minOf(c, f) : null; };
-    TI.maxWith = function (c, k) { var a = els(c); if (!a.length) throw semElem(c); var m = a[0]; a.forEach(function (x) { if (k(x, m) > 0) m = x; }); return m; };
-    TI.minWith = function (c, k) { var a = els(c); if (!a.length) throw semElem(c); var m = a[0]; a.forEach(function (x) { if (k(x, m) < 0) m = x; }); return m; };
+    TI.maxWith = function (c, k) { k = fnCmp(k); var a = els(c); if (!a.length) throw semElem(c); var m = a[0]; a.forEach(function (x) { if (k(x, m) > 0) m = x; }); return m; };
+    TI.minWith = function (c, k) { k = fnCmp(k); var a = els(c); if (!a.length) throw semElem(c); var m = a[0]; a.forEach(function (x) { if (k(x, m) < 0) m = x; }); return m; };
     TI.sorted = function (c) { return els(c).slice().sort(cmp); };
     TI.sortedDescending = function (c) { return els(c).slice().sort(function (a, b) { return cmp(b, a); }); };
     TI.sortedBy = function (c, f) { return els(c).slice().sort(function (a, b) { return cmpNul(f(a), f(b)); }); };
     TI.sortedByDescending = function (c, f) { return els(c).slice().sort(function (a, b) { return cmpNul(f(b), f(a)); }); };
-    TI.sortedWith = function (c, k) { return els(c).slice().sort(function (a, b) { return k(a, b); }); };
+    TI.sortedWith = function (c, k) { k = fnCmp(k); return els(c).slice().sort(function (a, b) { return k(a, b); }); };
     TI.reversed = TI.asReversed = function (c) { return els(c).slice().reverse(); };
     TI.distinct = function (c) { return setDe(els(c), false).els(); };
     TI.distinctBy = function (c, f) { var vistos = novoSet(false), r = []; els(c).forEach(function (x) { if (vistos.add(f(x))) r.push(x); }); return r; };
@@ -559,7 +562,7 @@
     TL.sortDescending = function (a) { a.sort(function (x, y) { return cmp(y, x); }); return R.Unit; };
     TL.sortBy = function (a, f) { a.sort(function (x, y) { return cmpNul(f(x), f(y)); }); return R.Unit; };
     TL.sortByDescending = function (a, f) { a.sort(function (x, y) { return cmpNul(f(y), f(x)); }); return R.Unit; };
-    TL.sortWith = function (a, k) { a.sort(function (x, y) { return k(x, y); }); return R.Unit; };
+    TL.sortWith = function (a, k) { k = fnCmp(k); a.sort(function (x, y) { return k(x, y); }); return R.Unit; };
     TL.reverse = function (a) { a.reverse(); return R.Unit; };
     TL.shuffle = function (a, rnd) { R.embaralhar(a, rnd); return R.Unit; };
     TL.fill = function (a, v) { a.fill(v); return R.Unit; };

@@ -130,7 +130,7 @@
    "toList toMutableList toSet toMutableSet toMap toTypedArray toIntArray joinToString count sum sumOf average first firstOrNull last lastOrNull isEmpty isNotEmpty isBlank isNotBlank isNullOrEmpty isNullOrBlank contains containsKey containsValue " +
    "startsWith endsWith padStart padEnd indexOf lastIndexOf zip chunked windowed groupBy associate associateBy associateWith partition any all none find findLast maxOrNull minOrNull max min maxOf minOf maxBy minBy maxByOrNull minByOrNull " +
    "getOrNull getOrElse getOrDefault elementAt single singleOrNull slice subList asSequence asReversed shuffled capitalize decapitalize format compareTo equals hashCode coerceIn coerceAtLeast coerceAtMost reversedArray copyOf " +
-   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow readText readLines getValue").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
+   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow readText readLines getValue random getOrThrow").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
   G.avisoNaoUsado = function (e, r, esc) {
     if (e.k === "id" && !esc.busca(e.nome) && this.funcs[e.nome] && !this.props[e.nome]) { this.erro("function invocation '" + e.nome + "()' expected.", e.p, e.f); return; }
     if (r && r.t && (r.t.n === "Unit" || r.t.n === "Nothing")) return;
@@ -361,6 +361,12 @@
     if (a.k === "this") { this.erro("variable expected.", a.p, a.f); }
   };
   G.dentroDeLaco = function (esc, v) { return false; };
+  // protected: dentro da classe ou de uma filha
+  G.dentroDaHeranca = function (esc, info) {
+    if (this.dentroDaClasse(esc, info)) return true;
+    for (var y = esc; y; y = y.pai) if (y.rec && y.rec.classe && K.subtipo(y.rec.classe, info.nomeQ)) return true;
+    return false;
+  };
   G.dentroDaClasse = function (esc, info) {
     for (var y = esc; y; y = y.pai) if (y.rec && y.rec.classe && (y.rec.classe === info || y.rec.classe === info.companion || y.rec.classe.dono === info)) return true;
     for (var e = esc; e; e = e.pai) if (e.classe === info || (e.rec && e.rec.classe === info)) return true;

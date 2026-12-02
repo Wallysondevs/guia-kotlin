@@ -102,7 +102,7 @@
     if (dono) { dono.aninhadas[d.nome] = info; if (!this.classes[d.nome]) this.classes[d.nome] = info; }
     // parâmetros do construtor primário que são propriedades
     (d.prim || []).forEach(function (p) {
-      if (p.prop) info.props[p.nome] = { nome: p.nome, mut: p.prop === "var", tipo: p.tipo, privado: !!p.mods.private, decl: p, prim: true, dono: info, override: !!p.mods.override };
+      if (p.prop) info.props[p.nome] = { nome: p.nome, mut: p.prop === "var", tipo: p.tipo, privado: !!p.mods.private, protegido: !!p.mods.protected, decl: p, prim: true, dono: info, override: !!p.mods.override };
     });
     d.corpo.forEach(function (m) {
       m.arq = arq;
@@ -111,7 +111,7 @@
         m.dono = info;
         (self.membrosPorNome[m.nome] = self.membrosPorNome[m.nome] || []).push(m);
       } else if (m.k === "prop") {
-        info.props[m.nome] = { nome: m.nome, mut: m.mut, tipo: m.tipo, privado: !!m.mods.private, decl: m, dono: info, override: !!m.mods.override };
+        info.props[m.nome] = { nome: m.nome, mut: m.mut, tipo: m.tipo, privado: !!m.mods.private, protegido: !!m.mods.protected, decl: m, dono: info, override: !!m.mods.override };
         m.dono = info;
       } else if (m.k === "classe") {
         var sub = self.registrarClasse(m, arq, info);
@@ -442,6 +442,14 @@
     d.supers.forEach(function (s) { if (!self.classes[s.tipo.n]) supNomes.push(s.tipo.n); });
     out.push("function " + C + "() {}");
     out.push("$R.classe(" + C + ", " + baseJs + ", " + q(info.nomeQ) + ", " + q(supNomes) + ", [" + info.ifaces.map(function (i) { return i.js; }).join(", ") + "], " + q({ kind: info.kind, data: info.data, abstrata: info.abstrata, enum: info.enum, objeto: info.objeto, rt: info.baseRt || null, value: info.value }) + ");");
+    // valor de um campo antes de o construtor chegar nele (como na JVM): null, 0, false
+    if (info.kind !== "interface") Object.keys(info.props).forEach(function (n) {
+      var pr = info.props[n], dc = pr.decl;
+      if (!dc || (dc.k === "prop" && (dc.get || dc.set || dc.deleg || (dc.mods && dc.mods.lateinit)))) return;
+      var tp = self.tipoDecl(pr.tipo);
+      var dv = !tp ? null : tp.nul ? "null" : /^(Int|Short|Byte)$/.test(tp.n) ? "0" : tp.n === "Boolean" ? "false" : K.PRIMITIVOS[tp.n] && tp.n !== "String" ? null : "null";
+      if (dv) out.push(C + ".prototype.p_" + jsId(n) + " = " + dv + ";");
+    });
     var thisJs = "$this" + (++this.seq);
     var salvaThis = this.thisJs; this.thisJs = thisJs;
     var escBase = escFora || this.escopoTopo();
@@ -464,7 +472,7 @@
       var tl = self.tipoDecl(m.tipo);
       if (!m.mut) self.erro("'lateinit' modifier is allowed only on mutable properties.", kl, kl + 8);
       else if (tl && K.PRIMITIVOS[tl.n] && tl.n !== "String" && !tl.nul) self.erro("'lateinit' modifier is not allowed on properties of primitive types.", kl, kl + 8);
-      else if (tl && tl.nul) self.erro("'lateinit' modifier is not allowed on properties of nullable types.", kl, kl + 8);
+      else if (tl && tl.nul) self.erro("'lateinit' modifier is not allowed on properties of a type with nullable upper bound.", kl, kl + 8);
     });
     var temPrim = !!d.prim || !d.corpo.some(function (m) { return m.k === "ctor"; });
     var prim = d.prim || [];
@@ -529,7 +537,8 @@
     });
     out.push(C + ".prototype.$corpo = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + (function () { var fx = self.novoFctx(fIni.nome, false); fx.temps = fIni.temps; fIni.temps = []; return self.envolverFn(fx, corpoIni.join("\n"), []); })() + "\n};");
     if (temPrim) {
-      linhasIni.push(thisJs + ".$corpo(" + paramsPrim.join(", ") + ");");
+      // chamada não virtual: o $corpo da filha não pode tomar o lugar do da mãe
+      linhasIni.push(C + ".prototype.$corpo.call(" + [thisJs].concat(paramsPrim).join(", ") + ");");
       if (info.value && !fIni.temps.length) fIni.lambda = true;
       out.push(C + ".prototype.$i = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + this.envolverFn(fIni, linhasIni.join("\n"), []) + "\n};");
       out.push(C + ".prototype.$i.$p = " + q(prim.map(function (p) { return p.nome; })) + ";" + (prim.some(function (p) { return p.vararg; }) ? C + ".prototype.$i.$va = " + prim.findIndex(function (p) { return p.vararg; }) + ";" : ""));
@@ -549,11 +558,11 @@
       m.params.forEach(function (p) { if (p.def) linhas.push("if (v_" + jsId(p.nome) + " === undefined) v_" + jsId(p.nome) + " = " + self.expr(p.def, ec).j + ";"); });
       if (m.deleg && m.deleg.alvo === "this") {
         var as = self.argsPosicionais(m.deleg.args, ec, temPrim ? prim : null);
-        linhas.push(thisJs + ".$ini(" + as + ");");
+        linhas.push(C + ".prototype.$ini.call(" + thisJs + (as ? ", " + as : "") + ");");
       } else {
         if (m.deleg) { var as2 = m.deleg.args.map(function (a) { return self.expr(a.e, ec).j; }); linhas.push(baseJs + ".prototype.$ini.call(" + thisJs + (as2.length ? ", " + as2.join(", ") : "") + ");"); }
         else if (info.base || info.baseRt) linhas.push(superCall);
-        linhas.push(thisJs + ".$corpo();");
+        linhas.push(C + ".prototype.$corpo.call(" + thisJs + ");");
       }
       if (m.corpo) self.comandos(m.corpo.stmts, ec, linhas, null);
       out.push(C + ".prototype." + nj + " = function (" + ps.join(", ") + ") {\nvar " + thisJs + " = this;\n" + self.envolverFn(fc, linhas.join("\n"), []) + "\n};");
@@ -566,7 +575,7 @@
       out.push(C + ".prototype.$ini = function () { return $R.despacharCtor(this, [" + nomesCtor.map(function (c) {
         var obrig = c.params.filter(function (p) { return !p.def && !p.vararg; }).length;
         return "[" + q(c.js) + ", " + obrig + ", " + (c.params.some(function (p) { return p.vararg; }) ? 999 : c.params.length) + ", " + q(c.params.map(function (p) { return p.tipo ? K.nomeT(self.tipoDecl(p.tipo)) : "Any?"; })) + "]";
-      }).join(", ") + "], arguments); };");
+      }).join(", ") + "], arguments, " + C + ".prototype); };");
     }
     info.ctors = nomesCtor;
     // propriedades com get/set, lateinit, delegadas

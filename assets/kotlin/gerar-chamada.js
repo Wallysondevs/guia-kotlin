@@ -82,8 +82,25 @@
   // funções de coleção cuja lambda recebe o elemento
   var DO_ELEMENTO = "forEach map filter filterNot any all none count find findLast first last firstOrNull lastOrNull single singleOrNull sumOf sortedBy sortedByDescending groupBy associateBy associateWith associate partition flatMap mapNotNull takeWhile dropWhile takeLastWhile dropLastWhile indexOfFirst indexOfLast maxByOrNull minByOrNull maxBy minBy maxOf minOf distinctBy onEach filterTo mapTo sumBy chunked windowed removeIf removeAll retainAll let also takeIf takeUnless forEachIndexed mapIndexed filterIndexed fold reduce foldRight reduceRight runningFold scan zipWithNext groupingBy compareBy thenBy".split(" ");
 
+  // kotlin.properties.Delegates, java.io.File…: nome com o pacote vira só o nome
+  G.semPacote = function (e, esc) {
+    if (!e || e.k !== "membro" || !/^[A-Z]/.test(e.nome)) return null;
+    var r = e.e;
+    while (r.k === "membro" && /^[a-z]/.test(r.nome)) r = r.e;
+    if (r.k !== "id" || !/^(kotlin|kotlinx|java|javax)$/.test(r.nome) || esc.busca(r.nome)) return null;
+    return { k: "id", nome: e.nome, p: e.pn, f: e.f, qual: true };
+  };
   G.e_chamada = function (e, esc) {
     var f = e.cal;
+    if (f.k === "membro") {
+      var ehPac = function (x) { return (x.k === "id" && /^(kotlin|kotlinx|java|javax)$/.test(x.nome) && !esc.busca(x.nome)) || (x.k === "membro" && /^[a-z]/.test(x.nome) && ehPac(x.e)); };
+      if (/^[a-z]/.test(f.nome) && ehPac(f.e)) { f = { k: "id", nome: f.nome, p: f.pn, f: f.f, qual: true }; e = Object.assign({}, e, { cal: f }); }
+    }
+    if (f.k === "membro") {
+      var sp = this.semPacote(f, esc);
+      if (sp) { e = Object.assign({}, e, { cal: sp }); f = sp; }
+      else { var spe = this.semPacote(f.e, esc); if (spe) { f = Object.assign({}, f, { e: spe }); e = Object.assign({}, e, { cal: f }); } }
+    }
     if (f.k === "id") return this.chamarNome(e, esc);
     if (f.k === "membro") return this.chamarMembro(e, esc, null);
     if (f.k === "super") { this.erro("expecting '.' after 'super'.", f.p, f.f); return R("null"); }
@@ -153,7 +170,7 @@
     }
     // funções da biblioteca
     if (K.GLOBAIS.indexOf(nome) >= 0 || K.IMPORTS[nome]) {
-      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      if (!(e.cal.qual || this.importado(nome))) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
       if (K.GLOBAIS.indexOf(nome) < 0) {
         // importado certo, mas o editor não tem: roda e avisa (não é erro do programa)
         if (K.IMPORTS[nome]) return R("$R.naoTem(" + q(nome) + ")", null);
@@ -162,7 +179,7 @@
       return this.chamarGlobal(nome, e, esc);
     }
     if (K.OBJ_GLOBAIS && K.OBJ_GLOBAIS[nome] !== undefined) {
-      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      if (!(e.cal.qual || this.importado(nome))) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
       return this.chamarGlobal(nome, e, esc);
     }
     this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f);
@@ -311,7 +328,7 @@
     if (info.inner) {
       foraJs = e.$fora || null;
       if (!foraJs) for (var x = esc; x; x = x.pai) if (x.rec && x.rec.classe && K.subtipo(x.rec.classe, info.dono.nome)) { foraJs = x.rec.js; break; }
-      if (!foraJs) { this.erro("constructor of inner class '" + info.nome + "' can be called only with receiver of containing class.", e.cal.p, e.cal.f); return R("null"); }
+      if (!foraJs) { this.erro("constructor of the inner class 'inner class " + info.nome + " : " + (info.base ? info.base.nome : "Any") + "' can only be called with a receiver of the containing class.", e.cal.p, e.cal.f); return R("null"); }
     }
     var r = this.chamarDecl(ctors, function () { return foraJs ? "nf_" + info.js + "(" + foraJs + ")" : "n_" + info.js; }, e, esc, info);
     r.t = T(info.nome, e.targs ? e.targs.map(function (x) { return self.tipoDecl(x); }) : []);
@@ -569,6 +586,7 @@
     if (mm && mm.k === "metodo") {
       var privado = mm.d.every(function (d) { return d.mods.private; });
       if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + this.assinatura(mm.d[0], null) + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);
+      else if (mm.d.every(function (d) { return d.mods.protected; }) && !this.dentroDaHeranca(esc, mm.dono)) this.erro("cannot access '" + this.assinatura(mm.d[0], null) + "': it is protected in '" + mm.dono.nome + "'.", f.pn, f.f);
       out = this.chamarDecl(mm.d, function () { return recvJ + ".m_" + jsId(nome); }, e, esc, null, true);
     } else if (mm && mm.k === "prop") {
       out = this.chamarValor(R(recvJ + ".p_" + jsId(nome), this.tipoDecl(mm.d.tipo)), e, esc);
@@ -652,7 +670,7 @@
     if (DO_ELEMENTO.indexOf(nome) >= 0) {
       if (/^(let|also|takeIf|takeUnless)$/.test(nome)) dica.params = [t ? K.semNul(t) : null];
       else if (/^(forEachIndexed|mapIndexed|filterIndexed)$/.test(nome)) { dica.params = [T("Int"), tEl]; dica.semIt = true; }
-      else if (/^(fold|foldRight|runningFold|scan)$/.test(nome)) { dica.params = [null, tEl]; }
+      else if (/^(fold|foldRight|runningFold|scan)$/.test(nome)) { dica.params = (t && t.n === "Result") || (e.args.length === 2 && e.args[0].e.k === "lambda" && e.args[1].e.k === "lambda") ? [null] : [null, tEl]; }
       else if (/^(reduce|reduceRight)$/.test(nome)) dica.params = [tEl, tEl];
       else if (t && /^(Map|MutableMap|HashMap|LinkedHashMap)$/.test(t.n)) dica.params = [T("Map.Entry", t.args)];
       else dica.params = [tEl];
