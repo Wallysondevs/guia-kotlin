@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Sequências (Sequence) — avaliação preguiçosa, generateSequence e yield | Guia Kotlin</title>
+<meta name="description" content="Sequências do Kotlin para quem nunca programou: a diferença entre List e Sequence mostrada com println dentro do map e do filter, asSequence, operações intermediárias e terminais, first e take que param cedo, generateSequence, sequence { yield }, sequências infinitas, quando usar e as exceções reais do Kotlin 2.5 (consumed only once, OutOfMemoryError).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Sequências (Sequence)</span></h1>
+
+<p class="intro">Em <a href="map-filter.html">map, filter e forEach</a>, cada passo de uma corrente como <code>lista.map { … }.filter { … }</code> passa pela lista <strong>inteira</strong> e monta uma lista nova antes do passo seguinte começar. Quase sempre isso é ótimo. Mas, com um milhão de pedidos e a pergunta "qual é o <strong>primeiro</strong> que passa de R$ 30?", o programa faz um milhão de contas para usar uma. Uma <strong>sequência</strong> (<code>Sequence</code>) trabalha de outro jeito: leva <strong>um item de cada vez</strong> por todos os passos e só trabalha quando alguém pede o resultado. Nesta aula você vê essa diferença na tela, com um <code>println</code> dentro de cada passo.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A ordem real das contas numa <code>List</code> e numa <code>Sequence</code>, com <code>println</code> dentro do <code>map</code> e do <code>filter</code>.</li>
+  <li><code>asSequence()</code> e <code>sequenceOf()</code>, e a diferença entre operações intermediárias (<code>map</code>, <code>filter</code>, <code>take</code>) e terminais (<code>toList</code>, <code>first</code>, <code>count</code>).</li>
+  <li>Por que <code>first</code> e <code>take</code> fazem a sequência parar cedo.</li>
+  <li>Sequências sem fim: <code>generateSequence</code> e <code>sequence { yield(…) }</code>.</li>
+  <li>Quando usar sequência e quando a lista basta.</li>
+  <li>Os erros reais: <code>[0]</code> numa sequência, <code>This sequence can be consumed only once.</code> e o <code>OutOfMemoryError</code> de uma sequência infinita.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a linha de montagem dos sanduíches</h2>
+<p>A Ana tem 5 pães e quer saber qual é o primeiro sanduíche que fica bom. Ela pode trabalhar de dois jeitos:</p>
+<ul>
+  <li><strong>Por etapa</strong> (a lista): corta os 5 pães; depois recheia os 5; depois prova os 5. Cada etapa termina inteira antes da próxima.</li>
+  <li><strong>Um de cada vez</strong> (a sequência): corta um pão, recheia, prova. Ficou bom? Para. Se não, pega o próximo.</li>
+</ul>
+<p>O resultado final é o mesmo. A diferença é a <strong>ordem</strong> do trabalho e, quando a pergunta é "o primeiro", a <strong>quantidade</strong> de trabalho.</p>
+
+<hr>
+
+<h2>1. A lista: etapa por etapa</h2>
+<p>Primeiro, o jeito que você já conhece. O <code>println</code> dentro de cada lambda mostra quando ela roda (o <code>;</code> separa dois comandos na mesma linha):</p>
+
+<pre class="file" data-file="lista.kt">fun main() {
+    val precos = listOf(3, 8, 2, 12, 5)
+    val resultado = precos
+        .map { println("map: $it"); it * 2 }
+        .filter { println("filter: $it"); it &gt; 10 }
+    println(resultado)
+}
+</pre>
+
+<pre class="term">$ kotlinc lista.kt -include-runtime -d lista.jar
+$ java -jar lista.jar
+map: 3
+map: 8
+map: 2
+map: 12
+map: 5
+filter: 6
+filter: 16
+filter: 4
+filter: 24
+filter: 10
+[16, 24]
+</pre>
+
+<p>Os cinco <code>map</code> vieram primeiro, e só depois os cinco <code>filter</code>. No meio, o <code>map</code> montou uma lista nova, <code>[6, 16, 4, 24, 10]</code>, inteira na memória, para o <code>filter</code> percorrer.</p>
+
+<hr>
+
+<h2>2. A sequência: um item de cada vez</h2>
+<p>A única mudança: <code>.asSequence()</code> ("como sequência") no começo e <code>.toList()</code> no fim.</p>
+
+<pre class="file" data-file="seq.kt">fun main() {
+    val precos = listOf(3, 8, 2, 12, 5)
+    val resultado = precos.asSequence()
+        .map { println("map: $it"); it * 2 }
+        .filter { println("filter: $it"); it &gt; 10 }
+        .toList()
+    println(resultado)
+}
+</pre>
+
+<pre class="term">$ kotlinc seq.kt -include-runtime -d seq.jar
+$ java -jar seq.jar
+map: 3
+filter: 6
+map: 8
+filter: 16
+map: 2
+filter: 4
+map: 12
+filter: 24
+map: 5
+filter: 10
+[16, 24]
+</pre>
+
+<dl class="anatomy">
+  <dt>precos.asSequence()</dt><dd>Transforma a lista numa <code>Sequence&lt;Int&gt;</code>. Os itens são os mesmos; muda o jeito de percorrer.</dd>
+  <dt>map: 3, filter: 6, map: 8, filter: 16…</dt><dd>Agora as linhas se alternam: o <code>3</code> passou pelo <code>map</code> (virou 6) e foi direto para o <code>filter</code>; só depois o <code>8</code> começou. Nenhuma lista intermediária foi montada.</dd>
+  <dt>.toList()</dt><dd>Pede o resultado, como uma lista. Sem ele, nada teria rodado (veja a seção 3).</dd>
+  <dt>[16, 24]</dt><dd>O mesmo resultado da lista. Só a ordem do trabalho mudou.</dd>
+</dl>
+
+<h3>Intermediárias e terminais</h3>
+<p>As operações de uma sequência se dividem em dois grupos:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Grupo</th><th>Exemplos</th><th>O que fazem</th></tr>
+<tr><td><strong>Intermediárias</strong></td><td><code>map</code>, <code>filter</code>, <code>take</code>, <code>drop</code>, <code>takeWhile</code>, <code>sorted</code></td><td>Devolvem <strong>outra sequência</strong>. Só anotam o que fazer; não rodam nada ainda.</td></tr>
+<tr><td><strong>Terminais</strong></td><td><code>toList</code>, <code>first</code>, <code>count</code>, <code>sum</code>, <code>forEach</code>, <code>joinToString</code>, <code>toSet</code></td><td>Pedem o resultado: é aqui que o trabalho acontece.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>3. Preguiçosa: só trabalha quando alguém pede</h2>
+<p>Essa forma de trabalhar se chama <strong>avaliação preguiçosa</strong> (<em>lazy evaluation</em>): a sequência adia o trabalho até o último momento, e faz só o necessário. Veja com o <code>first()</code> ("o primeiro"):</p>
+
+<pre class="file" data-file="semfim.kt">fun main() {
+    val precos = listOf(3, 8, 2, 12, 5)
+    val dobrados = precos.asSequence()
+        .map { println("map: $it"); it * 2 }
+        .filter { println("filter: $it"); it &gt; 10 }
+    println("Montei a sequência.")
+    println("Primeiro acima de 10: ${dobrados.first()}")
+}
+</pre>
+
+<pre class="term">$ kotlinc semfim.kt -include-runtime -d semfim.jar
+$ java -jar semfim.jar
+Montei a sequência.
+map: 3
+filter: 6
+map: 8
+filter: 16
+Primeiro acima de 10: 16
+</pre>
+
+<dl class="anatomy">
+  <dt>Montei a sequência.</dt><dd>Apareceu <strong>antes</strong> de qualquer <code>map</code>: montar a corrente não rodou nada.</dd>
+  <dt>dobrados.first()</dt><dd>Uma operação terminal. Agora sim a sequência trabalha, e para assim que acha o primeiro item que passa no <code>filter</code>.</dd>
+  <dt>map: 3 … filter: 16</dt><dd>Só dois itens foram processados. O <code>2</code>, o <code>12</code> e o <code>5</code> nem foram olhados.</dd>
+</dl>
+
+<h3>A diferença, contada</h3>
+<p>Com um milhão de pedidos, a diferença fica grande. Este programa conta quantas vezes o <code>map</code> rodou para achar o primeiro valor acima de 30:</p>
+
+<pre class="file" data-file="contar.kt">fun main() {
+    var contaLista = 0
+    val pedidos = (1..1_000_000).toList()
+    val l = pedidos.map { contaLista++; it * 3 }.first { it &gt; 30 }
+    println("Lista: $l depois de $contaLista contas")
+
+    var contaSeq = 0
+    val s = pedidos.asSequence().map { contaSeq++; it * 3 }.first { it &gt; 30 }
+    println("Sequência: $s depois de $contaSeq contas")
+}
+</pre>
+
+<pre class="term">$ kotlinc contar.kt -include-runtime -d contar.jar
+$ java -jar contar.jar
+Lista: 33 depois de 1000000 contas
+Sequência: 33 depois de 11 contas
+</pre>
+
+<p>A mesma resposta, <code>33</code> (o 11º pedido vezes 3). A lista fez <strong>um milhão</strong> de contas e guardou um milhão de resultados; a sequência fez <strong>11</strong>.</p>
+
+<div class="trykotlin" data-goal="out:Primeiro: 16;;out:Contas: 2;;src:asSequence">
+<p class="try-task"><strong>Missão:</strong> rode e veja <code>Contas: 5</code>: a lista dobrou os cinco preços para usar só um. Acrescente <code>.asSequence()</code> logo depois de <code>precos</code> para o programa parar no primeiro que serve. Deve sair <code>Contas: 2</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = listOf(3, 8, 2, 12, 5)
+    var contas = 0
+    val primeiro = precos
+        .map { contas++; it * 2 }
+        .first { it &gt; 10 }
+    println("Primeiro: $primeiro")
+    println("Contas: $contas")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = listOf(3, 8, 2, 12, 5)
+    var contas = 0
+    val primeiro = precos.asSequence()
+        .map { contas++; it * 2 }
+        .first { it &gt; 10 }
+    println("Primeiro: $primeiro")
+    println("Contas: $contas")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Criar sequências</h2>
+
+<h3><code>sequenceOf</code> e as terminais de sempre</h3>
+<p>Para escrever os itens direto, use <code>sequenceOf(…)</code>, como o <code>listOf</code>. As funções de consulta de <a href="colecoes-consultas.html">coleções</a> também existem nas sequências:</p>
+
+<pre class="file" data-file="terminais.kt">fun main() {
+    val notas = sequenceOf(7.5, 4.0, 9.0, 6.0, 8.5)
+    println(notas.filter { it &gt;= 6.0 }.count())
+    println(notas.sum())
+    println(notas.maxOrNull())
+    println(notas.sorted().toList())
+    println(notas.joinToString(" | "))
+    println(notas.toSet())
+}
+</pre>
+
+<pre class="term">$ kotlinc terminais.kt -include-runtime -d terminais.jar
+$ java -jar terminais.jar
+4
+35.0
+9.0
+[4.0, 6.0, 7.5, 8.5, 9.0]
+7.5 | 4.0 | 9.0 | 6.0 | 8.5
+[7.5, 4.0, 9.0, 6.0, 8.5]
+</pre>
+
+<p>Quatro notas passaram de 6; a soma é <code>35.0</code>; a maior, <code>9.0</code>. Repare que a mesma <code>notas</code> foi usada seis vezes: uma sequência feita com <code>sequenceOf</code> pode ser percorrida quantas vezes você quiser (nem todas podem, veja <a href="#errado">Quando dá errado</a>).</p>
+
+<h3><code>generateSequence</code>: cada item vem do anterior</h3>
+<p>O <code>generateSequence(primeiro) { anterior -&gt; próximo }</code> cria uma sequência a partir de um valor inicial e de uma regra. Ela pode <strong>não ter fim</strong>: como é preguiçosa, só calcula os itens que você pedir.</p>
+
+<pre class="file" data-file="gerar.kt">fun main() {
+    val dobros = generateSequence(1) { it * 2 }
+    println(dobros.take(10).toList())
+
+    val metades = generateSequence(100) { if (it &gt; 10) it / 2 else null }
+    println(metades.toList())
+
+    val senhas = generateSequence(1) { it + 1 }.map { "A%03d".format(it) }
+    println(senhas.take(3).toList())
+    println(senhas.drop(98).first())
+}
+</pre>
+
+<pre class="term">$ kotlinc gerar.kt -include-runtime -d gerar.jar
+$ java -jar gerar.jar
+[1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
+[100, 50, 25, 12, 6]
+[A001, A002, A003]
+A099
+</pre>
+
+<dl class="anatomy">
+  <dt>generateSequence(1) { it * 2 }</dt><dd>Começa em 1, e cada próximo é o dobro do anterior: 1, 2, 4, 8… para sempre.</dd>
+  <dt>.take(10)</dt><dd>"Pegue só os 10 primeiros." É o <code>take</code> que dá um fim à sequência infinita, e por isso o <code>toList()</code> consegue terminar.</dd>
+  <dt>{ if (it &gt; 10) it / 2 else null }</dt><dd>A outra forma de terminar: quando a regra devolve <code>null</code>, a sequência acaba. 100, 50, 25, 12, 6, e o 6 não passa de 10: fim. Essa sequência é finita, e o <code>toList()</code> funciona sem <code>take</code>.</dd>
+  <dt>"A%03d".format(it)</dt><dd>As senhas do balcão: o número com três dígitos, completado com zeros (<a href="format.html">format</a>).</dd>
+  <dt>senhas.drop(98).first()</dt><dd>"Pule 98 e me dê o próximo": a senha 99, <code>A099</code>. Nenhuma lista de 99 senhas foi montada.</dd>
+</dl>
+
+<p>Outra forma de parar: <code>takeWhile { condição }</code> ("pegue enquanto"), que segue até o primeiro item que não cumpre a condição. <code>generateSequence(1) { it * 2 }.takeWhile { it &lt; 100 }.toList()</code> deu <code>[1, 2, 4, 8, 16, 32, 64]</code> no lab: o 128 já não é menor que 100, e a sequência parou ali.</p>
+
+<h3><code>sequence { yield(…) }</code>: entregar um item de cada vez</h3>
+<p>Quando a regra é mais complicada que "o próximo vem do anterior", escreva a sequência como um pequeno programa. Dentro do bloco <code>sequence { }</code>, cada <code>yield(valor)</code> ("entregar") passa um item para quem está pedindo, e o bloco <strong>pausa</strong> ali até o próximo pedido:</p>
+
+<pre class="file" data-file="yield.kt">fun main() {
+    val fornadas = sequence {
+        println("(ligando o forno)")
+        yield("pão francês")
+        yield("pão de queijo")
+        println("(trocando a forma)")
+        yieldAll(listOf("bolo de fubá", "bolo de cenoura"))
+        println("(desligando o forno)")
+    }
+    for (item in fornadas.take(3)) {
+        println("Saiu: $item")
+    }
+    println("---")
+    println(fornadas.toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc yield.kt -include-runtime -d yield.jar
+$ java -jar yield.jar
+(ligando o forno)
+Saiu: pão francês
+Saiu: pão de queijo
+(trocando a forma)
+Saiu: bolo de fubá
+---
+(ligando o forno)
+(trocando a forma)
+(desligando o forno)
+[pão francês, pão de queijo, bolo de fubá, bolo de cenoura]
+</pre>
+
+<dl class="anatomy">
+  <dt>yield("pão francês")</dt><dd>Entrega um item e pausa. O <code>for</code> recebe o pão, mostra <code>Saiu: pão francês</code>, e só então o bloco continua de onde parou.</dd>
+  <dt>yieldAll(listOf(…))</dt><dd>Entrega vários itens de uma vez, um por um.</dd>
+  <dt>take(3) e o forno que não desligou</dt><dd>Com três itens pedidos, o bloco parou depois do bolo de fubá: o <code>(desligando o forno)</code> nunca apareceu na primeira parte. Quem não é pedido não roda.</dd>
+  <dt>fornadas.toList()</dt><dd>Pedir tudo roda o bloco inteiro, <strong>do começo</strong>: o forno ligou de novo. Cada percurso de uma <code>sequence { }</code> recomeça o bloco.</dd>
+</dl>
+
+<p>Com um <code>while (true)</code> dentro, a sequência não tem fim, e quem usa decide quantos itens quer:</p>
+
+<pre class="file" data-file="senhas.kt">fun main() {
+    val senhas = sequence {
+        var numero = 1
+        while (true) {
+            yield("Senha %03d".format(numero))
+            numero++
+        }
+    }
+    senhas.take(4).forEach { println(it) }
+    println(senhas.filter { it.endsWith("0") }.take(2).toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc senhas.kt -include-runtime -d senhas.jar
+$ java -jar senhas.jar
+Senha 001
+Senha 002
+Senha 003
+Senha 004
+[Senha 010, Senha 020]
+</pre>
+
+<p>O <code>while (true)</code> seria um laço infinito num programa comum (<a href="while.html">while</a>). Aqui ele não trava, porque o <code>yield</code> pausa o bloco, e o <code>take</code> deixa de pedir.</p>
+
+<hr>
+
+<h2>Quando usar uma sequência</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Use</th></tr>
+<tr><td>Poucos itens (dezenas, centenas), uma ou duas operações</td><td><code>List</code>. É mais simples e, com pouca coisa, costuma ser até mais rápida: a sequência tem um custo de organização a cada item.</td></tr>
+<tr><td>Muitos itens e uma corrente de várias operações</td><td><code>asSequence()</code>: não monta uma lista nova a cada passo</td></tr>
+<tr><td>Você só quer o primeiro, ou os N primeiros (<code>first</code>, <code>take</code>, <code>find</code>)</td><td><code>asSequence()</code>: para assim que tem a resposta</td></tr>
+<tr><td>Uma série sem fim (senhas, potências, datas seguidas)</td><td><code>generateSequence</code> ou <code>sequence { yield }</code>, sempre com <code>take</code>, <code>takeWhile</code> ou <code>first</code></td></tr>
+<tr><td>Você precisa de <code>[i]</code>, <code>size</code> ou percorrer várias vezes uma coisa que custou para calcular</td><td><code>toList()</code> no fim e trabalhe com a lista</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu a operação terminal</strong>
+<pre class="file" data-file="print.kt">fun main() {
+    val s = listOf(1, 2, 3).asSequence().map { it * 2 }
+    println(s)
+    println(s.toList())
+}
+</pre>
+<pre class="term">$ kotlinc print.kt -include-runtime -d print.jar
+$ java -jar print.jar
+kotlin.sequences.TransformingSequence@4a574795
+[2, 4, 6]
+</pre>
+<p>Não é erro, mas surpreende: o <code>println(s)</code> não mostrou <code>[2, 4, 6]</code>. Mostrou o nome da classe por dentro (<code>TransformingSequence</code>, "sequência que transforma") e um número depois do <code>@</code>, que muda de uma execução para outra. É o <code>toString</code> padrão de <a href="any-unit-nothing.html"><code>Any</code></a>: uma sequência é uma receita, e a receita ainda não rodou. <strong>Como consertar:</strong> termine com <code>toList()</code> (ou <code>joinToString()</code>) para ver os itens.</p>
+</div>
+
+<div class="cenario">
+<strong><code>[0]</code> e <code>size</code> numa sequência</strong>
+<pre class="file" data-file="indice.kt">fun main() {
+    val nomes = sequenceOf("Ana", "Bia", "Caio")
+    println(nomes[0])
+    println(nomes.size)
+}
+</pre>
+<pre class="term">$ kotlinc indice.kt -include-runtime -d indice.jar
+indice.kt:3:18: error: no 'get' operator method providing array access.
+    println(nomes[0])
+                 ^^^
+indice.kt:4:19: error: unresolved reference 'size' on receiver of type 'Sequence&lt;String&gt;'.
+    println(nomes.size)
+                  ^^^^
+</pre>
+<p>"Não há um método <code>'get'</code> de operador para o acesso com colchetes" (veja <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>) e "referência não encontrada: <code>'size'</code> num <code>Sequence&lt;String&gt;</code>". Uma sequência não sabe o tamanho nem pula direto para uma posição: ela só sabe entregar o próximo. <strong>Como consertar:</strong> <code>nomes.first()</code>, <code>nomes.elementAt(0)</code> e <code>nomes.count()</code> (que percorre tudo), ou <code>toList()</code> para ter uma lista.</p>
+</div>
+
+<div class="cenario">
+<strong>Sequência que só pode ser usada uma vez</strong>
+<pre class="file" data-file="umavez.kt">fun main() {
+    val fila = listOf("Ana", "Bia", "Caio").iterator().asSequence()
+    println(fila.toList())
+    println(fila.toList())
+}
+</pre>
+<pre class="term">$ kotlinc umavez.kt -include-runtime -d umavez.jar
+$ java -jar umavez.jar
+[Ana, Bia, Caio]
+Exception in thread "main" java.lang.IllegalStateException: This sequence can be consumed only once.
+	at kotlin.sequences.ConstrainedOnceSequence.iterator(SequencesJVM.kt:23)
+	at kotlin.sequences.SequencesKt___SequencesKt.toList(_Sequences.kt:1000)
+	at UmavezKt.main(umavez.kt:4)
+	at UmavezKt.main(umavez.kt)
+</pre>
+<p>"Esta sequência só pode ser consumida uma vez." Ela foi feita de um <code>iterator()</code>, um "ponteiro" que anda pela fila e não volta, como uma fila de atendimento: quem já foi atendido saiu. O primeiro <code>toList()</code> funcionou; o segundo, na linha 4, não. As duas primeiras linhas <code>at</code> são de dentro da biblioteca; a sua é <code>umavez.kt:4</code>. <strong>Como consertar:</strong> faça a sequência a partir da lista (<code>lista.asSequence()</code>, que pode ser percorrida de novo) ou guarde o resultado do primeiro <code>toList()</code> numa variável.</p>
+</div>
+
+<div class="cenario">
+<strong><code>yield</code> fora do <code>sequence { }</code></strong>
+<pre class="file" data-file="yieldfora.kt">fun main() {
+    val lista = listOf(1, 2, 3)
+    for (n in lista) {
+        yield(n * 2)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc yieldfora.kt -include-runtime -d yieldfora.jar
+yieldfora.kt:4:9: error: unresolved reference 'yield'.
+        yield(n * 2)
+        ^^^^^
+</pre>
+<p>"Referência não encontrada: <code>'yield'</code>." O <code>yield</code> só existe dentro do bloco <code>sequence { }</code>. <strong>Como consertar:</strong> <code>val dobros = sequence { for (n in lista) yield(n * 2) }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Pediu tudo de uma sequência infinita</strong>
+<pre class="file" data-file="infinita.kt">fun main() {
+    val numeros = generateSequence(1) { it + 1 }
+    println(numeros.take(5).toList())
+    println(numeros.toList().size)
+}
+</pre>
+<pre class="term">$ kotlinc infinita.kt -include-runtime -d infinita.jar
+$ java -Xmx64m -jar infinita.jar
+[1, 2, 3, 4, 5]
+Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3509)
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3478)
+	at java.base/java.util.ArrayList.grow(ArrayList.java:238)
+	at java.base/java.util.ArrayList.grow(ArrayList.java:245)
+	at java.base/java.util.ArrayList.add(ArrayList.java:484)
+	at java.base/java.util.ArrayList.add(ArrayList.java:497)
+	at kotlin.sequences.SequencesKt___SequencesKt.toList(_Sequences.kt:1008)
+	at InfinitaKt.main(infinita.kt:4)
+	at InfinitaKt.main(infinita.kt)
+$ echo $?
+1
+</pre>
+<p>A Ana rodou com <code>-Xmx64m</code> ("no máximo 64 MB de memória") para o erro chegar logo; sem essa opção, o Java pode ocupar até um quarto da memória do computador antes de desistir. Com <code>take(5)</code>, tudo certo. Sem nada que pare, o <code>toList()</code> tentou guardar <strong>todos</strong> os números, para sempre, até a memória acabar: <code>OutOfMemoryError: Java heap space</code> ("faltou memória no espaço de objetos do Java"). As linhas <code>at java.base/…ArrayList.grow</code> mostram a lista crescendo; a sua linha é <code>infinita.kt:4</code>. <strong>Como consertar:</strong> numa sequência sem fim, sempre um <code>take</code>, <code>takeWhile</code>, <code>first</code> ou <code>find</code> antes da terminal.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>lista.asSequence()</code></td><td>A lista como sequência (preguiçosa)</td></tr>
+<tr><td><code>sequenceOf(a, b, c)</code></td><td>Uma sequência com esses itens</td></tr>
+<tr><td><code>generateSequence(inicio) { proximo(it) }</code></td><td>Cada item vem do anterior; termina se a regra devolver <code>null</code></td></tr>
+<tr><td><code>sequence { yield(x); yieldAll(lista) }</code></td><td>Uma sequência escrita como programa, que pausa em cada <code>yield</code></td></tr>
+<tr><td><code>.map</code>, <code>.filter</code>, <code>.take(n)</code>, <code>.drop(n)</code>, <code>.takeWhile { }</code></td><td>Intermediárias: devolvem outra sequência, não rodam nada</td></tr>
+<tr><td><code>.toList()</code>, <code>.first()</code>, <code>.count()</code>, <code>.sum()</code>, <code>.forEach { }</code></td><td>Terminais: rodam a sequência e dão o resultado</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Transformar em sequência</h3>
+<div class="ex-code">val s = listOf(1, 2, 3).<input data-answer="asSequence()" aria-label="função que falta"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantos <code>map</code>?</h3>
+<p>Em <code>listOf(5, 20, 30).asSequence().map { println("map"); it }.first { it &gt; 10 }</code>, quantas vezes aparece <code>map</code>? (Responda com um número.)</p>
+<div class="ex-code"><input data-answer="2" aria-label="número de vezes"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<p><code>println(generateSequence(3) { it + 3 }.take(4).toList())</code></p>
+<div class="ex-code">Mostra <input data-answer="[3, 6, 9, 12]" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que acontece com <code>val s = lista.asSequence().map { println(it); it }</code>, sem mais nada?</p>
+<label><input type="radio" name="q4"> Mostra todos os itens</label>
+<label><input type="radio" name="q4"> Não mostra nada: falta uma operação terminal</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> Mostra só o primeiro item</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Numa <code>List</code> com <code>.map { }.filter { }</code>, em que ordem as lambdas rodam?</p>
+<label><input type="radio" name="q5"> Todos os <code>map</code>, depois todos os <code>filter</code></label>
+<label><input type="radio" name="q5"> <code>map</code> e <code>filter</code> alternados, item por item</label>
+<label><input type="radio" name="q5"> Todos os <code>filter</code>, depois todos os <code>map</code></label>
+<label><input type="radio" name="q5"> Só quando alguém chama <code>toList()</code></label>
+</div>
+
+<h3>Missão final: o cofrinho da Ana</h3>
+
+<div class="trykotlin" data-goal="out:[50, 80, 110, 140, 170, 200];;src:takeWhile">
+<p class="try-task"><strong>Missão:</strong> a Ana começa o cofrinho com R$ 50 e guarda mais R$ 30 por mês. Ela quer ver o saldo de cada mês enquanto ele não passar de R$ 200. O programa pega só 3 meses (<code>take(3)</code>). Troque o <code>take(3)</code> por <code>takeWhile { it &lt;= 200 }</code>. Deve sair <code>[50, 80, 110, 140, 170, 200]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val saldos = generateSequence(50) { it + 30 }
+    println(saldos.take(3).toList())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val saldos = generateSequence(50) { it + 30 }
+    println(saldos.takeWhile { it &lt;= 200 }.toList())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <code>List</code> faz cada etapa inteira antes da próxima; uma <code>Sequence</code> leva um item de cada vez por todas as etapas.</li>
+  <li>A sequência é preguiçosa: as intermediárias (<code>map</code>, <code>filter</code>, <code>take</code>) só anotam; o trabalho acontece numa terminal (<code>toList</code>, <code>first</code>, <code>count</code>).</li>
+  <li>Com <code>first</code>, <code>find</code> e <code>take</code>, a sequência para assim que tem a resposta: 11 contas em vez de um milhão.</li>
+  <li><code>generateSequence</code> e <code>sequence { yield(…) }</code> criam sequências, até sem fim; termine com <code>take</code>, <code>takeWhile</code> ou <code>first</code>.</li>
+  <li>Sequência não tem <code>[i]</code> nem <code>size</code>; para isso, <code>toList()</code>. Com poucos itens, a lista basta.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
