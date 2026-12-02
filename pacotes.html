@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Pacotes e import — organizar o código e usar a biblioteca | Guia Kotlin</title>
+<meta name="description" content="Pacotes e import no Kotlin para quem nunca programou: o erro real de sqrt sem import, import kotlin.math.sqrt, o nome completo, import kotlin.math.*, import … as (apelido), o que já vem importado sozinho (kotlin.*, kotlin.collections.*, java.lang.*…), a linha package loja, a classe loja.MainKt (java -cp main.jar loja.MainKt) e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Pacotes e import</span></h1>
+
+<p class="intro">A biblioteca do Kotlin tem milhares de funções e classes: <code>println</code>, <code>listOf</code>, a raiz quadrada, as datas do calendário… Para não virar uma bagunça, elas ficam guardadas em <strong>pacotes</strong> (em inglês, <em>packages</em>), como os corredores e prateleiras de um supermercado. Algumas estão "na porta da loja" e você usa sem pensar. Outras você precisa ir buscar com um <code>import</code> ("importar", trazer para o seu arquivo). Nesta aula você vai ver o erro que aparece quando falta o <code>import</code>, as formas de importar e como pôr o <strong>seu</strong> código num pacote.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é um pacote e o que é o nome completo de uma função (<code>kotlin.math.sqrt</code>).</li>
+  <li>O erro real <code>unresolved reference 'sqrt'</code> e como o <code>import kotlin.math.sqrt</code> resolve.</li>
+  <li>Importar tudo de um pacote (<code>import kotlin.math.*</code>) e dar um apelido (<code>import … as …</code>).</li>
+  <li>O que o Kotlin já importa sozinho em todo arquivo.</li>
+  <li>A linha <code>package loja</code>, a classe <code>loja.MainKt</code> que ela gera e o comando <code>java -cp main.jar loja.MainKt</code>.</li>
+  <li>Os erros reais: <code>import</code> antes do <code>package</code>, nome que não existe, apelido que esconde o nome original.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o endereço de cada coisa</h2>
+<p>No supermercado, o fermento fica no "corredor 3, prateleira de confeitaria". Se a Ana pedir ao filho só "traga fermento", ele precisa saber onde procurar. Se ela escrever o endereço inteiro, ele vai direto.</p>
+<p>No Kotlin é igual. A função da raiz quadrada se chama <code>sqrt</code> (de <em>square root</em>, "raiz quadrada") e mora no pacote <code>kotlin.math</code> ("matemática"). O endereço completo dela é:</p>
+<pre class="file" data-file="endereco.kt">kotlin.math.sqrt
+</pre>
+<dl class="anatomy">
+  <dt>kotlin</dt><dd>O pacote principal da biblioteca do Kotlin (o "supermercado").</dd>
+  <dt>.math</dt><dd>Um pacote dentro dele, com as funções de matemática (o "corredor").</dd>
+  <dt>.sqrt</dt><dd>A função em si (o "produto").</dd>
+</dl>
+<p>Os nomes são separados por ponto e escritos em minúsculas. O <code>import</code> é o jeito de dizer, uma vez só no começo do arquivo: "quando eu escrever <code>sqrt</code>, é <em>aquela</em> do <code>kotlin.math</code>".</p>
+
+<hr>
+
+<h2>1. Quando falta o import</h2>
+<p>A Ana quer saber o lado de uma mesa quadrada de 25 m² (o lado é a raiz quadrada da área):</p>
+
+<pre class="file" data-file="raiz.kt">fun main() {
+    val area = 25.0
+    val lado = sqrt(area)
+    println("Lado: $lado")
+}
+</pre>
+
+<pre class="term">$ kotlinc raiz.kt -include-runtime -d raiz.jar
+raiz.kt:3:16: error: unresolved reference 'sqrt'.
+    val lado = sqrt(area)
+               ^^^^
+$ echo $?
+1
+</pre>
+
+<p>"Referência não resolvida: <code>'sqrt'</code>." Em português: "não sei o que é <code>sqrt</code>". A função existe, mas está no corredor <code>kotlin.math</code>, e o Kotlin não procura lá sem você pedir. A posição <code>3:16</code> é a linha 3, coluna 16, onde o <code>^^^^</code> aponta. O compilador terminou com código 1 e não gerou o <code>raiz.jar</code>.</p>
+
+<h2>2. O <code>import</code></h2>
+<p>A correção é uma linha no topo do arquivo:</p>
+
+<pre class="file" data-file="raiz2.kt">import kotlin.math.sqrt
+
+fun main() {
+    val area = 25.0
+    val lado = sqrt(area)
+    println("Lado: $lado")
+}
+</pre>
+
+<pre class="term">$ kotlinc raiz2.kt -include-runtime -d raiz2.jar
+$ java -jar raiz2.jar
+Lado: 5.0
+</pre>
+
+<dl class="anatomy">
+  <dt>import</dt><dd>"Importar": traz um nome de outro pacote para este arquivo.</dd>
+  <dt>kotlin.math.sqrt</dt><dd>O endereço completo do que você quer usar. Daqui para baixo, no arquivo inteiro, basta escrever <code>sqrt</code>.</dd>
+  <dt>linha em branco</dt><dd>Os <code>import</code> ficam no começo do arquivo, antes de qualquer função, e por costume uma linha em branco separa os dois.</dd>
+  <dt>Lado: 5.0</dt><dd>O <code>sqrt</code> recebe e devolve um <code>Double</code>, por isso <code>5.0</code> e não <code>5</code>.</dd>
+</dl>
+
+<h3>Sem import, com o endereço inteiro</h3>
+<p>O <code>import</code> é só um atalho. Dá para escrever o nome completo no meio do código, e funciona igual:</p>
+
+<pre class="file" data-file="nomecompleto.kt">fun main() {
+    val lado = kotlin.math.sqrt(25.0)
+    println("Lado: $lado")
+}
+</pre>
+
+<pre class="term">$ kotlinc nomecompleto.kt -include-runtime -d nomecompleto.jar
+$ java -jar nomecompleto.jar
+Lado: 5.0
+</pre>
+
+<p>Funciona, mas cansa escrever <code>kotlin.math.</code> toda vez. Use o nome completo só quando aparece uma vez, ou quando dois pacotes têm coisas com o mesmo nome.</p>
+
+<div class="trykotlin" data-goal="out:Lado: 5.0">
+<p class="try-task"><strong>Missão:</strong> rode e veja o erro <code>unresolved reference 'sqrt'</code>. Acrescente <code>import kotlin.math.sqrt</code> na primeira linha e rode de novo. Deve sair <code>Lado: 5.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val area = 25.0
+    val lado = sqrt(area)
+    println("Lado: $lado")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.math.sqrt
+
+fun main() {
+    val area = 25.0
+    val lado = sqrt(area)
+    println("Lado: $lado")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Importar tudo de um pacote: <code>*</code></h2>
+<p>Quando o programa usa várias coisas do mesmo pacote, dá para importar o pacote inteiro com um asterisco (<code>*</code>, lido "tudo"):</p>
+
+<pre class="file" data-file="estrela.kt">import kotlin.math.*
+
+fun main() {
+    println(sqrt(16.0))
+    println(abs(-7))
+    println(max(3, 8))
+    println(round(2.6))
+    println(PI)
+}
+</pre>
+
+<pre class="term">$ kotlinc estrela.kt -include-runtime -d estrela.jar
+$ java -jar estrela.jar
+4.0
+7
+8
+3.0
+3.141592653589793
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlin.math.*</dt><dd>Tudo o que mora em <code>kotlin.math</code> fica disponível pelo nome curto.</dd>
+  <dt>abs(-7) → 7</dt><dd>O valor absoluto, o número sem o sinal.</dd>
+  <dt>max(3, 8) → 8</dt><dd>O maior dos dois.</dd>
+  <dt>round(2.6) → 3.0</dt><dd>Arredonda para o inteiro mais perto, mas continua <code>Double</code>.</dd>
+  <dt>PI</dt><dd>Não é função: é uma constante (o número π), também do <code>kotlin.math</code>.</dd>
+</dl>
+
+<p>As contas básicas (<code>+</code>, <code>-</code>, <code>%</code>) estão em <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>. As Convenções de Código do Kotlin aceitam os dois estilos; o importante é ser fácil de ler. Com um ou dois nomes, prefira importar cada um: quem lê o arquivo vê de onde vem cada coisa.</p>
+
+<h2>4. Dar um apelido: <code>import … as …</code></h2>
+<p>O <code>as</code> ("como") importa um nome com outro nome, escolhido por você:</p>
+
+<pre class="file" data-file="apelido.kt">import kotlin.math.sqrt as raizQuadrada
+import kotlin.math.max as maior
+
+fun main() {
+    println(raizQuadrada(81.0))
+    println(maior(10, 4))
+}
+</pre>
+
+<pre class="term">$ kotlinc apelido.kt -include-runtime -d apelido.jar
+$ java -jar apelido.jar
+9.0
+10
+</pre>
+
+<dl class="anatomy">
+  <dt>sqrt as raizQuadrada</dt><dd>"Traga o <code>sqrt</code>, mas aqui ele se chama <code>raizQuadrada</code>." A função é a mesma.</dd>
+  <dt>maior(10, 4) → 10</dt><dd>O <code>max</code> com o apelido <code>maior</code>.</dd>
+</dl>
+
+<p>O uso mais comum do apelido é resolver um <strong>conflito de nomes</strong>: quando dois pacotes têm uma coisa com o mesmo nome e você precisa das duas no mesmo arquivo. Uma ganha um apelido e a outra fica com o nome original. Atenção: depois do apelido, o nome original <strong>não</strong> vale mais neste arquivo (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> troque <code>import kotlin.math.*</code> por <code>import kotlin.math.abs</code> e rode. Qual linha deixa de compilar? Depois, tente <code>import kotlin.math.abs as semSinal</code> e use <code>semSinal(-7)</code>.</p>
+<pre class="script" data-file="main.kt">import kotlin.math.*
+
+fun main() {
+    println(abs(-7))
+    println(max(3, 8))
+    println(PI)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. O que já vem importado</h2>
+<p>Desde a primeira aula você usa <code>println</code>, <code>listOf</code> e <code>"ana".uppercase()</code> sem <code>import</code> nenhum. É porque o Kotlin <strong>importa sozinho</strong>, em todo arquivo, os pacotes mais usados (a documentação oficial chama isso de <em>default imports</em>, "importações padrão"):</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Pacote</th><th>O que tem (exemplos)</th></tr>
+<tr><td><code>kotlin.*</code></td><td>Os tipos básicos (<code>Int</code>, <code>String</code>, <code>Boolean</code>), <code>maxOf</code>, <code>require</code>, <code>check</code>, <code>error</code></td></tr>
+<tr><td><code>kotlin.text.*</code></td><td><code>uppercase()</code>, <code>trim()</code>, <code>toIntOrNull()</code>, <code>buildString</code></td></tr>
+<tr><td><code>kotlin.collections.*</code></td><td><code>listOf</code>, <code>mutableListOf</code>, <code>mapOf</code>, <code>joinToString</code>, <code>filter</code></td></tr>
+<tr><td><code>kotlin.ranges.*</code></td><td>As faixas <code>1..3</code>, <code>until</code>, <code>step</code>, <code>coerceIn</code></td></tr>
+<tr><td><code>kotlin.io.*</code></td><td><code>println</code>, <code>print</code>, <code>readln</code></td></tr>
+<tr><td><code>kotlin.comparisons.*</code>, <code>kotlin.sequences.*</code>, <code>kotlin.annotation.*</code></td><td>Comparações (<code>compareBy</code>), sequências, anotações</td></tr>
+<tr><td><code>java.lang.*</code> e <code>kotlin.jvm.*</code></td><td>Na JVM: as classes básicas do Java (<code>Math</code>, <code>StringBuilder</code>, <code>Thread</code>)</td></tr>
+</table>
+</div>
+
+<pre class="file" data-file="padrao.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println(compras.joinToString(", "))
+    println("ana".uppercase())
+    println(1..3)
+    println(maxOf(4, 9))
+    println(Math.max(4, 9))
+    println(StringBuilder("oi").reverse())
+}
+</pre>
+
+<pre class="term">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+pão, leite, café
+ANA
+1..3
+9
+9
+io
+</pre>
+
+<p>Nenhum <code>import</code>, e tudo compilou. O <code>Math.max</code> e o <code>StringBuilder</code> são do Java (pacote <code>java.lang</code>), e mesmo assim vêm sozinhos. O <code>kotlin.math</code> <strong>não</strong> está na lista: por isso o <code>sqrt</code> precisou de <code>import</code> e o <code>maxOf</code> (do pacote <code>kotlin</code>) não.</p>
+
+<h3>Classes também se importam</h3>
+<p>O <code>import</code> não é só para funções. As datas do calendário são a classe <code>LocalDate</code>, do pacote <code>java.time</code> do Java:</p>
+
+<pre class="file" data-file="classeimport.kt">import java.time.LocalDate
+
+fun main() {
+    val natal = LocalDate.of(2026, 12, 25)
+    println(natal)
+    println(natal.dayOfWeek)
+}
+</pre>
+
+<pre class="term">$ kotlinc classeimport.kt -include-runtime -d classeimport.jar
+$ java -jar classeimport.jar
+2026-12-25
+FRIDAY
+</pre>
+
+<p>O Natal de 2026 cai numa sexta-feira (<code>FRIDAY</code>, em inglês, porque é o nome da constante). Sem a linha do <code>import</code>, o erro é o mesmo de sempre: <code>error: unresolved reference 'LocalDate'.</code>. As classes do Java têm aula própria: <a href="java-interop.html">Usando Classes do Java</a>.</p>
+
+<hr>
+
+<h2>6. O seu próprio pacote: <code>package</code></h2>
+<p>Até aqui, os seus programas não tinham pacote nenhum (ficavam no "pacote sem nome", o <em>default package</em>). Num programa maior, você também organiza o seu código em pacotes. Basta uma linha, a <strong>primeira</strong> do arquivo:</p>
+
+<pre class="file" data-file="main.kt">package loja
+
+fun main() {
+    println("Bem-vinda à Lojinha da Ana!")
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Bem-vinda à Lojinha da Ana!
+</pre>
+
+<dl class="anatomy">
+  <dt>package loja</dt><dd>"Tudo o que está neste arquivo pertence ao pacote <code>loja</code>." O endereço completo do <code>main</code> passa a ser <code>loja.main</code>.</dd>
+  <dt>primeira linha</dt><dd>O <code>package</code> vem antes de tudo, até dos <code>import</code>.</dd>
+  <dt>só minúsculas</dt><dd>Pela convenção do Kotlin, nomes de pacote vão em minúsculas, sem <code>_</code>: <code>loja</code>, <code>loja.precos</code>. Um nome com várias palavras fica colado (<code>loja.formasdepagamento</code>), ou vira vários níveis.</dd>
+</dl>
+
+<h3>A classe <code>loja.MainKt</code></h3>
+<p>Você já viu que a JVM só entende <strong>classes</strong>, e que o <code>kotlinc</code> põe as funções do arquivo <code>main.kt</code> numa classe chamada <code>MainKt</code>. Com o <code>package</code>, a classe também ganha o endereço: o nome dela agora é <code>loja.MainKt</code>, e dentro do jar ela fica numa pasta <code>loja/</code>:</p>
+
+<pre class="term" data-cwd="~/lojinha">$ jar tf main.jar | grep -i mainkt
+loja/MainKt.class
+$ unzip -p main.jar META-INF/MANIFEST.MF
+Manifest-Version: 1.0
+Created-By: JetBrains Kotlin
+Main-Class: loja.MainKt
+
+</pre>
+
+<p>O <code>jar tf</code> lista os arquivos que estão dentro do jar (o <code>grep</code> filtra a linha que interessa). O <code>MANIFEST.MF</code> é a "etiqueta" do jar: a linha <code>Main-Class: loja.MainKt</code> diz ao <code>java -jar</code> qual classe tem o <code>main</code>. Por isso o <code>java -jar main.jar</code> continuou funcionando sozinho.</p>
+
+<p>Também dá para rodar dizendo a classe na mão, com <code>-cp</code> (<em>classpath</em>, "onde procurar as classes"). Aí é preciso o nome completo:</p>
+
+<pre class="term" data-cwd="~/lojinha">$ java -cp main.jar loja.MainKt
+Bem-vinda à Lojinha da Ana!
+$ java -cp main.jar MainKt
+Erro: Não foi possível localizar nem carregar a classe principal MainKt
+Causada por: java.lang.ClassNotFoundException: MainKt
+$ echo $?
+1
+</pre>
+
+<p>Com o nome completo, <code>loja.MainKt</code>, rodou. Só com <code>MainKt</code>, o <code>java</code> procurou uma classe <code>MainKt</code> sem pacote, não achou e terminou com código 1. A mensagem sai em português porque o Java da Ana usa o idioma do sistema; <code>ClassNotFoundException</code> quer dizer "classe não encontrada".</p>
+
+<h3>Usando um pacote seu em outro arquivo</h3>
+<p>O pacote serve para separar partes do programa. A Ana põe as contas de preço num arquivo próprio, no pacote <code>loja.precos</code>, e o <code>main</code> importa a função de lá, do mesmo jeito que importava o <code>sqrt</code>:</p>
+
+<pre class="file" data-file="precos.kt">package loja.precos
+
+fun comDesconto(preco: Double, porcento: Int): Double {
+    return preco - preco * porcento / 100
+}
+</pre>
+
+<pre class="file" data-file="main.kt">package loja
+
+import loja.precos.comDesconto
+
+fun main() {
+    println(comDesconto(20.0, 10))
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc main.kt precos.kt -include-runtime -d main.jar
+$ java -jar main.jar
+18.0
+$ jar tf main.jar | grep "^loja"
+loja/MainKt.class
+loja/precos/PrecosKt.class
+</pre>
+
+<p>Os dois arquivos foram compilados juntos (o <code>kotlinc</code> recebe os dois nomes; isso é o assunto de <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>). Cada pacote virou uma pasta dentro do jar. Sem a linha <code>import loja.precos.comDesconto</code>, o <code>main</code> não acha a função, mesmo com os dois arquivos juntos:</p>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc main.kt precos.kt -include-runtime -d main.jar
+main.kt:4:13: error: unresolved reference 'comDesconto'.
+    println(comDesconto(20.0, 10))
+            ^^^^^^^^^^^
+</pre>
+
+<div class="tip">
+<strong>E as pastas?</strong>
+<p>No Java, a regra é que cada pacote tenha a sua pasta: os arquivos de <code>loja.precos</code> ficam em <code>loja/precos/</code>. No Kotlin, não: o <code>kotlinc</code> compilou os dois arquivos soltos na mesma pasta. Mesmo assim, a convenção recomenda que as pastas sigam os pacotes (em projetos só de Kotlin, sem repetir a parte comum: os arquivos de <code>loja</code> na pasta principal e os de <code>loja.precos</code> numa pasta <code>precos/</code>), para quem procura um arquivo achar fácil. Nos projetos com <a href="gradle.html">Gradle</a>, os pacotes seguem as pastas de <code>src/main/kotlin/</code>.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Usa uma ou duas coisas de um pacote</td><td><code>import kotlin.math.sqrt</code> (uma linha para cada)</td></tr>
+<tr><td>Usa muitas coisas do mesmo pacote</td><td><code>import kotlin.math.*</code></td></tr>
+<tr><td>Usa uma coisa uma vez só</td><td>O nome completo no código: <code>kotlin.math.sqrt(25.0)</code></td></tr>
+<tr><td>Dois pacotes têm coisas com o mesmo nome</td><td>Uma delas com apelido: <code>import … as outroNome</code></td></tr>
+<tr><td>Coisas de <code>kotlin.collections</code>, <code>kotlin.text</code>, <code>kotlin.io</code>, <code>java.lang</code>…</td><td>Nada: já vêm importadas</td></tr>
+<tr><td>Separar partes do seu programa</td><td><code>package loja.precos</code> na primeira linha do arquivo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>import</code> antes do <code>package</code></strong>
+<pre class="file" data-file="errado.kt">import kotlin.math.sqrt
+package loja
+
+fun main() {
+    println(sqrt(4.0))
+}
+</pre>
+<pre class="term">$ kotlinc errado.kt -include-runtime -d errado.jar
+errado.kt:2:1: error: syntax error: Expecting a top level declaration.
+package loja
+^^^^^^^
+errado.kt:2:9: error: syntax error: Expecting a top level declaration.
+package loja
+        ^^^^
+</pre>
+<p>"Erro de sintaxe: esperava uma declaração de nível de topo" (uma <code>fun</code>, uma <code>class</code>, uma <code>val</code>…). Depois do primeiro <code>import</code>, o Kotlin não aceita mais um <code>package</code>: ele lê <code>package</code> e <code>loja</code> como duas palavras soltas, e reclama de cada uma. <strong>Como consertar:</strong> a ordem é sempre <code>package</code>, depois os <code>import</code>, depois o resto.</p>
+</div>
+
+<div class="cenario">
+<strong>Importar um nome que não existe</strong>
+<pre class="file" data-file="inexistente.kt">import kotlin.math.raiz
+
+fun main() {
+    println(raiz(4.0))
+}
+</pre>
+<pre class="term">$ kotlinc inexistente.kt -include-runtime -d inexistente.jar
+inexistente.kt:1:20: error: unresolved reference 'raiz'.
+import kotlin.math.raiz
+                   ^^^^
+inexistente.kt:4:13: error: unresolved reference 'raiz'.
+    println(raiz(4.0))
+            ^^^^
+</pre>
+<p>Não existe <code>raiz</code> no <code>kotlin.math</code> (os nomes da biblioteca são em inglês). O primeiro erro já aponta a linha do <code>import</code>, na coluna 20; o segundo é a consequência, no uso. <strong>Como consertar:</strong> confira o nome na documentação (<code>sqrt</code>) ou use um apelido em português: <code>import kotlin.math.sqrt as raiz</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O apelido esconde o nome original</strong>
+<pre class="file" data-file="apelido2.kt">import kotlin.math.sqrt as raizQuadrada
+
+fun main() {
+    println(sqrt(81.0))
+}
+</pre>
+<pre class="term">$ kotlinc apelido2.kt -include-runtime -d apelido2.jar
+apelido2.kt:4:13: error: unresolved reference 'sqrt'.
+    println(sqrt(81.0))
+            ^^^^
+</pre>
+<p>A função foi importada com o nome <code>raizQuadrada</code>, e só ele vale neste arquivo. <strong>Como consertar:</strong> use o apelido (<code>raizQuadrada(81.0)</code>), ou importe também o original numa segunda linha.</p>
+</div>
+
+<div class="cenario">
+<strong>Rodar a classe sem o pacote</strong>
+<p>Você viu na seção 6: com <code>package loja</code>, o <code>java -cp main.jar MainKt</code> dá <code>Erro: Não foi possível localizar nem carregar a classe principal MainKt</code> e <code>ClassNotFoundException: MainKt</code>. <strong>Como consertar:</strong> use o nome completo, <code>java -cp main.jar loja.MainKt</code>, ou simplesmente <code>java -jar main.jar</code>, que lê o nome certo no <code>MANIFEST.MF</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem erro nenhum, mas fora do combinado</strong>
+<p>Dois descuidos que o <code>kotlinc</code> aceita calado. Um <code>import</code> que nunca é usado (<code>import kotlin.math.sqrt</code> num programa que só faz <code>println("Oi")</code>) compilou e rodou sem aviso nenhum. E um pacote com maiúsculas (<code>package Loja.Vendas</code>) também compilou e rodou. Os dois funcionam, mas deixam o código confuso: apague o <code>import</code> que sobrou e escreva os pacotes em minúsculas (<code>package loja.vendas</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>package loja</code></td><td>Primeira linha: o arquivo pertence ao pacote <code>loja</code></td></tr>
+<tr><td><code>import kotlin.math.sqrt</code></td><td>Traz um nome; no arquivo, basta <code>sqrt</code></td></tr>
+<tr><td><code>import kotlin.math.*</code></td><td>Traz tudo o que está no pacote</td></tr>
+<tr><td><code>import kotlin.math.sqrt as raiz</code></td><td>Traz com outro nome; o original deixa de valer no arquivo</td></tr>
+<tr><td><code>kotlin.math.sqrt(25.0)</code></td><td>Usa pelo nome completo, sem <code>import</code></td></tr>
+<tr><td><code>import java.time.LocalDate</code></td><td>Traz uma classe (aqui, do Java)</td></tr>
+<tr><td><code>java -cp main.jar loja.MainKt</code></td><td>Roda a classe <code>MainKt</code> do pacote <code>loja</code></td></tr>
+<tr><td><code>jar tf main.jar</code></td><td>Lista o que está dentro do jar (as classes ficam em pastas, uma por pacote)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o import</h3>
+<p>Complete para poder usar <code>abs(-3)</code> no arquivo:</p>
+<div class="ex-code"><input data-answer="import" aria-label="palavra-chave"> kotlin.math.abs</div>
+</div>
+
+<div class="exercise">
+<h3>2. O nome da classe</h3>
+<p>O arquivo <code>main.kt</code> começa com <code>package padaria</code>. Complete o comando que roda o <code>main</code> com <code>-cp</code>:</p>
+<div class="ex-code">java -cp main.jar <input data-answer="padaria.MainKt" aria-label="nome completo da classe"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O apelido</h3>
+<p>Complete para o <code>max</code> se chamar <code>maior</code> neste arquivo:</p>
+<div class="ex-code">import kotlin.math.max <input data-answer="as" aria-label="palavra do apelido"> maior</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual destas precisa de <code>import</code>?</p>
+<label><input type="radio" name="q4"> <code>println("oi")</code></label>
+<label><input type="radio" name="q4"> <code>listOf(1, 2)</code></label>
+<label><input type="radio" name="q4"> <code>sqrt(9.0)</code></label>
+<label><input type="radio" name="q4"> <code>"ana".uppercase()</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Em que ordem ficam as linhas no topo de um arquivo?</p>
+<label><input type="radio" name="q5"> <code>package</code>, depois <code>import</code>, depois as funções</label>
+<label><input type="radio" name="q5"> <code>import</code>, depois <code>package</code>, depois as funções</label>
+<label><input type="radio" name="q5"> As funções, depois os <code>import</code></label>
+<label><input type="radio" name="q5"> Tanto faz</label>
+</div>
+
+<h3>Missão final: o pacote dos preços</h3>
+
+<div class="trykotlin" data-goal="out:18.0;;src:^package loja\.precos">
+<p class="try-task"><strong>Missão:</strong> este programa tem duas abas. O <code>main.kt</code> importa <code>loja.precos.comDesconto</code>, mas o arquivo <code>precos.kt</code> ainda não diz que pertence ao pacote <code>loja.precos</code>, e o <code>kotlinc</code> não acha a função. Abra a aba <code>precos.kt</code> e escreva <code>package loja.precos</code> na primeira linha. Deve sair <code>18.0</code>.</p>
+<pre class="script" data-file="main.kt">package loja
+
+import loja.precos.comDesconto
+
+fun main() {
+    println(comDesconto(20.0, 10))
+}
+</pre>
+<pre class="script" data-file="precos.kt">fun comDesconto(preco: Double, porcento: Int): Double {
+    return preco - preco * porcento / 100
+}
+</pre>
+<pre class="solucao" data-file="precos.kt">package loja.precos
+
+fun comDesconto(preco: Double, porcento: Int): Double {
+    return preco - preco * porcento / 100
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Funções e classes moram em <strong>pacotes</strong>, com nomes separados por ponto: <code>kotlin.math.sqrt</code> é o <code>sqrt</code> do pacote <code>kotlin.math</code>.</li>
+  <li>Sem o <code>import</code>, o <code>kotlinc</code> diz <code>unresolved reference 'sqrt'</code>. Com <code>import kotlin.math.sqrt</code> no topo, o nome curto vale no arquivo inteiro.</li>
+  <li><code>import pacote.*</code> traz tudo; <code>import … as apelido</code> traz com outro nome (e o original deixa de valer).</li>
+  <li><code>kotlin.*</code>, <code>kotlin.collections.*</code>, <code>kotlin.text.*</code>, <code>kotlin.io.*</code>, <code>java.lang.*</code> e outros já vêm importados; o <code>kotlin.math</code> não.</li>
+  <li><code>package loja</code> é a primeira linha do arquivo. A classe gerada passa a ser <code>loja.MainKt</code>: <code>java -jar main.jar</code> continua funcionando, e com <code>-cp</code> é preciso o nome completo.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
