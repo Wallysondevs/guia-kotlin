@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Exceções (try, catch e finally) — tratando erros sem parar o programa | Guia Kotlin</title>
+<meta name="description" content="Exceções no Kotlin para quem nunca programou: o que é uma exceção e o stack trace, try e catch, e.message, try como expressão (val n = try { … } catch … { 0 }), vários catch, catch (e: Exception), finally, o Kotlin sem checked exceptions e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Exceções (try, catch e finally)</span></h1>
+
+<p class="intro">A cliente da padaria digitou "12a" no campo da quantidade. O programa da Ana tenta transformar isso em número com <code>toInt()</code> e... para tudo, com uma mensagem em inglês cheia de linhas. Esse "parar tudo" é uma <strong>exceção</strong>: um problema que acontece com o programa já rodando. Nesta aula você vai aprender a <strong>pegar</strong> a exceção com <code>try</code> e <code>catch</code>, mostrar uma mensagem amigável e deixar o programa continuar, e a usar o <code>finally</code> para o que tem de acontecer de qualquer jeito.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma exceção e como ler o <em>stack trace</em> (a pilha de linhas <code>at …</code>).</li>
+  <li><code>try</code> ("tente") e <code>catch</code> ("pegue"): tratar o problema e seguir em frente.</li>
+  <li><code>e.message</code>: a mensagem que vem dentro da exceção.</li>
+  <li><code>try</code> como expressão: <code>val quantidade = try { … } catch (…) { 0 }</code>.</li>
+  <li>Vários <code>catch</code>, um para cada tipo de problema, e o <code>catch (e: Exception)</code> que pega todos.</li>
+  <li><code>finally</code> ("finalmente"): o bloco que roda sempre, com ou sem erro.</li>
+  <li>Por que o Kotlin <strong>não obriga</strong> você a tratar exceções, ao contrário do Java (sem <em>checked exceptions</em>).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a rede de proteção do trapezista</h2>
+<p>No circo, o trapezista faz o número lá em cima. Quase sempre dá certo. Quando ele erra, cai na <strong>rede de proteção</strong>, levanta e o espetáculo continua. Sem a rede, um erro acaba com o show.</p>
+<p>No programa é igual:</p>
+<ul>
+  <li>o <strong>número arriscado</strong> é o código que pode dar errado (converter um texto, dividir, abrir um arquivo);</li>
+  <li>a <strong>queda</strong> é a exceção;</li>
+  <li>o <code>try</code> é "faça este número", e o <code>catch</code> é a rede: "se cair, faça isto em vez de parar tudo".</li>
+</ul>
+
+<hr>
+
+<h2>1. Uma exceção sem rede</h2>
+<p>Primeiro, o problema. A Ana converte o texto digitado com <code>toInt()</code> (de <a href="conversao.html">Conversão de Tipos</a>):</p>
+
+<pre class="file" data-file="sem.kt">fun main() {
+    val digitado = "12a"
+    val quantidade = digitado.toInt()
+    println("Quantidade: $quantidade")
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc sem.kt -include-runtime -d sem.jar
+$ java -jar sem.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "12a"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at SemKt.main(sem.kt:3)
+	at SemKt.main(sem.kt)
+$ echo $?
+1
+</pre>
+
+<p>O programa <strong>compilou</strong> (o <code>kotlinc</code> não reclamou de nada): o problema só apareceu quando ele rodou, com o texto <code>"12a"</code>. Vamos ler a mensagem, linha por linha:</p>
+
+<dl class="anatomy">
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução <em>main</em>": o programa principal parou por causa de uma exceção.</dd>
+  <dt>java.lang.NumberFormatException</dt><dd>O <strong>tipo</strong> da exceção: "formato de número inválido". Cada problema tem um tipo com nome próprio (é uma classe, como as de <a href="classes.html">Classes</a>).</dd>
+  <dt>For input string: "12a"</dt><dd>A <strong>mensagem</strong>: "para o texto de entrada <em>12a</em>". Diz qual valor causou o problema.</dd>
+  <dt>at java.base/…</dt><dd>As três primeiras linhas <code>at</code> ("em") mostram o caminho dentro do Java: o <code>toInt()</code> do Kotlin chama o <code>Integer.parseInt</code> do Java, e foi lá dentro que o problema foi descoberto. Pode pular essas linhas.</dd>
+  <dt>at SemKt.main(sem.kt:3)</dt><dd>A linha que interessa: o <strong>seu</strong> código, no arquivo <code>sem.kt</code>, <strong>linha 3</strong> (a do <code>toInt()</code>). <code>SemKt</code> é o nome que o Kotlin dá à classe do arquivo <code>sem.kt</code> na JVM.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>Fim.</code> nunca apareceu, e o programa terminou com código 1 (erro).</dd>
+</dl>
+
+<p>Essa lista de linhas <code>at</code> se chama <strong>stack trace</strong> ("rastro da pilha"): o caminho de chamadas, da mais funda (em cima) até o <code>main</code> (embaixo). A aula <a href="erros.html">Lendo uma Mensagem de Erro</a> mostra mais exemplos de leitura.</p>
+
+<hr>
+
+<h2>2. <code>try</code> e <code>catch</code>: a rede</h2>
+
+<pre class="file" data-file="pegar.kt">fun main() {
+    val digitado = "12a"
+    try {
+        val quantidade = digitado.toInt()
+        println("Quantidade: $quantidade")
+    } catch (e: NumberFormatException) {
+        println("Isso não é um número: $digitado")
+    }
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc pegar.kt -include-runtime -d pegar.jar
+$ java -jar pegar.jar
+Isso não é um número: 12a
+Fim.
+$ echo $?
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>try { … }</dt><dd>"Tente": o bloco com o código arriscado. Ele roda normalmente, linha por linha.</dd>
+  <dt>toInt() falhou</dt><dd>Quando uma linha lança uma exceção, o resto do bloco <code>try</code> é <strong>pulado</strong>: o <code>println("Quantidade: …")</code> não rodou.</dd>
+  <dt>catch (e: NumberFormatException)</dt><dd>"Pegue": se a exceção for do tipo <code>NumberFormatException</code>, o programa pula para este bloco. O <code>e</code> é o nome que você dá à exceção pega (como o parâmetro de uma <a href="funcoes.html">função</a>); o tipo depois dos dois-pontos é obrigatório.</dd>
+  <dt>println("Fim.")</dt><dd>Depois do <code>catch</code>, o programa <strong>continua</strong> normalmente. Desta vez, o <code>Fim.</code> apareceu e o código de saída foi 0 (tudo certo).</dd>
+</dl>
+
+<p>Se o texto fosse <code>"12"</code>, o <code>try</code> rodaria inteiro, mostrando <code>Quantidade: 12</code>, e o <code>catch</code> seria ignorado.</p>
+
+<h3>O que vem dentro da exceção: <code>e.message</code></h3>
+<p>A exceção pega é um objeto. A propriedade <code>message</code> ("mensagem") traz o texto que aparecia depois dos dois-pontos no stack trace:</p>
+
+<pre class="file" data-file="mensagem.kt">fun main() {
+    try {
+        val quantidade = "12a".toInt()
+        println(quantidade)
+    } catch (e: NumberFormatException) {
+        println("Mensagem: ${e.message}")
+        println("Inteira: $e")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc mensagem.kt -include-runtime -d mensagem.jar
+$ java -jar mensagem.jar
+Mensagem: For input string: "12a"
+Inteira: java.lang.NumberFormatException: For input string: "12a"
+</pre>
+
+<dl class="anatomy">
+  <dt>e.message</dt><dd>Só a mensagem. É um <code>String?</code> (anulável, veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>), porque uma exceção pode vir sem mensagem.</dd>
+  <dt>$e</dt><dd>A exceção inteira como texto: o tipo completo e a mensagem. Bom para anotar num registro; para a cliente, prefira uma frase sua, em português.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Isso não é um número: 7kg;;out:Fim.">
+<p class="try-task"><strong>Missão:</strong> o programa para com uma <code>NumberFormatException</code>. Coloque as duas linhas do meio dentro de um <code>try</code> e acrescente um <code>catch (e: NumberFormatException)</code> que mostre <code>Isso não é um número: 7kg</code> (use <code>$digitado</code>). O <code>Fim.</code> tem de aparecer.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val digitado = "7kg"
+    val quantidade = digitado.toInt()
+    println("Quantidade: $quantidade")
+    println("Fim.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val digitado = "7kg"
+    try {
+        val quantidade = digitado.toInt()
+        println("Quantidade: $quantidade")
+    } catch (e: NumberFormatException) {
+        println("Isso não é um número: $digitado")
+    }
+    println("Fim.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>try</code> como expressão: um valor no lugar do erro</h2>
+<p>Como o <a href="if-expressao.html">if</a> e o <a href="when.html">when</a>, o <code>try</code> do Kotlin <strong>devolve um valor</strong>: a última linha do <code>try</code>, se deu certo, ou a última linha do <code>catch</code>, se deu errado. Assim, "a quantidade, ou 0 se o texto não for número" cabe numa variável só:</p>
+
+<pre class="file" data-file="expressao.kt">fun main() {
+    val digitado = "dois"
+    val quantidade = try {
+        digitado.toInt()
+    } catch (e: NumberFormatException) {
+        0
+    }
+    println("Quantidade: $quantidade")
+    val outra = try { "5".toInt() } catch (e: NumberFormatException) { 0 }
+    println("Outra: $outra")
+}
+</pre>
+
+<pre class="term">$ kotlinc expressao.kt -include-runtime -d expressao.jar
+$ java -jar expressao.jar
+Quantidade: 0
+Outra: 5
+</pre>
+
+<dl class="anatomy">
+  <dt>val quantidade = try { … }</dt><dd>O valor do <code>try</code> inteiro vai para a variável. Com <code>"dois"</code>, o <code>toInt()</code> falhou e valeu o <code>0</code> do <code>catch</code>.</dd>
+  <dt>try { "5".toInt() } catch (…) { 0 }</dt><dd>Numa linha só, quando os blocos são curtos. Com <code>"5"</code>, deu certo: valeu o 5 e o <code>catch</code> nem rodou.</dd>
+  <dt>Int</dt><dd>Os dois lados dão <code>Int</code>, então a variável é <code>Int</code> (sem <code>?</code>). Esse é o ganho em relação ao <code>toIntOrNull()</code> com <a href="elvis.html">Elvis</a>: as duas formas funcionam; o <code>try</code> serve para <strong>qualquer</strong> código que lança exceção, não só para conversões.</dd>
+</dl>
+
+<p>E numa função de uma expressão (<a href="funcao-expressao.html">funções com =</a>), o <code>return try { … }</code> fica assim:</p>
+
+<pre class="file" data-file="missao.kt">fun quantidade(digitado: String): Int {
+    return try {
+        digitado.trim().toInt()
+    } catch (e: NumberFormatException) {
+        0
+    }
+}
+
+fun main() {
+    val total = quantidade(" 2 ") + quantidade("dois") + quantidade("3")
+    println("Total: $total pães")
+}
+</pre>
+
+<pre class="term">$ kotlinc missao.kt -include-runtime -d missao.jar
+$ java -jar missao.jar
+Total: 5 pães
+</pre>
+
+<hr>
+
+<h2>4. Vários <code>catch</code>: uma rede para cada queda</h2>
+<p>Um mesmo trecho pode dar errado de jeitos diferentes. Para saber o preço de cada pão, a Ana divide o total pela quantidade. Pode faltar número (<code>NumberFormatException</code>) ou a quantidade pode ser zero (<code>ArithmeticException</code>, "erro de aritmética", que você viu em <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>). Cada tipo ganha o seu <code>catch</code>:</p>
+
+<pre class="file" data-file="varios.kt">fun precoDeCada(total: String, quantidade: String) {
+    try {
+        val cada = total.toInt() / quantidade.toInt()
+        println("Cada um: R$ $cada")
+    } catch (e: ArithmeticException) {
+        println("Conta impossível: ${e.message}")
+    } catch (e: NumberFormatException) {
+        println("Número inválido: ${e.message}")
+    }
+}
+
+fun main() {
+    precoDeCada("30", "3")
+    precoDeCada("30", "0")
+    precoDeCada("trinta", "3")
+}
+</pre>
+
+<pre class="term">$ kotlinc varios.kt -include-runtime -d varios.jar
+$ java -jar varios.jar
+Cada um: R$ 10
+Conta impossível: / by zero
+Número inválido: For input string: "trinta"
+</pre>
+
+<p>O Kotlin confere os <code>catch</code> <strong>de cima para baixo</strong> e entra no primeiro cujo tipo combina com a exceção. Só um deles roda.</p>
+
+<h3><code>catch (e: Exception)</code>: a rede que pega tudo</h3>
+<p>Os tipos de exceção formam uma família (uma hierarquia de <a href="heranca.html">herança</a>). <code>NumberFormatException</code> e <code>ArithmeticException</code> são, as duas, filhas de <code>Exception</code> ("exceção"). Por isso, um <code>catch (e: Exception)</code> pega as duas:</p>
+
+<pre class="file" data-file="geral.kt">fun main() {
+    val textos = listOf("8", "oito")
+    for (t in textos) {
+        try {
+            println(100 / t.toInt())
+        } catch (e: Exception) {
+            println("Deu errado: $e")
+        }
+    }
+    try {
+        println(100 / "0".toInt())
+    } catch (e: Exception) {
+        println("Deu errado: $e")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc geral.kt -include-runtime -d geral.jar
+$ java -jar geral.jar
+12
+Deu errado: java.lang.NumberFormatException: For input string: "oito"
+Deu errado: java.lang.ArithmeticException: / by zero
+</pre>
+
+<p>É prático, mas pega também problemas que você não esperava, e às vezes esconde um erro de verdade do seu código. A boa prática é pegar <strong>o tipo específico</strong> que você sabe tratar, e deixar o <code>Exception</code> para o fim, como última rede.</p>
+
+<div class="warning">
+<strong>A ordem dos <code>catch</code> importa</strong>
+<p>Se o <code>catch (e: Exception)</code> vier <strong>primeiro</strong>, ele pega tudo, e os de baixo nunca rodam. O Kotlin 2.5 compila sem nenhum aviso:</p>
+<pre class="file" data-file="ordem.kt">fun main() {
+    try {
+        println("abc".toInt())
+    } catch (e: Exception) {
+        println("geral")
+    } catch (e: NumberFormatException) {
+        println("número")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+geral
+</pre>
+<p>Coloque sempre os tipos mais específicos em cima e o mais geral embaixo.</p>
+</div>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> troque os textos do <code>main</code> (<code>"30"</code>, <code>"0"</code>, <code>"trinta"</code>) e veja qual <code>catch</code> roda em cada caso. Depois, inverta a ordem dos dois <code>catch</code>: muda alguma coisa? (Não muda: nenhum dos dois tipos é "pai" do outro.)</p>
+<pre class="script" data-file="main.kt">fun precoDeCada(total: String, quantidade: String) {
+    try {
+        val cada = total.toInt() / quantidade.toInt()
+        println("Cada um: R$ $cada")
+    } catch (e: ArithmeticException) {
+        println("Conta impossível: ${e.message}")
+    } catch (e: NumberFormatException) {
+        println("Número inválido: ${e.message}")
+    }
+}
+
+fun main() {
+    precoDeCada("30", "3")
+    precoDeCada("30", "0")
+    precoDeCada("trinta", "3")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. <code>finally</code>: o que roda sempre</h2>
+<p>Ao fim do dia, a Ana fecha o caixa, tenha a venda dado certo ou não. O bloco <code>finally</code> ("finalmente") vem depois dos <code>catch</code> e roda <strong>sempre</strong>:</p>
+
+<pre class="file" data-file="finally.kt">fun registrar(digitado: String) {
+    println("Abrindo o caixa")
+    try {
+        val valor = digitado.toInt()
+        println("Venda de R$ $valor")
+    } catch (e: NumberFormatException) {
+        println("Valor inválido: $digitado")
+    } finally {
+        println("Fechando o caixa")
+    }
+}
+
+fun main() {
+    registrar("12")
+    registrar("doze")
+}
+</pre>
+
+<pre class="term">$ kotlinc finally.kt -include-runtime -d finally.jar
+$ java -jar finally.jar
+Abrindo o caixa
+Venda de R$ 12
+Fechando o caixa
+Abrindo o caixa
+Valor inválido: doze
+Fechando o caixa
+</pre>
+
+<p>Com <code>"12"</code>, rodaram o <code>try</code> e o <code>finally</code>. Com <code>"doze"</code>, rodaram o <code>catch</code> e o <code>finally</code>. O "Fechando o caixa" apareceu nas duas vezes.</p>
+
+<h3><code>try</code> com <code>finally</code> e sem <code>catch</code></h3>
+<p>O <code>finally</code> roda até quando <strong>ninguém</strong> pega a exceção. Aqui não há <code>catch</code>: a exceção continua e para o programa, mas antes disso o <code>finally</code> fecha a gaveta:</p>
+
+<pre class="file" data-file="fechar.kt">fun dividirConta(total: Int, pessoas: Int): Int {
+    return total / pessoas
+}
+
+fun main() {
+    try {
+        println("Contando o troco...")
+        println(dividirConta(10, 0))
+    } finally {
+        println("Gaveta fechada")
+    }
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc fechar.kt -include-runtime -d fechar.jar
+$ java -jar fechar.jar
+Contando o troco...
+Gaveta fechada
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at FecharKt.dividirConta(fechar.kt:2)
+	at FecharKt.main(fechar.kt:8)
+	at FecharKt.main(fechar.kt)
+$ echo $?
+1
+</pre>
+
+<p>Repare na ordem: primeiro o "Gaveta fechada", depois o stack trace. O <code>Fim.</code> não apareceu. É para isso que o <code>finally</code> existe: fechar um arquivo, devolver um recurso, escrever "terminei", aconteça o que acontecer.</p>
+
+<hr>
+
+<h2>6. O Kotlin não obriga você a tratar exceções</h2>
+<p>No Java, algumas exceções são <strong>checked</strong> ("verificadas"): o compilador recusa o programa se você não tratar. Abrir um arquivo que pode não existir é um exemplo. Este programa em Java, compilado com o <code>javac</code> da máquina da Ana:</p>
+
+<pre class="file" data-file="Estoque.java">import java.io.FileReader;
+
+public class Estoque {
+    public static void main(String[] args) {
+        FileReader leitor = new FileReader("estoque.txt");
+        System.out.println("Abri o arquivo");
+    }
+}
+</pre>
+
+<pre class="term">$ javac Estoque.java
+Estoque.java:5: error: unreported exception FileNotFoundException; must be caught or declared to be thrown
+        FileReader leitor = new FileReader("estoque.txt");
+                            ^
+1 error
+</pre>
+
+<p>"Exceção não informada: <code>FileNotFoundException</code>; precisa ser pega ou declarada como lançada." O Java nem gera o programa: ou você põe um <code>try</code>/<code>catch</code>, ou avisa na função que ela pode lançar a exceção (<code>throws</code>).</p>
+<p>O Kotlin <strong>não tem</strong> checked exceptions. Todas as exceções são como a <code>NumberFormatException</code>: você trata se quiser e onde fizer sentido. O mesmo arquivo, lido em Kotlin (mais sobre arquivos em <a href="arquivos.html">Lendo e Escrevendo Arquivos</a>), compila sem reclamação, com e sem <code>try</code>:</p>
+
+<pre class="file" data-file="checked.kt">import java.io.File
+
+fun main() {
+    try {
+        val texto = File("estoque.txt").readText()
+        println(texto)
+    } catch (e: java.io.FileNotFoundException) {
+        println("Não achei o arquivo: ${e.message}")
+    }
+    val texto = File("estoque.txt").readText()
+    println(texto)
+}
+</pre>
+
+<pre class="term">$ kotlinc checked.kt -include-runtime -d checked.jar
+$ java -jar checked.jar
+Não achei o arquivo: estoque.txt (Arquivo ou diretório inexistente)
+Exception in thread "main" java.io.FileNotFoundException: estoque.txt (Arquivo ou diretório inexistente)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:185)
+	at java.base/java.io.FileInputStream.&lt;init&gt;(FileInputStream.java:139)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText(FileReadWrite.kt:135)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText$default(FileReadWrite.kt:135)
+	at CheckedKt.main(checked.kt:10)
+	at CheckedKt.main(checked.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>o primeiro readText</dt><dd>Dentro do <code>try</code>: o arquivo não existe, e o <code>catch</code> mostrou a mensagem. Ela vem em português porque o sistema da Ana está em português (o texto entre parênteses é do sistema operacional).</dd>
+  <dt>o segundo readText</dt><dd>Fora de qualquer <code>try</code>. O Kotlin compilou do mesmo jeito; o problema só apareceu ao rodar, na linha 10.</dd>
+  <dt>java.io.FileNotFoundException</dt><dd>"Arquivo não encontrado". O nome completo inclui o pacote <code>java.io</code>; por isso o <code>catch</code> usa <code>java.io.FileNotFoundException</code> (ou um <code>import</code>, veja <a href="pacotes.html">Pacotes e import</a>).</dd>
+</dl>
+
+<p>Liberdade traz responsabilidade: o compilador não vai lembrar você. Pense em "o que pode dar errado aqui?" sempre que o programa depende de algo de fora: o que a pessoa digita, um arquivo, a internet.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>"Converter um texto, ou usar 0 se não der" tem três jeitos no Kotlin. Os três dão o mesmo resultado:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val digitado = "dois"
+    val a = try { digitado.toInt() } catch (e: NumberFormatException) { 0 }
+    val b = digitado.toIntOrNull() ?: 0
+    var c = 0
+    try {
+        c = digitado.toInt()
+    } catch (e: NumberFormatException) {
+        println("Aviso: '$digitado' não é número, usei 0")
+    }
+    println("$a $b $c")
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+Aviso: 'dois' não é número, usei 0
+0 0 0
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Converter texto em número, com um padrão</td><td><code>texto.toIntOrNull() ?: 0</code> (<a href="elvis.html">Elvis</a>): mais curto, sem exceção nenhuma</td></tr>
+<tr><td>Um valor que pode falhar, de qualquer código</td><td><code>val v = try { … } catch (e: Tipo) { padrao }</code></td></tr>
+<tr><td>Fazer várias coisas quando dá errado (avisar, registrar)</td><td><code>try { … } catch (e: Tipo) { … }</code> com blocos</td></tr>
+<tr><td>Problemas diferentes, tratamentos diferentes</td><td>Vários <code>catch</code>, do mais específico ao mais geral</td></tr>
+<tr><td>Algo que tem de acontecer sempre</td><td><code>finally { … }</code></td></tr>
+<tr><td>Um resultado que guarda "deu certo" ou "deu errado"</td><td><code>runCatching</code> (<a href="runcatching.html">runCatching e Result</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>catch</code> de outro tipo: a exceção passa direto</strong>
+<pre class="file" data-file="errotipo.kt">fun main() {
+    try {
+        val quantidade = "12a".toInt()
+        println(quantidade)
+    } catch (e: ArithmeticException) {
+        println("Conta impossível")
+    }
+    println("Fim.")
+}
+</pre>
+<pre class="term">$ kotlinc errotipo.kt -include-runtime -d errotipo.jar
+$ java -jar errotipo.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "12a"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at ErrotipoKt.main(errotipo.kt:3)
+	at ErrotipoKt.main(errotipo.kt)
+$ echo $?
+1
+</pre>
+<p>Compila e roda, mas o programa para do mesmo jeito. O <code>catch</code> só pega exceções do tipo escrito nele (ou das filhas desse tipo). A rede era para <code>ArithmeticException</code>, e a queda foi uma <code>NumberFormatException</code>: ela passou pela rede. <strong>Como consertar:</strong> leia o tipo na primeira linha do stack trace e use esse tipo no <code>catch</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o tipo no <code>catch</code></strong>
+<pre class="file" data-file="semtipo.kt">fun main() {
+    try {
+        println("12a".toInt())
+    } catch (e) {
+        println("Erro")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+semtipo.kt:4:14: error: an explicit type is required on a value parameter.
+    } catch (e) {
+             ^
+semtipo.kt:4:15: error: syntax error: Parameters must have type annotation.
+    } catch (e) {
+              ^
+$ echo $?
+1
+</pre>
+<p>"Um tipo explícito é obrigatório num parâmetro" e "parâmetros precisam de anotação de tipo". Em outras linguagens, <code>catch (e)</code> pega tudo; no Kotlin, o tipo é obrigatório. <strong>Como consertar:</strong> <code>catch (e: NumberFormatException)</code>, ou <code>catch (e: Exception)</code> para pegar qualquer uma.</p>
+</div>
+
+<div class="cenario">
+<strong><code>try</code> sozinho</strong>
+<pre class="file" data-file="sotry.kt">fun main() {
+    try {
+        println("12a".toInt())
+    }
+    println("Fim.")
+}
+</pre>
+<pre class="term">$ kotlinc sotry.kt -include-runtime -d sotry.jar
+sotry.kt:4:6: error: syntax error: Expecting 'catch' or 'finally'.
+    }
+     ^
+</pre>
+<p>"Erro de sintaxe: esperava <code>catch</code> ou <code>finally</code>." Um <code>try</code> precisa de pelo menos um dos dois logo depois do <code>}</code>. <strong>Como consertar:</strong> acrescente o <code>catch (…) { … }</code> (ou o <code>finally { … }</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>A variável que ficou presa dentro do <code>try</code></strong>
+<pre class="file" data-file="dentro.kt">fun main() {
+    try {
+        val quantidade = "12".toInt()
+    } catch (e: NumberFormatException) {
+        println("Erro")
+    }
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc dentro.kt -include-runtime -d dentro.jar
+dentro.kt:7:13: error: unresolved reference 'quantidade'.
+    println(quantidade)
+            ^^^^^^^^^^
+</pre>
+<p>"Referência não resolvida: <code>quantidade</code>." Uma variável criada dentro das chaves do <code>try</code> só existe ali dentro (o mesmo vale para <code>if</code>, <code>for</code> e funções). <strong>Como consertar:</strong> use o <code>try</code> como expressão, <code>val quantidade = try { "12".toInt() } catch (e: NumberFormatException) { 0 }</code>, e a variável fica do lado de fora.</p>
+</div>
+
+<div class="cenario">
+<strong>Um tipo que não é exceção</strong>
+<pre class="file" data-file="naoexc.kt">fun main() {
+    try {
+        println("12a".toInt())
+    } catch (e: String) {
+        println("Erro")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc naoexc.kt -include-runtime -d naoexc.jar
+naoexc.kt:4:14: error: throwable type mismatch: actual type is 'String'.
+    } catch (e: String) {
+             ^^^^^^^^^
+</pre>
+<p>"Tipo lançável não combina: o tipo é <code>'String'</code>." Só tipos da família <code>Throwable</code> ("lançável", a mãe de todas as exceções) podem ir no <code>catch</code>. <strong>Como consertar:</strong> use um tipo de exceção, como <code>NumberFormatException</code> ou <code>Exception</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>try { … } catch (e: Tipo) { … }</code></td><td>Roda o <code>try</code>; se lançar uma exceção do <code>Tipo</code>, pula para o <code>catch</code> e continua depois dele</td></tr>
+<tr><td><code>val v = try { a } catch (e: Tipo) { b }</code></td><td><code>v</code> recebe <code>a</code> se deu certo, ou <code>b</code> se deu errado</td></tr>
+<tr><td><code>catch (e: A) { … } catch (e: B) { … }</code></td><td>Um tratamento para cada tipo; roda o primeiro que combina, de cima para baixo</td></tr>
+<tr><td><code>catch (e: Exception)</code></td><td>Pega qualquer exceção comum (use por último)</td></tr>
+<tr><td><code>finally { … }</code></td><td>Roda sempre, com erro ou sem erro, pego ou não</td></tr>
+<tr><td><code>e.message</code></td><td>A mensagem da exceção (<code>String?</code>)</td></tr>
+<tr><td><code>"$e"</code></td><td>O tipo completo e a mensagem</td></tr>
+</table>
+</div>
+
+<p>Exceções que você já encontrou no guia:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Exceção</th><th>Quando acontece</th><th>Exemplo</th></tr>
+<tr><td><code>NumberFormatException</code></td><td>Texto que não é número</td><td><code>"12a".toInt()</code></td></tr>
+<tr><td><code>ArithmeticException</code></td><td>Divisão inteira por zero</td><td><code>10 / 0</code></td></tr>
+<tr><td><code>IndexOutOfBoundsException</code></td><td>Posição que não existe numa lista</td><td><code>mutableListOf(1, 2)[5]</code></td></tr>
+<tr><td><code>NullPointerException</code></td><td><code>!!</code> num valor nulo</td><td><code>apelido!!</code> (<a href="nao-nulo.html">O Operador !!</a>)</td></tr>
+<tr><td><code>FileNotFoundException</code></td><td>Arquivo que não existe</td><td><code>File("x.txt").readText()</code></td></tr>
+<tr><td><code>IllegalArgumentException</code></td><td>Argumento que não serve (você lança)</td><td><a href="throw.html">Lançando Exceções</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a rede</h3>
+<p>Complete a palavra que pega a exceção:</p>
+<div class="ex-code">try { println("x".toInt()) } <input data-answer="catch" aria-label="palavra-chave"> (e: NumberFormatException) { println("ops") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quanto vale?</h3>
+<p>Qual é o valor de <code>n</code> em <code>val n = try { "abc".toInt() } catch (e: NumberFormatException) { -1 }</code>?</p>
+<div class="ex-code"><code>n</code> vale <input data-answer="-1" aria-label="valor de n"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas linhas?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    try {
+        println("A")
+        println(10 / 0)
+        println("B")
+    } catch (e: ArithmeticException) {
+        println("C")
+    } finally {
+        println("D")
+    }
+}
+</pre>
+<p>Escreva as letras que aparecem, na ordem, sem espaços (por exemplo, <code>XYZ</code>):</p>
+<div class="ex-code"><input data-answer="ACD" aria-label="letras na ordem"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Um <code>catch (e: ArithmeticException)</code> envolve um <code>"12a".toInt()</code>. O que acontece ao rodar?</p>
+<label><input type="radio" name="q4"> O <code>catch</code> roda, porque toda exceção é pega</label>
+<label><input type="radio" name="q4"> Não compila</label>
+<label><input type="radio" name="q4"> A <code>NumberFormatException</code> passa pela rede e o programa para</label>
+<label><input type="radio" name="q4"> O <code>toInt()</code> devolve 0</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Por que o Kotlin compila <code>File("x.txt").readText()</code> fora de um <code>try</code>, e o Java recusa o equivalente?</p>
+<label><input type="radio" name="q5"> Porque o Kotlin cria o arquivo sozinho</label>
+<label><input type="radio" name="q5"> Porque o Kotlin não tem checked exceptions</label>
+<label><input type="radio" name="q5"> Porque o <code>readText</code> nunca lança exceção</label>
+<label><input type="radio" name="q5"> Porque o Kotlin põe um <code>try</code> escondido</label>
+</div>
+
+<h3>Missão final: os bolos encomendados</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: 7 bolos;;src:catch">
+<p class="try-task"><strong>Missão:</strong> as encomendas de bolo chegaram como texto: <code>"2"</code>, <code>"três"</code>, <code>"5"</code> e um campo vazio <code>""</code>. O programa para na segunda. Use o <code>try</code> como expressão dentro do <code>for</code> para que o que não é número conte como 0, e o total saia <code>Total: 7 bolos</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedidos = listOf("2", "três", "5", "")
+    var total = 0
+    for (p in pedidos) {
+        total += p.toInt()
+    }
+    println("Total: $total bolos")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pedidos = listOf("2", "três", "5", "")
+    var total = 0
+    for (p in pedidos) {
+        total += try { p.toInt() } catch (e: NumberFormatException) { 0 }
+    }
+    println("Total: $total bolos")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <strong>exceção</strong> é um problema com o programa rodando. Sem tratamento, ele para com o stack trace e o código 1; a linha do <strong>seu</strong> arquivo no trace mostra onde foi.</li>
+  <li><code>try { … } catch (e: Tipo) { … }</code> pega a exceção daquele tipo, e o programa continua depois do <code>catch</code>.</li>
+  <li><code>e.message</code> traz a mensagem. O tipo no <code>catch</code> é obrigatório.</li>
+  <li>O <code>try</code> devolve um valor: <code>val n = try { … } catch (e: Tipo) { 0 }</code>.</li>
+  <li>Vários <code>catch</code> vão do mais específico ao mais geral (<code>Exception</code> por último). <code>finally</code> roda sempre.</li>
+  <li>O Kotlin não tem checked exceptions: nada obriga a tratar, então pense no que pode dar errado.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
