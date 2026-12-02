@@ -122,8 +122,15 @@
         }
         try {
           if (!prog.main) {
-            acabou = false; ctx.escrever("err", "no main manifest attribute, in main.jar\n"); acabou = true;
-            resolver({ exit: 1, excecao: true, traceback: "no main manifest attribute, in main.jar\n", arquivos: arquivosFinais(req, fs), ms: Date.now() - t0, kotlinc: comp.avisos || "" });
+            acabou = false; ctx.escrever("err", "nenhum atributo de manifesto principal em main.jar\n"); acabou = true;
+            resolver({ exit: 1, excecao: true, traceback: "nenhum atributo de manifesto principal em main.jar\n", arquivos: arquivosFinais(req, fs), ms: Date.now() - t0, kotlinc: comp.avisos || "" });
+            return;
+          }
+          if (prog.mainInvalido) {
+            // fun main() = runBlocking { …; launch { } }: o main devolve Job, e a JVM não o aceita como main
+            var txtM = "Erro: o método main não é " + prog.classeMain + " na classe javafx.application.Application; defina o método main como:\n   public static void main(String[] args)\n";
+            acabou = false; ctx.escrever("err", txtM); acabou = true;
+            resolver({ exit: 1, excecao: true, traceback: txtM, arquivos: arquivosFinais(req, fs), ms: Date.now() - t0, kotlinc: comp.avisos || "" });
             return;
           }
           if (prog.ponte) { R.ponte = prog.classeMain + ".main(" + prog.arqMain + ")"; R.ponteNome = prog.classeMain + ".main"; }

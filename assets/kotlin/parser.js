@@ -222,7 +222,14 @@
     // val Tipo.nome: … (propriedade de extensão)
     var salva = this.i;
     if (this.ver().t === "id" && (this.eh(".", 1) || this.eh("<", 1))) {
-      try { var tr = this.tipoSimples(); if (this.eh(".")) { this.prox(); recv = tr; } else this.i = salva; } catch (e) { this.i = salva; }
+      try {
+        var tr = this.tipoSimples();
+        if (this.eh(".")) { this.prox(); recv = tr; }
+        else if (tr.n.indexOf(".") > 0 && !tr.nul && (this.eh(":") || this.eh("=") || this.ehId("by") || this.ver().nl || this.ehId("get"))) {
+          // val String.vogais: Int — o tipoSimples leu "String.vogais" como nome qualificado
+          recv = Object.assign({}, tr, { n: tr.n.slice(0, tr.n.lastIndexOf(".")) }); this.i -= 1;
+        } else this.i = salva;
+      } catch (e) { this.i = salva; }
     }
     // desestruturação: val (a, b) = …
     if (this.eh("(")) {
@@ -662,6 +669,11 @@
         }
         this.i = s0;
         break;
+      }
+      if (t.t === "id" && this.ehLambdaRotulada() && this.podeLambdaFinal(e) && (e.k === "id" || e.k === "membro")) {
+        var lam5 = this.prefixa();
+        e = no("chamada", e.p, lam5.f, { cal: e, args: [], lambda: lam5, pa: t.p });
+        continue;
       }
       if (t.t === "op" && t.v === "{" && !t.nl && this.podeLambdaFinal(e)) {
         var lam4 = this.lambda();

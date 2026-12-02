@@ -30,6 +30,7 @@
   // o valor de e vai para o destino: {k:"return"} | {k:"var", js} | {k:"nada"}
   G.destino = function (e, esc, dest, out, pronto) {
     var self = this;
+    if (dest.k === "return" && this.chamadaCauda(e, esc)) { this.emitirCauda(e, esc, out); return; }
     function poe(j) {
       if (dest.k === "return") out.push("return " + j + ";");
       else if (dest.k === "var") out.push(dest.js + " = " + j + ";");
@@ -65,7 +66,7 @@
       return;
     }
     var r = pronto || this.expr(e, esc);
-    if (dest.k === "nada") { if (r.j && r.j !== "$U") out.push(r.j + ";"); return; }
+    if (dest.k === "nada") { if (!pronto) this.avisoNaoUsado(e, r, esc); if (r.j && r.j !== "$U") out.push(r.j + ";"); return; }
     poe(r.j);
   };
   // depois de "if (x == null) return", x vale como não nulo no resto do bloco
@@ -111,6 +112,7 @@
           this.expr(e, esc); return;
         }
         var r = this.expr(e, esc);
+        this.avisoNaoUsado(e, r, esc);
         if (r.j && r.j !== "$U" && r.j !== "null") out.push(r.j + ";");
         return;
       }
@@ -119,6 +121,61 @@
       case "typealias": this.aliases[s.nome] = s.tipo; return;
     }
     throw new Error("comando desconhecido: " + s.k);
+  };
+
+  // Kotlin 2.5: "unused return value of 'filter'." (funções da biblioteca cujo resultado foi jogado fora)
+  var USAR_RESULTADO = {};
+  ("filter filterNot filterIndexed filterIsInstance filterNotNull map mapIndexed mapNotNull flatMap sorted sortedBy sortedDescending sortedByDescending sortedWith reversed distinct distinctBy take takeLast drop dropLast " +
+   "plus minus uppercase lowercase trim trimStart trimEnd trimIndent trimMargin replace replaceFirst substring substringBefore substringAfter split lines toInt toIntOrNull toDouble toDoubleOrNull toLong toFloat toChar toString " +
+   "toList toMutableList toSet toMutableSet toMap toTypedArray toIntArray joinToString count sum sumOf average first firstOrNull last lastOrNull isEmpty isNotEmpty isBlank isNotBlank isNullOrEmpty isNullOrBlank contains containsKey containsValue " +
+   "startsWith endsWith padStart padEnd indexOf lastIndexOf zip chunked windowed groupBy associate associateBy associateWith partition any all none find findLast maxOrNull minOrNull max min maxOf minOf maxBy minBy maxByOrNull minByOrNull " +
+   "getOrNull getOrElse getOrDefault elementAt single singleOrNull slice subList asSequence asReversed shuffled capitalize decapitalize format compareTo equals hashCode coerceIn coerceAtLeast coerceAtMost reversedArray copyOf " +
+   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
+  G.avisoNaoUsado = function (e, r, esc) {
+    if (r && r.t && (r.t.n === "Unit" || r.t.n === "Nothing")) return;
+    if (e.k === "indice") {
+      var tc = null; try { tc = this.tipoExpr(e.e, esc); } catch (x) {}
+      if (tc && /^(List|MutableList|ArrayList|Array|IntArray|DoubleArray|LongArray|CharArray|BooleanArray|Map|MutableMap|HashMap|LinkedHashMap|String)$/.test(tc.n)) this.aviso("unused return value of 'get'.", e.p, e.f);
+      return;
+    }
+    if (e.k !== "chamada") return;
+    var c = e.cal;
+    if (c.k === "membro") {
+      if (!USAR_RESULTADO[c.nome] || c.e.k === "super") return;
+      if (this.exts[c.nome] || this.membrosPorNome[c.nome]) return;
+      var t = null; try { t = this.tipoExpr(c.e, esc); } catch (x) {}
+      if (t && this.classes[t.n]) return;
+      if (!t && !(c.e.k === "chamada" && c.e.cal.k === "membro" && USAR_RESULTADO[c.e.cal.nome] && !this.exts[c.e.cal.nome] && !this.membrosPorNome[c.e.cal.nome])) return;
+      this.aviso("unused return value of '" + c.nome + "'.", c.pn, c.pn + c.nome.length);
+      return;
+    }
+    if (c.k === "id") {
+      var v = this.resolverNome(c.nome, esc, c);
+      if (v && v.k === "var") {
+        var ft = v.t && v.t.fn ? v.t.fn : null;
+        if (ft && ft.ret && ft.ret.n !== "Unit" && ft.ret.n !== "Nothing" && !ft.susp) this.aviso("unused return value of 'invoke'.", c.p, c.f);
+        return;
+      }
+      if (v || this.funcs[c.nome]) return;
+      if (/^(listOf|mutableListOf|arrayOf|intArrayOf|setOf|mutableSetOf|mapOf|mutableMapOf|emptyList|maxOf|minOf)$/.test(c.nome)) this.aviso("unused return value of '" + c.nome + "'.", c.p, c.f);
+    }
+  };
+
+  // tailrec fun f(…) = … f(x, y): os parâmetros recebem os novos valores e o laço volta ao começo
+  G.chamadaCauda = function (e, esc) {
+    var f = esc.fn;
+    if (!f || !f.tailrec || f.lambda || !f.decl || e.k !== "chamada" || e.cal.k !== "id" || e.cal.nome !== f.decl.nome || e.lambda) return false;
+    if (e.args.some(function (a) { return a.nome || a.spread; }) || e.args.length > f.decl.params.length) return false;
+    return !esc.busca(e.cal.nome) || esc.busca(e.cal.nome).k === "fun";
+  };
+  G.emitirCauda = function (e, esc, out) {
+    var self = this, d = esc.fn.decl;
+    var tmps = e.args.map(function (a, i) { var t = "$tr" + (++self.seq); out.push("const " + t + " = " + self.exprTipada(a.e, esc, self.tipoDecl(d.params[i].tipo)).j + ";"); return t; });
+    d.params.forEach(function (p, i) {
+      if (i < tmps.length) out.push("v_" + jsId(p.nome) + " = " + tmps[i] + ";");
+      else if (p.def) out.push("v_" + jsId(p.nome) + " = " + self.exprTipada(p.def, esc, self.tipoDecl(p.tipo)).j + ";");
+    });
+    out.push("continue $cauda;");
   };
 
   G.declLocal = function (s, esc, out) {
@@ -286,6 +343,7 @@
   };
   G.dentroDeLaco = function (esc, v) { return false; };
   G.dentroDaClasse = function (esc, info) {
+    for (var y = esc; y; y = y.pai) if (y.rec && y.rec.classe && (y.rec.classe === info || y.rec.classe === info.companion || y.rec.classe.dono === info)) return true;
     for (var e = esc; e; e = e.pai) if (e.classe === info || (e.rec && e.rec.classe === info)) return true;
     return false;
   };
@@ -479,6 +537,7 @@
       var fAtual = esc.fn;
       if (!alvo) alvo = fAtual;
       var v = "$U";
+      if (e.e && alvo === fAtual && !e.label && this.chamadaCauda(e.e, esc)) { this.emitirCauda(e.e, esc, out); return; }
       if (e.e) {
         var tr = this.exprTipada(e.e, esc, alvo.ret);
         if (alvo.ret && !alvo.lambda) this.conferirTipo(tr.t, alvo.ret, e.e, "return");

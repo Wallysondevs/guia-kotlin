@@ -32,6 +32,12 @@
       var r = this.expr(e, esc); r.t = esperado; return r;
     }
     if (esperado && e.k === "null") return R("null", esperado);
+    if (esperado && esperado.n === "Long" && (e.k === "if" || e.k === "when" || e.k === "elvis" || e.k === "try")) {
+      // if/when com literais Int num lugar Long: os literais viram Long
+      var rl = this.expr(e, esc);
+      if (rl.t && rl.t.n === "Long") return rl;
+      return R("$R.aLong(" + rl.j + ")", T("Long", [], !!(rl.t && rl.t.nul)));
+    }
     return this.expr(e, esc);
   };
   // confere se o tipo cabe (só quando os dois são conhecidos e simples)
@@ -239,6 +245,7 @@
     }
     if (op === "==" || op === "!=") {
       var neg = op === "!=" ? "!" : "";
+      if (ra.t && rb.t && /^(Array|IntArray|DoubleArray|LongArray|CharArray|BooleanArray|FloatArray|ByteArray|ShortArray)$/.test(ra.t.n) && /Array$/.test(rb.t.n)) this.aviso("'" + op + "' on arrays compares only references. Replace '" + op + "' with 'contentEquals' to compare the arrays' contents or use '" + op + "=' to remove the warning.", e.po, e.po + op.length);
       if (ra.t && rb.t && K.PRIMITIVOS[ra.t.n] && K.PRIMITIVOS[rb.t.n] && ra.t.n !== rb.t.n && ra.t.n !== "Null" && rb.t.n !== "Null" && !(K.NUMERICOS[ra.t.n] && K.NUMERICOS[rb.t.n] && false)) {
         this.erro("operator '" + op + "' cannot be applied to '" + K.nomeT(ra.t) + "' and '" + K.nomeT(rb.t) + "'.", e.p, e.f);
       }
@@ -259,12 +266,12 @@
     return this.opBin(op, ra, rb, e);
   };
   G.erroNulavel = function (alvo, t, nome, e) {
-    this.erro("operator call corresponds to a dot-qualified call '" + "' which is not allowed on a nullable receiver '" + K.nomeT(t) + "'.", alvo.p, alvo.f);
+    this.erro("unsafe operator call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", e && e.po !== undefined ? e.po : alvo.p, e && e.po !== undefined ? e.po + 1 : alvo.f);
   };
   G.opBin = function (op, ra, rb, e) {
     var ta = ra.t, tb = rb.t;
     if (ta && ta.nul && ta.n !== "String" && K.PRIMITIVOS[ta.n] && e && e.k === "bin") {
-      this.erro("operator call corresponds to a dot-qualified call '" + this.trecho(e.a) + "." + NOMES_OP[op] + "(" + this.trecho(e.b) + ")' which is not allowed on a nullable receiver '" + this.trecho(e.a) + "'.", e.po, e.po + 1);
+      this.erro("unsafe operator call on receiver of nullable type '" + K.nomeT(ta) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", e.po, e.po + 1);
     }
     if (ehT(ta, "Int") && ehT(tb, "Int")) {
       if (op === "+") return R("((" + ra.j + " + " + rb.j + ") | 0)", T("Int"));
@@ -344,6 +351,8 @@
   };
   G.e_naonulo = function (e, esc) {
     var r = this.expr(e.e, esc);
+    if (r.t && !r.t.nul && r.t.n !== "Null" && (e.e.k === "id" || e.e.k === "str") && (K.PRIMITIVOS[r.t.n] || this.classes[r.t.n]))
+      this.aviso("unnecessary non-null assertion (!!) on a non-null receiver of type '" + K.nomeT(r.t) + "'.", e.e.f, e.e.f + 2);
     return R("$R.nn(" + r.j + ")", r.t ? K.semNul(r.t) : null);
   };
   G.e_elvis = function (e, esc) {
@@ -367,6 +376,9 @@
   };
   G.e_is = function (e, esc) {
     var r = this.expr(e.e, esc);
+    var tAlvo = this.tipoDecl(e.tipo);
+    if (r.t && !r.t.nul && tAlvo && !e.neg && r.t.n !== "Any" && r.t.n !== "Null" && r.t.n !== "Nothing" && (K.PRIMITIVOS[r.t.n] || this.classes[r.t.n]) && !(tAlvo.args && tAlvo.args.length) && (tAlvo.n === r.t.n || (this.classes[tAlvo.n] && this.classes[r.t.n] && K.atribuivel(r.t, tAlvo, this.classes))))
+      this.aviso("check for instance is always 'true'.", e.p, e.f);
     return R((e.neg ? "!" : "") + this.testeTipo(r.j, e.tipo), T("Boolean"));
   };
   G.e_as = function (e, esc) {
@@ -409,7 +421,7 @@
     var r = this.expr(e.e, esc);
     var t = r.t;
     if (t && t.nul && !e.seguro && t.n !== "Null") {
-      if (!this.temSmartCast(e.e, esc)) this.erro("only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type '" + K.nomeT(t) + "'.", e.pn - 1 >= 0 && this.arqAtual.src[e.pn - 1] === "." ? e.pn - 1 : e.pn, e.f);
+      if (!this.temSmartCast(e.e, esc)) { var pd = e.pn - 1; while (pd > 0 && this.arqAtual.src[pd] !== ".") pd--; this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pd, pd + 1); }
     }
     var info = t && this.classes[t.n];
     var nome = e.nome;
@@ -530,7 +542,7 @@
   G.e_indice = function (e, esc) {
     var self = this;
     var c = this.expr(e.e, esc);
-    if (c.t && c.t.nul && !this.temSmartCast(e.e, esc)) this.erro("only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type '" + K.nomeT(c.t) + "'.", e.e.f, e.f);
+    if (c.t && c.t.nul && !this.temSmartCast(e.e, esc)) this.erro("unsafe call of 'get' on receiver of nullable type '" + K.nomeT(c.t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", e.e.f, e.e.f + 1);
     var idx = e.idx.map(function (x) { return self.expr(x, esc); });
     var t = null;
     if (c.t) {
@@ -658,6 +670,8 @@
     if (!stmts.length) return T("Unit");
     var u = stmts[stmts.length - 1];
     if (u.k !== "expr") return T("Unit");
+    if (u.e.k === "posinc" || u.e.k === "preinc") { try { return this.tipoExpr(u.e, esc); } catch (x) { return null; } }
+    if (u.e.k === "chamada" && u.e.cal.k === "id" && /^(println|print)$/.test(u.e.cal.nome)) return T("Unit");
     return null;
   };
   G.e_lambda = function (e, esc) { return this.lambda(e, esc, {}); };

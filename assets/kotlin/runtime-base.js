@@ -28,7 +28,8 @@
       CancellationException: "java.util.concurrent", TimeoutCancellationException: "kotlinx.coroutines", DateTimeException: "java.time", DateTimeParseException: "java.time.format", ArithmeticExceptionX: "java.lang",
       NoSuchFileException: "java.nio.file", FileAlreadyExistsException: "kotlin.io", JobCancellationException: "kotlinx.coroutines", ClosedReceiveChannelException: "kotlinx.coroutines.channels"
     };
-  K.globais("println print readln readlnOrNull readLine require check requireNotNull checkNotNull error TODO assert exitProcess repeat maxOf minOf run with lazy Pair Triple");
+  K.globais("println print readln readlnOrNull readLine require check requireNotNull checkNotNull error TODO assert exitProcess repeat maxOf minOf run with lazy Pair Triple Char IntRange LongRange CharRange");
+  K.CONST_GLOBAIS.Unit = "Unit";
   K.globais(Object.keys(K.PACOTES_EXC).join(" "));
 
   /* ---------- valores ---------- */
@@ -67,6 +68,8 @@
   }
   function doubleStr(x) {
     if (x !== x) return "NaN";
+    if (x === 5e-324) return "4.9E-324";
+    if (x === -5e-324) return "-4.9E-324";
     if (x === Infinity) return "Infinity";
     if (x === -Infinity) return "-Infinity";
     if (x === 0) return Object.is(x, -0) ? "-0.0" : "0.0";
@@ -130,7 +133,7 @@
       if (parado) throw new Sinal("parado");
       var f = { n: n, a: arq, l: 0 };
       pilha.push(f);
-      if (pilha.length > 2600) { var e = novaExc("StackOverflowError", null); pilha.length = 0; throw e; }
+      if (pilha.length > 2600) { pilha.pop(); var e = novaExc("StackOverflowError", null); pilha.length = 0; throw e; }
       return f;
     };
     R.sai = function (f) { var i = pilha.length - 1; if (pilha[i] === f) pilha.length = i; else { var k = pilha.lastIndexOf(f); if (k >= 0) pilha.length = k; } };
@@ -187,10 +190,10 @@
       return C;
     };
     R.refClasse = function (C) { return { $refClasse: C }; };
-    R.delegarInterface = function (o, alvo, I) {
+    R.delegarInterface = function (o, alvo, I, nomesI) {
       // class X(b: B) : I by b — os métodos de I que X não define vão para b
-      var nomes = [];
-      if (I) { for (var p = I.prototype; p && p !== KObj.prototype; p = Object.getPrototypeOf(p)) Object.getOwnPropertyNames(p).forEach(function (k) { if (/^[mp]_/.test(k)) nomes.push(k); }); }
+      var nomes = nomesI ? nomesI.slice() : [];
+      if (I && !nomesI) { for (var p = I.prototype; p && p !== KObj.prototype; p = Object.getPrototypeOf(p)) Object.getOwnPropertyNames(p).forEach(function (k) { if (/^[mp]_/.test(k)) nomes.push(k); }); }
       for (var q = Object.getPrototypeOf(alvo); q && q !== KObj.prototype && q !== Object.prototype; q = Object.getPrototypeOf(q)) Object.getOwnPropertyNames(q).forEach(function (k) { if (/^[mp]_/.test(k) && nomes.indexOf(k) < 0 && (!I || false)) nomes.push(k); });
       nomes.forEach(function (k) {
         var proprio = false;
@@ -254,7 +257,10 @@
     };
     R.enumValueOf = function (lista, s, nomeEnum) {
       for (var i = 0; i < lista.length; i++) if (lista[i].$en === s) return lista[i];
-      throw novaExc("IllegalArgumentException", "No enum constant " + nomeEnum + "." + s);
+      var e = novaExc("IllegalArgumentException", "No enum constant " + nomeEnum + "." + s);
+      e.$pilha.unshift({ n: nomeEnum.replace(/\./g, "$") + ".valueOf", a: e.$pilha.length ? e.$pilha[0].a : "main.kt", l: 0 });
+      e.$nativos = ["java.base/java.lang.Enum.valueOf(Enum.java:293)"];
+      throw e;
     };
     R.arrEnum = function (lista) { return R.arr(lista.slice(), lista.length ? lista[0].$nome : "Object"); };
     R.lista = function (a) { var r = a.slice(); r.$imut = true; return r; };
@@ -357,7 +363,12 @@
       }
       return s;
     };
-    R.lateinit = function (n) { throw novaExc("UninitializedPropertyAccessException", "lateinit property " + n + " has not been initialized"); };
+    R.lateinit = function (n, getter, arq, linha) {
+      var e = novaExc("UninitializedPropertyAccessException", "lateinit property " + n + " has not been initialized");
+      if (getter) e.$pilha.unshift({ n: getter, a: arq, l: linha });
+      throw e;
+    };
+    R.aLong = function (v) { return typeof v === "number" ? BigInt(v) : v; };
     R.nn = function (v) { if (v === null || v === undefined) throw novaExc("NullPointerException", null); return v; };
     R.passoInvalido = function (p) { throw novaExc("IllegalArgumentException", "Step must be positive, was: " + p + "."); };
 
@@ -812,6 +823,34 @@
     B.maxOf = function (a, b) { if (arguments.length > 2) { var m = a; for (var i = 1; i < arguments.length; i++) if (cmp(arguments[i], m) > 0) m = arguments[i]; return m; } if (a instanceof D && b instanceof D) return new D(Math.max(a.v, b.v)); return cmp(a, b) >= 0 ? a : b; };
     B.minOf = function (a, b) { if (arguments.length > 2) { var m = a; for (var i = 1; i < arguments.length; i++) if (cmp(arguments[i], m) < 0) m = arguments[i]; return m; } if (a instanceof D && b instanceof D) return new D(Math.min(a.v, b.v)); return cmp(a, b) <= 0 ? a : b; };
     B.run = function (f) { return f(); };
+    B.Char = function (n) { return ch(typeof n === "number" ? n : Number(n)); };
+    B.IntRange = function (a, b) { return R.faixa(a, b, false); };
+    B.LongRange = function (a, b) { return R.faixa(a, b, false); };
+    B.CharRange = function (a, b) { return R.faixa(a, b, false); };
+    B.Unit = R.Unit;
+    // fun interface criada de uma lambda (conversão SAM)
+    R.sam = function (I, m, f) { var o = new I(); o[m] = function () { return f.apply(null, arguments); }; return o; };
+    // ::class
+    function KClasse(nomeK, nomeJ) { this.nk = nomeK; this.nj = nomeJ; }
+    R.classe(KClasse, null, "KClass", ["KClass"], [], {});
+    KClasse.prototype.$nomeJava = "kotlin.jvm.internal.ClassReference";
+    Object.defineProperty(KClasse.prototype, "p_simpleName", { get: function () { return this.nk.replace(/^.*[.$]/, ""); } });
+    Object.defineProperty(KClasse.prototype, "p_qualifiedName", { get: function () { return this.nk.replace(/\$/g, "."); } });
+    Object.defineProperty(KClasse.prototype, "p_java", { get: function () { var nj = this.nj; var o = new KObj(); o.$nome = "Class"; o.p_simpleName = nj.replace(/^.*[.$]/, ""); o.p_name = nj; o.m_getSimpleName = function () { return o.p_simpleName; }; o.m_getName = function () { return nj; }; o.m_toString = function () { return "class " + nj; }; return o; } });
+    KClasse.prototype.m_toString = function () { return "class " + this.nk.replace(/\$/g, "."); };
+    KClasse.prototype.m_equals = function (o) { return o instanceof KClasse && o.nj === this.nj; };
+    KClasse.prototype.m_hashCode = function () { return R.hashStr ? R.hashStr(this.nj) : 1; };
+    var KNOMES = { Int: ["kotlin.Int", "java.lang.Integer"], String: ["kotlin.String", "java.lang.String"], Double: ["kotlin.Double", "java.lang.Double"], Boolean: ["kotlin.Boolean", "java.lang.Boolean"], Char: ["kotlin.Char", "java.lang.Character"], Long: ["kotlin.Long", "java.lang.Long"], Float: ["kotlin.Float", "java.lang.Float"], Unit: ["kotlin.Unit", "kotlin.Unit"], Any: ["kotlin.Any", "java.lang.Object"] };
+    R.kclass = function (C) { var nj = C.prototype.$nomeJava || C.$nome; return new KClasse(nj.indexOf(".") >= 0 && /^(java|kotlin)/.test(nj) ? nj : (C.$nome || nj), nj); };
+    R.kclassNome = function (n) { var k = KNOMES[n]; if (k) return new KClasse(k[0], k[1]); if (KC[n]) return R.kclass(KC[n]); return new KClasse(n, n); };
+    R.kclassDe = function (v) {
+      if (v === null || v === undefined) throw novaExc("NullPointerException", null);
+      var t = tipoV(v);
+      if (KNOMES[t]) return R.kclassNome(t);
+      var nj = nomeJavaV(v);
+      if (v && v.$nome && !/^(java|kotlin)\./.test(nj)) return new KClasse(v.$nome, nj);
+      return new KClasse(nj, nj);
+    };
     B.with_ = function (o, f) { return f(o); };
     B.lazy = function (a, b) { var f = typeof a === "function" ? a : b; var o = new KObj(); o.$lazy = true; var feito = false, val; o.m_getValue = function () { if (!feito) { val = f(); feito = true; } return val; }; o.p_value = undefined; Object.defineProperty(o, "p_value", { get: function () { return o.m_getValue(); } }); o.m_isInitialized = function () { return feito; }; o.m_toString = function () { return feito ? str(val) : "Lazy value not initialized yet."; }; return o; };
     B.Pair = function (a, b) { return R.par(a, b); };

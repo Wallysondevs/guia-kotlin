@@ -238,9 +238,23 @@
       out.push("return { main: null, init: $init };");
     } else {
       var nargs = main.params.length;
-      out.push("return { main: " + main.js + ", nargs: " + nargs + ", init: $init, ponte: " + (nargs ? "false" : "true") + ", arqMain: " + q(main.arq.nome) + ", classeMain: " + q(this.nomeClasseArq(main.arq.nome)) + " };");
+      out.push("return { main: " + main.js + ", nargs: " + nargs + ", init: $init, ponte: " + (nargs ? "false" : "true") + ", arqMain: " + q(main.arq.nome) + ", classeMain: " + q(this.nomeClasseArq(main.arq.nome)) + (this.mainDevolveJob(main) ? ", mainInvalido: true" : "") + " };");
     }
     return out.join("\n");
+  };
+  // fun main() = runBlocking { … launch { } }  →  o main devolve Job (a JVM não aceita)
+  G.mainDevolveJob = function (d) {
+    if (d.ret || !d.expr) return false;
+    function ultimoJob(stmts) {
+      var u = stmts && stmts[stmts.length - 1];
+      if (!u || u.k !== "expr" || u.e.k !== "chamada") return false;
+      var c = u.e.cal, n = c.k === "id" || c.k === "membro" ? c.nome : null;
+      if (n === "launch" || n === "async") return true;
+      if (/^(coroutineScope|supervisorScope|withContext|withTimeout)$/.test(n || "") && u.e.lambda) return ultimoJob(u.e.lambda.corpo);
+      return false;
+    }
+    var e = d.expr;
+    return e.k === "chamada" && e.cal.k === "id" && e.cal.nome === "runBlocking" && !e.targs && !!e.lambda && ultimoJob(e.lambda.corpo);
   };
   G.nomeClasseArq = function (nome) { var n = nome.replace(/^.*\//, "").replace(/\.kt$/, ""); return n.charAt(0).toUpperCase() + n.slice(1) + "Kt"; };
   G.escopoTopo = function () {
@@ -276,7 +290,7 @@
     var susp = !!d.mods.suspend;
     var nomePilha = info ? (info.nomeQ.replace(/\./g, "$") + "." + d.nome) : (this.nomeClasseArq(this.arqAtual.nome) + "." + d.nome);
     if (escFora && !info) nomePilha = escFora.fn ? escFora.fn.nome.replace(/\$.*$/, "") + "$" + d.nome : nomePilha;
-    var fctx = this.novoFctx(nomePilha, susp, { decl: d, ret: this.tipoDecl(d.ret) || (d.expr ? null : T("Unit")) });
+    var fctx = this.novoFctx(nomePilha, susp, { decl: d, ret: this.tipoDecl(d.ret) || (d.expr ? null : T("Unit")), tailrec: !!d.mods.tailrec });
     var esc = new Escopo(escFora || this.escopoTopo());
     esc.fn = fctx; esc.fnAqui = fctx;
     var params = [];
@@ -314,8 +328,7 @@
     } else if (!info || (!d.mods.abstract && info.kind !== "interface")) {
       if (!d.mods.external) this.erro("function '" + d.nome + "' without a body must be abstract.", d.pn, d.fn);
     }
-    if (d.mods.tailrec) fctx.tailrec = true;
-    var corpoJs = pre.join("\n") + (pre.length ? "\n" : "") + corpo.join("\n");
+    var corpoJs = pre.join("\n") + (pre.length ? "\n" : "") + (d.mods.tailrec ? "$cauda: while (true) {\n" + corpo.join("\n") + "\n}" : corpo.join("\n"));
     var nome = nomeJs || d.js;
     var kw = susp ? "function*" : "function";
     var txt = kw + " " + (nome || "") + "(" + params.join(", ") + ") {\n" + (info ? "var " + (this.thisJs || "$this") + " = this;\n" : "") + this.envolverFn(fctx, corpoJs, params) + "\n}";
@@ -440,7 +453,9 @@
     // delegação de interface: class X(b: B) : I by b
     (info.delegacoes || []).forEach(function (dl) {
       var de = self.expr(dl.e, escI);
-      linhasIni.push("$R.delegarInterface(" + thisJs + ", " + de.j + ", " + (dl.iface ? dl.iface.js : "null") + ");");
+      var nomesI = [];
+      (function junta(i) { if (!i) return; Object.keys(i.metodos).forEach(function (n) { nomesI.push("m_" + jsId(n)); }); Object.keys(i.props).forEach(function (n) { nomesI.push("p_" + jsId(n)); }); (i.ifaces || []).forEach(junta); })(dl.iface);
+      linhasIni.push("$R.delegarInterface(" + thisJs + ", " + de.j + ", " + (dl.iface ? dl.iface.js : "null") + (dl.iface ? ", " + q(nomesI) : "") + ");");
     });
     var corpoIni = [];
     d.corpo.forEach(function (m) {
@@ -466,9 +481,9 @@
         corpoIni.push(c.join("\n"));
       }
     });
-    out.push(C + ".prototype.$corpo = function () {\nvar " + thisJs + " = this;\n" + (function () { var fx = self.novoFctx(fIni.nome, false); fx.temps = fIni.temps; fIni.temps = []; return self.envolverFn(fx, corpoIni.join("\n"), []); })() + "\n};");
+    out.push(C + ".prototype.$corpo = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + (function () { var fx = self.novoFctx(fIni.nome, false); fx.temps = fIni.temps; fIni.temps = []; return self.envolverFn(fx, corpoIni.join("\n"), []); })() + "\n};");
     if (temPrim) {
-      linhasIni.push(thisJs + ".$corpo();");
+      linhasIni.push(thisJs + ".$corpo(" + paramsPrim.join(", ") + ");");
       out.push(C + ".prototype.$i = function (" + paramsPrim.join(", ") + ") {\nvar " + thisJs + " = this;\n" + this.envolverFn(fIni, linhasIni.join("\n"), []) + "\n};");
       out.push(C + ".prototype.$i.$p = " + q(prim.map(function (p) { return p.nome; })) + ";" + (prim.some(function (p) { return p.vararg; }) ? C + ".prototype.$i.$va = " + prim.findIndex(function (p) { return p.vararg; }) + ";" : ""));
     }
@@ -515,7 +530,7 @@
           g = "function () { return $R.delegGet(this." + bn + ", this, " + q(m.nome) + "); }";
           s = m.mut ? "function (v) { $R.delegSet(this." + bn + ", this, " + q(m.nome) + ", v); }" : null;
         } else if (m.mods.lateinit) {
-          g = "function () { if (this." + bn + " === undefined) $R.lateinit(" + q(m.nome) + "); return this." + bn + "; }";
+          g = "function () { if (this." + bn + " === undefined) $R.lateinit(" + q(m.nome) + ", " + q(info.nomeQ.replace(/\./g, "$") + ".get" + m.nome.charAt(0).toUpperCase() + m.nome.slice(1)) + ", " + q(info.arq ? info.arq.nome : "main.kt") + ", " + self.linha(m.p) + "); return this." + bn + "; }";
           s = "function (v) { this." + bn + " = v; }";
         } else {
           g = m.get && !m.get.decl ? self.acessor(m, m.get, escC, thisJs, info, false) : "function () { return this." + bn + "; }";
@@ -576,9 +591,10 @@
       out.push(C + ".$novo = n_" + C + ";");
     }
     // data class: toString, equals, hashCode, copy, componentN
-    if (info.data) {
+    if (info.data || info.value) {
       var ps = prim.filter(function (p) { return p.prop; }).map(function (p) { return p.nome; });
       out.push("$R.dataClass(" + C + ", " + q(info.nome) + ", " + q(ps) + ");");
+      if (info.objeto) out.push("if (!Object.prototype.hasOwnProperty.call(" + C + ".prototype, \"m_toString\")) " + C + ".prototype.m_toString = function () { return " + q(info.nome) + "; };");
     }
     this.thisJs = salvaThis;
   };

@@ -219,12 +219,12 @@
     Arq.prototype.$nomeJava = "java.io.File";
     Arq.prototype.$i = Arq.prototype.$ini = function (a, b) { this.p = b !== undefined ? (a instanceof Arq ? a.p : str(a)) + "/" + str(b) : str(a); };
     function existe(f) { return Object.prototype.hasOwnProperty.call(fs, chave(f.p)) && fs[chave(f.p)] !== null; }
-    function naoAchou(f) { var e = novaExc("FileNotFoundException", f.p + " (No such file or directory)"); return e; }
+    function naoAchou(f) { var e = novaExc("FileNotFoundException", f.p + " (Arquivo ou diretório inexistente)"); return e; }
     function ler(f) { if (!existe(f)) { if (pastas[chave(f.p)]) throw novaExc("FileNotFoundException", f.p + " (Is a directory)"); throw naoAchou(f); } return fs[chave(f.p)]; }
     function gravar(f, t) {
       var c = chave(f.p);
       var pai = c.indexOf("/") >= 0 ? c.slice(0, c.lastIndexOf("/")) : "";
-      if (pai && !pastas[pai] && !Object.keys(fs).some(function (k) { return k.indexOf(pai + "/") === 0 && fs[k] !== null; })) throw novaExc("FileNotFoundException", f.p + " (No such file or directory)");
+      if (pai && !pastas[pai] && !Object.keys(fs).some(function (k) { return k.indexOf(pai + "/") === 0 && fs[k] !== null; })) throw novaExc("FileNotFoundException", f.p + " (Arquivo ou diretório inexistente)");
       fs[c] = t;
     }
     Arq.prototype.m_readText = function () { return ler(this); };

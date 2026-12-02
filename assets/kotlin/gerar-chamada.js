@@ -162,6 +162,16 @@
   G.chamarGlobal = function (nome, e, esc) {
     var self = this;
     var dica = {};
+    if (nome === "readLine") this.aviso("'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.", e.cal.p, e.cal.f);
+    if ((nome === "launch" || nome === "async") && !this.temEscopoCo(esc)) {
+      this.erro(nome === "launch" ? "'fun launch(context: CoroutineContext = ..., start: CoroutineStart = ..., block: suspend CoroutineScope.() -> Unit): Job' is deprecated. 'launch' can not be called without the corresponding coroutine scope. Consider wrapping 'launch' in 'coroutineScope { }', using 'runBlocking { }', or using some other 'CoroutineScope'."
+        : "'fun <T> async(context: CoroutineContext = ..., start: CoroutineStart = ..., block: suspend CoroutineScope.() -> T): Deferred<T>' is deprecated. 'async' can not be called without the corresponding coroutine scope. Consider wrapping 'async' in 'coroutineScope { }', using 'runBlocking { }', or using some other 'CoroutineScope'.", e.cal.p, e.cal.f);
+    }
+    if ((nome === "enumValueOf" || nome === "enumValues" || nome === "enumEntries") && e.targs && e.targs[0] && this.classes[e.targs[0].n] && this.classes[e.targs[0].n].enum) {
+      var ie = this.classes[e.targs[0].n];
+      if (nome === "enumValueOf") return R("$R.enumValueOf(e_" + ie.js + "(), " + this.expr(e.args[0].e, esc).j + ", " + q(ie.nome) + ")", T(ie.nome));
+      return R("$R.arrEnum(e_" + ie.js + "())", T(nome === "enumValues" ? "Array" : "List", [T(ie.nome)]));
+    }
     var susp = !!SUSPENSAS[nome];
     if (COM_RECEPTOR[nome]) dica.rec = "din";
     this.dicaConstrutor(nome, dica, e);
@@ -197,7 +207,8 @@
     } else j = "$B." + nomeB + "(" + args.join(", ") + ")";
     if (this.ehSuspGlobal(nome) && esc.fn && esc.fn.susp) j = "(yield* $R.esperarSusp(" + j + "))";
     else if (this.ehSuspGlobal(nome) && !(esc.fn && esc.fn.susp) && /^(delay|yield|awaitAll|joinAll|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope)$/.test(nome)) {
-      this.erro("suspend function '" + (ASSIN_SUSP[nome] || "suspend fun " + nome + "()") + "' can only be called from a coroutine or another suspend function.", e.cal.p, e.cal.f);
+      if (esc.fn && esc.fn.lambda && esc.fn.label && NAO_INLINE[esc.fn.label]) this.erro("suspension functions can only be called within coroutine body.", e.cal.p, e.cal.f);
+      else this.erro("suspend function '" + (ASSIN_SUSP[nome] || "suspend fun " + nome + "()") + "' can only be called from a coroutine or another suspend function.", e.cal.p, e.cal.f);
     }
     var t = RET_GLOBAIS[nome] || null;
     if (!t) t = this.tipoGlobal(nome, e, esc);
@@ -209,6 +220,11 @@
     withContext: "suspend fun <T> withContext(context: CoroutineContext, block: suspend CoroutineScope.() -> T): T",
     withTimeout: "suspend fun <T> withTimeout(timeMillis: Long, block: suspend CoroutineScope.() -> T): T", withTimeoutOrNull: "suspend fun <T> withTimeoutOrNull(timeMillis: Long, block: suspend CoroutineScope.() -> T): T?",
     awaitAll: "suspend fun <T> awaitAll(vararg deferreds: Deferred<T>): List<T>", joinAll: "suspend fun joinAll(vararg jobs: Job): Unit"
+  };
+  // há um CoroutineScope por perto (receptor de runBlocking/launch/coroutineScope…)?
+  G.temEscopoCo = function (esc) {
+    for (var x = esc; x; x = x.pai) if (x.rec && (x.rec.tipo && /^(CoroutineScope|ProducerScope)$/.test(x.rec.tipo.n) || !x.rec.tipo)) return true;
+    return false;
   };
   G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll|currentCoroutineContext)$/.test(nome); };
   G.tipoGlobal = function (nome, e, esc) {
@@ -246,6 +262,14 @@
 
   /* Classe(…) */
   G.construir = function (info, e, esc) {
+    if (info.kind === "interface" && info.decl.mods && info.decl.mods.fun && (e.lambda || (e.args.length === 1 && e.args[0].e.k === "lambda"))) {
+      // fun interface: Conversor { … } vira um objeto com o único método abstrato
+      var mAbs = Object.keys(info.metodos).filter(function (n) { return info.metodos[n].some(function (m) { return !m.corpo && !m.expr; }); })[0];
+      var mm0 = mAbs ? info.metodos[mAbs][0] : null;
+      var tipos0 = mm0 ? mm0.params.map(function (p) { return self.tipoDecl(p.tipo); }) : [];
+      var lj0 = this.lambda(e.lambda || e.args[0].e, esc, { params: tipos0, label: info.nome });
+      return R("$R.sam(" + info.js + ", " + q("m_" + jsId(mAbs || "invoke")) + ", " + lj0.j + ")", T(info.nome));
+    }
     if (info.kind === "interface") { this.erro("interface '" + info.nome + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
     if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.cal.p, e.cal.f); return R("null"); }
     if (info.objeto) { this.erro("expression '" + info.nome + "' of type '" + info.nome + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
@@ -348,7 +372,7 @@
       var tp = self.tipoDecl(p.tipo);
       if (k === vaIdx) {
         var itens = vaItens.map(function (a) {
-          if (a.spread) return "..." + self.expr(a.e, esc).j;
+          if (a.spread) return "...$R.els(" + self.expr(a.e, esc).j + ")";
           var r = self.exprTipada(a.e, esc, tp);
           self.conferirTipo(r.t, tp, a.e, "argument");
           return r.j;
@@ -426,6 +450,10 @@
       }
       return R("$R.superChamar(" + baseRt + ", " + thisJs + ", " + q(nome) + ", [" + this.argsSimples(e, esc, null).join(", ") + "])", null);
     }
+    if (f.e.k === "id" && f.e.nome === "String" && !esc.busca("String") && !this.classes.String && nome === "format" && e.args.length) {
+      var af = e.args.map(function (a) { return self.expr(a.e, esc).j; });
+      return R("$R.inv(" + af[0] + ", \"format\", [" + af.slice(1).join(", ") + "])", T("String"));
+    }
     // Classe.metodo(…): companion, objeto, enum
     if (f.e.k === "id" && !esc.busca(f.e.nome)) {
       var rn = this.resolverNome(f.e.nome, esc, f.e);
@@ -454,7 +482,7 @@
     if (t && t.nul && !f.seguro && t.n !== "Null" && !this.extAceitaNulo(nome) && !this.temSmartCast(f.e, esc)) {
       var pDot = f.pn - 1;
       while (pDot > 0 && this.arqAtual.src[pDot] !== ".") pDot--;
-      this.erro("only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type '" + K.nomeT(t) + "'.", pDot, f.f);
+      this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pDot, pDot + 1);
     }
     var recvJ = r.j, tmp = null;
     if (f.seguro) { tmp = this.temp(esc); recvJ = tmp; }
@@ -490,7 +518,7 @@
       if (info2 && !mm && !this.temBaseRt(info2) && !/^(toString|hashCode|equals|let|also|apply|run|takeIf|takeUnless|copy|compareTo|javaClass|to|ifEmpty|component\d+|invoke|plus|minus|use)$/.test(nome) && !(info2.enum && /^(name|ordinal|compareTo)$/.test(nome)) && !info2.delegacoes && !info2.ifaces.length && !K.METODOS_ANY[nome]) {
         this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
       }
-      if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math") this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+      if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math" && /^(pow|roundToInt|roundToLong|withSign|absoluteValue|sign|ulp|nextUp|nextDown|IEEErem)$/.test(nome)) this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
       out = R(this.chamarDin0(recvJ, nome, e, esc, t), this.tipoMetodoRt(t, nome, e, esc));
     }
     if (f.seguro) {
