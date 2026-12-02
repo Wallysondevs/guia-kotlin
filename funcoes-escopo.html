@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin let, run, with, apply e also — as funções de escopo | Guia Kotlin</title>
+<meta name="description" content="As funções de escopo do Kotlin para quem nunca programou: let, run, with, apply e also. A tabela das duas perguntas (o objeto é it ou this? o bloco devolve o objeto ou o resultado?), ?.let para valores nulos, apply para preencher um objeto, also para mostrar sem atrapalhar, run sem receptor, quando usar cada um e os erros e avisos reais do Kotlin 2.5 (unresolved reference 'it', 'this' is not defined, initializer type mismatch, unused return value … coerced to 'Unit').">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">let, run, with, apply e also</span></h1>
+
+<p class="intro">O Kotlin tem cinco funções pequenas que aparecem em quase todo programa: <code>let</code>, <code>run</code>, <code>with</code>, <code>apply</code> e <code>also</code>. Todas fazem quase a mesma coisa: pegam um valor (um texto, um pedido, uma lista) e rodam um bloco de código com ele, entre chaves. Por isso se chamam <strong>funções de escopo</strong> (<em>scope functions</em>): o bloco é um pequeno "escopo", um pedaço do programa onde aquele valor está à mão. O que muda entre elas são só dois detalhes, e com uma tabela de duas perguntas dá para nunca mais confundir. Nesta aula você vai ver cada uma, com os pedidos da padaria da Ana.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>As duas perguntas que separam as cinco: dentro do bloco, o valor se chama <code>it</code> ou <code>this</code>? O bloco devolve <strong>o próprio valor</strong> ou <strong>o resultado da última linha</strong>?</li>
+  <li><code>let</code>: fazer uma conta com o valor, e o <code>?.let</code> para valores que podem ser <code>null</code>.</li>
+  <li><code>run</code> e <code>with</code>: usar várias partes de um objeto sem repetir o nome dele.</li>
+  <li><code>apply</code>: preencher um objeto logo depois de criá-lo.</li>
+  <li><code>also</code>: fazer algo "a mais" (mostrar, conferir) sem mudar o valor.</li>
+  <li>Os erros e avisos reais: <code>unresolved reference 'it'</code>, <code>'this' is not defined</code>, <code>initializer type mismatch</code>, <code>unsafe call</code> e <code>unused return value … coerced to 'Unit'</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "pegue esta ficha e…"</h2>
+<p>No balcão da padaria, a Ana entrega uma ficha de pedido ao ajudante e diz uma de cinco frases. Todas começam com "pegue esta ficha e…", e o que muda é <strong>o que o ajudante devolve</strong> no fim e <strong>como ele chama a ficha</strong> enquanto trabalha:</p>
+<ul>
+  <li>"…me diga o total" (devolve <strong>a resposta</strong>, um número);</li>
+  <li>"…preencha o nome e a quantidade" (devolve <strong>a ficha</strong>, preenchida);</li>
+  <li>"…tire uma foto dela para o arquivo" (devolve <strong>a ficha</strong>, do jeito que estava).</li>
+</ul>
+<p>As cinco funções de escopo são essas frases. Os nomes vêm do inglês: <code>let</code> ("deixe", "seja"), <code>run</code> ("rode"), <code>with</code> ("com"), <code>apply</code> ("aplique") e <code>also</code> ("também").</p>
+
+<h3>A ficha de pedido</h3>
+<p>Para os exemplos, a Ana precisa de uma ficha com campos. No Kotlin, um molde de ficha é uma <a href="classes.html">classe</a>, assunto do próximo grupo de aulas. Por enquanto, basta ler assim:</p>
+
+<pre class="file" data-file="pedido.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+</pre>
+
+<p>(É só um trecho, para ler.) "Um <code>Pedido</code> tem três campos: o nome do cliente, o número de pães e se é para entregar." <code>Pedido()</code> cria uma ficha nova, em branco; <code>pedido.cliente = "Bia"</code> escreve num campo e <code>pedido.paes</code> lê outro.</p>
+
+<hr>
+
+<h2>1. <code>let</code>: "pegue o valor e me dê uma resposta"</h2>
+<p>O <code>let</code> entrega o valor ao bloco com o nome <code>it</code> (como em toda <a href="lambdas.html">lambda</a> de um parâmetro) e devolve o resultado da <strong>última linha</strong> do bloco.</p>
+
+<pre class="file" data-file="let.kt">fun main() {
+    val letras = "  Pão francês  ".let { it.trim().length }
+    println(letras)
+    val apelido: String? = "Bibi"
+    val semApelido: String? = null
+    apelido?.let { println("Oi, $it!") }
+    semApelido?.let { println("Oi, $it!") }
+    val dobro = " 12 ".let { texto -&gt; texto.trim().toInt() * 2 }
+    println(dobro)
+}
+</pre>
+
+<pre class="term">$ kotlinc let.kt -include-runtime -d let.jar
+$ java -jar let.jar
+11
+Oi, Bibi!
+24
+</pre>
+
+<dl class="anatomy">
+  <dt>"  Pão francês  ".let { it.trim().length }</dt><dd>O <code>it</code> é o texto. A última linha (a única) dá 11, as letras de "Pão francês" sem os espaços das pontas. Esse 11 é o que o <code>let</code> devolve e vai para <code>letras</code>.</dd>
+  <dt>apelido?.let { … }</dt><dd>O uso mais comum do <code>let</code>, visto em <a href="chamada-segura.html">Chamada Segura</a>: "se não for <code>null</code>, faça isto". Dentro do bloco, o <code>it</code> é um <code>String</code> sem <code>?</code>.</dd>
+  <dt>semApelido?.let { … }</dt><dd>Com <code>null</code>, o <code>?.</code> nem chama o <code>let</code>: não apareceu "Oi" nenhum para ele.</dd>
+  <dt>{ texto -&gt; … }</dt><dd>Como em qualquer lambda, dá para trocar o <code>it</code> por um nome.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Dobro: 24;;src:\.let\s*\{">
+<p class="try-task"><strong>Missão:</strong> o programa usa <code>also</code>, que devolve o próprio valor e joga fora a conta do bloco (rode e veja que o "dobro" saiu igual ao texto digitado, com os espaços). Troque <code>also</code> por <code>let</code>, que devolve o resultado do bloco. A saída deve ser <code>Dobro: 24</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val digitado = " 12 "
+    val dobro = digitado.also { it.trim().toInt() * 2 }
+    println("Dobro: $dobro")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val digitado = " 12 "
+    val dobro = digitado.let { it.trim().toInt() * 2 }
+    println("Dobro: $dobro")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>run</code> e <code>with</code>: "com esta ficha, faça…"</h2>
+<p>O <code>run</code> e o <code>with</code> também devolvem o resultado da última linha, mas dentro do bloco o valor se chama <code>this</code>, e o <code>this.</code> pode ficar escondido, como dentro de uma <a href="extensoes.html">função de extensão</a>. Isso é ótimo para usar vários campos de um objeto sem repetir o nome dele:</p>
+
+<pre class="file" data-file="run.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.cliente = "Bia"
+    pedido.paes = 12
+    val total = pedido.run { paes * 0.75 }
+    println("Total: $total")
+    with(pedido) {
+        println("Cliente: $cliente")
+        println("Pães: $paes")
+        println("Entrega: $entrega")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc run.kt -include-runtime -d run.jar
+$ java -jar run.jar
+Total: 9.0
+Cliente: Bia
+Pães: 12
+Entrega: false
+</pre>
+
+<dl class="anatomy">
+  <dt>pedido.run { paes * 0.75 }</dt><dd>Dentro do bloco, <code>paes</code> é o <code>this.paes</code>, o campo do pedido. A conta (12 pães a R$ 0,75) é a última linha: <code>9.0</code> vai para <code>total</code>.</dd>
+  <dt>with(pedido) { … }</dt><dd>"Com o pedido, faça…": o mesmo jeito do <code>run</code>, escrito de outro modo. O objeto vai <strong>entre parênteses</strong>, como argumento, e não antes do ponto. Dentro, <code>cliente</code>, <code>paes</code> e <code>entrega</code> são os campos dele, sem <code>pedido.</code> na frente.</dd>
+  <dt>run × with</dt><dd>O <code>run</code> se chama com o ponto (<code>pedido.run</code>), e por isso combina com o <code>?.</code> (<code>pedido?.run { … }</code>). O <code>with</code> é uma função comum, que se lê bem quando você vai só <strong>usar</strong> o objeto várias vezes.</dd>
+</dl>
+
+<h3>O <code>run</code> sozinho</h3>
+<p>Existe também um <code>run</code> sem nada antes do ponto. Ele só roda o bloco e devolve a última linha; serve para agrupar contas que precisam de variáveis temporárias:</p>
+
+<pre class="file" data-file="runsozinho.kt">fun main() {
+    val precoFinal = run {
+        val preco = 20.0
+        val desconto = 5.0
+        preco - desconto
+    }
+    println(precoFinal)
+}
+</pre>
+
+<pre class="term">$ kotlinc runsozinho.kt -include-runtime -d runsozinho.jar
+$ java -jar runsozinho.jar
+15.0
+</pre>
+
+<p>O <code>preco</code> e o <code>desconto</code> só existem dentro das chaves; fora delas, só sobra o <code>precoFinal</code>. É esse <code>run { … }</code> que o <code>kotlinc</code> sugere no aviso <code>lambda expression is never invoked. To create a scoped block, use 'run { ... }'</code>, visto em <a href="if-else.html">if e else</a>.</p>
+
+<hr>
+
+<h2>3. <code>apply</code>: "preencha a ficha e me devolva"</h2>
+<p>O <code>apply</code> também usa o <code>this</code>, mas devolve <strong>o próprio objeto</strong>, não a última linha. É o jeito do Kotlin de criar um objeto e preenchê-lo numa tacada só:</p>
+
+<pre class="file" data-file="apply.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido().apply {
+        cliente = "Caio"
+        paes = 20
+        entrega = true
+    }
+    println("${pedido.cliente}: ${pedido.paes} pães, entrega = ${pedido.entrega}")
+    val recibo = StringBuilder().apply {
+        append("Padaria da Ana\n")
+        append("20 pães")
+    }
+    println(recibo)
+}
+</pre>
+
+<pre class="term">$ kotlinc apply.kt -include-runtime -d apply.jar
+$ java -jar apply.jar
+Caio: 20 pães, entrega = true
+Padaria da Ana
+20 pães
+</pre>
+
+<dl class="anatomy">
+  <dt>Pedido().apply { … }</dt><dd>Cria uma ficha em branco e, logo em seguida, aplica o bloco nela.</dd>
+  <dt>cliente = "Caio"</dt><dd>É o <code>this.cliente = "Caio"</code>: escreve no campo da ficha nova. Sem o <code>apply</code>, seriam três linhas começando com <code>pedido.</code>.</dd>
+  <dt>val pedido = …</dt><dd>O <code>apply</code> devolveu a <strong>ficha</strong>, já preenchida, e ela foi para <code>pedido</code>. A última linha do bloco (<code>entrega = true</code>) não importa para o resultado.</dd>
+  <dt>StringBuilder().apply { append(…) }</dt><dd>Funciona com qualquer objeto, inclusive o <code>StringBuilder</code> de <a href="build-string.html">Montando Textos</a>: cria, enche de texto e devolve o próprio <code>StringBuilder</code>. (O <code>buildString { … }</code> daquela aula faz quase isso.)</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Pedido de Bia: 12 pães;;src:apply\s*\{">
+<p class="try-task"><strong>Missão:</strong> a ficha está saindo em branco (<code>Pedido de : 0 pães</code>). Depois de <code>Pedido()</code>, acrescente um <code>.apply { … }</code> que preencha <code>cliente = "Bia"</code> e <code>paes = 12</code>. A saída deve ser <code>Pedido de Bia: 12 pães</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+}
+
+fun main() {
+    val pedido = Pedido()
+    println("Pedido de ${pedido.cliente}: ${pedido.paes} pães")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+}
+
+fun main() {
+    val pedido = Pedido().apply {
+        cliente = "Bia"
+        paes = 12
+    }
+    println("Pedido de ${pedido.cliente}: ${pedido.paes} pães")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. <code>also</code>: "e também…"</h2>
+<p>O <code>also</code> usa o <code>it</code> e devolve <strong>o próprio valor</strong>. É para fazer alguma coisa a mais com o valor, sem mudar o resultado: mostrar na tela para conferir, anotar num registro. Lê-se "e também":</p>
+
+<pre class="file" data-file="also.kt">fun calcularPaes(pessoas: Int): Int = pessoas * 3
+
+fun main() {
+    val paes = calcularPaes(4).also { println("(calculado: $it pães)") }
+    println("Compre $paes pães")
+    val compras = mutableListOf("leite")
+        .also { println("Lista começou com ${it.size} item") }
+    compras.add("café")
+    println(compras)
+}
+</pre>
+
+<pre class="term">$ kotlinc also.kt -include-runtime -d also.jar
+$ java -jar also.jar
+(calculado: 12 pães)
+Compre 12 pães
+Lista começou com 1 item
+[leite, café]
+</pre>
+
+<dl class="anatomy">
+  <dt>calcularPaes(4).also { println(…) }</dt><dd>"Calcule os pães e, também, mostre o valor." O <code>it</code> é o 12. O <code>println</code> não devolve nada, mas não importa: o <code>also</code> devolve o 12, que vai para <code>paes</code>.</dd>
+  <dt>Tirar o <code>.also { … }</code></dt><dd>O programa continua dando o mesmo resultado, só sem a linha de conferência. Esse é o teste do <code>also</code>: ele nunca muda o valor que passa por ele.</dd>
+  <dt>mutableListOf("leite").also { … }</dt><dd>O mesmo com uma <a href="listas.html">lista</a>. O <code>.also</code> pode ir na linha de baixo, com recuo, quando a linha fica comprida.</dd>
+</dl>
+
+<hr>
+
+<h2 id="tabela">5. A tabela das duas perguntas</h2>
+<p>Agora as cinco lado a lado, fazendo a mesma coisa com o texto <code>"Ana"</code>: pegar o tamanho dele.</p>
+
+<pre class="file" data-file="comparar.kt">fun main() {
+    val nome = "Ana"
+    val r1 = nome.let { it.length }
+    val r2 = nome.run { length }
+    val r3 = with(nome) { length }
+    val r4 = nome.apply { length }
+    val r5 = nome.also { it.length }
+    println("let: $r1, run: $r2, with: $r3, apply: $r4, also: $r5")
+}
+</pre>
+
+<pre class="term">$ kotlinc comparar.kt -include-runtime -d comparar.jar
+comparar.kt:6:27: warning: unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+    val r4 = nome.apply { length }
+                          ^^^^^^
+comparar.kt:7:29: warning: unused return value of 'length'. It was coerced to 'Unit' due to a functional parameter type.
+    val r5 = nome.also { it.length }
+                            ^^^^^^
+$ java -jar comparar.jar
+let: 3, run: 3, with: 3, apply: Ana, also: Ana
+</pre>
+
+<p>O <code>let</code>, o <code>run</code> e o <code>with</code> devolveram <strong>3</strong> (o resultado do bloco); o <code>apply</code> e o <code>also</code> devolveram <strong>Ana</strong> (o próprio valor). Os dois avisos confirmam: "valor de retorno de <code>length</code> não usado; ele foi convertido em <code>Unit</code> por causa do tipo do parâmetro de função". O bloco do <code>apply</code> e do <code>also</code> é do tipo "não devolve nada" (<code>Unit</code>), então o 3 foi calculado e jogado fora, e o <code>kotlinc</code> 2.5 avisa. É só aviso: compilou e rodou.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>Dentro do bloco, o valor é…</th><th>Devolve…</th><th>Como se chama</th><th>Uso típico</th></tr>
+<tr><td><code>let</code></td><td><code>it</code></td><td>o resultado do bloco</td><td><code>valor.let { … }</code></td><td><code>?.let</code> com valores nulos; transformar um valor</td></tr>
+<tr><td><code>run</code></td><td><code>this</code> (escondido)</td><td>o resultado do bloco</td><td><code>valor.run { … }</code></td><td>Calcular algo com vários campos de um objeto</td></tr>
+<tr><td><code>with</code></td><td><code>this</code> (escondido)</td><td>o resultado do bloco</td><td><code>with(valor) { … }</code></td><td>Usar vários campos de um objeto, sem repetir o nome</td></tr>
+<tr><td><code>apply</code></td><td><code>this</code> (escondido)</td><td>o próprio valor</td><td><code>valor.apply { … }</code></td><td>Preencher um objeto logo depois de criar</td></tr>
+<tr><td><code>also</code></td><td><code>it</code></td><td>o próprio valor</td><td><code>valor.also { … }</code></td><td>Fazer algo a mais (mostrar, conferir) sem mudar o valor</td></tr>
+</table>
+</div>
+
+<div class="tip">
+<strong>Como escolher, em duas perguntas</strong>
+<ol>
+  <li><strong>Eu quero de volta o próprio objeto, ou uma resposta calculada?</strong> O objeto: <code>apply</code> ou <code>also</code>. Uma resposta: <code>let</code>, <code>run</code> ou <code>with</code>.</li>
+  <li><strong>Vou mexer em vários campos do objeto (melhor <code>this</code>, escondido), ou usar o objeto inteiro como um valor (melhor <code>it</code>)?</strong> Campos: <code>apply</code>, <code>run</code>, <code>with</code>. O valor inteiro: <code>also</code>, <code>let</code>.</li>
+</ol>
+<p>A documentação oficial do Kotlin tem uma tabela parecida, e o conselho dela: não exagere. Encadear várias funções de escopo, uma dentro da outra, deixa o código difícil de ler, porque fica difícil saber quem é o <code>this</code> e quem é o <code>it</code> em cada ponto.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>O pedido do Caio, com o total, escrito sem funções de escopo e com elas:</p>
+
+<pre class="file" data-file="formas.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val p1 = Pedido()
+    p1.cliente = "Caio"
+    p1.paes = 20
+    p1.entrega = true
+    val total1 = p1.paes * 0.75 + (if (p1.entrega) 5.0 else 0.0)
+    println("Total do ${p1.cliente}: $total1")
+
+    val p2 = Pedido().apply {
+        cliente = "Caio"
+        paes = 20
+        entrega = true
+    }
+    val total2 = p2.run { paes * 0.75 + (if (entrega) 5.0 else 0.0) }
+    println("Total do ${p2.cliente}: $total2")
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+Total do Caio: 20.0
+Total do Caio: 20.0
+</pre>
+
+<p>O resultado é o mesmo (20 pães a R$ 0,75, mais R$ 5 de entrega). A segunda versão agrupa o "preencher" no <code>apply</code> e a "conta" no <code>run</code>, sem repetir <code>p2.</code> em cada linha. A primeira não está errada: com um ou dois campos, ela é até mais simples. As funções de escopo valem a pena quando o nome do objeto começa a se repetir.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>it</code> dentro do <code>apply</code>: <code>unresolved reference 'it'</code></strong>
+<pre class="file" data-file="applyit.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido().apply { it.cliente = "Bia" }
+    println(pedido.cliente)
+}
+</pre>
+<pre class="term">$ kotlinc applyit.kt -include-runtime -d applyit.jar
+applyit.kt:8:35: error: unresolved reference 'it'.
+    val pedido = Pedido().apply { it.cliente = "Bia" }
+                                  ^^
+</pre>
+<p>"Referência não resolvida: <code>it</code>." No <code>apply</code>, o objeto é o <code>this</code>, e não existe <code>it</code>. <strong>Como consertar:</strong> <code>apply { cliente = "Bia" }</code> (ou <code>this.cliente</code>). Se você prefere o <code>it</code>, a função certa é o <code>also</code>: <code>also { it.cliente = "Bia" }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>this</code> dentro do <code>let</code>: <code>'this' is not defined in this context</code></strong>
+<pre class="file" data-file="letthis.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.let { println(this.cliente) }
+}
+</pre>
+<pre class="term">$ kotlinc letthis.kt -include-runtime -d letthis.jar
+letthis.kt:9:12: error: cannot infer type for type parameter 'R'. Specify it explicitly.
+    pedido.let { println(this.cliente) }
+           ^^^
+letthis.kt:9:26: error: 'this' is not defined in this context.
+    pedido.let { println(this.cliente) }
+                         ^^^^
+letthis.kt:9:31: error: unresolved reference 'cliente'.
+    pedido.let { println(this.cliente) }
+                              ^^^^^^^
+</pre>
+<p>O contrário do anterior. No <code>let</code>, o objeto é o <code>it</code>; o <code>this</code> não existe dentro do <code>main</code>. A mensagem do meio é a principal: "<code>this</code> não está definido neste contexto". A de baixo é a cascata (sem <code>this</code>, não há <code>cliente</code>), e a de cima diz que o Kotlin não conseguiu descobrir o tipo do resultado do <code>let</code> (o <code>R</code>), porque o bloco tem erro. <strong>Como consertar:</strong> <code>pedido.let { println(it.cliente) }</code>, ou <code>pedido.run { println(cliente) }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esperava a resposta, mas veio o objeto: <code>initializer type mismatch</code></strong>
+<pre class="file" data-file="applytipo.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.paes = 12
+    val total: Double = pedido.apply { paes * 0.75 }
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc applytipo.kt -include-runtime -d applytipo.jar
+applytipo.kt:10:32: error: initializer type mismatch: expected 'Double', actual 'Pedido'.
+    val total: Double = pedido.apply { paes * 0.75 }
+                               ^^^^^
+</pre>
+<p>"Tipo do valor inicial não combina: esperado <code>Double</code>, veio <code>Pedido</code>." O <code>apply</code> devolve o próprio pedido, e não a conta. <strong>Como consertar:</strong> para uma resposta com <code>this</code>, use <code>run</code>: <code>pedido.run { paes * 0.75 }</code>. Sem o <code>: Double</code>, o programa teria compilado, com um <code>total</code> que é um pedido, e o erro só apareceria mais adiante.</p>
+</div>
+
+<div class="cenario">
+<strong><code>let</code> sem o <code>?.</code> num valor anulável: <code>unsafe call</code></strong>
+<pre class="file" data-file="letnulo.kt">fun main() {
+    val apelido: String? = "Bibi"
+    val letras = apelido.let { it.length }
+    println(letras)
+}
+</pre>
+<pre class="term">$ kotlinc letnulo.kt -include-runtime -d letnulo.jar
+letnulo.kt:3:34: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    val letras = apelido.let { it.length }
+                                 ^
+</pre>
+<p>O <code>let</code> com ponto comum entrega o valor <strong>como ele é</strong>: aqui, um <code>String?</code>. Então o <code>it</code> também é <code>String?</code>, e o <code>it.length</code> é recusado: "chamada insegura num receptor de tipo anulável". Quem tira o <code>?</code> não é o <code>let</code>, é o <code>?.</code> antes dele. <strong>Como consertar:</strong> <code>apelido?.let { it.length }</code> (que dá um <code>Int?</code>; junte com o <a href="elvis.html">Elvis</a> para ter um <code>Int</code>: <code>apelido?.let { it.length } ?: 0</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>A conta que sumiu no <code>also</code> (só um aviso)</strong>
+<pre class="file" data-file="alsoresultado.kt">fun main() {
+    val digitado = " 12 "
+    val dobro = digitado.also { it.trim().toInt() * 2 }
+    println("Dobro: [$dobro]")
+}
+</pre>
+<pre class="term">$ kotlinc alsoresultado.kt -include-runtime -d alsoresultado.jar
+alsoresultado.kt:3:51: warning: unused return value of 'times'. It was coerced to 'Unit' due to a functional parameter type.
+    val dobro = digitado.also { it.trim().toInt() * 2 }
+                                                  ^
+$ java -jar alsoresultado.jar
+Dobro: [ 12 ]
+</pre>
+<p>Compilou e rodou, mas o "dobro" é o texto original, com os espaços (os colchetes mostram). O aviso aponta para o <code>*</code>: "o resultado de <code>times</code> não foi usado" (<code>times</code>, "vezes", é o nome da multiplicação por dentro, veja <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>). O <code>also</code> descartou a conta e devolveu o próprio <code>digitado</code>. <strong>Como consertar:</strong> <code>let</code>, como na primeira missão.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>x.let { it … }</code></td><td>Roda o bloco com <code>it</code> = <code>x</code>; devolve a última linha</td></tr>
+<tr><td><code>x?.let { … }</code></td><td>Só roda se <code>x</code> não for nulo; dentro, <code>it</code> não tem <code>?</code></td></tr>
+<tr><td><code>x.run { … }</code></td><td>Roda o bloco com <code>this</code> = <code>x</code>; devolve a última linha</td></tr>
+<tr><td><code>run { … }</code></td><td>Só roda o bloco e devolve a última linha (variáveis temporárias)</td></tr>
+<tr><td><code>with(x) { … }</code></td><td>Como <code>x.run</code>, com o objeto entre parênteses</td></tr>
+<tr><td><code>x.apply { … }</code></td><td>Roda o bloco com <code>this</code> = <code>x</code>; devolve o próprio <code>x</code></td></tr>
+<tr><td><code>x.also { it … }</code></td><td>Roda o bloco com <code>it</code> = <code>x</code>; devolve o próprio <code>x</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual devolve o objeto, com <code>this</code>?</h3>
+<p>Que função de escopo serve para criar um <code>Pedido()</code> e preencher os campos, devolvendo o pedido?</p>
+<div class="ex-code"><input data-answer="apply" aria-label="nome da função de escopo"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val r = "padaria".let { it.length + 1 }
+    println(r)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="8" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. E agora?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val r = 10.also { println("Conferindo: $it") }
+    println(r + 1)
+}
+</pre>
+<p>Qual é a última linha que aparece?</p>
+<div class="ex-code"><input data-answer="11" aria-label="última linha da saída"></div>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Dentro de qual destas funções o valor se chama <code>it</code>?</p>
+<label><input type="radio" name="q4"> <code>apply</code> e <code>run</code></label>
+<label><input type="radio" name="q4"> <code>with</code> e <code>apply</code></label>
+<label><input type="radio" name="q4"> Em todas as cinco</label>
+<label><input type="radio" name="q4"> <code>let</code> e <code>also</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. A Ana quer mostrar um valor na tela para conferir, sem mudar o que o programa faz com ele. Qual usar?</p>
+<label><input type="radio" name="q5"> <code>let</code></label>
+<label><input type="radio" name="q5"> <code>also</code></label>
+<label><input type="radio" name="q5"> <code>with</code></label>
+<label><input type="radio" name="q5"> <code>run</code></label>
+</div>
+
+<h3>Missão final: o pedido do Caio</h3>
+
+<div class="trykotlin" data-goal="out:Total do Caio: 20.0;;src:apply\s*\{;;src:run\s*\{">
+<p class="try-task"><strong>Missão:</strong> o programa funciona, mas repete <code>pedido.</code> em toda linha. Reescreva com funções de escopo: (1) preencha os três campos com <code>Pedido().apply { … }</code>; (2) calcule o total com <code>pedido.run { … }</code>, usando <code>paes</code> e <code>entrega</code> sem o <code>pedido.</code>. A saída deve continuar <code>Total do Caio: 20.0</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.cliente = "Caio"
+    pedido.paes = 20
+    pedido.entrega = true
+    val total = pedido.paes * 0.75 + (if (pedido.entrega) 5.0 else 0.0)
+    println("Total do ${pedido.cliente}: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido {
+    var cliente = ""
+    var paes = 0
+    var entrega = false
+}
+
+fun main() {
+    val pedido = Pedido().apply {
+        cliente = "Caio"
+        paes = 20
+        entrega = true
+    }
+    val total = pedido.run { paes * 0.75 + (if (entrega) 5.0 else 0.0) }
+    println("Total do ${pedido.cliente}: $total")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Total do Caio: 20.0</code>, igual ao programa original.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>As cinco funções de escopo rodam um bloco com um valor. O que muda: o nome do valor no bloco (<code>it</code> ou <code>this</code>) e o que sai (o próprio valor ou a última linha).</li>
+  <li><code>let</code> (<code>it</code>, resultado): transformar um valor; <code>?.let</code> para valores nulos.</li>
+  <li><code>run</code> e <code>with</code> (<code>this</code>, resultado): contas com vários campos de um objeto. <code>run { }</code> sozinho agrupa variáveis temporárias.</li>
+  <li><code>apply</code> (<code>this</code>, o objeto): preencher um objeto recém-criado.</li>
+  <li><code>also</code> (<code>it</code>, o objeto): fazer algo a mais sem mudar o valor. Uma conta dentro dele é jogada fora (o aviso <code>unused return value … coerced to 'Unit'</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
