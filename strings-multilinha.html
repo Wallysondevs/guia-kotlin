@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Strings Multilinha — """, trimIndent e trimMargin | Guia Kotlin</title>
+<meta name="description" content="Textos de várias linhas no Kotlin para quem nunca programou: as aspas triplas (raw strings), por que o \n não funciona dentro delas, trimIndent para tirar o recuo, trimMargin com |, templates dentro de &quot;&quot;&quot;, o cifrão com ${'$'} e $$&quot;&quot;&quot; (Kotlin 2.2), e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Strings Multilinha</span></h1>
+
+<p class="intro">O cardápio da padaria, o recibo, a mensagem de boas-vindas: alguns textos têm <strong>várias linhas</strong>. Dá para escrever tudo numa linha só, cheia de <code>\n</code>, mas fica difícil de ler. O Kotlin tem um jeito melhor: abrir o texto com <strong>três aspas</strong>, <code>"""</code>, e escrever as linhas como elas vão aparecer. Nesta aula você vai ver como isso funciona, e como tirar os espaços do recuo com <code>trimIndent()</code> e <code>trimMargin()</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como escrever um texto de várias linhas com <code>"""</code> (a <strong>raw string</strong>, "string crua").</li>
+  <li>Por que o <code>\n</code> e o <code>\t</code> <strong>não</strong> funcionam dentro de <code>"""</code>.</li>
+  <li>Como tirar o recuo do código com <code>trimIndent()</code>.</li>
+  <li>Como marcar o começo de cada linha com <code>|</code> e usar <code>trimMargin()</code>.</li>
+  <li>Templates (<code>$nome</code>) dentro de <code>"""</code>, e como escrever um <code>$</code> de verdade ali.</li>
+  <li>Os erros reais: as aspas triplas que não fecham, o <code>\$</code> que não funciona e a linha sem margem.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: colar o bilhete como está</h2>
+<p>Com aspas comuns, um texto de várias linhas é como ditar um bilhete por telefone: "Cardápio, <em>pula linha</em>, pão francês, <em>pula linha</em>…". Com aspas triplas, é como <strong>colar o bilhete</strong> no código: o que você escreve, do jeito que está, com as quebras de linha e os espaços, é o texto. Nada é traduzido. Por isso o nome <strong>raw string</strong>: texto "cru", sem tradução.</p>
+
+<hr>
+
+<h2>1. Três aspas: <code>"""</code></h2>
+
+<pre class="file" data-file="cardapio.kt">fun main() {
+    val cardapio = """
+        Cardápio da Padaria
+        - pão francês
+        - pão de queijo
+    """
+    println("[$cardapio]")
+}
+</pre>
+
+<pre class="term">$ kotlinc cardapio.kt -include-runtime -d cardapio.jar
+$ java -jar cardapio.jar
+[
+        Cardápio da Padaria
+        - pão francês
+        - pão de queijo
+    ]
+</pre>
+
+<dl class="anatomy">
+  <dt>"""</dt><dd>Três aspas duplas abrem o texto, e outras três fecham. Tudo entre elas, inclusive as quebras de linha, faz parte do texto.</dd>
+  <dt>"[$cardapio]"</dt><dd>Os colchetes mostram onde o texto <strong>começa</strong> e <strong>termina</strong>. Olhe o que entrou junto.</dd>
+  <dt>[ e a quebra logo depois</dt><dd>A quebra de linha logo depois do <code>"""</code> de abertura <strong>também</strong> é texto: por isso o <code>[</code> ficou sozinho na primeira linha.</dd>
+  <dt>os 8 espaços antes de "Cardápio"</dt><dd>O recuo que você pôs no código para ficar bonito <strong>entrou no texto</strong>.</dd>
+  <dt>"    ]"</dt><dd>A última linha, com os 4 espaços antes do <code>"""</code> de fechamento, também entrou.</dd>
+</dl>
+
+<p>Isso quase nunca é o que você quer. A solução é a próxima seção.</p>
+
+<hr>
+
+<h2>2. <code>trimIndent()</code>: tirando o recuo</h2>
+<p><code>trimIndent</code> = "aparar o recuo". Ele devolve um texto novo, sem o recuo que <strong>todas</strong> as linhas têm em comum, e sem a primeira e a última linha se elas estiverem em branco:</p>
+
+<pre class="file" data-file="indent.kt">fun main() {
+    val cardapio = """
+        Cardápio da Padaria
+          - pão francês
+          - pão de queijo
+    """.trimIndent()
+    println("[$cardapio]")
+}
+</pre>
+
+<pre class="term">$ kotlinc indent.kt -include-runtime -d indent.jar
+$ java -jar indent.jar
+[Cardápio da Padaria
+  - pão francês
+  - pão de queijo]
+</pre>
+
+<dl class="anatomy">
+  <dt>""".trimIndent()</dt><dd>O <code>.trimIndent()</code> vem colado no <code>"""</code> de fechamento: é chamado no texto pronto.</dd>
+  <dt>[Cardápio da Padaria</dt><dd>A primeira linha (em branco) sumiu, e os 8 espaços que todas as linhas tinham também.</dd>
+  <dt>  - pão francês</dt><dd>As linhas dos itens tinham 10 espaços, 2 a mais que as outras. O <code>trimIndent()</code> tira só os 8 em comum: os 2 a mais ficam, e o recuo relativo é mantido.</dd>
+  <dt>pão de queijo]</dt><dd>A última linha (só espaços) sumiu: o <code>]</code> veio logo depois do texto.</dd>
+</dl>
+
+<div class="tip">
+<strong>O padrão do dia a dia</strong>
+<p>Abra o <code>"""</code> no fim da linha do <code>val</code>, escreva o texto recuado como o resto do código, feche o <code>"""</code> numa linha própria e cole <code>.trimIndent()</code>. As convenções de código do Kotlin preferem esse formato a um texto cheio de <code>\n</code>: <code>trimIndent()</code> no caso comum, e <code>trimMargin()</code> (seção 5) quando algumas linhas precisam começar com espaços.</p>
+</div>
+
+<div class="trykotlin" data-goal="outre:^Lista da Ana\n- pão\n- leite\n*$">
+<p class="try-task"><strong>Missão:</strong> rode e veja a linha em branco no começo e o recuo na frente de cada linha. Acrescente <code>.trimIndent()</code> para a lista sair encostada na margem, sem linhas em branco em volta.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val lista = """
+        Lista da Ana
+        - pão
+        - leite
+    """
+    println(lista)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val lista = """
+        Lista da Ana
+        - pão
+        - leite
+    """.trimIndent()
+    println(lista)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Dentro de <code>"""</code>, a barra invertida é letra comum</h2>
+<p>Como a raw string é texto cru, os escapes da aula de <a href="strings.html">Strings</a> <strong>não</strong> funcionam dentro dela. Isso tem um lado bom e um lado ruim:</p>
+
+<pre class="file" data-file="cru.kt">fun main() {
+    println("""C:\novos\textos""")
+    println("C:\novos\textos")
+    println("""Pão\tLeite\n""")
+    println("""Ela disse: "bom dia"""")
+}
+</pre>
+
+<pre class="term">$ kotlinc cru.kt -include-runtime -d cru.jar
+$ java -jar cru.jar
+C:\novos\textos
+C:
+ovos	extos
+Pão\tLeite\n
+Ela disse: "bom dia"
+</pre>
+
+<dl class="anatomy">
+  <dt>"""C:\novos\textos"""</dt><dd>O lado bom: caminhos de pasta do Windows (e expressões regulares, que você vai ver mais tarde) ficam do jeito que são, sem dobrar as barras.</dd>
+  <dt>"C:\novos\textos" (aspas comuns)</dt><dd>O estrago: o <code>\n</code> de <code>\novos</code> virou nova linha e o <code>\t</code> de <code>\textos</code> virou tabulação. Sem erro nenhum, só um texto errado.</dd>
+  <dt>"""Pão\tLeite\n"""</dt><dd>O lado ruim: se você quer uma tabulação dentro de <code>"""</code>, o <code>\t</code> não serve. Aperte a tecla Tab no código ou use aspas comuns.</dd>
+  <dt>"""Ela disse: "bom dia""""</dt><dd>Aspas comuns dentro de <code>"""</code> não precisam de barra. Até no fim: o Kotlin usa as <strong>três últimas</strong> aspas para fechar, e a quarta, de antes, fica no texto.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Templates dentro de <code>"""</code></h2>
+<p>O <code>$nome</code> e o <code>${…}</code> dos <a href="templates.html">String Templates</a> <strong>funcionam</strong> dentro das aspas triplas. É o jeito mais fácil de montar um recibo:</p>
+
+<pre class="file" data-file="recibo.kt">fun main() {
+    val nome = "Ana"
+    val total = 12
+    val recibo = """
+        Cliente: $nome
+        Total: R$ $total
+        Itens: ${2 + 1}
+    """.trimIndent()
+    println(recibo)
+}
+</pre>
+
+<pre class="term">$ kotlinc recibo.kt -include-runtime -d recibo.jar
+$ java -jar recibo.jar
+Cliente: Ana
+Total: R$ 12
+Itens: 3
+</pre>
+
+<p>O <code>R$ </code> funcionou porque o <code>$</code> vem seguido de espaço (é letra comum, como em <a href="templates.html">String Templates</a>). Mas e quando o <code>$</code> de verdade vem colado num nome? O <code>\$</code> é um escape, e escapes não funcionam aqui (veja em <a href="#errado">Quando dá errado</a>). Há dois caminhos:</p>
+
+<pre class="file" data-file="json.kt">fun main() {
+    val total = 12
+    println("""Variável: ${'$'}total vale $total""")
+    println($$"""{"campo": "$total", "valor": $$total}""")
+}
+</pre>
+
+<pre class="term">$ kotlinc json.kt -include-runtime -d json.jar
+$ java -jar json.jar
+Variável: $total vale 12
+{"campo": "$total", "valor": 12}
+</pre>
+
+<dl class="anatomy">
+  <dt>${'$'}total</dt><dd>Uma lacuna cujo valor é o caractere <code>'$'</code> (um <code>Char</code>, aula <a href="char.html">Caracteres</a>), seguida do texto <code>total</code>. Feio, mas funciona em qualquer versão do Kotlin.</dd>
+  <dt>$$"""…""" <span class="versao">Kotlin 2.2</span></dt><dd>Com <code>$$</code> antes das aspas, só <code>$$nome</code> abre lacuna; um <code>$</code> sozinho é letra comum. Ótimo para textos cheios de <code>$</code>, como modelos de JSON ou de planilhas.</dd>
+</dl>
+
+<hr>
+
+<h2>5. <code>trimMargin()</code>: a margem com <code>|</code></h2>
+<p>O <code>trimIndent()</code> decide sozinho quanto recuo tirar. Às vezes você quer marcar <strong>exatamente</strong> onde cada linha começa: aí entra o <code>trimMargin</code> ("aparar a margem"). Comece cada linha com uma barra vertical <code>|</code>; tudo até ela (os espaços e a própria barra) sai do texto:</p>
+
+<pre class="file" data-file="margem.kt">fun main() {
+    val aviso = """
+        |Padaria da Ana
+        |  Aberta das 6h às 20h
+        |Volte sempre!
+    """.trimMargin()
+    println(aviso)
+    val outro = """
+        &gt;Linha 1
+        &gt;Linha 2
+    """.trimMargin("&gt;")
+    println(outro)
+}
+</pre>
+
+<pre class="term">$ kotlinc margem.kt -include-runtime -d margem.jar
+$ java -jar margem.jar
+Padaria da Ana
+  Aberta das 6h às 20h
+Volte sempre!
+Linha 1
+Linha 2
+</pre>
+
+<dl class="anatomy">
+  <dt>|Padaria da Ana</dt><dd>A barra marca a margem. Os espaços antes dela e a barra somem.</dd>
+  <dt>|  Aberta das 6h às 20h</dt><dd>Os espaços <strong>depois</strong> da barra ficam: é o jeito de recuar uma linha de propósito.</dd>
+  <dt>.trimMargin()</dt><dd>Como o <code>trimIndent()</code>, também tira a primeira e a última linha quando estão em branco.</dd>
+  <dt>.trimMargin("&gt;")</dt><dd>A marca pode ser outra: aqui, <code>&gt;</code>. Sem nada entre os parênteses, é a <code>|</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>6. Quebrando o texto em linhas: <code>lines()</code></h2>
+<p>O caminho contrário: um texto de várias linhas pode virar uma <strong>lista</strong> de linhas com <code>lines()</code> (as listas têm aula própria, <a href="listas.html">Listas</a>):</p>
+
+<pre class="file" data-file="linhas.kt">fun main() {
+    val lista = """
+        pão
+        leite
+        café
+    """.trimIndent()
+    println(lista.lines())
+    println(lista.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc linhas.kt -include-runtime -d linhas.jar
+$ java -jar linhas.jar
+[pão, leite, café]
+14
+</pre>
+
+<p>Os <code>14</code> caracteres: <code>pão</code> (3) + quebra (1) + <code>leite</code> (5) + quebra (1) + <code>café</code> (4). A quebra de linha conta como um caractere, e depois de <code>café</code> não há quebra, porque o <code>trimIndent()</code> tirou a última linha.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo texto de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val a = "Padaria da Ana\nVolte sempre!"      // aspas comuns e \n
+
+val b = """
+    Padaria da Ana
+    Volte sempre!
+""".trimIndent()                               // aspas triplas e trimIndent
+
+val c = """
+    |Padaria da Ana
+    |Volte sempre!
+""".trimMargin()                               // aspas triplas e trimMargin
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Duas ou três linhas curtas</td><td><code>"…\n…"</code></td></tr>
+<tr><td>Um texto grande (cardápio, ajuda, e-mail)</td><td><code>"""…""".trimIndent()</code></td></tr>
+<tr><td>Linhas que começam com espaços de propósito</td><td><code>"""|…""".trimMargin()</code></td></tr>
+<tr><td>Caminho do Windows, expressão regular</td><td><code>"""C:\pasta"""</code> (sem dobrar as barras)</td></tr>
+<tr><td>Precisa de <code>\t</code> ou <code>\u2764</code></td><td>Aspas comuns: dentro de <code>"""</code>, escapes não funcionam</td></tr>
+<tr><td>Muitos <code>$</code> de verdade</td><td><code>$$"""…"""</code> (Kotlin 2.2), ou <code>${'$'}</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>As aspas triplas não fecham</strong>
+<pre class="file" data-file="e_triplo.kt">fun main() {
+    val texto = """
+        Linha 1
+        Linha 2
+    println(texto)
+}
+</pre>
+<pre class="term">$ kotlinc e_triplo.kt -include-runtime -d e_triplo.jar
+e_triplo.kt:7:1: error: syntax error: Expecting '"'.
+
+^
+</pre>
+<dl class="anatomy">
+  <dt>e_triplo.kt:7:1</dt><dd>Linha <strong>7</strong>, coluna 1, só que o arquivo tem 6 linhas. O Kotlin leu até o fim do arquivo procurando o <code>"""</code> de fechamento: o <code>println(texto)</code> e o <code>}</code> viraram parte do texto.</dd>
+  <dt>error: syntax error: Expecting '"'.</dt><dd>"Era esperado um <code>"</code>." A linha mostrada embaixo está vazia porque é o fim do arquivo.</dd>
+</dl>
+<p>Quando um erro aponta para depois do fim do arquivo, procure uma aspa, um parêntese ou uma chave que abriu e não fechou. <strong>Como consertar:</strong> feche com <code>"""</code> antes do <code>println</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>\$</code> que não escapa</strong>
+<pre class="file" data-file="e_dolar.kt">fun main() {
+    println("""Preço: R\$ 5""")
+}
+</pre>
+<pre class="term">$ kotlinc e_dolar.kt -include-runtime -d e_dolar.jar
+$ java -jar e_dolar.jar
+Preço: R\$ 5
+</pre>
+<p>Sem erro, mas a barra apareceu na saída. Dentro de <code>"""</code>, <code>\</code> é letra comum, então <code>\$</code> são duas letras. <strong>Como consertar:</strong> aqui, basta <code>R$ 5</code> (o <code>$</code> seguido de espaço já é letra). Antes de um nome, use <code>${'$'}</code> ou <code>$$"""…"""</code> (seção 4).</p>
+</div>
+
+<div class="cenario">
+<strong>Uma linha sem a margem</strong>
+<pre class="file" data-file="margem2.kt">fun main() {
+    val aviso = """
+        |Padaria da Ana
+        Aberta das 6h às 20h
+        |Volte sempre!
+    """.trimMargin()
+    println(aviso)
+}
+</pre>
+<pre class="term">$ kotlinc margem2.kt -include-runtime -d margem2.jar
+$ java -jar margem2.jar
+Padaria da Ana
+        Aberta das 6h às 20h
+Volte sempre!
+</pre>
+<p>A linha do meio ficou sem a <code>|</code>, e o <code>trimMargin()</code> deixou essa linha <strong>como estava</strong>, com os 8 espaços do recuo. Também sem erro: só a saída mostra. <strong>Como consertar:</strong> ponha a <code>|</code> em todas as linhas, ou troque para <code>trimIndent()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>trimIndent()</code></strong>
+<p>Você já viu na seção 1: compila, roda, e o texto sai com uma linha em branco em cima, o recuo do código em cada linha e espaços no fim. Se a saída aparecer "torta" e com linhas em branco a mais, confira se o <code>"""</code> de fechamento tem o <code>.trimIndent()</code> (ou o <code>.trimMargin()</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>"""…"""</code></td><td>Raw string: várias linhas, sem escapes</td></tr>
+<tr><td><code>.trimIndent()</code></td><td>Tira o recuo comum e a primeira e a última linha em branco</td></tr>
+<tr><td><code>.trimMargin()</code></td><td>Tira tudo até a <code>|</code> de cada linha (e as linhas em branco das pontas)</td></tr>
+<tr><td><code>.trimMargin("&gt;")</code></td><td>O mesmo, com outra marca</td></tr>
+<tr><td><code>$nome</code>, <code>${…}</code></td><td>Templates funcionam dentro de <code>"""</code></td></tr>
+<tr><td><code>${'$'}</code></td><td>Um <code>$</code> de verdade dentro de <code>"""</code></td></tr>
+<tr><td><code>$$"""…$$nome…"""</code></td><td>Só <code>$$</code> abre lacuna (Kotlin 2.2)</td></tr>
+<tr><td><code>texto.lines()</code></td><td>A lista das linhas</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>syntax error: Expecting '"'.</code> numa linha depois do fim</td><td>Faltou fechar o <code>"""</code></td></tr>
+<tr><td>Linha em branco em cima e recuo na saída</td><td>Faltou <code>.trimIndent()</code></td></tr>
+<tr><td><code>\n</code>, <code>\t</code> ou <code>\$</code> aparecem na saída</td><td>Escapes não funcionam dentro de <code>"""</code></td></tr>
+<tr><td>Uma linha ficou recuada com <code>trimMargin()</code></td><td>Faltou a <code>|</code> nessa linha</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para tirar o recuo do texto:</p>
+<div class="ex-code">val t = """<br>&nbsp;&nbsp;&nbsp;&nbsp;Olá<br>""".<input data-answer="trimIndent()" aria-label="função que tira o recuo"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Qual caractere marca a margem padrão do <code>trimMargin()</code>?</p>
+<div class="ex-code"><input data-answer="\|" aria-label="caractere da margem"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O que mostra <code>println("""a\nb""")</code>?</p>
+<label><input type="radio" name="q3"> <code>a</code> e <code>b</code> em duas linhas</label>
+<label><input type="radio" name="q3"> <code>a\nb</code>, numa linha só</label>
+<label><input type="radio" name="q3"> <code>ab</code></label>
+<label><input type="radio" name="q3"> Dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Dentro de <code>"""…"""</code>, com <code>val nome = "Ana"</code>, o que vira <code>$nome</code>?</p>
+<label><input type="radio" name="q4"> Fica <code>$nome</code>: templates não funcionam em raw strings</label>
+<label><input type="radio" name="q4"> Dá erro de compilação</label>
+<label><input type="radio" name="q4"> <code>Ana</code>: templates funcionam</label>
+<label><input type="radio" name="q4"> <code>\$nome</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Uma linha sem a <code>|</code>, num texto com <code>trimMargin()</code>:</p>
+<label><input type="radio" name="q5"> Fica como estava, com o recuo</label>
+<label><input type="radio" name="q5"> É apagada do texto</label>
+<label><input type="radio" name="q5"> Dá erro de compilação</label>
+<label><input type="radio" name="q5"> Dá uma exceção ao rodar</label>
+</div>
+
+<h3>Missão final: o recibo com margem</h3>
+
+<div class="trykotlin" data-goal="outre:^PADARIA DA ANA\nCliente: Ana\nTotal: R\$ 12\.5\n*$;;src:trimMargin">
+<p class="try-task"><strong>Missão:</strong> o recibo já tem a <code>|</code> em cada linha, mas sai com a linha em branco e o recuo. Faça ele sair encostado na margem, só com as três linhas, usando <code>trimMargin()</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val cliente = "Ana"
+    val total = 12.5
+    val recibo = """
+        |PADARIA DA ANA
+        |Cliente: $cliente
+        |Total: R$ $total
+    """
+    println(recibo)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val cliente = "Ana"
+    val total = 12.5
+    val recibo = """
+        |PADARIA DA ANA
+        |Cliente: $cliente
+        |Total: R$ $total
+    """.trimMargin()
+    println(recibo)
+}
+</pre>
+</div>
+
+<p>No lab, o programa original (<code>rec0.kt</code>) e a solução (<code>rec1.kt</code>) mostraram:</p>
+<pre class="term">$ kotlinc rec0.kt -include-runtime -d rec0.jar
+$ java -jar rec0.jar
+
+        |PADARIA DA ANA
+        |Cliente: Ana
+        |Total: R$ 12.5
+    
+$ kotlinc rec1.kt -include-runtime -d rec1.jar
+$ java -jar rec1.jar
+PADARIA DA ANA
+Cliente: Ana
+Total: R$ 12.5
+
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>"""…"""</code> faz um texto de várias linhas, do jeito que está no código: quebras de linha e espaços entram no texto.</li>
+  <li>Dentro de <code>"""</code>, a barra invertida é letra comum: <code>\n</code>, <code>\t</code> e <code>\$</code> não funcionam.</li>
+  <li><code>.trimIndent()</code> tira o recuo comum e as linhas em branco das pontas: é o padrão do dia a dia.</li>
+  <li><code>.trimMargin()</code> tira tudo até a <code>|</code> de cada linha; linha sem <code>|</code> fica como estava.</li>
+  <li>Templates funcionam dentro de <code>"""</code>; para um <code>$</code> de verdade antes de um nome, use <code>${'$'}</code> ou <code>$$"""…"""</code> (Kotlin 2.2).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
