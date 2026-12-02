@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto: Notas da Turma — médias, aprovados e ranking | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem está aprendendo: o boletim de uma turma com data class, average, a média com uma casa e vírgula (%.1f), a situação com when, aprovados com partition, ranking com sortedByDescending, relatório com groupBy e maxBy, e os erros reais (NaN de aluno sem notas, NumberFormatException com vírgula, NoSuchElementException).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Projeto: Notas da Turma</span></h1>
+
+<p class="intro">A Marta, professora da escola do bairro, comprou pão na padaria e contou para a Ana que passa horas fazendo as contas do boletim: a média de cada aluno, quem passou, quem ficou de recuperação, o ranking da turma. A Ana ofereceu um programa. Neste projeto você vai escrevê-lo com ela, aos poucos, usando as funções de coleção que aprendeu no Nível 2.</p>
+
+<div class="note">
+<strong>Você vai praticar</strong>
+<ul>
+  <li>Guardar cada aluno numa <a href="data-class.html">data class</a> e calcular a média com <code>average()</code> (veja <a href="colecoes-consultas.html">sum, count, any, all, first e find</a>).</li>
+  <li>Mostrar a média com uma casa decimal, <code>"%.1f"</code>, que sai com <strong>vírgula</strong> (veja <a href="format.html">Formatando Números</a>).</li>
+  <li>Decidir a situação com <a href="when.html">when</a> e separar os aprovados com <code>partition</code> (veja <a href="agrupar.html">groupBy, associate e partition</a>).</li>
+  <li>Montar o ranking com <code>sortedByDescending</code> (veja <a href="ordenar.html">Ordenando</a>) e alinhar colunas com <code>padEnd</code>.</li>
+  <li>Fechar o relatório com <code>map</code>, <code>maxBy</code>, <code>groupBy</code> e desestruturação (veja <a href="pair-desestruturacao.html">Pair, Triple e Desestruturação</a>).</li>
+</ul>
+</div>
+
+<p>Todos os programas deste projeto rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), numa pasta própria, <code>~/notas</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>O que vamos construir</h2>
+<p>O programa pronto mostra, no terminal, o ranking da turma e um resumo:</p>
+
+<pre class="term" data-cwd="~/notas">$ java -jar notas.jar
+   Aluno  Média  Situação
+------------------------------
+1º Elisa   9,5  aprovado(a)
+2º Bia     8,2  aprovado(a)
+3º Caio    7,2  aprovado(a)
+4º Duda    5,2  recuperação
+5º Fábio   4,8  reprovado(a)
+------------------------------
+Média da turma: 7,0
+Melhor média: Elisa
+Aprovados: 3 de 5
+aprovado(a): Caio, Elisa, Bia
+reprovado(a): Fábio
+recuperação: Duda
+</pre>
+
+<p>A regra da escola: média <strong>7 ou mais</strong>, aprovado; <strong>de 5 até menos de 7</strong>, recuperação; <strong>abaixo de 5</strong>, reprovado. Cada aluno tem três notas de prova. Vamos chegar lá em quatro versões, uma novidade por vez:</p>
+
+<ol class="passo">
+  <li><a href="#versao1">A turma e as médias</a>: a data class e o <code>"%.1f"</code>.</li>
+  <li><a href="#versao2">Situação e aprovados</a>: <code>when</code> e <code>partition</code>.</li>
+  <li><a href="#versao3">O ranking</a>: <code>sortedByDescending</code> e colunas alinhadas.</li>
+  <li><a href="#versao4">O relatório</a>: média da turma, melhor aluno e grupos.</li>
+</ol>
+<p>Primeiro, a pasta do projeto:</p>
+
+<pre class="term">$ mkdir notas
+$ cd notas
+</pre>
+
+<hr>
+
+<h2 id="versao1">Versão 1 · A turma e as médias</h2>
+<p>Cada aluno tem um nome e uma lista de notas. Juntar os dois numa <strong>data class</strong> deixa o código claro: <code>aluno.nome</code>, <code>aluno.notas</code>. E como a média depende só das notas, ela pode ser calculada uma vez, dentro da própria classe.</p>
+
+<pre class="file" data-file="notas.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    for (aluno in turma) {
+        println("${aluno.nome}: ${aluno.notas} -&gt; média ${aluno.media}")
+    }
+    println()
+    turma.forEach { println("${it.nome}: média %.1f".format(it.media)) }
+}
+</pre>
+
+<pre class="term" data-cwd="~/notas">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+Caio: [7.0, 7.0, 7.5] -&gt; média 7.166666666666667
+Elisa: [10.0, 9.5, 9.0] -&gt; média 9.5
+Fábio: [3.5, 5.0, 6.0] -&gt; média 4.833333333333333
+Bia: [8.5, 7.0, 9.0] -&gt; média 8.166666666666666
+Duda: [5.0, 6.5, 4.0] -&gt; média 5.166666666666667
+
+Caio: média 7,2
+Elisa: média 9,5
+Fábio: média 4,8
+Bia: média 8,2
+Duda: média 5,2
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Aluno(…)</dt><dd>O molde de um aluno: <code>nome</code> e <code>notas</code>, as duas <code>val</code> (não mudam depois de criadas).</dd>
+  <dt>val media = notas.average()</dt><dd>Uma propriedade calculada quando o aluno é criado: a média das três notas, um <code>Double</code>.</dd>
+  <dt>listOf( … , )</dt><dd>Um aluno por linha deixa a turma fácil de ler. A vírgula depois do último é permitida (a "vírgula final"): assim, para pôr mais um aluno, você só acrescenta uma linha.</dd>
+  <dt>média 7.166666666666667</dt><dd>O <code>println</code> mostra o <code>Double</code> com todas as casas, e com <strong>ponto</strong>. Ninguém quer isso num boletim.</dd>
+  <dt>"…média %.1f".format(it.media)</dt><dd>O <code>%.1f</code> é trocado pela média com <strong>uma</strong> casa decimal, arredondada: 7,1666… vira <code>7,2</code>. E sai com <strong>vírgula</strong>, porque o <code>format</code> usa o idioma do computador da Ana, o português do Brasil.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Bia: média 8,2;;src:%\.1f">
+<p class="try-task"><strong>Missão:</strong> o boletim está saindo com todas as casas. Troque o <code>println</code> por <code>println("${aluno.nome}: média %.1f".format(aluno.media))</code>. Deve aparecer <code>Bia: média 8,2</code>.</p>
+<pre class="script" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+    )
+    for (aluno in turma) {
+        println("${aluno.nome}: média ${aluno.media}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+    )
+    for (aluno in turma) {
+        println("${aluno.nome}: média %.1f".format(aluno.media))
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao2">Versão 2 · Situação e aprovados</h2>
+<p>Agora, a regra da escola. Uma função recebe a média e devolve o texto da situação. Depois, o <code>partition</code> separa a turma em duas listas: quem passou e quem não passou.</p>
+
+<pre class="file" data-file="notas.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    turma.forEach { println("${it.nome}: %.1f, ${situacao(it.media)}".format(it.media)) }
+    val (aprovados, outros) = turma.partition { it.media &gt;= 7.0 }
+    println("Aprovados: ${aprovados.map { it.nome }}")
+    println("Não aprovados: ${outros.map { it.nome }}")
+    println("Aprovados: ${aprovados.size} de ${turma.size}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/notas">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+Caio: 7,2, aprovado(a)
+Elisa: 9,5, aprovado(a)
+Fábio: 4,8, reprovado(a)
+Bia: 8,2, aprovado(a)
+Duda: 5,2, recuperação
+Aprovados: [Caio, Elisa, Bia]
+Não aprovados: [Fábio, Duda]
+Aprovados: 3 de 5
+</pre>
+
+<dl class="anatomy">
+  <dt>fun situacao(media: Double): String = when { … }</dt><dd>Uma função de uma expressão só (veja <a href="funcao-expressao.html">Funções de Uma Expressão</a>). O <code>when</code> sem argumento testa as condições de cima para baixo e para na primeira verdadeira. Por isso a segunda linha pode ser só <code>media &gt;= 5.0</code>: se chegou ali, a média já é menor que 7.</dd>
+  <dt>"${it.nome}: %.1f, ${situacao(it.media)}"</dt><dd>Os <code>${…}</code> são preenchidos primeiro, pelo template; depois o <code>format</code> troca o <code>%.1f</code> pela média.</dd>
+  <dt>val (aprovados, outros) = turma.partition { … }</dt><dd>Uma passada pela turma, duas listas de <code>Aluno</code>: a primeira com quem tem média 7 ou mais, a segunda com o resto. A desestruturação dá um nome a cada lista.</dd>
+  <dt>aprovados.map { it.nome }</dt><dd>De cada aluno, só o nome. Sem o <code>map</code>, o <code>println</code> mostraria os alunos inteiros, como <code>Aluno(nome=Caio, notas=[7.0, 7.0, 7.5])</code>.</dd>
+  <dt>"${aprovados.size} de ${turma.size}"</dt><dd>As duas contagens que a Marta escreve no fim do boletim.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Aprovados: [Caio, Elisa, Bia];;src:partition">
+<p class="try-task"><strong>Missão:</strong> falta a lista dos aprovados. Troque a linha do <code>?</code> por <code>val (aprovados, outros) = turma.partition { it.media &gt;= 7.0 }</code> e mostre <code>println("Aprovados: ${aprovados.map { it.nome }}")</code>. Deve aparecer <code>Aprovados: [Caio, Elisa, Bia]</code>.</p>
+<pre class="script" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    println("Aprovados: ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    val (aprovados, outros) = turma.partition { it.media &gt;= 7.0 }
+    println("Aprovados: ${aprovados.map { it.nome }}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao3">Versão 3 · O ranking</h2>
+<p>A Marta quer a turma da maior média para a menor, com a posição de cada um e as colunas alinhadas.</p>
+
+<pre class="file" data-file="notas.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    val ranking = turma.sortedByDescending { it.media }
+    ranking.forEachIndexed { i, aluno -&gt;
+        val nome = aluno.nome.padEnd(6)
+        println("${i + 1}º $nome %4.1f  ${situacao(aluno.media)}".format(aluno.media))
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/notas">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+1º Elisa   9,5  aprovado(a)
+2º Bia     8,2  aprovado(a)
+3º Caio    7,2  aprovado(a)
+4º Duda    5,2  recuperação
+5º Fábio   4,8  reprovado(a)
+</pre>
+
+<dl class="anatomy">
+  <dt>turma.sortedByDescending { it.media }</dt><dd>Uma lista nova, da maior média para a menor. A <code>turma</code> continua na ordem da chamada: o ranking é uma cópia.</dd>
+  <dt>forEachIndexed { i, aluno -&gt; … }</dt><dd>A posição vem junto (começando em 0), por isso <code>${i + 1}º</code>.</dd>
+  <dt>aluno.nome.padEnd(6)</dt><dd>"Preencher no fim": completa o nome com espaços até ter 6 caracteres. <code>"Bia"</code> vira <code>"Bia   "</code>, e as médias ficam todas na mesma coluna (veja <a href="strings-metodos.html">Métodos de String</a>).</dd>
+  <dt>%4.1f</dt><dd>O <code>4</code> é a largura mínima: a média ocupa pelo menos 4 caracteres, com espaços à esquerda. Assim, uma média 10,0 (4 caracteres) e uma 9,5 (3) terminariam alinhadas.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:1º Elisa;;out:5º Fábio;;src:sortedByDescending">
+<p class="try-task"><strong>Missão:</strong> o ranking está de cabeça para baixo: o primeiro lugar é de quem tem a menor média. Troque <code>sortedBy</code> por <code>sortedByDescending</code>. Deve aparecer <code>1º Elisa</code> no começo e <code>5º Fábio</code> no fim.</p>
+<pre class="script" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    val ranking = turma.sortedBy { it.media }
+    ranking.forEachIndexed { i, aluno -&gt;
+        println("${i + 1}º ${aluno.nome.padEnd(6)} %4.1f".format(aluno.media))
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    val ranking = turma.sortedByDescending { it.media }
+    ranking.forEachIndexed { i, aluno -&gt;
+        println("${i + 1}º ${aluno.nome.padEnd(6)} %4.1f".format(aluno.media))
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao4">Versão 4 · O relatório</h2>
+<p>Por fim, o cabeçalho, as linhas de separação e o resumo da turma. Só o <code>main</code> muda; a classe e a função <code>situacao</code> ficam iguais.</p>
+
+<pre class="file" data-file="notas.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Elisa", listOf(10.0, 9.5, 9.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Bia", listOf(8.5, 7.0, 9.0)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+    )
+    println("   Aluno  Média  Situação")
+    println("-".repeat(30))
+    turma.sortedByDescending { it.media }.forEachIndexed { i, aluno -&gt;
+        val nome = aluno.nome.padEnd(6)
+        println("${i + 1}º $nome %4.1f  ${situacao(aluno.media)}".format(aluno.media))
+    }
+    println("-".repeat(30))
+    val mediaTurma = turma.map { it.media }.average()
+    println("Média da turma: %.1f".format(mediaTurma))
+    val melhor = turma.maxBy { it.media }
+    println("Melhor média: ${melhor.nome}")
+    val (aprovados, _) = turma.partition { it.media &gt;= 7.0 }
+    println("Aprovados: ${aprovados.size} de ${turma.size}")
+    val porSituacao = turma.groupBy { situacao(it.media) }
+    for ((sit, alunos) in porSituacao) {
+        println("$sit: ${alunos.joinToString { it.nome }}")
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/notas">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+   Aluno  Média  Situação
+------------------------------
+1º Elisa   9,5  aprovado(a)
+2º Bia     8,2  aprovado(a)
+3º Caio    7,2  aprovado(a)
+4º Duda    5,2  recuperação
+5º Fábio   4,8  reprovado(a)
+------------------------------
+Média da turma: 7,0
+Melhor média: Elisa
+Aprovados: 3 de 5
+aprovado(a): Caio, Elisa, Bia
+reprovado(a): Fábio
+recuperação: Duda
+</pre>
+
+<dl class="anatomy">
+  <dt>"-".repeat(30)</dt><dd>Repete o traço 30 vezes: a linha de separação.</dd>
+  <dt>turma.map { it.media }.average()</dt><dd>Primeiro uma lista só com as médias, depois a média delas. Daria o mesmo com <code>turma.sumOf { it.media } / turma.size</code>.</dd>
+  <dt>Média da turma: 7,0</dt><dd>Atenção: a conta dá 6,966…, e o <code>%.1f</code> arredondou para <code>7,0</code>. O arredondamento é só na hora de <strong>mostrar</strong>: o valor guardado em <code>mediaTurma</code> continua 6,966…, e um <code>if (mediaTurma &gt;= 7.0)</code> daria <code>false</code>. Compare sempre o número, nunca o texto formatado.</dd>
+  <dt>turma.maxBy { it.media }</dt><dd>O <strong>aluno</strong> com a maior média (o objeto inteiro, por isso <code>melhor.nome</code>).</dd>
+  <dt>val (aprovados, _) = …</dt><dd>Aqui só a lista dos aprovados interessa; o <code>_</code> ignora a outra.</dd>
+  <dt>turma.groupBy { situacao(it.media) }</dt><dd>Um mapa de situação para a lista de alunos. Os grupos aparecem na ordem em que cada situação surgiu na chamada: Caio (aprovado), depois Fábio (reprovado), depois Duda (recuperação).</dd>
+  <dt>alunos.joinToString { it.nome }</dt><dd>Junta os nomes num texto só, separados por <code>, </code> (vírgula e espaço), sem os colchetes da lista.</dd>
+</dl>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um aluno sem notas (sem erro, resultado errado)</strong>
+<p>A Gabi entrou na turma esta semana e ainda não fez prova nenhuma:</p>
+<pre class="file" data-file="semnotas.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val gabi = Aluno("Gabi", listOf())
+    println("${gabi.nome}: %.1f, ${situacao(gabi.media)}".format(gabi.media))
+}
+</pre>
+<pre class="term" data-cwd="~/notas">$ kotlinc semnotas.kt -include-runtime -d semnotas.jar
+$ java -jar semnotas.jar
+Gabi: NaN, reprovado(a)
+</pre>
+<p>Dois problemas, nenhuma mensagem de erro. A média de uma lista vazia é <code>NaN</code> ("não é um número"), e o <code>format</code> mostra <code>NaN</code>. Pior: qualquer comparação com <code>NaN</code> dá <code>false</code>, então o <code>when</code> cai no <code>else</code> e a Gabi aparece como <strong>reprovada</strong>. <strong>Como consertar:</strong> trate o caso antes, por exemplo com um primeiro ramo no <code>when</code>: <code>media.isNaN() -&gt; "sem notas"</code>, ou conferindo <code>aluno.notas.isEmpty()</code> antes de mostrar a média.</p>
+</div>
+
+<div class="cenario">
+<strong>A nota digitada com vírgula</strong>
+<p>O <code>format</code> mostra as notas com vírgula. Mas, se a nota vier digitada assim (de um <a href="readln.html">readln</a> ou de um arquivo), o <code>toDouble()</code> não entende:</p>
+<pre class="file" data-file="virgula.kt">fun main() {
+    val digitada = "9,5"
+    val nota = digitada.toDouble()
+    println(nota)
+}
+</pre>
+<pre class="term" data-cwd="~/notas">$ kotlinc virgula.kt -include-runtime -d virgula.jar
+$ java -jar virgula.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "9,5"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at VirgulaKt.main(virgula.kt:3)
+	at VirgulaKt.main(virgula.kt)
+$ echo $?
+1
+</pre>
+<p>"Exceção de formato de número: para o texto <code>"9,5"</code>." O <code>toDouble()</code> só aceita o ponto, seja qual for o idioma do computador. As quatro primeiras linhas do <code>at</code> são de dentro do Java (<code>java.base</code>); a sua é <code>virgula.kt:3</code>. <strong>Como consertar:</strong> troque a vírgula pelo ponto antes de converter, <code>digitada.replace(",", ".").toDouble()</code>:</p>
+<pre class="file" data-file="virgula2.kt">fun main() {
+    val digitada = "9,5"
+    println(digitada.replace(",", ".").toDouble())
+    println("%.1f".format(9.5))
+}
+</pre>
+<pre class="term" data-cwd="~/notas">$ kotlinc virgula2.kt -include-runtime -d virgula2.jar
+$ java -jar virgula2.jar
+9.5
+9,5
+</pre>
+<p>Dentro do programa, o número é <code>9.5</code>; só na hora de mostrar o <code>format</code> põe a vírgula. Para não ter surpresa com texto que não é número nenhum, use <code>toDoubleOrNull()</code> (veja <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>A turma vazia e o <code>maxBy</code></strong>
+<pre class="file" data-file="vazia.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf&lt;Aluno&gt;()
+    val melhor = turma.maxBy { it.media }
+    println("Melhor média: ${melhor.nome}")
+}
+</pre>
+<pre class="term" data-cwd="~/notas">$ kotlinc vazia.kt -include-runtime -d vazia.jar
+$ java -jar vazia.jar
+Exception in thread "main" java.util.NoSuchElementException
+	at VaziaKt.main(vazia.kt:12)
+	at VaziaKt.main(vazia.kt)
+</pre>
+<p>Numa turma sem ninguém não existe "o melhor", e o <code>maxBy</code> lança <code>NoSuchElementException</code>, sem mensagem. A linha <code>vazia.kt:12</code> não existe (o arquivo tem 9): o <code>maxBy</code> é uma função <em>inline</em>, copiada para dentro do <code>main</code>, e essas linhas copiadas ganham números depois do fim do arquivo. <strong>Como consertar:</strong> <code>maxByOrNull</code>, que devolve <code>null</code>, com um valor de reserva:</p>
+<pre class="file" data-file="vazia2.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun main() {
+    val turma = listOf&lt;Aluno&gt;()
+    val melhor = turma.maxByOrNull { it.media }
+    println("Melhor média: ${melhor?.nome ?: "ninguém"}")
+}
+</pre>
+<pre class="term" data-cwd="~/notas">$ kotlinc vazia2.kt -include-runtime -d vazia2.jar
+$ java -jar vazia2.jar
+Melhor média: ninguém
+</pre>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para separar a turma em aprovados e os outros numa linha só:</p>
+<div class="ex-code">val (aprovados, outros) = turma.<input data-answer="partition" aria-label="nome da função"> { it.media &gt;= 7.0 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println("%.1f".format(listOf(7.0, 7.0, 7.5).average()))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="7,2" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Qual linha monta o ranking da <strong>maior</strong> média para a menor?</p>
+<label><input type="radio" name="q3"> <code>turma.sortedBy { it.media }</code></label>
+<label><input type="radio" name="q3"> <code>turma.sortedByDescending { it.media }</code></label>
+<label><input type="radio" name="q3"> <code>turma.reversed()</code></label>
+<label><input type="radio" name="q3"> <code>turma.maxBy { it.media }</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com a função <code>situacao</code> deste projeto, o que devolve <code>situacao(listOf&lt;Double&gt;().average())</code>?</p>
+<label><input type="radio" name="q4"> <code>"aprovado(a)"</code></label>
+<label><input type="radio" name="q4"> <code>"recuperação"</code></label>
+<label><input type="radio" name="q4"> <code>"reprovado(a)"</code></label>
+<label><input type="radio" name="q4"> Lança uma exceção</label>
+</div>
+
+<h3>Missão final: quem ficou de recuperação</h3>
+
+<div class="trykotlin" data-goal="out:Recuperação: Duda, Gui;;src:filter|groupBy|partition">
+<p class="try-task"><strong>Missão:</strong> a Marta precisa mandar um bilhete para quem ficou de recuperação. Troque o <code>?</code>: escolha os alunos com <code>turma.filter { situacao(it.media) == "recuperação" }</code> e mostre os nomes com <code>joinToString { it.nome }</code>. Deve aparecer <code>Recuperação: Duda, Gui</code>.</p>
+<pre class="script" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Gui", listOf(6.0, 6.5, 7.0)),
+    )
+    println("Recuperação: ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Aluno(val nome: String, val notas: List&lt;Double&gt;) {
+    val media = notas.average()
+}
+
+fun situacao(media: Double): String = when {
+    media &gt;= 7.0 -&gt; "aprovado(a)"
+    media &gt;= 5.0 -&gt; "recuperação"
+    else -&gt; "reprovado(a)"
+}
+
+fun main() {
+    val turma = listOf(
+        Aluno("Caio", listOf(7.0, 7.0, 7.5)),
+        Aluno("Duda", listOf(5.0, 6.5, 4.0)),
+        Aluno("Fábio", listOf(3.5, 5.0, 6.0)),
+        Aluno("Gui", listOf(6.0, 6.5, 7.0)),
+    )
+    val recuperacao = turma.filter { situacao(it.media) == "recuperação" }
+    println("Recuperação: ${recuperacao.joinToString { it.nome }}")
+}
+</pre>
+</div>
+
+<p>O Gui tem média 6,5 (6 + 6,5 + 7 = 19,5, dividido por 3): fica de recuperação junto com a Duda (5,2). O Caio passou (7,2) e o Fábio ficou abaixo de 5 (4,8).</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <code>data class</code> com <code>val media = notas.average()</code> guarda cada aluno com a média já calculada.</li>
+  <li><code>"%.1f".format(media)</code> mostra uma casa decimal, arredondada e com vírgula; o número guardado não muda, então compare o número, não o texto.</li>
+  <li><code>when</code> sem argumento decide a situação; <code>partition</code> separa aprovados e o resto numa passada.</li>
+  <li><code>sortedByDescending { it.media }</code> monta o ranking numa cópia; <code>forEachIndexed</code> dá a posição e <code>padEnd</code> alinha as colunas.</li>
+  <li><code>map</code> + <code>average</code>, <code>maxBy</code>, <code>groupBy</code> e <code>joinToString</code> fecham o relatório.</li>
+  <li>Cuidados reais: lista vazia dá <code>NaN</code> (e vira "reprovado"), <code>"9,5".toDouble()</code> lança <code>NumberFormatException</code> e <code>maxBy</code> numa turma vazia lança <code>NoSuchElementException</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
