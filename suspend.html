@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções suspend e delay — funções que sabem esperar | Guia Kotlin</title>
+<meta name="description" content="Funções suspend e delay do Kotlin para quem nunca programou: o que a palavra suspend quer dizer, escrever as suas próprias funções suspend (com e sem valor de retorno), delay × Thread.sleep com a ordem e os tempos reais, suspend fun main, quem pode chamar quem, e os erros reais de chamar delay fora de uma coroutine (can only be called from a coroutine or another suspend function) e dentro de uma lambda comum.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções suspend e delay</span></h1>
+
+<p class="intro">Nas duas aulas anteriores, o <code>delay(1000)</code> fez as coroutines esperarem sem prender a thread. O <code>delay</code> é uma <strong>função suspend</strong>: uma função que pode <strong>pausar</strong> no meio e continuar depois. Nesta aula você vai escrever as suas próprias funções suspend para a padaria da Ana, ver de perto a diferença entre <code>delay</code> e <code>Thread.sleep</code>, e entender o erro mais comum de quem começa com coroutines: chamar <code>delay</code> num lugar que não sabe esperar.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que a palavra <code>suspend</code> ("suspender") muda numa função.</li>
+  <li>Escrever funções <code>suspend</code>, com e sem valor de retorno.</li>
+  <li>Que, dentro de uma coroutine, as chamadas suspend acontecem <strong>uma depois da outra</strong>.</li>
+  <li><code>delay</code> × <code>Thread.sleep</code>: a ordem e os tempos reais.</li>
+  <li>A regra de quem pode chamar quem, e o <code>suspend fun main</code>.</li>
+  <li>Os erros reais: <code>can only be called from a coroutine or another suspend function</code> e <code>suspension functions can only be called within coroutine body</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>, na máquina da Ana, compilados na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, com a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
+</pre>
+
+<hr>
+
+<h2>A ideia: um passo da receita com "espere"</h2>
+<p>A receita do café da padaria diz: "ponha a água no filtro, <strong>espere</strong> 3 minutos, sirva". Quem segue uma receita dessas pode fazer duas coisas na hora do "espere":</p>
+<ul>
+  <li>ficar parado olhando para o filtro (é o <code>Thread.sleep</code>: a pessoa fica presa);</li>
+  <li>ligar o timer e ir atender alguém, voltando quando ele tocar (é o <code>delay</code>: a coroutine pausa e a pessoa fica livre).</li>
+</ul>
+<p>Uma <strong>função suspend</strong> é uma receita que tem um "espere com timer" no meio. A palavra <code>suspend</code> avisa: "esta função pode pausar". Só quem sabe lidar com pausas (uma coroutine, ou outra função suspend) pode seguir essa receita.</p>
+
+<hr>
+
+<h2>1. A primeira função suspend</h2>
+
+<pre class="file" data-file="cafe.kt">import kotlinx.coroutines.*
+
+suspend fun passarCafe() {
+    println("Passando o café...")
+    delay(300)
+    println("Café pronto!")
+}
+
+fun main() = runBlocking {
+    passarCafe()
+    println("Servindo a Bia")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar cafe.kt -include-runtime -d cafe.jar
+$ java -cp cafe.jar:kotlinx-coroutines-core-jvm-1.11.0.jar CafeKt
+Passando o café...
+Café pronto!
+Servindo a Bia
+</pre>
+
+<dl class="anatomy">
+  <dt>suspend fun passarCafe()</dt><dd>Uma <a href="funcoes.html">função</a> comum com a palavra <code>suspend</code> na frente. Ela pode chamar outras funções suspend, como o <code>delay</code>.</dd>
+  <dt>delay(300)</dt><dd>"Atrasar". Pausa a coroutine por 300 milissegundos <strong>sem prender a thread</strong>. O número é um <code>Long</code> de milissegundos (1000 = 1 segundo).</dd>
+  <dt>passarCafe() e depois Servindo</dt><dd>Repare: "Servindo a Bia" esperou o café. Dentro de uma coroutine, uma chamada suspend é como uma chamada comum: a linha de baixo só roda quando ela termina. A pausa não pula a ordem; ela só deixa a thread livre <strong>para outras coroutines</strong> durante a espera.</dd>
+</dl>
+
+<div class="note">
+<strong><code>suspend</code> não cria coroutine nenhuma</strong>
+<p>Marcar uma função com <code>suspend</code> não faz nada rodar "ao mesmo tempo". Quem cria coroutines são o <code>runBlocking</code>, o <code>launch</code> e o <code>async</code>. O <code>suspend</code> só diz que a função <strong>pode pausar</strong> enquanto roda dentro de uma delas.</p>
+</div>
+
+<div class="trykotlin" data-goal="semerro;;out:Café pronto!;;src:suspend\s+fun\s+passarCafe">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque a função usa <code>delay</code> sem ser <code>suspend</code>. Rode, leia o erro e acrescente a palavra <code>suspend</code> antes de <code>fun passarCafe()</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun passarCafe() {
+    println("Passando o café...")
+    delay(300)
+    println("Café pronto!")
+}
+
+fun main() = runBlocking {
+    passarCafe()
+    println("Servindo a Bia")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+suspend fun passarCafe() {
+    println("Passando o café...")
+    delay(300)
+    println("Café pronto!")
+}
+
+fun main() = runBlocking {
+    passarCafe()
+    println("Servindo a Bia")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Função suspend que devolve um valor</h2>
+<p>Uma função suspend pode ter parâmetros e devolver um valor, como qualquer função (<a href="parametros.html">Parâmetros e Retorno</a>). A Ana consulta o preço de cada produto no sistema do fornecedor, que demora um pouco para responder. O <code>delay(200)</code> faz o papel dessa demora:</p>
+
+<pre class="file" data-file="preco.kt">import kotlinx.coroutines.*
+
+suspend fun buscarPreco(produto: String): Double {
+    delay(200)
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "bolo" -&gt; 25.0
+        else -&gt; 0.0
+    }
+}
+
+fun main() = runBlocking {
+    val pao = buscarPreco("pão")
+    val bolo = buscarPreco("bolo")
+    println("Pão: $pao")
+    println("Bolo: $bolo")
+    println("Total: ${pao * 4 + bolo}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar preco.kt -include-runtime -d preco.jar
+$ java -cp preco.jar:kotlinx-coroutines-core-jvm-1.11.0.jar PrecoKt
+Pão: 0.75
+Bolo: 25.0
+Total: 28.0
+</pre>
+
+<dl class="anatomy">
+  <dt>suspend fun buscarPreco(produto: String): Double</dt><dd>Recebe o nome do produto e devolve o preço, como uma função comum. A diferença é a pausa do meio.</dd>
+  <dt>val pao = buscarPreco("pão")</dt><dd>O valor chega <strong>depois</strong> da pausa, direto na variável. Não é preciso nada de especial para "pegar" o resultado: o código fica igual ao de sempre, de cima para baixo.</dd>
+  <dt>uma consulta, depois a outra</dt><dd>As duas consultas aconteceram em sequência (200 ms + 200 ms). Para fazer as duas <strong>ao mesmo tempo</strong> e juntar os resultados, existe o <code>async</code>, assunto de <a href="async-await.html">async e await</a>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Como uma função pausa e continua?</strong>
+<p>O compilador do Kotlin corta cada função suspend em pedaços, um a cada ponto de pausa, e guarda num objeto onde ela parou e o valor das variáveis. Quando a espera acaba, a biblioteca chama o pedaço seguinte. Você não precisa ver nada disso: escreve a função de cima para baixo, e o Kotlin cuida do resto.</p>
+</div>
+
+<hr>
+
+<h2>3. <code>delay</code> × <code>Thread.sleep</code></h2>
+<p>Os dois esperam. A diferença aparece quando há <strong>duas</strong> coroutines na mesma thread. Primeiro com <code>Thread.sleep</code>:</p>
+
+<pre class="file" data-file="sleep.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(2) { i -&gt;
+            println("Forno: bandeja ${i + 1}")
+            Thread.sleep(200)
+        }
+    }
+    launch {
+        repeat(2) { i -&gt;
+            println("Caixa: cliente ${i + 1}")
+            Thread.sleep(150)
+        }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar sleep.kt -include-runtime -d sleep.jar
+$ time java -cp sleep.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SleepKt
+Tarefas lançadas
+Forno: bandeja 1
+Forno: bandeja 2
+Caixa: cliente 1
+Caixa: cliente 2
+
+real	0m0,774s
+user	0m0,089s
+sys	0m0,025s
+</pre>
+
+<p>Agora o mesmo programa, trocando só os dois <code>Thread.sleep</code> por <code>delay</code> (o arquivo <code>comdelay.kt</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar comdelay.kt -include-runtime -d comdelay.jar
+$ time java -cp comdelay.jar:kotlinx-coroutines-core-jvm-1.11.0.jar ComdelayKt
+Tarefas lançadas
+Forno: bandeja 1
+Caixa: cliente 1
+Caixa: cliente 2
+Forno: bandeja 2
+
+real	0m0,471s
+user	0m0,086s
+sys	0m0,027s
+</pre>
+
+<dl class="anatomy">
+  <dt>com Thread.sleep: o forno inteiro, depois o caixa</dt><dd>O <code>Thread.sleep</code> prende a thread. Como as duas coroutines dividem a mesma thread (a do <code>runBlocking</code>), o caixa não conseguiu começar enquanto o forno "dormia". O tempo total é a soma de tudo: 200 + 200 + 150 + 150 = 700 ms, mais o tempo de a JVM abrir (deu 0,774 s).</dd>
+  <dt>com delay: intercalados</dt><dd>Cada <code>delay</code> libera a thread, e o caixa trabalha enquanto o forno espera. O tempo total é o da tarefa mais longa: 400 ms do forno, mais a abertura da JVM (deu 0,471 s).</dd>
+</dl>
+
+<p>Os tempos do <code>time</code> variam um pouco a cada vez; a ordem das linhas, não (é uma thread só). A regra que sai daqui: <strong>dentro de coroutines, espere com <code>delay</code></strong>. Um <code>Thread.sleep</code> trava todas as coroutines que dividem a thread.</p>
+
+<hr>
+
+<h2>4. Quem pode chamar quem</h2>
+<p>A regra é uma só: uma função suspend só pode ser chamada de um lugar que sabe pausar.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>De onde</th><th>Chamar função comum</th><th>Chamar função suspend</th></tr>
+<tr><td>Função comum (<code>fun</code>)</td><td>Pode</td><td><strong>Não pode</strong> (erro de compilação)</td></tr>
+<tr><td>Função <code>suspend fun</code></td><td>Pode</td><td>Pode</td></tr>
+<tr><td>Dentro de <code>runBlocking { }</code>, <code>launch { }</code>, <code>async { }</code></td><td>Pode</td><td>Pode (é uma coroutine)</td></tr>
+<tr><td>Dentro de <code>repeat { }</code>, <code>forEach { }</code>… numa coroutine</td><td>Pode</td><td>Pode (são funções <code>inline</code>: o bloco vira parte de quem chamou)</td></tr>
+<tr><td>Dentro de uma lambda comum, como <code>thread { }</code></td><td>Pode</td><td><strong>Não pode</strong></td></tr>
+</table>
+</div>
+
+<h3><code>suspend fun main</code></h3>
+<p>O próprio <code>main</code> pode ser suspend. Para um programa que só precisa esperar, sem lançar coroutines, é o jeito mais curto:</p>
+
+<pre class="file" data-file="smain.kt">import kotlinx.coroutines.delay
+
+suspend fun main() {
+    println("Passando o café...")
+    delay(300)
+    println("Café pronto!")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar smain.kt -include-runtime -d smain.jar
+$ java -cp smain.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SmainKt
+Passando o café...
+Café pronto!
+</pre>
+
+<p>O <code>import kotlinx.coroutines.delay</code> traz só o <code>delay</code> (em vez do <code>*</code>, que traz tudo). Um <code>suspend fun main</code> não tem um escopo para o <code>launch</code>: para lançar coroutines, continue com o <code>runBlocking</code> (<a href="runblocking-launch.html">runBlocking e launch</a>) ou use o <code>coroutineScope</code> (<a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>).</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de esperar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Esperar dentro de uma coroutine ou função suspend</td><td><code>delay(ms)</code></td></tr>
+<tr><td>Esperar num programa comum, sem coroutines</td><td><code>Thread.sleep(ms)</code> (prende a thread, o que ali não faz mal)</td></tr>
+<tr><td>Uma função sua precisa esperar</td><td>Marque-a com <code>suspend</code> e use <code>delay</code> (ou outras funções suspend) dentro</td></tr>
+<tr><td>O programa só espera, sem lançar tarefas</td><td><code>suspend fun main()</code></td></tr>
+<tr><td>O programa lança várias tarefas</td><td><code>fun main() = runBlocking { … }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>delay</code> fora de uma coroutine</strong>
+<pre class="file" data-file="foradelay.kt">import kotlinx.coroutines.*
+
+fun main() {
+    println("Passando o café...")
+    delay(300)
+    println("Café pronto!")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar foradelay.kt -include-runtime -d foradelay.jar
+foradelay.kt:5:5: error: suspend function 'suspend fun delay(timeMillis: Long): Unit' can only be called from a coroutine or another suspend function.
+    delay(300)
+    ^^^^^
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>foradelay.kt:5:5</dt><dd>Linha 5, coluna 5: o <code>delay</code>.</dd>
+  <dt>suspend function 'suspend fun delay(timeMillis: Long): Unit'</dt><dd>"A função suspend <code>delay</code>", com a assinatura completa: recebe <code>timeMillis</code> ("tempo em milissegundos"), um <code>Long</code>, e não devolve nada (<code>Unit</code>).</dd>
+  <dt>can only be called from a coroutine or another suspend function</dt><dd>"Só pode ser chamada de uma coroutine ou de outra função suspend." O <code>main</code> aqui é uma função comum.</dd>
+</dl>
+<p><strong>Como consertar:</strong> <code>fun main() = runBlocking { … }</code> ou <code>suspend fun main()</code>. O mesmo erro aparece, com o nome da <strong>sua</strong> função, quando uma função comum chama uma função suspend sua:</p>
+<pre class="file" data-file="chamarcomum.kt">import kotlinx.coroutines.*
+
+suspend fun passarCafe() {
+    delay(300)
+    println("Café pronto!")
+}
+
+fun atender() {
+    passarCafe()
+}
+
+fun main() = runBlocking {
+    atender()
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar chamarcomum.kt -include-runtime -d chamarcomum.jar
+chamarcomum.kt:9:5: error: suspend function 'suspend fun passarCafe(): Unit' can only be called from a coroutine or another suspend function.
+    passarCafe()
+    ^^^^^^^^^^
+</pre>
+<p>O <code>main</code> é uma coroutine, mas o <code>atender</code>, que está no meio do caminho, é uma função comum. <strong>Como consertar:</strong> <code>suspend fun atender()</code>. O "suspend" sobe pela corrente de chamadas até chegar numa coroutine.</p>
+</div>
+
+<div class="cenario">
+<strong><code>delay</code> dentro de uma lambda comum</strong>
+<pre class="file" data-file="lambda.kt">import kotlinx.coroutines.*
+import kotlin.concurrent.thread
+
+fun main() = runBlocking {
+    repeat(2) {
+        delay(100)
+        println("Pão ${it + 1}")
+    }
+    thread {
+        delay(100)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar lambda.kt -include-runtime -d lambda.jar
+lambda.kt:10:9: error: suspension functions can only be called within coroutine body.
+        delay(100)
+        ^^^^^
+</pre>
+<p>"Funções de suspensão só podem ser chamadas dentro do corpo de uma coroutine." O <code>delay</code> da linha 6, dentro do <code>repeat</code>, foi aceito: o <code>repeat</code> é <code>inline</code>, e o bloco dele faz parte da coroutine. O da linha 10 está dentro da lambda do <code>thread { }</code>, que vai rodar em outra thread, fora de qualquer coroutine. <strong>Como consertar:</strong> dentro de coroutines, troque o <code>thread { }</code> por <code>launch { }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>Thread.sleep</code> numa coroutine (sem erro nenhum)</strong>
+<p>Este não dá mensagem: o programa compila e roda, só que as outras coroutines da mesma thread ficam travadas, como na seção 3. Se o programa com coroutines está fazendo uma coisa de cada vez quando deveria intercalar, procure um <code>Thread.sleep</code> (ou outra espera que prende a thread) dentro delas.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>suspend fun f() { … }</code></td><td>Função que pode pausar; só pode ser chamada de coroutines e de outras funções suspend</td></tr>
+<tr><td><code>suspend fun f(x: String): Double</code></td><td>Função suspend com parâmetro e valor de retorno</td></tr>
+<tr><td><code>delay(300)</code></td><td>Pausa a coroutine por 300 ms sem prender a thread</td></tr>
+<tr><td><code>Thread.sleep(300)</code></td><td>Prende a thread por 300 ms (evite dentro de coroutines)</td></tr>
+<tr><td><code>suspend fun main() { … }</code></td><td><code>main</code> que pode chamar funções suspend</td></tr>
+<tr><td><code>import kotlinx.coroutines.delay</code></td><td>Importa só o <code>delay</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra que falta</h3>
+<p>Complete para a função poder chamar <code>delay</code>:</p>
+<div class="ex-code"><input data-answer="suspend" aria-label="modificador"> fun assarPao() { delay(500) }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quanto tempo?</h3>
+<p>Dentro de um <code>runBlocking</code>, a Ana chama <code>buscarPreco("pão")</code> e depois <code>buscarPreco("bolo")</code>, e cada uma tem um <code>delay(200)</code>. Quantos milissegundos, no mínimo, as duas levam juntas?</p>
+<div class="ex-code"><input data-answer="400" aria-label="milissegundos"> ms</div>
+</div>
+
+<div class="exercise">
+<h3>3. Que função espera sem prender a thread?</h3>
+<div class="ex-code"><input data-answer="delay|delay()" aria-label="nome da função"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Uma função comum <code>fun atender()</code> chama a sua <code>suspend fun passarCafe()</code>. O que acontece?</p>
+<label><input type="radio" name="q4"> Roda normalmente, só que sem pausar</label>
+<label><input type="radio" name="q4"> Erro de compilação: <code>can only be called from a coroutine or another suspend function</code></label>
+<label><input type="radio" name="q4"> Uma exceção quando o programa roda</label>
+<label><input type="radio" name="q4"> O <code>passarCafe</code> vira uma coroutine nova sozinho</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Duas coroutines no mesmo <code>runBlocking</code> usam <code>Thread.sleep(200)</code> em vez de <code>delay(200)</code>. O que muda?</p>
+<label><input type="radio" name="q5"> Nada, os dois são iguais</label>
+<label><input type="radio" name="q5"> O programa não compila</label>
+<label><input type="radio" name="q5"> Uma coroutine trava a outra: elas deixam de se intercalar e o tempo total vira a soma das esperas</label>
+<label><input type="radio" name="q5"> As linhas saem em ordem diferente a cada vez</label>
+</div>
+
+<h3>Missão final: forno e caixa ao mesmo tempo</h3>
+
+<div class="trykotlin" data-goal="outre:Forno: bandeja 1\nCaixa: cliente 1\nCaixa: cliente 2\nForno: bandeja 2">
+<p class="try-task"><strong>Missão:</strong> o forno e o caixa não estão se intercalando: o caixa só começa depois das duas bandejas. Troque os <code>Thread.sleep</code> por <code>delay</code>, para o caixa atender enquanto o forno espera. A saída deve ficar: bandeja 1, cliente 1, cliente 2, bandeja 2.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(2) { i -&gt;
+            println("Forno: bandeja ${i + 1}")
+            Thread.sleep(200)
+        }
+    }
+    launch {
+        repeat(2) { i -&gt;
+            println("Caixa: cliente ${i + 1}")
+            Thread.sleep(150)
+        }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    launch {
+        repeat(2) { i -&gt;
+            println("Forno: bandeja ${i + 1}")
+            delay(200)
+        }
+    }
+    launch {
+        repeat(2) { i -&gt;
+            println("Caixa: cliente ${i + 1}")
+            delay(150)
+        }
+    }
+    println("Tarefas lançadas")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>suspend fun</code> é uma função que pode <strong>pausar</strong>. Ela pode ter parâmetros e devolver valores como qualquer função.</li>
+  <li><code>suspend</code> não cria coroutine: dentro de uma coroutine, as chamadas suspend acontecem uma depois da outra.</li>
+  <li><code>delay(ms)</code> pausa sem prender a thread; <code>Thread.sleep(ms)</code> prende e trava as outras coroutines da mesma thread.</li>
+  <li>Função suspend só pode ser chamada de coroutines e de outras funções suspend; senão, o erro real é <code>can only be called from a coroutine or another suspend function</code>.</li>
+  <li>Dentro de lambdas <code>inline</code> (<code>repeat</code>, <code>forEach</code>) pode; dentro de lambdas comuns (<code>thread { }</code>), não: <code>suspension functions can only be called within coroutine body</code>.</li>
+  <li><code>suspend fun main()</code> é o jeito curto para um programa que só espera.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
