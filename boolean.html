@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Booleanos (Boolean) — true, false e as perguntas de sim ou não | Guia Kotlin</title>
+<meta name="description" content="O tipo Boolean do Kotlin para quem nunca programou: true e false, comparações que viram Boolean (estoque > 0), os operadores !, && e ||, inverter com !, usar no if, converter texto com toBoolean e toBooleanStrict, bons nomes (estaAberta, temEstoque) e os erros reais do Kotlin 2.5 (condition type mismatch, unresolved reference 'True', = no lugar de ==).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Booleanos (Boolean)</span></h1>
+
+<p class="intro">A padaria está aberta? Tem pão de queijo? A Ana passou de ano? Perguntas de <strong>sim ou não</strong> aparecem o tempo todo num programa, e a resposta delas tem um tipo próprio: o <code>Boolean</code>. Ele só tem dois valores possíveis, <code>true</code> ("verdadeiro") e <code>false</code> ("falso"). O nome vem de George Boole, o matemático que estudou essas contas de verdadeiro e falso. Nesta aula você vai criar booleanos, ver como as <strong>comparações</strong> produzem booleanos e como combiná-los.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como criar um <code>Boolean</code> com <code>true</code> e <code>false</code>.</li>
+  <li>Como uma comparação (<code>estoque &gt; 0</code>, <code>nome == "Ana"</code>) vira um <code>Boolean</code>.</li>
+  <li>Os três operadores lógicos: <code>!</code> (não), <code>&amp;&amp;</code> (e) e <code>||</code> (ou).</li>
+  <li>Como um <code>Boolean</code> decide o que o programa faz (<code>if</code>) e como invertê-lo (<code>luz = !luz</code>).</li>
+  <li>Como transformar o texto <code>"true"</code> num <code>Boolean</code>.</li>
+  <li>Bons nomes para booleanos e os erros reais do <code>kotlinc</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a plaquinha da porta</h2>
+<p>Na porta da padaria há uma plaquinha pendurada com dois lados: <em>ABERTO</em> e <em>FECHADO</em>. Ela nunca mostra "meio aberto" nem "talvez": é um lado ou o outro. Para mudar, basta <strong>virar</strong> a plaquinha.</p>
+<p>Um <code>Boolean</code> é essa plaquinha: <code>true</code> ou <code>false</code>, nada mais. Virar a plaquinha é o operador <code>!</code> ("não"). E as perguntas que o programa faz ("o estoque é maior que zero?") respondem sempre com um dos dois lados.</p>
+
+<hr>
+
+<h2>1. <code>true</code> e <code>false</code></h2>
+
+<pre class="file" data-file="aberta.kt">fun main() {
+    val aberta = true
+    val temPaoDeQueijo = false
+    println(aberta)
+    println(temPaoDeQueijo)
+    println(aberta::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc aberta.kt -include-runtime -d aberta.jar
+$ java -jar aberta.jar
+true
+false
+Boolean
+</pre>
+
+<dl class="anatomy">
+  <dt>true</dt><dd>"Verdadeiro". Uma palavra reservada do Kotlin, escrita <strong>sem aspas</strong> e toda em minúsculas.</dd>
+  <dt>false</dt><dd>"Falso". Também sem aspas.</dd>
+  <dt>aberta::class.simpleName → Boolean</dt><dd>A inferência descobriu o tipo <code>Boolean</code> sozinha (como em <a href="tipos.html">Os Tipos Básicos</a>). Com o tipo escrito: <code>val aberta: Boolean = true</code>.</dd>
+</dl>
+
+<p>Repare: <code>true</code> sem aspas é um <code>Boolean</code>; <code>"true"</code> com aspas é um <strong>texto</strong> que, por acaso, tem as letras t-r-u-e. São coisas diferentes (veja a seção 6).</p>
+
+<hr>
+
+<h2>2. Comparações dão <code>Boolean</code></h2>
+<p>Quase nunca você escreve <code>true</code> ou <code>false</code> direto. O normal é o <code>Boolean</code> nascer de uma <strong>comparação</strong>:</p>
+
+<pre class="file" data-file="comparar.kt">fun main() {
+    val idade = 17
+    val maiorDeIdade = idade &gt;= 18
+    println(maiorDeIdade)
+    val paes = 20
+    println(paes &gt; 0)
+    println(paes == 20)
+    println(paes != 20)
+    val nome = "Ana"
+    println(nome == "Ana")
+    println(nome == "ana")
+    println(nome.isEmpty())
+}
+</pre>
+
+<pre class="term">$ kotlinc comparar.kt -include-runtime -d comparar.jar
+$ java -jar comparar.jar
+false
+true
+true
+false
+true
+false
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>val maiorDeIdade = idade &gt;= 18</dt><dd>O Kotlin faz a pergunta "17 é maior ou igual a 18?", a resposta é <code>false</code>, e ela é guardada em <code>maiorDeIdade</code>, do tipo <code>Boolean</code>.</dd>
+  <dt>paes &gt; 0 → true</dt><dd>"20 é maior que 0?" Sim.</dd>
+  <dt>paes == 20 → true</dt><dd>Dois sinais de igual: "é igual a?". (Um sinal só, <code>=</code>, é "guarde", como em <a href="val-var.html">val e var</a>. Trocar um pelo outro é um erro clássico, em <a href="#errado">Quando dá errado</a>.)</dd>
+  <dt>paes != 20 → false</dt><dd>"É diferente de?" Não é.</dd>
+  <dt>nome == "Ana" e nome == "ana"</dt><dd>Textos também se comparam, letra por letra. Maiúscula e minúscula contam: <code>"Ana"</code> e <code>"ana"</code> são diferentes.</dd>
+  <dt>nome.isEmpty() → false</dt><dd>Muitas funções respondem com um <code>Boolean</code>: "o texto está vazio?" Não.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Pergunta</th><th>Exemplo</th></tr>
+<tr><td><code>==</code></td><td>é igual a?</td><td><code>paes == 20</code></td></tr>
+<tr><td><code>!=</code></td><td>é diferente de?</td><td><code>paes != 0</code></td></tr>
+<tr><td><code>&gt;</code>, <code>&lt;</code></td><td>é maior que? é menor que?</td><td><code>estoque &gt; 0</code></td></tr>
+<tr><td><code>&gt;=</code>, <code>&lt;=</code></td><td>é maior ou igual? é menor ou igual?</td><td><code>nota &gt;= 6.0</code></td></tr>
+</table>
+</div>
+<p>Os detalhes (como comparar textos por ordem alfabética, e a diferença entre <code>==</code> e <code>===</code>) estão em <a href="operadores-comparacao.html">Comparação</a>.</p>
+
+<div class="trykotlin" data-goal="out:Tem estoque? true;;src:temEstoque\s*=\s*estoque\s*&gt;\s*0">
+<p class="try-task"><strong>Missão:</strong> a lojinha tem 12 cadernos, mas o programa diz que não tem estoque, porque alguém escreveu <code>false</code> direto. Troque o <code>false</code> pela comparação <code>estoque &gt; 0</code>, para a resposta sair certa: <code>Tem estoque? true</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estoque = 12
+    val temEstoque = false
+    println("Tem estoque? $temEstoque")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estoque = 12
+    val temEstoque = estoque &gt; 0
+    println("Tem estoque? $temEstoque")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Tem estoque? false</code>, e a solução, <code>Tem estoque? true</code>.</p>
+
+<hr>
+
+<h2>3. Combinando: <code>!</code>, <code>&amp;&amp;</code> e <code>||</code></h2>
+
+<pre class="file" data-file="logicos.kt">fun main() {
+    val aberta = true
+    val temPao = false
+    println(!aberta)
+    println(aberta &amp;&amp; temPao)
+    println(aberta || temPao)
+    println(aberta &amp;&amp; !temPao)
+}
+</pre>
+
+<pre class="term">$ kotlinc logicos.kt -include-runtime -d logicos.jar
+$ java -jar logicos.jar
+false
+false
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>!aberta → false</dt><dd>O <code>!</code> é o "<strong>não</strong>": vira a plaquinha. "Não aberta" é <code>false</code>, porque <code>aberta</code> é <code>true</code>.</dd>
+  <dt>aberta &amp;&amp; temPao → false</dt><dd>O <code>&amp;&amp;</code> é o "<strong>e</strong>": só dá <code>true</code> se os <strong>dois</strong> lados forem <code>true</code>. Aberta, mas sem pão: <code>false</code>.</dd>
+  <dt>aberta || temPao → true</dt><dd>O <code>||</code> é o "<strong>ou</strong>": dá <code>true</code> se <strong>pelo menos um</strong> lado for <code>true</code>.</dd>
+  <dt>aberta &amp;&amp; !temPao → true</dt><dd>Dá para juntar: "aberta <strong>e não</strong> tem pão" é verdade.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th><code>a</code></th><th><code>b</code></th><th><code>a &amp;&amp; b</code> (e)</th><th><code>a || b</code> (ou)</th><th><code>!a</code> (não)</th></tr>
+<tr><td><code>true</code></td><td><code>true</code></td><td><code>true</code></td><td><code>true</code></td><td><code>false</code></td></tr>
+<tr><td><code>true</code></td><td><code>false</code></td><td><code>false</code></td><td><code>true</code></td><td><code>false</code></td></tr>
+<tr><td><code>false</code></td><td><code>true</code></td><td><code>false</code></td><td><code>true</code></td><td><code>true</code></td></tr>
+<tr><td><code>false</code></td><td><code>false</code></td><td><code>false</code></td><td><code>false</code></td><td><code>true</code></td></tr>
+</table>
+</div>
+<p>Esses operadores têm uma aula própria, com a ordem em que são calculados e o "atalho" do <code>&amp;&amp;</code>: <a href="operadores-logicos.html">Operadores Lógicos</a>.</p>
+
+<hr>
+
+<h2>4. Um <code>Boolean</code> decide: o <code>if</code></h2>
+<p>Para que serve um <code>Boolean</code>? Principalmente para o programa <strong>escolher</strong> o que fazer. Uma prévia do <code>if</code> ("se"), que tem aula própria em <a href="if-else.html">if e else</a>:</p>
+
+<pre class="file" data-file="decidir.kt">fun main() {
+    val estoque = 0
+    val temEstoque = estoque &gt; 0
+    if (temEstoque) {
+        println("Pode vender")
+    } else {
+        println("Acabou o pão")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc decidir.kt -include-runtime -d decidir.jar
+$ java -jar decidir.jar
+Acabou o pão
+</pre>
+
+<dl class="anatomy">
+  <dt>if (temEstoque)</dt><dd>"Se <code>temEstoque</code> for <code>true</code>, faça o bloco de baixo." Entre os parênteses do <code>if</code> vai <strong>sempre</strong> um <code>Boolean</code>.</dd>
+  <dt>else</dt><dd>"Senão": o bloco que roda quando é <code>false</code>. Como o estoque é 0, <code>temEstoque</code> é <code>false</code> e saiu <code>Acabou o pão</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Virando a plaquinha: <code>luz = !luz</code></h2>
+<p>Com um <code>var</code>, dá para inverter o valor quantas vezes quiser, como um interruptor:</p>
+
+<pre class="file" data-file="interruptor.kt">fun main() {
+    var luzAcesa = false
+    println(luzAcesa)
+    luzAcesa = !luzAcesa
+    println(luzAcesa)
+    luzAcesa = !luzAcesa
+    println(luzAcesa)
+}
+</pre>
+
+<pre class="term">$ kotlinc interruptor.kt -include-runtime -d interruptor.jar
+$ java -jar interruptor.jar
+false
+true
+false
+</pre>
+
+<p><code>luzAcesa = !luzAcesa</code> quer dizer "guarde em <code>luzAcesa</code> o contrário do que ela é agora". Começou <code>false</code>, virou <code>true</code>, voltou a <code>false</code>.</p>
+
+<hr>
+
+<h2>6. De texto para <code>Boolean</code></h2>
+<p>Se a resposta vem como texto (de um arquivo de configuração, por exemplo), há duas funções de conversão (o assunto geral está em <a href="conversao.html">Conversão de Tipos</a>):</p>
+
+<pre class="file" data-file="textobool.kt">fun main() {
+    println("true".toBoolean())
+    println("TRUE".toBoolean())
+    println("sim".toBoolean())
+    println("false".toBooleanStrict())
+    println(true.toString() + "!")
+}
+</pre>
+
+<pre class="term">$ kotlinc textobool.kt -include-runtime -d textobool.jar
+$ java -jar textobool.jar
+true
+true
+false
+false
+true!
+</pre>
+
+<dl class="anatomy">
+  <dt>"true".toBoolean() e "TRUE".toBoolean() → true</dt><dd>O <code>toBoolean()</code> dá <code>true</code> para o texto <code>true</code>, sem ligar para maiúsculas.</dd>
+  <dt>"sim".toBoolean() → false</dt><dd>Cuidado: para <strong>qualquer outro</strong> texto, ele dá <code>false</code>, sem reclamar. Ele não entende português: <code>"sim"</code> vira <code>false</code>.</dd>
+  <dt>"false".toBooleanStrict() → false</dt><dd>A versão "rigorosa" (<em>strict</em>) só aceita exatamente <code>"true"</code> ou <code>"false"</code>. Com outro texto, ela para o programa (veja <a href="#errado">Quando dá errado</a>), o que é melhor do que um <code>false</code> silencioso.</dd>
+  <dt>true.toString() + "!"</dt><dd>O contrário: o <code>Boolean</code> vira o texto <code>"true"</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>7. Nomes que são perguntas</h2>
+<p>Um bom nome de <code>Boolean</code> se lê como uma pergunta de sim ou não. Assim, o <code>if</code> fica parecendo uma frase: <code>if (estaAberta)</code>, "se está aberta".</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Bom</th><th>Ruim</th><th>Por quê</th></tr>
+<tr><td><code>estaAberta</code></td><td><code>aberta1</code>, <code>status</code></td><td><code>status</code> pode ser qualquer coisa: um texto, um número…</td></tr>
+<tr><td><code>temEstoque</code></td><td><code>estoque</code></td><td><code>estoque</code> parece a quantidade (um <code>Int</code>)</td></tr>
+<tr><td><code>passouDeAno</code></td><td><code>resultado</code></td><td>Não diz o que o <code>true</code> significa</td></tr>
+<tr><td><code>podeEntregar</code></td><td><code>naoPodeEntregar</code></td><td>Evite o "não" no nome: <code>!naoPodeEntregar</code> confunde</td></tr>
+</table>
+</div>
+<p>Em código em inglês, o costume é o prefixo <code>is</code> ou <code>has</code>: <code>isOpen</code>, <code>hasStock</code>. Mais sobre nomes em <a href="nomes-variaveis.html">Nomes de Variáveis</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo <code>Boolean</code>, escrito de jeitos mais compridos e mais curtos:</p>
+<pre class="file" data-file="formas.kt">// comprido: um if só para escolher entre true e false
+val temEstoque = if (estoque &gt; 0) true else false
+
+// curto: a comparação já é um Boolean (preferido)
+val temEstoque = estoque &gt; 0
+
+// comprido: comparar um Boolean com true
+if (temEstoque == true) { … }
+
+// curto: o Boolean já é a condição (preferido)
+if (temEstoque) { … }
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Guardar o resultado de uma pergunta</td><td><code>val temEstoque = estoque &gt; 0</code></td></tr>
+<tr><td>Usar no <code>if</code></td><td><code>if (temEstoque)</code> e <code>if (!temEstoque)</code>, sem <code>== true</code></td></tr>
+<tr><td>Ligar e desligar</td><td><code>var</code> com <code>x = !x</code></td></tr>
+<tr><td>Texto que precisa ser exatamente <code>"true"</code>/<code>"false"</code></td><td><code>toBooleanStrict()</code></td></tr>
+<tr><td>Texto em que qualquer coisa diferente de <code>"true"</code> é falso</td><td><code>toBoolean()</code></td></tr>
+</table>
+</div>
+
+<div class="note">
+<strong><code>and</code>, <code>or</code>, <code>xor</code> e <code>not()</code></strong>
+<p>Além de <code>&amp;&amp;</code>, <code>||</code> e <code>!</code>, o <code>Boolean</code> tem funções com nome em inglês:</p>
+<pre class="file" data-file="infixos.kt">fun main() {
+    val a = true
+    val b = false
+    println(a and b)
+    println(a or b)
+    println(a xor b)
+    println(a.not())
+}
+</pre>
+<pre class="term">$ kotlinc infixos.kt -include-runtime -d infixos.jar
+$ java -jar infixos.jar
+false
+true
+true
+false
+</pre>
+<p>O <code>xor</code> ("ou exclusivo") dá <code>true</code> quando os dois lados são <strong>diferentes</strong>. No dia a dia, prefira <code>&amp;&amp;</code> e <code>||</code>: eles têm o "atalho" explicado em <a href="operadores-logicos.html">Operadores Lógicos</a>, que <code>and</code> e <code>or</code> não têm.</p>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um número no lugar de <code>true</code></strong>
+<pre class="file" data-file="err_um.kt">fun main() {
+    val aberta: Boolean = 1
+    println(aberta)
+}
+</pre>
+<pre class="term">$ kotlinc err_um.kt -include-runtime -d err_um.jar
+err_um.kt:2:25: error: initializer type mismatch: expected 'Boolean', actual 'Int'.
+    val aberta: Boolean = 1
+                        ^
+</pre>
+<p>"Esperado <code>Boolean</code>, veio <code>Int</code>." Em linguagens como C, <code>1</code> vale como verdadeiro e <code>0</code> como falso. Em Kotlin, não: <code>Boolean</code> é só <code>true</code> ou <code>false</code>. <strong>Como consertar:</strong> <code>val aberta: Boolean = true</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>"true"</code> com aspas</strong>
+<pre class="file" data-file="err_aspas.kt">fun main() {
+    val aberta: Boolean = "true"
+    println(aberta)
+}
+</pre>
+<pre class="term">$ kotlinc err_aspas.kt -include-runtime -d err_aspas.jar
+err_aspas.kt:2:25: error: initializer type mismatch: expected 'Boolean', actual 'String'.
+    val aberta: Boolean = "true"
+                        ^
+</pre>
+<p>Com aspas é texto (<code>String</code>). <strong>Como consertar:</strong> tire as aspas: <code>true</code>. Se o texto vem de fora, converta: <code>"true".toBooleanStrict()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>True</code> com maiúscula</strong>
+<pre class="file" data-file="err_maiusc.kt">fun main() {
+    val aberta = True
+    println(aberta)
+}
+</pre>
+<pre class="term">$ kotlinc err_maiusc.kt -include-runtime -d err_maiusc.jar
+err_maiusc.kt:2:18: error: unresolved reference 'True'.
+    val aberta = True
+                 ^^^^
+</pre>
+<p>"Não sei quem é <code>True</code>." Em Python se escreve <code>True</code>; em Kotlin, tudo minúsculo. Com <code>T</code> maiúsculo, o <code>kotlinc</code> procura uma variável chamada <code>True</code> e não acha. <strong>Como consertar:</strong> <code>true</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um número na condição do <code>if</code></strong>
+<pre class="file" data-file="err_if.kt">fun main() {
+    val paes = 20
+    if (paes) {
+        println("Tem pão")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc err_if.kt -include-runtime -d err_if.jar
+err_if.kt:3:9: error: condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.
+    if (paes) {
+        ^^^^
+</pre>
+<p>"Tipo errado na condição: o tipo encontrado é <code>Int</code>, mas era esperado <code>Boolean</code>." O <code>if</code> só aceita um <code>Boolean</code>; "20 pães" não é sim nem não. <strong>Como consertar:</strong> faça a pergunta completa: <code>if (paes &gt; 0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>=</code> no lugar de <code>==</code></strong>
+<pre class="file" data-file="err_igual.kt">fun main() {
+    val paes = 20
+    val acabou = paes = 0
+    println(acabou)
+}
+</pre>
+<pre class="term">$ kotlinc err_igual.kt -include-runtime -d err_igual.jar
+err_igual.kt:3:18: error: 'val' cannot be reassigned.
+    val acabou = paes = 0
+                 ^^^^
+err_igual.kt:3:18: error: only expressions are allowed in this context.
+    val acabou = paes = 0
+                 ^^^^^^^^
+</pre>
+<dl class="anatomy">
+  <dt>'val' cannot be reassigned.</dt><dd>Com um <code>=</code> só, o <code>kotlinc</code> leu <code>paes = 0</code> como "guarde 0 em <code>paes</code>", e <code>paes</code> é um <code>val</code>.</dd>
+  <dt>only expressions are allowed in this context.</dt><dd>"Só expressões são permitidas aqui." Uma <strong>expressão</strong> é algo que tem um valor (como <code>paes == 0</code>, que vale <code>true</code> ou <code>false</code>). Uma atribuição (<code>paes = 0</code>) não tem valor em Kotlin, então não pode ficar do lado direito de outro <code>=</code>.</dd>
+</dl>
+<p><strong>Como consertar:</strong> <code>val acabou = paes == 0</code>, com dois sinais de igual.</p>
+</div>
+
+<div class="cenario">
+<strong>Um texto que não é <code>true</code> nem <code>false</code> no <code>toBooleanStrict</code></strong>
+<pre class="file" data-file="err_strict.kt">fun main() {
+    val resposta = "sim".toBooleanStrict()
+    println(resposta)
+}
+</pre>
+<pre class="term">$ kotlinc err_strict.kt -include-runtime -d err_strict.jar
+$ java -jar err_strict.jar
+Exception in thread "main" java.lang.IllegalArgumentException: The string doesn't represent a boolean value: sim
+	at kotlin.text.StringsKt__StringsKt.toBooleanStrict(Strings.kt:1634)
+	at Err_strictKt.main(err_strict.kt:2)
+	at Err_strictKt.main(err_strict.kt)
+</pre>
+<p>Compila, e para ao rodar: "Exceção de argumento inválido: o texto não representa um valor booleano: <code>sim</code>." A linha <code>at kotlin.text…</code> é de dentro da biblioteca do Kotlin; a sua é <code>err_strict.kt:2</code>. <strong>Como consertar:</strong> o texto precisa ser <code>"true"</code> ou <code>"false"</code>. Se a resposta vem em português, compare o texto: <code>val resposta = texto == "sim"</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>true</code>, <code>false</code></td><td>Os dois valores do tipo <code>Boolean</code></td></tr>
+<tr><td><code>a == b</code>, <code>a != b</code></td><td>Igual? Diferente?</td></tr>
+<tr><td><code>a &gt; b</code>, <code>a &lt; b</code>, <code>a &gt;= b</code>, <code>a &lt;= b</code></td><td>Maior? Menor? Maior ou igual? Menor ou igual?</td></tr>
+<tr><td><code>!a</code></td><td>Não: inverte</td></tr>
+<tr><td><code>a &amp;&amp; b</code></td><td>E: <code>true</code> só se os dois forem</td></tr>
+<tr><td><code>a || b</code></td><td>Ou: <code>true</code> se pelo menos um for</td></tr>
+<tr><td><code>x = !x</code></td><td>Liga/desliga um <code>var</code></td></tr>
+<tr><td><code>"true".toBoolean()</code></td><td><code>true</code> só para <code>"true"</code> (qualquer caixa); <code>false</code> para o resto</td></tr>
+<tr><td><code>"true".toBooleanStrict()</code></td><td>Só aceita <code>"true"</code>/<code>"false"</code>; outro texto lança exceção</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>initializer type mismatch: expected 'Boolean', actual 'Int'.</code></td><td><code>1</code>/<code>0</code> no lugar de <code>true</code>/<code>false</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Boolean', actual 'String'.</code></td><td><code>"true"</code> com aspas</td></tr>
+<tr><td><code>unresolved reference 'True'.</code></td><td>Maiúscula: escreva <code>true</code></td></tr>
+<tr><td><code>condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.</code></td><td>Um número no <code>if</code>: compare (<code>paes &gt; 0</code>)</td></tr>
+<tr><td><code>only expressions are allowed in this context.</code></td><td><code>=</code> no lugar de <code>==</code></td></tr>
+<tr><td><code>IllegalArgumentException: The string doesn't represent a boolean value</code></td><td><code>toBooleanStrict()</code> com outro texto</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual o valor?</h3>
+<p>Com <code>val nota = 5.5</code>, o que <code>println(nota &gt;= 6.0)</code> mostra?</p>
+<div class="ex-code"><input data-answer="false" aria-label="saída"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete com o operador "e", para a entrega só acontecer se a padaria estiver aberta <strong>e</strong> o endereço for perto:</p>
+<div class="ex-code">val fazEntrega = estaAberta <input data-answer="&amp;&amp;" aria-label="operador e"> perto</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Quanto vale <code>true || false</code>?</p>
+<label><input type="radio" name="q3"> <code>false</code></label>
+<label><input type="radio" name="q3"> Dá erro</label>
+<label><input type="radio" name="q3"> <code>true</code></label>
+<label><input type="radio" name="q3"> <code>1</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que <code>println("sim".toBoolean())</code> mostra?</p>
+<label><input type="radio" name="q4"> <code>true</code></label>
+<label><input type="radio" name="q4"> <code>false</code></label>
+<label><input type="radio" name="q4"> <code>sim</code></label>
+<label><input type="radio" name="q4"> Uma exceção</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual destas linhas o <code>kotlinc</code> aceita?</p>
+<label><input type="radio" name="q5"> <code>val aberta: Boolean = 1</code></label>
+<label><input type="radio" name="q5"> <code>val aberta = True</code></label>
+<label><input type="radio" name="q5"> <code>val aberta: Boolean = "true"</code></label>
+<label><input type="radio" name="q5"> <code>val aberta = 3 &lt; 5</code></label>
+</div>
+
+<h3>Missão final: a padaria faz entrega?</h3>
+
+<div class="trykotlin" data-goal="out:Perto: true;;out:Faz entrega: true;;src:distancia\s*&lt;=\s*5;;src:estaAberta\s*&amp;&amp;\s*pertoDaPadaria">
+<p class="try-task"><strong>Missão:</strong> a padaria entrega se estiver aberta <strong>e</strong> se a casa da cliente ficar a até 5 km. No programa, as duas respostas foram escritas à mão como <code>false</code>. Troque: <code>pertoDaPadaria</code> deve ser a comparação <code>distancia &lt;= 5</code>, e <code>fazEntrega</code> deve ser <code>estaAberta &amp;&amp; pertoDaPadaria</code>. A saída deve mostrar <code>Perto: true</code> e <code>Faz entrega: true</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val estaAberta = true
+    val distancia = 3
+    val pertoDaPadaria = false
+    val fazEntrega = false
+    println("Aberta: $estaAberta")
+    println("Perto: $pertoDaPadaria")
+    println("Faz entrega: $fazEntrega")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val estaAberta = true
+    val distancia = 3
+    val pertoDaPadaria = distancia &lt;= 5
+    val fazEntrega = estaAberta &amp;&amp; pertoDaPadaria
+    println("Aberta: $estaAberta")
+    println("Perto: $pertoDaPadaria")
+    println("Faz entrega: $fazEntrega")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Perto: false</code> e <code>Faz entrega: false</code>. A solução mostrou:</p>
+<pre class="term">$ kotlinc entrega.kt -include-runtime -d entrega.jar
+$ java -jar entrega.jar
+Aberta: true
+Perto: true
+Faz entrega: true
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>Boolean</code> é o tipo do sim ou não: só <code>true</code> ou <code>false</code>, sem aspas e em minúsculas.</li>
+  <li>Comparações (<code>==</code>, <code>!=</code>, <code>&gt;</code>, <code>&lt;</code>, <code>&gt;=</code>, <code>&lt;=</code>) dão um <code>Boolean</code>: <code>val temEstoque = estoque &gt; 0</code>.</li>
+  <li><code>!</code> inverte; <code>&amp;&amp;</code> exige os dois; <code>||</code> exige pelo menos um.</li>
+  <li>O <code>if</code> só aceita <code>Boolean</code>: <code>if (temEstoque)</code>. Número não vale como condição.</li>
+  <li><code>"true".toBoolean()</code> dá <code>false</code> para qualquer texto diferente de <code>true</code>; <code>toBooleanStrict()</code> lança exceção.</li>
+  <li>Nomes de booleanos são perguntas: <code>estaAberta</code>, <code>temEstoque</code>.</li>
+  <li><code>=</code> guarda, <code>==</code> compara.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
