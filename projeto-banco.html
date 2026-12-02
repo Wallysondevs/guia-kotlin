@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto: Conta Bancária (Classes) — saldo protegido, exceção própria e extrato | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem nunca programou: uma class Conta com depositar e sacar, o saldo protegido com private set, as regras com require, uma exceção própria de saldo insuficiente tratada com try e catch, o extrato com data class, buildString e format (vírgula do pt_BR) e a transferência entre contas, com as saídas e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Projeto: Conta Bancária (Classes)</span></h1>
+
+<p class="intro">A Ana quer controlar o dinheiro dela: quanto entrou, quanto saiu e quanto sobrou. Uma conta de banco é o exemplo clássico de <strong>classe</strong>: ela tem dados (o titular e o saldo), ações (depositar e sacar) e regras que ninguém pode furar, como "não dá para sacar mais do que tem". Neste projeto você constrói essa conta em quatro versões, cada uma consertando um problema da anterior, e no fim faz um Pix entre duas contas.</p>
+
+<div class="note">
+<strong>Você vai praticar</strong>
+<ul>
+  <li>Criar uma <a href="classes.html">classe</a> com <a href="construtores.html">construtor</a>, <a href="propriedades.html">propriedades</a> e funções.</li>
+  <li>Proteger o saldo com <code>private set</code>: todos leem, só a conta muda.</li>
+  <li>Barrar valores errados com <a href="require-check.html"><code>require</code></a>.</li>
+  <li>Criar uma <a href="excecoes-proprias.html">exceção própria</a>, <a href="throw.html">lançá-la</a> e tratá-la com <a href="excecoes.html">try e catch</a>.</li>
+  <li>Guardar o extrato numa lista de <a href="data-class.html">data class</a> e montá-lo com <a href="build-string.html">buildString</a> e <a href="format.html">format</a>.</li>
+</ul>
+</div>
+
+<p>Todos os programas deste projeto rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), na pasta <code>~/banco</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2 id="construir">O que vamos construir</h2>
+<p>No fim, a Ana e a Bia terão uma conta cada, com Pix de uma para a outra, um Pix recusado por falta de saldo e o extrato da Bia:</p>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco5.kt -include-runtime -d banco5.jar
+$ java -jar banco5.jar
+Pix recusado: Saldo insuficiente: pediu R$ 5000,00, mas só tem R$ 250,00
+Conta de Ana (saldo R$ 1300,00)
+Conta de Bia (saldo R$ 250,00)
+
+Extrato de Bia
+Depósito          50,00
+Pix de Ana       200,00
+Saldo            250,00
+</pre>
+
+<ol class="passo">
+  <li><a href="#versao1">A classe Conta</a>: titular, saldo, <code>depositar</code> e <code>sacar</code>.</li>
+  <li><a href="#versao2">Regras</a>: <code>private set</code> e <code>require</code>.</li>
+  <li><a href="#versao3">A exceção própria</a>: <code>SaldoInsuficienteException</code>, <code>throw</code> e <code>try</code>/<code>catch</code>.</li>
+  <li><a href="#versao4">O extrato</a>: <code>data class</code>, <code>buildString</code>, <code>format</code> e <code>toString</code>.</li>
+  <li><a href="#final">A transferência</a>: a missão final.</li>
+</ol>
+
+<p>Crie a pasta do projeto e entre nela. Cada versão fica num arquivo (<code>banco1.kt</code>, <code>banco2.kt</code>…), para você comparar uma com a outra:</p>
+<pre class="term">$ mkdir banco
+$ cd banco
+</pre>
+
+<hr>
+
+<h2 id="versao1">Versão 1 · A classe Conta</h2>
+<p>Uma conta tem um <strong>titular</strong>, que nunca muda (<code>val</code>), e um <strong>saldo</strong>, que muda a cada operação (<code>var</code>). As ações são funções dentro da classe:</p>
+
+<pre class="file" data-file="banco1.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    println("${conta.titular}: R$ ${conta.saldo}")
+    conta.sacar(1000.0)
+    println("Depois do saque grande: R$ ${conta.saldo}")
+    conta.saldo = 1_000_000.0
+    println("Depois da \"mágica\": R$ ${conta.saldo}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco1.kt -include-runtime -d banco1.jar
+$ java -jar banco1.jar
+Ana: R$ 379.5
+Depois do saque grande: R$ -620.5
+Depois da "mágica": R$ 1000000.0
+</pre>
+
+<dl class="anatomy">
+  <dt>class Conta(val titular: String)</dt><dd>A classe e o construtor numa linha: para criar uma conta, é preciso dizer o titular (<code>Conta("Ana")</code>).</dd>
+  <dt>var saldo = 0.0</dt><dd>Toda conta começa zerada. O <code>0.0</code> faz o saldo ser <code>Double</code>.</dd>
+  <dt>fun depositar / fun sacar</dt><dd>Funções da classe (também chamadas <strong>métodos</strong>). Dentro delas, <code>saldo</code> é o saldo <strong>desta</strong> conta.</dd>
+  <dt>"R$ ${conta.saldo}"</dt><dd>O <code>$</code> seguido de espaço é só o cifrão; o <code>${…}</code> põe o valor no texto.</dd>
+  <dt>379.5</dt><dd>500 − 120,50. O <code>println</code> de um <code>Double</code> usa ponto e tira o zero do fim (na versão 3, o <code>format</code> arruma isso).</dd>
+</dl>
+
+<p>A primeira linha está certa, mas as outras duas mostram os problemas desta versão:</p>
+<ul>
+  <li>o saque de 1000 deixou o saldo <strong>negativo</strong> (<code>-620.5</code>): a conta não tem regra nenhuma;</li>
+  <li>qualquer parte do programa pode escrever no saldo: <code>conta.saldo = 1_000_000.0</code> funcionou. O <code>_</code> no número é só para ler melhor (um milhão).</li>
+</ul>
+
+<div class="trykotlin" data-goal="out:Ana: R$ 379.5">
+<p class="try-task"><strong>Missão:</strong> a conta ainda não sabe sacar, e o <code>kotlinc</code> diz <code>unresolved reference 'sacar'</code>. Escreva a função <code>sacar</code> dentro da classe, igual à <code>depositar</code>, mas com <code>saldo -= valor</code>. Deve sair <code>Ana: R$ 379.5</code>.</p>
+<pre class="script" data-file="main.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        saldo += valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    println("${conta.titular}: R$ ${conta.saldo}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    println("${conta.titular}: R$ ${conta.saldo}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao2">Versão 2 · Regras: <code>private set</code> e <code>require</code></h2>
+<p>Pense no caixa eletrônico: você <strong>vê</strong> o saldo, mas não pode digitar um saldo novo; e, se pedir um valor errado, a máquina recusa. Em Kotlin:</p>
+<ul>
+  <li><code>private set</code> embaixo do <code>saldo</code>: a leitura continua aberta, mas só o código <strong>de dentro</strong> da classe pode mudar o valor;</li>
+  <li><code>require(condição) { "mensagem" }</code> no começo de cada função: se a condição for falsa, ele lança uma <code>IllegalArgumentException</code> ("argumento inválido") com a mensagem, e a função para ali.</li>
+</ul>
+
+<pre class="file" data-file="banco2.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        require(valor &lt;= saldo) { "Saldo insuficiente: pediu $valor, tem $saldo" }
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    println("${conta.titular}: R$ ${conta.saldo}")
+    conta.depositar(-50.0)
+    println("Esta linha não aparece")
+}
+</pre>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco2.kt -include-runtime -d banco2.jar
+$ java -jar banco2.jar
+Ana: R$ 379.5
+Exception in thread "main" java.lang.IllegalArgumentException: O depósito precisa ser positivo: -50.0
+	at Conta.depositar(banco2.kt:6)
+	at Banco2Kt.main(banco2.kt:22)
+	at Banco2Kt.main(banco2.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>var saldo = 0.0 / private set</dt><dd>A propriedade continua <code>var</code> (ela muda), mas o <strong>set</strong> (a escrita) ficou <code>private</code>. O <code>private set</code> vai na linha de baixo, com recuo, porque pertence ao <code>saldo</code>.</dd>
+  <dt>require(valor &gt; 0) { … }</dt><dd>"Exijo que o valor seja positivo." O texto entre chaves só é montado se a regra falhar.</dd>
+  <dt>IllegalArgumentException: O depósito precisa ser positivo: -50.0</dt><dd>O depósito de −50 foi barrado, com a nossa mensagem. O saldo não mudou, e o programa parou (a última linha nunca apareceu).</dd>
+  <dt>at Conta.depositar(banco2.kt:6)</dt><dd>A exceção nasceu dentro da classe <code>Conta</code>, na linha 6 (a do <code>require</code>). A classe aparece com o próprio nome, <code>Conta</code>; o <code>main</code> fica na classe do arquivo, <code>Banco2Kt</code>.</dd>
+</dl>
+
+<p>Trocando o depósito de −50 por um saque de 1000 (<code>conta.sacar(1000.0)</code>), o segundo <code>require</code> do <code>sacar</code> barrou:</p>
+
+<pre class="term" data-cwd="~/banco">$ java -jar banco2.jar
+Ana: R$ 379.5
+Exception in thread "main" java.lang.IllegalArgumentException: Saldo insuficiente: pediu 1000.0, tem 379.5
+	at Conta.sacar(banco2.kt:12)
+	at Banco2Kt.main(banco2.kt:22)
+	at Banco2Kt.main(banco2.kt)
+</pre>
+
+<p>E a "mágica" do milhão agora nem compila:</p>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco2.kt -include-runtime -d banco2.jar
+banco2.kt:22:11: error: cannot access 'saldo': it is private in 'Conta'.
+    conta.saldo = 1_000_000.0
+          ^^^^^
+</pre>
+
+<p>"Não é possível acessar <code>'saldo'</code>: ele é privado em <code>'Conta'</code>." A mensagem fala do <code>saldo</code> inteiro, mas o que é privado é só a escrita: o <code>println(conta.saldo)</code> das linhas de cima continuou compilando. Agora o único jeito de mudar o saldo é pelas funções da conta, que conferem as regras.</p>
+
+<div class="trykotlin" data-goal="erro:O saque precisa ser positivo: -10.0">
+<p class="try-task"><strong>Missão:</strong> o <code>sacar</code> desta conta aceita um valor negativo, e um "saque" de −10 <strong>aumenta</strong> o saldo para 510. Acrescente na primeira linha do <code>sacar</code> a regra <code>require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }</code>. O programa deve parar com <code>O saque precisa ser positivo: -10.0</code>.</p>
+<pre class="script" data-file="main.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(-10.0)
+    println("${conta.titular}: R$ ${conta.saldo}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(-10.0)
+    println("${conta.titular}: R$ ${conta.saldo}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao3">Versão 3 · A exceção própria</h2>
+<p>O <code>require</code> resolve, mas "saldo insuficiente" não é um valor qualquer errado: é uma situação normal num banco, que o programa vai querer <strong>tratar</strong> (mostrar um aviso e seguir), e não só parar. Para isso, a Ana cria uma exceção com nome próprio, que carrega o saldo e o valor pedido:</p>
+
+<pre class="file" data-file="banco3.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    try {
+        conta.sacar(1000.0)
+    } catch (e: SaldoInsuficienteException) {
+        println(e.message)
+        println("Faltam R$ %.2f".format(e.pedido - e.saldo))
+    }
+    println("Saldo: R$ %.2f".format(conta.saldo))
+}
+</pre>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco3.kt -include-runtime -d banco3.jar
+$ java -jar banco3.jar
+Saldo insuficiente: pediu R$ 1000,00, mas só tem R$ 379,50
+Faltam R$ 620,50
+Saldo: R$ 379,50
+</pre>
+
+<dl class="anatomy">
+  <dt>class SaldoInsuficienteException(…) : Exception("…")</dt><dd>Uma classe que <strong>herda</strong> de <code>Exception</code> (o <code>:</code>), e por isso pode ser lançada. Ela guarda o <code>saldo</code> e o <code>pedido</code> como propriedades e passa a mensagem pronta para a <code>Exception</code>. O nome termina em <code>Exception</code>, como pede a convenção.</dd>
+  <dt>"%.2f".format(pedido, saldo)</dt><dd>Os dois valores com duas casas. A vírgula (<code>1000,00</code>) vem do idioma pt_BR do Java, como em <a href="format.html">Formatando Números</a>.</dd>
+  <dt>if (valor &gt; saldo) throw …</dt><dd>No lugar do segundo <code>require</code>: lança a exceção nova com os dois números.</dd>
+  <dt>try { … } catch (e: SaldoInsuficienteException) { … }</dt><dd>"Tente sacar; se der saldo insuficiente, faça isto." O programa não parou: mostrou o aviso, a diferença (<code>e.pedido - e.saldo</code>) e o saldo, que ficou intacto.</dd>
+</dl>
+
+<p>Se ninguém tratar a exceção (sem o <code>try</code>, em <code>banco3b.kt</code>), ela para o programa com o nome dela:</p>
+
+<pre class="term" data-cwd="~/banco">$ java -jar banco3b.jar
+Exception in thread "main" SaldoInsuficienteException: Saldo insuficiente: pediu R$ 1000,00, mas só tem R$ 379,50
+	at Conta.sacar(banco3b.kt:15)
+	at Banco3bKt.main(banco3b.kt:24)
+	at Banco3bKt.main(banco3b.kt)
+$ echo $?
+1
+</pre>
+
+<p>Repare: as exceções do Java aparecem com o pacote (<code>java.lang.IllegalArgumentException</code>), e a nossa aparece só como <code>SaldoInsuficienteException</code>, porque o arquivo não tem <code>package</code> (veja <a href="pacotes.html">Pacotes e import</a>).</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Saldo insuficiente: pediu R$ 1000,00;;out:Saldo: R$ 379,50">
+<p class="try-task"><strong>Missão:</strong> o saque de 1000 derruba o programa. Ponha a linha <code>conta.sacar(1000.0)</code> dentro de um <code>try</code> e, no <code>catch (e: SaldoInsuficienteException)</code>, mostre <code>println(e.message)</code>. O programa deve mostrar o aviso e seguir até <code>Saldo: R$ 379,50</code>.</p>
+<pre class="script" data-file="main.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    conta.sacar(1000.0)
+    println("Saldo: R$ %.2f".format(conta.saldo))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+    }
+
+    fun sacar(valor: Double) {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(500.0)
+    conta.sacar(120.5)
+    try {
+        conta.sacar(1000.0)
+    } catch (e: SaldoInsuficienteException) {
+        println(e.message)
+    }
+    println("Saldo: R$ %.2f".format(conta.saldo))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao4">Versão 4 · O extrato</h2>
+<p>Todo banco mostra o <strong>extrato</strong>: a lista do que entrou e saiu. A conta passa a guardar cada movimento numa lista, e cada movimento é uma <code>data class</code> com a descrição e o valor (positivo para entrada, negativo para saída):</p>
+
+<pre class="file" data-file="banco4.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+data class Movimento(val descricao: String, val valor: Double)
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+    private val movimentos = mutableListOf&lt;Movimento&gt;()
+
+    fun depositar(valor: Double, descricao: String = "Depósito") {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+        movimentos.add(Movimento(descricao, valor))
+    }
+
+    fun sacar(valor: Double, descricao: String = "Saque") {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+        movimentos.add(Movimento(descricao, -valor))
+    }
+
+    fun extrato(): String = buildString {
+        appendLine("Extrato de $titular")
+        for (m in movimentos) {
+            appendLine("%-12s %10.2f".format(m.descricao, m.valor))
+        }
+        append("%-12s %10.2f".format("Saldo", saldo))
+    }
+
+    override fun toString() = "Conta de %s (saldo R$ %.2f)".format(titular, saldo)
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(1500.0, "Salário")
+    conta.sacar(89.9, "Mercado")
+    conta.sacar(35.0, "Farmácia")
+    conta.depositar(250.0, "Encomenda")
+    conta.sacar(20.0)
+    println(conta)
+    println()
+    println(conta.extrato())
+}
+</pre>
+
+<pre class="term" data-cwd="~/banco">$ kotlinc banco4.kt -include-runtime -d banco4.jar
+$ java -jar banco4.jar
+Conta de Ana (saldo R$ 1605,10)
+
+Extrato de Ana
+Salário         1500,00
+Mercado          -89,90
+Farmácia         -35,00
+Encomenda        250,00
+Saque            -20,00
+Saldo           1605,10
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Movimento(…)</dt><dd>Um "registro" com dois dados. A <code>data class</code> já vem com <code>toString</code> e <code>equals</code> prontos (veja <a href="data-class.html">data class</a>).</dd>
+  <dt>private val movimentos = mutableListOf&lt;Movimento&gt;()</dt><dd>A lista que cresce a cada operação. É <code>private</code> por inteiro: de fora, ninguém lê nem mexe nela; o extrato é o único jeito de ver os movimentos.</dd>
+  <dt>descricao: String = "Depósito"</dt><dd>Um <a href="argumentos-nomeados.html">valor padrão</a>: <code>conta.sacar(20.0)</code>, sem descrição, virou "Saque" no extrato.</dd>
+  <dt>movimentos.add(Movimento(descricao, -valor))</dt><dd>No saque, o valor entra negativo, para o extrato mostrar <code>-89,90</code>.</dd>
+  <dt>buildString { appendLine(…) }</dt><dd>Monta um texto de várias linhas, uma por <code>appendLine</code> (veja <a href="build-string.html">buildString</a>). A última usa <code>append</code>, sem quebra, porque o <code>println</code> do <code>main</code> já pula a linha.</dd>
+  <dt>"%-12s %10.2f"</dt><dd>A descrição em 12 casas, alinhada à esquerda (<code>-</code>), e o valor em 10 casas com 2 decimais, alinhado à direita. É isso que deixa os números em coluna.</dd>
+  <dt>override fun toString()</dt><dd>Diz como a conta aparece num <code>println(conta)</code>. Sem ele, sairia algo como <code>Conta@1b6d3586</code> (veja <a href="tostring-equals.html">toString, equals e hashCode</a>).</dd>
+</dl>
+
+<div class="tip">
+<strong>Dinheiro em <code>Double</code></strong>
+<p>O <code>Double</code> guarda números em binário, e alguns decimais não cabem exatos: <code>println(0.1 + 0.2)</code> mostrou <code>0.30000000000000004</code> na máquina da Ana, e <code>"%.2f".format(0.1 + 0.2)</code> mostrou <code>0,30</code>. Neste projeto, o <code>format</code> com duas casas esconde a diferença. Programas de banco de verdade guardam os <strong>centavos</strong> num <code>Long</code> (<code>37950</code> para R$ 379,50) ou usam a classe <code>java.math.BigDecimal</code> do Java, que conta decimais sem erro (veja <a href="java-interop.html">Usando Classes do Java</a>).</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Conta de Ana (saldo R$ 1605,10)">
+<p class="try-task"><strong>Missão:</strong> o <code>println(conta)</code> mostra um nome esquisito, como <code>Conta@…</code>. Escreva na classe <code>override fun toString() = "Conta de %s (saldo R$ %.2f)".format(titular, saldo)</code>. Deve sair <code>Conta de Ana (saldo R$ 1605,10)</code> antes do extrato.</p>
+<pre class="script" data-file="main.kt">data class Movimento(val descricao: String, val valor: Double)
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+    private val movimentos = mutableListOf&lt;Movimento&gt;()
+
+    fun depositar(valor: Double, descricao: String = "Depósito") {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+        movimentos.add(Movimento(descricao, valor))
+    }
+
+    fun sacar(valor: Double, descricao: String = "Saque") {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        require(valor &lt;= saldo) { "Saldo insuficiente" }
+        saldo -= valor
+        movimentos.add(Movimento(descricao, -valor))
+    }
+
+    fun extrato(): String = buildString {
+        appendLine("Extrato de $titular")
+        for (m in movimentos) {
+            appendLine("%-12s %10.2f".format(m.descricao, m.valor))
+        }
+        append("%-12s %10.2f".format("Saldo", saldo))
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(1500.0, "Salário")
+    conta.sacar(89.9, "Mercado")
+    conta.sacar(35.0, "Farmácia")
+    conta.depositar(250.0, "Encomenda")
+    conta.sacar(20.0)
+    println(conta)
+    println()
+    println(conta.extrato())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Movimento(val descricao: String, val valor: Double)
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+    private val movimentos = mutableListOf&lt;Movimento&gt;()
+
+    fun depositar(valor: Double, descricao: String = "Depósito") {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+        movimentos.add(Movimento(descricao, valor))
+    }
+
+    fun sacar(valor: Double, descricao: String = "Saque") {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        require(valor &lt;= saldo) { "Saldo insuficiente" }
+        saldo -= valor
+        movimentos.add(Movimento(descricao, -valor))
+    }
+
+    fun extrato(): String = buildString {
+        appendLine("Extrato de $titular")
+        for (m in movimentos) {
+            appendLine("%-12s %10.2f".format(m.descricao, m.valor))
+        }
+        append("%-12s %10.2f".format("Saldo", saldo))
+    }
+
+    override fun toString() = "Conta de %s (saldo R$ %.2f)".format(titular, saldo)
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(1500.0, "Salário")
+    conta.sacar(89.9, "Mercado")
+    conta.sacar(35.0, "Farmácia")
+    conta.depositar(250.0, "Encomenda")
+    conta.sacar(20.0)
+    println(conta)
+    println()
+    println(conta.extrato())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Ler a lista privada de fora da classe</strong>
+<p>Na versão 4, trocando o <code>println(conta.extrato())</code> do <code>main</code> por <code>println(conta.movimentos.size)</code>:</p>
+<pre class="term" data-cwd="~/banco">$ kotlinc banco4e.kt -include-runtime -d banco4e.jar
+banco4e.kt:44:19: error: cannot access 'val movimentos: MutableList&lt;Movimento&gt;': it is private in 'Conta'.
+    println(conta.movimentos.size)
+                  ^^^^^^^^^^
+</pre>
+<p>Diferente do <code>saldo</code> (só a escrita é privada), a lista inteira é <code>private</code>: nem a leitura passa. <strong>Como consertar:</strong> use o que a classe oferece (<code>extrato()</code>), ou crie na classe uma função que dê só o que o <code>main</code> precisa, como <code>fun quantidadeDeMovimentos() = movimentos.size</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Lançar uma classe que não é exceção</strong>
+<pre class="file" data-file="erro1.kt">class SaldoInsuficiente(val pedido: Double)
+
+fun main() {
+    throw SaldoInsuficiente(10.0)
+}
+</pre>
+<pre class="term" data-cwd="~/banco">$ kotlinc erro1.kt -include-runtime -d erro1.jar
+erro1.kt:4:11: error: type mismatch: inferred type is 'SaldoInsuficiente', but 'Throwable' was expected.
+    throw SaldoInsuficiente(10.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"O tipo não combina: veio <code>SaldoInsuficiente</code>, esperava <code>Throwable</code>." Só pode ser lançado o que é <code>Throwable</code> ("lançável"), a família das exceções. <strong>Como consertar:</strong> faça a classe herdar de <code>Exception</code>: <code>class SaldoInsuficiente(val pedido: Double) : Exception("…")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses do <code>Exception</code></strong>
+<pre class="file" data-file="erro2.kt">class SaldoInsuficienteException(val pedido: Double) : Exception
+
+fun main() {
+    throw SaldoInsuficienteException(10.0)
+}
+</pre>
+<pre class="term" data-cwd="~/banco">$ kotlinc erro2.kt -include-runtime -d erro2.jar
+erro2.kt:1:56: error: this type has a constructor, so it must be initialized here.
+class SaldoInsuficienteException(val pedido: Double) : Exception
+                                                       ^^^^^^^^^
+</pre>
+<p>"Este tipo tem um construtor, então precisa ser iniciado aqui." Depois do <code>:</code>, a classe-mãe tem de ser <strong>chamada</strong>, com parênteses. <strong>Como consertar:</strong> <code>: Exception()</code> (sem mensagem) ou <code>: Exception("Saldo insuficiente")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>private set</code> numa <code>val</code></strong>
+<pre class="file" data-file="erro3.kt">class Conta(val titular: String) {
+    val saldo = 0.0
+        private set
+}
+
+fun main() {
+    println(Conta("Ana").saldo)
+}
+</pre>
+<pre class="term" data-cwd="~/banco">$ kotlinc erro3.kt -include-runtime -d erro3.jar
+erro3.kt:3:9: error: a 'val' property cannot have a setter.
+        private set
+        ^^^^^^^^^^^
+</pre>
+<p>"Uma propriedade <code>val</code> não pode ter setter": uma <code>val</code> nunca muda, então não há escrita para esconder. <strong>Como consertar:</strong> o saldo muda, então é <code>var saldo = 0.0</code> com <code>private set</code>.</p>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Só a conta muda o saldo</h3>
+<p>Complete a linha que vai embaixo de <code>var saldo = 0.0</code> para que só a classe possa mudar o saldo:</p>
+<div class="ex-code"><input data-answer="private set" aria-label="modificador do setter"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A regra</h3>
+<p>Complete para o depósito exigir um valor positivo:</p>
+<div class="ex-code"><input data-answer="require" aria-label="função da regra">(valor &gt; 0) { "O depósito precisa ser positivo" }</div>
+</div>
+
+<div class="exercise">
+<h3>3. A classe-mãe</h3>
+<p>Complete a exceção própria:</p>
+<div class="ex-code">class LimiteExcedidoException(val limite: Double) : <input data-answer="Exception(&quot;Limite excedido&quot;)|Exception()" aria-label="classe-mãe chamada"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>var saldo = 0.0</code> e <code>private set</code>, o que acontece com <code>println(conta.saldo)</code> no <code>main</code>?</p>
+<label><input type="radio" name="q4"> Erro: <code>it is private in 'Conta'</code></label>
+<label><input type="radio" name="q4"> Compila e mostra o saldo</label>
+<label><input type="radio" name="q4"> Mostra sempre 0.0</label>
+<label><input type="radio" name="q4"> Lança uma exceção ao rodar</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual o código de saída do <code>java -jar</code> quando uma <code>SaldoInsuficienteException</code> não é tratada?</p>
+<label><input type="radio" name="q5"> 0</label>
+<label><input type="radio" name="q5"> 2</label>
+<label><input type="radio" name="q5"> 1</label>
+<label><input type="radio" name="q5"> O valor do saldo</label>
+</div>
+
+<h2 id="final">Missão final: o Pix</h2>
+
+<div class="trykotlin" data-goal="out:Pix recusado: Saldo insuficiente;;out:Conta de Ana (saldo R$ 1300,00);;out:Conta de Bia (saldo R$ 250,00)">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> usa <code>ana.transferir(bia, 200.0)</code>, que ainda não existe. Escreva na classe <code>Conta</code> a função <code>fun transferir(destino: Conta, valor: Double)</code>, que primeiro saca desta conta, com <code>sacar(valor, "Pix p/ ${destino.titular}")</code>, e depois deposita no destino, com <code>destino.depositar(valor, "Pix de $titular")</code>. Sacar primeiro garante que um Pix sem saldo é recusado antes de o dinheiro chegar na outra conta. Deve sair <code>Pix recusado</code>, a Ana com <code>R$ 1300,00</code> e a Bia com <code>R$ 250,00</code>.</p>
+<pre class="script" data-file="main.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+data class Movimento(val descricao: String, val valor: Double)
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+    private val movimentos = mutableListOf&lt;Movimento&gt;()
+
+    fun depositar(valor: Double, descricao: String = "Depósito") {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+        movimentos.add(Movimento(descricao, valor))
+    }
+
+    fun sacar(valor: Double, descricao: String = "Saque") {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+        movimentos.add(Movimento(descricao, -valor))
+    }
+
+    fun extrato(): String = buildString {
+        appendLine("Extrato de $titular")
+        for (m in movimentos) {
+            appendLine("%-12s %10.2f".format(m.descricao, m.valor))
+        }
+        append("%-12s %10.2f".format("Saldo", saldo))
+    }
+
+    override fun toString() = "Conta de %s (saldo R$ %.2f)".format(titular, saldo)
+}
+
+fun main() {
+    val ana = Conta("Ana")
+    val bia = Conta("Bia")
+    ana.depositar(1500.0, "Salário")
+    bia.depositar(50.0)
+    ana.transferir(bia, 200.0)
+    try {
+        bia.transferir(ana, 5000.0)
+    } catch (e: SaldoInsuficienteException) {
+        println("Pix recusado: ${e.message}")
+    }
+    println(ana)
+    println(bia)
+    println()
+    println(bia.extrato())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class SaldoInsuficienteException(val saldo: Double, val pedido: Double) :
+    Exception("Saldo insuficiente: pediu R$ %.2f, mas só tem R$ %.2f".format(pedido, saldo))
+
+data class Movimento(val descricao: String, val valor: Double)
+
+class Conta(val titular: String) {
+    var saldo = 0.0
+        private set
+    private val movimentos = mutableListOf&lt;Movimento&gt;()
+
+    fun depositar(valor: Double, descricao: String = "Depósito") {
+        require(valor &gt; 0) { "O depósito precisa ser positivo: $valor" }
+        saldo += valor
+        movimentos.add(Movimento(descricao, valor))
+    }
+
+    fun sacar(valor: Double, descricao: String = "Saque") {
+        require(valor &gt; 0) { "O saque precisa ser positivo: $valor" }
+        if (valor &gt; saldo) throw SaldoInsuficienteException(saldo, valor)
+        saldo -= valor
+        movimentos.add(Movimento(descricao, -valor))
+    }
+
+    fun transferir(destino: Conta, valor: Double) {
+        sacar(valor, "Pix p/ ${destino.titular}")
+        destino.depositar(valor, "Pix de $titular")
+    }
+
+    fun extrato(): String = buildString {
+        appendLine("Extrato de $titular")
+        for (m in movimentos) {
+            appendLine("%-12s %10.2f".format(m.descricao, m.valor))
+        }
+        append("%-12s %10.2f".format("Saldo", saldo))
+    }
+
+    override fun toString() = "Conta de %s (saldo R$ %.2f)".format(titular, saldo)
+}
+
+fun main() {
+    val ana = Conta("Ana")
+    val bia = Conta("Bia")
+    ana.depositar(1500.0, "Salário")
+    bia.depositar(50.0)
+    ana.transferir(bia, 200.0)
+    try {
+        bia.transferir(ana, 5000.0)
+    } catch (e: SaldoInsuficienteException) {
+        println("Pix recusado: ${e.message}")
+    }
+    println(ana)
+    println(bia)
+    println()
+    println(bia.extrato())
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou exatamente a saída de <a href="#construir">O que vamos construir</a>, lá no começo da página. O Pix de 5000 da Bia foi recusado no <code>sacar</code>, antes do <code>depositar</code>: nenhuma das duas contas mudou.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma classe junta dados (<code>val titular</code>, <code>var saldo</code>) e ações (<code>depositar</code>, <code>sacar</code>). Cada conta criada com <code>Conta("Ana")</code> tem os seus próprios dados.</li>
+  <li><code>private set</code> deixa todos lerem o saldo, mas só a classe muda; tentar de fora dá <code>cannot access 'saldo': it is private in 'Conta'</code>.</li>
+  <li><code>require(condição) { "mensagem" }</code> barra valores errados com uma <code>IllegalArgumentException</code>.</li>
+  <li>Uma exceção própria herda de <code>Exception("…")</code>, pode carregar dados (<code>saldo</code>, <code>pedido</code>) e é tratada com <code>try</code>/<code>catch</code> pelo nome.</li>
+  <li>O extrato é uma lista privada de <code>data class</code>, montada com <code>buildString</code> e <code>"%-12s %10.2f".format(…)</code>, que sai com vírgula no pt_BR.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
