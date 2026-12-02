@@ -81,6 +81,9 @@
             if (lidas < entradas.length) { var l = entradas[lidas]; if (l === null) return null; lidas++; return l; }
             throw new R.Sinal("entrada");
           },
+          // o programa ficou parado para sempre (corrotina esperando algo que não vem, ou o tempo
+          // virtual passou do limite): como no Kotlin real, o editor o para pelo limite de tempo
+          limite: function () { if (!acabou && io.tempo) { acabou = true; io.tempo(); } },
         };
         R = K.criarRuntime(ctx);
         var prog;
@@ -126,7 +129,9 @@
           if (prog.ponte) { R.ponte = prog.classeMain + ".main(" + prog.arqMain + ")"; R.ponteNome = prog.classeMain + ".main"; }
           prog.init();
           var args = (req.args || []).slice();
-          if (prog.nargs) prog.main(R.arr(args, "String")); else prog.main();
+          var rv = prog.nargs ? prog.main(R.arr(args, "String")) : prog.main();
+          // suspend fun main(): roda como um runBlocking
+          if (rv && typeof rv.next === "function" && typeof rv.throw === "function" && R.B.runBlocking) R.B.runBlocking(function () { return rv; });
           if (R.esperarCorrotinas) R.esperarCorrotinas();
           fim(null);
         } catch (e) {
@@ -145,7 +150,7 @@
   /* o protocolo do worker (o mesmo do Guia Dart): navegador (kotlin-worker.js) e Node (motor-node.mjs)
      recebe {op:"carregar"} {op:"executar", id, req} {op:"entrada", texto} {op:"eof"}
      manda  {ev:"pronto", info} {ev:"saida", id, partes:[{t,s}]} {ev:"eco", id, texto} {ev:"espera", id}
-            {ev:"compilado", id} {ev:"limite", id} {ev:"fim", id, res} {ev:"falha", id, msg}
+            {ev:"compilado", id} {ev:"limite", id} {ev:"tempo", id} {ev:"fim", id, res} {ev:"falha", id, msg}
      (t = "kc": mensagens do kotlinc; "out"/"err": o programa) */
   function servir(enviar, aoReceber) {
     var esperaLinha = null, fila = [], ultimo = 0, idAtual = 0, timerFila = null;
@@ -176,6 +181,7 @@
           eco: function (s) { despejar(); enviar({ ev: "eco", id: id, texto: s }); },
           pedirLinha: function () { despejar(); enviar({ ev: "espera", id: id }); return new Promise(function (ok) { esperaLinha = ok; }); },
           limite: function () { despejar(); enviar({ ev: "limite", id: id }); },
+          tempo: function () { despejar(); enviar({ ev: "tempo", id: id }); },
         };
         var r;
         try { r = executar(m.req, io); }

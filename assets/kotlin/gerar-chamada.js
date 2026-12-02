@@ -14,6 +14,64 @@
   var COM_RECEPTOR = { apply: 1, run: 1, with: 1, buildString: 1, buildList: 1, buildMap: 1, buildSet: 1, sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, channelFlow: 1, use: 0 };
   var SUSPENSAS = { sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, collect: 1, channelFlow: 1, transform: 1, onEach: 0, collectLatest: 1, onCompletion: 1, onStart: 1, catch: 1 };
   K.SUSPENSAS = SUSPENSAS;
+  // receptor (this) das lambdas dos construtores de corrotina; só estes membros vêm dele
+  var REC_TIPO = { runBlocking: "CoroutineScope", launch: "CoroutineScope", async: "CoroutineScope", coroutineScope: "CoroutineScope", supervisorScope: "CoroutineScope", withContext: "CoroutineScope", withTimeout: "CoroutineScope", withTimeoutOrNull: "CoroutineScope", flow: "FlowCollector", channelFlow: "ProducerScope", produce: "ProducerScope", sequence: "SequenceScope", iterator: "SequenceScope", transform: "FlowCollector", onStart: "FlowCollector", onCompletion: "FlowCollector", "catch": "FlowCollector" };
+  var MEMBROS_CO = "launch async produce isActive coroutineContext cancel ensureActive";
+  K.MEMBROS_ESCOPO = {
+    CoroutineScope: MEMBROS_CO, FlowCollector: "emit emitAll", ProducerScope: MEMBROS_CO + " send channel close trySend", SequenceScope: "yield yieldAll"
+  };
+  Object.keys(K.MEMBROS_ESCOPO).forEach(function (k) { var o = {}; K.MEMBROS_ESCOPO[k].split(" ").forEach(function (n) { o[n] = 1; }); K.MEMBROS_ESCOPO[k] = o; });
+  // dica para a lambda de um construtor de corrotina (launch, flow, sequence…)
+  G.dicaConstrutor = function (nome, dica) {
+    if (SUSPENSAS[nome]) dica.susp = true;
+    if (REC_TIPO[nome]) dica.rec = T(REC_TIPO[nome]);
+    if (nome === "transform") dica.params = [null];
+    if (nome === "onCompletion" || nome === "catch") dica.params = [null];
+    dica.label = dica.label || nome;
+    return dica;
+  };
+  // funções suspend (chamá-las suspende a corrotina)
+  var SUSP_NOMES = { delay: 1, "yield": 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, awaitAll: 1, joinAll: 1, join: 1, await: 1, emit: 1, emitAll: 1, collect: 1, collectLatest: 1, collectIndexed: 1, send: 1, receive: 1, receiveCatching: 1, cancelAndJoin: 1, consumeEach: 1, withLock: 1, lock: 1, currentCoroutineContext: 1, yieldAll: 0 };
+  K.SUSP_NOMES = SUSP_NOMES;
+  // lambdas que não são inline (não "herdam" a corrotina de fora)
+  var NAO_INLINE = { runBlocking: 1, launch: 1, async: 1, flow: 1, channelFlow: 1, produce: 1, sequence: 1, iterator: 1, thread: 1, lazy: 1, Thread: 1, Runnable: 1, Comparator: 1, compareBy: 1, sortedWith: 1, observable: 1, vetoable: 1, generateSequence: 1, invokeOnCompletion: 1, CoroutineExceptionHandler: 1 };
+  // o corpo (lista de comandos) chama uma função suspend? (sem contar lambdas que não são inline)
+  G.suspende = function (nos) {
+    var self = this;
+    function ver(n) {
+      if (!n || typeof n !== "object") return false;
+      if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) if (ver(n[i])) return true; return false; }
+      var k = n.k;
+      if (k === "fun" || k === "classe" || k === "objexpr" || k === "funanon" || k === "lambda" || k === "import" || k === "typealias") return false;
+      if (k === "chamada") {
+        var c = n.cal, nome = c && (c.k === "id" || c.k === "membro") ? c.nome : null;
+        if (nome && (SUSP_NOMES[nome] || self.funSusp(nome))) return true;
+        if (c && c.k === "membro" && ver(c.e)) return true;
+        if (c && c.k !== "id" && c.k !== "membro" && ver(c)) return true;
+        var inl = !(nome && (NAO_INLINE[nome] || SUSPENSAS[nome]));
+        var as = n.args || [];
+        for (var j = 0; j < as.length; j++) {
+          var a = as[j].e;
+          if (a && a.k === "lambda") { if (inl && ver(a.corpo)) return true; }
+          else if (ver(a)) return true;
+        }
+        if (n.lambda && inl && ver(n.lambda.corpo)) return true;
+        return false;
+      }
+      for (var p in n) {
+        if (p === "p" || p === "f" || p === "tipo" || p === "ret" || p === "$susp" || p.charAt(0) === "$") continue;
+        var v = n[p];
+        if (v && typeof v === "object" && ver(v)) return true;
+      }
+      return false;
+    }
+    return ver(nos);
+  };
+  G.funSusp = function (nome) {
+    var ds = this.funcs[nome];
+    if (ds && ds.some(function (d) { return d.mods && d.mods.suspend; })) return true;
+    return this.membroSusp(nome) || !!(this.exts[nome] && this.exts[nome].some(function (d) { return d.mods && d.mods.suspend; }));
+  };
   // funções de coleção cuja lambda recebe o elemento
   var DO_ELEMENTO = "forEach map filter filterNot any all none count find findLast first last firstOrNull lastOrNull single singleOrNull sumOf sortedBy sortedByDescending groupBy associateBy associateWith associate partition flatMap mapNotNull takeWhile dropWhile takeLastWhile dropLastWhile indexOfFirst indexOfLast maxByOrNull minByOrNull maxBy minBy maxOf minOf distinctBy onEach filterTo mapTo sumBy chunked windowed removeIf removeAll retainAll let also takeIf takeUnless forEachIndexed mapIndexed filterIndexed fold reduce foldRight reduceRight runningFold scan zipWithNext groupingBy compareBy thenBy".split(" ");
 
@@ -30,18 +88,20 @@
     var args = this.argsSimples(e, esc, r.t && r.t.fn ? r.t.fn.params : null);
     var susp = r.t && r.t.fn && r.t.fn.susp;
     var j = (r.t && r.t.fn ? "(" + r.j + ")(" + args.join(", ") + ")" : "$R.call(" + r.j + (args.length ? ", " + args.join(", ") : "") + ")");
-    if (susp && esc.fn && esc.fn.susp) j = "(yield* " + j + ")";
+    if (susp && esc.fn && esc.fn.susp) j = "(yield* $R.esperarSusp(" + j + "))";
     return R(j, r.t && r.t.fn ? r.t.fn.ret : null);
   };
   // argumentos sem declaração conhecida (posicionais; lambda no fim)
-  G.argsSimples = function (e, esc, tiposParams) {
+  G.argsSimples = function (e, esc, tiposParams, dicaL) {
     var self = this;
+    var inl = false;
     var r = e.args.map(function (a, i) {
       var t = tiposParams ? tiposParams[i] : null;
-      if (a.e.k === "lambda") return self.lambda(a.e, esc, t && t.fn ? { tipoFn: t } : {}).j;
+      if (a.e.k === "lambda") { var rl = self.lambda(a.e, esc, t && t.fn ? { tipoFn: t } : Object.assign({}, dicaL || {})); if (rl.inl) inl = true; return rl.j; }
       return (a.spread ? "..." : "") + self.exprTipada(a.e, esc, t).j;
     });
-    if (e.lambda) { var tl = tiposParams ? tiposParams[e.args.length] : null; r.push(this.lambda(e.lambda, esc, tl && tl.fn ? { tipoFn: tl } : {}).j); }
+    if (e.lambda) { var tl = tiposParams ? tiposParams[e.args.length] : null; var rl2 = this.lambda(e.lambda, esc, tl && tl.fn ? { tipoFn: tl } : Object.assign({}, dicaL || {})); if (rl2.inl) inl = true; r.push(rl2.j); }
+    r.inl = inl;
     return r;
   };
 
@@ -70,9 +130,10 @@
     if (v && v.k === "classe") return this.construir(v.info, e, esc);
     if (v && v.k === "dinamico") {
       // receptor sem tipo conhecido (apply/with/buildString…): tenta nele, depois as funções de fora
-      var args = this.argsSimples(e, esc, null);
-      var fora = this.funcs[nome] ? (this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js) : (K.GLOBAIS.indexOf(nome) >= 0 ? "$B." + nome : "null");
+      var args = this.argsSimples(e, esc, null, this.dicaConstrutor(nome, {}));
+      var fora = this.funcs[nome] ? (this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js) : (K.GLOBAIS.indexOf(nome) >= 0 ? "$B." + (nome === "yield" ? "yield_" : nome) : "null");
       var ehSusp = esc.fn && esc.fn.susp;
+      if (ehSusp && args.inl) return R("(yield* $R.coInlDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + "))", null);
       var j = "$R.chamarDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + (ehSusp ? ", true" : "") + ")";
       if (ehSusp) j = "(yield* $R.esperarSusp(" + j + "))";
       return R(j, null);
@@ -102,10 +163,12 @@
     var dica = {};
     var susp = !!SUSPENSAS[nome];
     if (COM_RECEPTOR[nome]) dica.rec = "din";
+    this.dicaConstrutor(nome, dica);
     if (nome === "with" && e.args.length) {
       var w = this.expr(e.args[0].e, esc);
       var lam = e.lambda || (e.args[1] && e.args[1].e.k === "lambda" ? e.args[1].e : null);
       var lj = lam ? this.lambda(lam, esc, { rec: w.t && this.classes[w.t.n] ? w.t : "din", label: "with" }) : null;
+      if (lj && lj.inl) return R("(yield* $R.coInl(\"with\", null, [" + w.j + ", " + lj.j + "]))", null);
       return R("$B.with_(" + w.j + ", " + (lj ? lj.j : this.expr(e.args[1].e, esc).j) + ")", null);
     }
     if (nome === "repeat") dica.params = [T("Int")];
@@ -115,19 +178,22 @@
     dica.susp = susp;
     dica.label = nome;
     var temNomeados = e.args.some(function (a) { return a.nome; });
+    var inl = false;
     var args = e.args.map(function (a) {
-      if (a.e.k === "lambda") return self.lambda(a.e, esc, dica).j;
+      if (a.e.k === "lambda") { var rl = self.lambda(a.e, esc, dica); if (rl.inl) inl = true; return rl.j; }
       return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
     });
     var tipos = e.args.map(function (a) { return null; });
-    if (e.lambda) args.push(this.lambda(e.lambda, esc, dica).j);
+    if (e.lambda) { var rl2 = this.lambda(e.lambda, esc, dica); if (rl2.inl) inl = true; args.push(rl2.j); }
     var j;
+    if (inl && !temNomeados) return R("(yield* $R.coInl(" + q(nome) + ", null, [" + args.join(", ") + "]))", RET_GLOBAIS[nome] || this.tipoGlobal(nome, e, esc));
+    var nomeB = nome === "yield" ? "yield_" : nome;
     if (temNomeados) {
       var pos = [], nom = [];
       e.args.forEach(function (a, i) { if (a.nome) nom.push(q(a.nome) + ": " + args[i]); else pos.push(args[i]); });
       if (e.lambda) pos.push(args[args.length - 1]);
-      j = "$R.nomeados($B." + nome + ", [" + pos.join(", ") + "], {" + nom.join(", ") + "})";
-    } else j = "$B." + nome + "(" + args.join(", ") + ")";
+      j = "$R.nomeados($B." + nomeB + ", [" + pos.join(", ") + "], {" + nom.join(", ") + "})";
+    } else j = "$B." + nomeB + "(" + args.join(", ") + ")";
     if (this.ehSuspGlobal(nome) && esc.fn && esc.fn.susp) j = "(yield* $R.esperarSusp(" + j + "))";
     else if (this.ehSuspGlobal(nome) && !(esc.fn && esc.fn.susp) && /^(delay|yield|awaitAll|joinAll|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope)$/.test(nome)) {
       this.erro("suspend function '" + nome + "' should be called only from a coroutine or another suspend function.", e.cal.p, e.cal.f);
@@ -136,7 +202,7 @@
     if (!t) t = this.tipoGlobal(nome, e, esc);
     return R(j, t);
   };
-  G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll)$/.test(nome); };
+  G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll|currentCoroutineContext)$/.test(nome); };
   G.tipoGlobal = function (nome, e, esc) {
     var self = this;
     function el(i) { var a = e.args[i]; if (!a) return null; try { return self.tipoExpr(a.e, esc); } catch (x) { return null; } }
@@ -446,14 +512,16 @@
     if (/^(apply|run)$/.test(nome)) dica.rec = t && this.classes[t.n] ? K.semNul(t) : "din";
     if (/^(use)$/.test(nome)) dica.params = [t];
     if (nome === "forEach" && t && /Map/.test(t.n) && ((e.lambda && e.lambda.params && e.lambda.params.length === 2))) dica.params = t.args;
-    if (SUSPENSAS[nome]) dica.susp = true;
-    if (/^(map|filter|onEach|transform|take|collect|catch|onCompletion|onStart|collectLatest)$/.test(nome) && t && t.n === "Flow") dica.susp = true;
+    if (SUSPENSAS[nome]) this.dicaConstrutor(nome, dica);
+    if (/^(map|filter|onEach|transform|take|collect|catch|onCompletion|onStart|collectLatest)$/.test(nome) && t && /^(Flow|StateFlow|MutableStateFlow|SharedFlow)$/.test(t.n)) dica.susp = true;
     var temNomeados = e.args.some(function (a) { return a.nome; });
+    var inl = false;
     var args = e.args.map(function (a) {
-      if (a.e.k === "lambda") return self.lambda(a.e, esc, dica).j;
+      if (a.e.k === "lambda") { var rl = self.lambda(a.e, esc, dica); if (rl.inl) inl = true; return rl.j; }
       return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
     });
-    if (e.lambda) args.push(this.lambda(e.lambda, esc, dica).j);
+    if (e.lambda) { var rl2 = this.lambda(e.lambda, esc, dica); if (rl2.inl) inl = true; args.push(rl2.j); }
+    if (inl && !temNomeados && esc.fn && esc.fn.susp) return "(yield* $R.coInl(" + q(nome) + ", " + recvJ + ", [" + args.join(", ") + "]))";
     var j;
     if (temNomeados) {
       var pos = [], nom = [];
@@ -462,14 +530,14 @@
       j = "$R.inv(" + recvJ + ", " + q(nome) + ", [" + pos.join(", ") + "], {" + nom.join(", ") + "})";
     } else j = "$R.inv(" + recvJ + ", " + q(nome) + ", [" + args.join(", ") + "])";
     // métodos suspensos (join, await, emit, send, collect…) dentro de corrotina
-    if (esc.fn && esc.fn.susp && (K.METODOS_SUSP[nome] || this.membroSusp(nome))) j = "(yield* $R.esperarSusp(" + j + "))";
+    if (esc.fn && esc.fn.susp && (nome in K.METODOS_SUSP || this.membroSusp(nome) || SUSP_NOMES[nome])) j = "(yield* $R.esperarSusp(" + j + "))";
     return j;
   };
   G.membroSusp = function (nome) {
     var ds = this.membrosPorNome[nome];
     return !!(ds && ds.some(function (d) { return d.mods && d.mods.suspend; }));
   };
-  K.METODOS_SUSP = { join: 1, await: 1, emit: 1, collect: 1, send: 1, receive: 1, cancelAndJoin: 1, yield: 1, emitAll: 1, toList: 0, first: 0, collectLatest: 1, yieldAll: 1, delay: 1, single: 0, count: 0, reduce: 0, fold: 0, lock: 1, withLock: 1, awaitAll: 1, joinAll: 1 };
+  K.METODOS_SUSP = { join: 1, await: 1, emit: 1, collect: 1, send: 1, receive: 1, cancelAndJoin: 1, yield: 1, emitAll: 1, toList: 0, toSet: 0, first: 0, firstOrNull: 0, last: 0, collectLatest: 1, collectIndexed: 1, yieldAll: 1, delay: 1, single: 0, count: 0, reduce: 0, fold: 0, lock: 1, withLock: 1, awaitAll: 1, joinAll: 1, receiveCatching: 1, consumeEach: 1, currentCoroutineContext: 1 };
   K.METODOS_ANY = { toString: 1, hashCode: 1, equals: 1, let: 1, also: 1, apply: 1, run: 1, takeIf: 1, takeUnless: 1 };
   // tipo de retorno de alguns métodos do runtime (para os for numéricos e as checagens)
   G.tipoMetodoRt = function (t, nome, e, esc) {

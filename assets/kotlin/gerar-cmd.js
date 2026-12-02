@@ -582,6 +582,13 @@
     pre2.defs = function (e) { vjs.forEach(function (v) { e.def(v.nome, { k: "var", js: v.js, t: v.t, mut: false }); }); };
     if (r.t && K.PRIMITIVOS[r.t.n] && r.t.n !== "String") this.erro("for-loop range must have an 'iterator()' method.", it.p, it.f);
     var corpo2 = this.corpoLaco(s, esc, laco, pre2);
+    if (esc.fn && esc.fn.susp && (!r.t || /Channel$/.test(r.t.n))) {
+      // for (x in canal) dentro de corrotina: cada volta espera o próximo valor
+      var cj = "$c" + laco.id, nj = "$n" + laco.id;
+      out.push("const " + cj + " = " + r.j + ";\nif (" + cj + " instanceof $R.Canal) { " + laco.js + ": while (true) {\nconst " + nj + " = yield* " + cj + ".receber(); if (" + nj + ".fim) break;\nconst " + x + " = " + nj + ".v;\n" + corpo2 + "\n} } else " +
+        laco.js + ": for (const " + x + " of $R.iter(" + cj + ")) {\n$R.passo();\n" + corpo2 + "\n}");
+      return;
+    }
     out.push(laco.js + ": for (const " + x + " of $R.iter(" + r.j + ")) {\n$R.passo();\n" + corpo2 + "\n}");
   };
   // 1..n, 0 until n, 0..<n, n downTo 0, … step k  (só Int)

@@ -83,6 +83,7 @@ export async function abrirMotor(opc = {}) {
           if (o.digitar && digitar.length) { const l = digitar.shift(); const e = l + "\n"; eco.push(e); if (o.aoEco) o.aoEco(e); w.postMessage({ op: "entrada", texto: l + "\n" }); }
           else w.postMessage({ op: "eof" });
         } else if (m.ev === "limite") terminar({ interrompido: true, motivo: "limite" });
+        else if (m.ev === "tempo") terminar({ interrompido: true, motivo: "tempo" });
         else if (m.ev === "fim") terminar(Object.assign({}, m.res));
         else if (m.ev === "falha") terminar({ interrompido: true, motivo: "falha", msg: m.msg });
       }

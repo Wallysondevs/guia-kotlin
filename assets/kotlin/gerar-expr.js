@@ -165,6 +165,9 @@
           }
           for (var c = x.rec.classe.dono; c; c = c.dono) { if (c.aninhadas[nome]) return { k: "classe", info: c.aninhadas[nome] }; }
           if (x.rec.classe.aninhadas[nome]) return { k: "classe", info: x.rec.classe.aninhadas[nome] };
+        } else if (x.rec.tipo && K.MEMBROS_ESCOPO && K.MEMBROS_ESCOPO[x.rec.tipo.n]) {
+          // receptor de corrotina (CoroutineScope, FlowCollector…): só os membros dele
+          if (K.MEMBROS_ESCOPO[x.rec.tipo.n][nome]) return { k: "dinamico", recs: x.rec.js, um: true };
         } else recs.push(x.rec.js);
       }
     }
@@ -589,7 +592,12 @@
       var fnT = dica.tipoFn.fn;
       dica = Object.assign({}, dica, { params: fnT.params, rec: fnT.recv || dica.rec, susp: fnT.susp || dica.susp, ret: fnT.ret });
     }
-    var susp = !!dica.susp;
+    var susp = !!dica.susp, inl = false;
+    // lambda de função inline (repeat, forEach, let…) dentro de corrotina que chama função suspend: vira gerador também
+    if (!susp && esc.fn && esc.fn.susp) {
+      if (e.$susp === undefined) e.$susp = this.suspende(e.corpo);
+      if (e.$susp) { susp = true; inl = true; }
+    }
     var fctx = this.novoFctx(esc.fn ? esc.fn.nome : "lambda", susp, { lambda: true, label: e.label || dica.label || null, ret: dica.ret || null });
     fctx.temps = [];
     var esc2 = new Escopo(esc);
@@ -633,7 +641,7 @@
     var txt = this.envolverFn(fctx, corpo.join("\n"), params);
     var tRet = this.tipoUltimo(e.corpo, esc2);
     var tf = T("Function", []); tf.fn = { params: (e.params || (params.length ? [null] : [])).map(function () { return null; }), ret: tRet, recv: dica.rec || null, susp: susp };
-    if (susp) return R("(function* (" + params.join(", ") + ") {\n" + txt + "\n})", tf);
+    if (susp) { var rg = R("(function* (" + params.join(", ") + ") {\n" + txt + "\n})", tf); rg.inl = inl; return rg; }
     return R("((" + params.join(", ") + ") => {\n" + txt + "\n})", tf);
   };
   G.tipoUltimo = function (stmts, esc) {

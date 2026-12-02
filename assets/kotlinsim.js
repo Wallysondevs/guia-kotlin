@@ -587,6 +587,7 @@
           else if (m.ev === "eco") { desenharFila(s); s.term.escrever("eco", m.texto); rolar(); }
           else if (m.ev === "espera") { desenharFila(s); s.gasto += Date.now() - s.desde; s.desde = Date.now(); pedirEntrada(s); }
           else if (m.ev === "limite") { s.motivo = "(o programa escreveu demais: mais de 2 milhões de caracteres; o editor o parou)"; encerrarWorker(); }
+          else if (m.ev === "tempo") { s.motivo = "(o editor parou o programa: ele rodou mais de " + TEMPO_MAX / 1000 + " segundos sem terminar — laço infinito?)"; encerrarWorker(); }
           else if (m.ev === "fim") finalizar(s, m.res, null);
           else if (m.ev === "falha") { s.motivo = "(o Kotlin do editor falhou: " + String(m.msg).split("\n")[0] + ")"; console.error("kotlinsim:", m.msg); encerrarWorker(); }
           else if (m.ev === "morto") finalizar(s, null, s.motivo || "(o Kotlin do editor foi reiniciado)");
