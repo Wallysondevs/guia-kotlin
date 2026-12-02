@@ -1,0 +1,7 @@
+vou ler
+Exception in thread "main" java.lang.IllegalStateException: Property porta should be initialized before get.
+	at kotlin.properties.NotNullVar.getValue(Delegates.kt:62)
+	at Config.getPorta(main.kt:4)
+	at MainKt.main(main.kt:10)
+	at MainKt.main(main.kt)
+[exit 1]

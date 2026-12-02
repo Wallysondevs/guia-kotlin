@@ -1,0 +1,4 @@
+main.kt:2:13: error: unresolved reference 'File'.
+    val f = File("dados.txt")
+            ^^^^
+[exit 1]

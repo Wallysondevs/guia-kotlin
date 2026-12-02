@@ -1,0 +1,4 @@
+main.kt:5:30: error: 'when' expression must be exhaustive. Add the 'is Quadrado' branch or an 'else' branch.
+fun area(f: Forma): Double = when (f) {
+                             ^^^^
+[exit 1]

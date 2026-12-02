@@ -1,0 +1,17 @@
+fun main() {
+    val precos = mapOf("pão" to 0.8, "leite" to 5.5, "café" to 18.9, "ovo" to 0.9)
+    println(precos.filterValues { it > 1 })
+    println(precos.mapValues { (_, v) -> v * 2 })
+    println(precos.filterKeys { it.length > 3 })
+    println(precos.toSortedMap())
+    println(precos.maxBy { it.value }.key)
+    println(precos.entries.sortedBy { it.value }.map { it.key })
+    println(precos.map { "${it.key}=${it.value}" })
+    println(precos.count { it.value < 1 })
+    println(precos.keys.sorted())
+    println(precos.values.sum())
+    println(precos + ("mel" to 20.0))
+    println(precos - "pão")
+    println(precos.getValue("café"))
+    println(precos.toList().take(2))
+}

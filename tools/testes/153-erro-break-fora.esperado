@@ -1,0 +1,4 @@
+main.kt:3:16: error: 'break' and 'continue' are only allowed inside loops.
+    if (n > 2) break
+               ^^^^^
+[exit 1]

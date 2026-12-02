@@ -1,0 +1,6 @@
+Exception in thread "main" java.lang.IllegalArgumentException: saldo insuficiente
+	at Conta.sacar(main.kt:3)
+	at MainKt.processar(main.kt:10)
+	at MainKt.main(main.kt:15)
+	at MainKt.main(main.kt)
+[exit 1]

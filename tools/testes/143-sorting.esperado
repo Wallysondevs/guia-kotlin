@@ -1,0 +1,11 @@
+[Ana, Bia, Caio, Davi]
+[Ana, Davi, Bia, Caio]
+[Caio, Bia, Ana, Davi]
+{B=8.25, A=8.25}
+Aluno(nome=Caio, turma=B, nota=7.5)
+3
+[2, 5, 8]
+[8, 5, 2]
+[Abacaxi, banana, uva]
+[Abacaxi, banana, uva]
+[exit 0]

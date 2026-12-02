@@ -1,0 +1,7 @@
+10
+Exception in thread "main" java.util.NoSuchElementException: Key bolo is missing in the map.
+	at kotlin.collections.MapsKt__MapWithDefaultKt.getOrImplicitDefaultNullable(MapWithDefault.kt:25)
+	at kotlin.collections.MapsKt__MapsKt.getValue(Maps.kt:439)
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+[exit 1]

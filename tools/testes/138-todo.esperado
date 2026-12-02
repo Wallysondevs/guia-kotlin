@@ -1,0 +1,6 @@
+antes
+Exception in thread "main" kotlin.NotImplementedError: An operation is not implemented: calcular o imposto
+	at MainKt.calcularImposto(main.kt:2)
+	at MainKt.main(main.kt:7)
+	at MainKt.main(main.kt)
+[exit 1]

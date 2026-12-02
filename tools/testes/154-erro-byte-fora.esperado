@@ -1,0 +1,7 @@
+main.kt:2:17: error: initializer type mismatch: expected 'Byte', actual 'Int'.
+    val b: Byte = 300
+                ^
+main.kt:3:16: error: initializer type mismatch: expected 'Int', actual 'Long'.
+    val i: Int = 3000000000
+               ^
+[exit 1]

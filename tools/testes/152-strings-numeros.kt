@@ -1,0 +1,18 @@
+fun main() {
+    println(1234.toString().reversed())
+    println(255.toString(2))
+    println(255.toString(16))
+    println("ff".toInt(16))
+    println("1010".toInt(2))
+    println(3.0.toString())
+    println(10.toDouble() / 4)
+    println((7 / 2).toDouble())
+    println(1_000_000)
+    println(1e6.toInt())
+    println(Double.NaN.toInt())
+    println(Double.POSITIVE_INFINITY.toInt())
+    println((0.1 + 0.2).toFloat())
+    println(12.5.toLong())
+    println("%.3f".format(1.0 / 3))
+    println(String.format("%5d|%-5d|", 42, 42))
+}

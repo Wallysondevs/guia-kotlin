@@ -1,0 +1,4 @@
+main.kt:3:5: error: unresolved reference 'exitProcess'.
+    exitProcess(2)
+    ^^^^^^^^^^^
+[exit 1]

@@ -1,0 +1,4 @@
+main.kt:2:12: error: return type mismatch: expected 'Unit', actual 'Int'.
+    return a + b
+           ^^^^^
+[exit 1]

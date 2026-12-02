@@ -1,0 +1,5 @@
+main.kt:6:1: error: class 'Gato' is not abstract and does not implement abstract member:
+val nome: String
+class Gato : Animal {
+^^^^^^^^^^
+[exit 1]

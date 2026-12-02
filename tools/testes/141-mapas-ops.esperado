@@ -1,0 +1,15 @@
+{leite=5.5, café=18.9}
+{pão=1.6, leite=11.0, café=37.8, ovo=1.8}
+{leite=5.5, café=18.9}
+{café=18.9, leite=5.5, ovo=0.9, pão=0.8}
+café
+[pão, ovo, leite, café]
+[pão=0.8, leite=5.5, café=18.9, ovo=0.9]
+2
+[café, leite, ovo, pão]
+26.099999999999998
+{pão=0.8, leite=5.5, café=18.9, ovo=0.9, mel=20.0}
+{leite=5.5, café=18.9, ovo=0.9}
+18.9
+[(pão, 0.8), (leite, 5.5)]
+[exit 0]
