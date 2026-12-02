@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin String Templates — "Olá, $nome" | Guia Kotlin</title>
+<meta name="description" content="String templates do Kotlin para quem nunca programou: $nome para encaixar uma variável no texto, ${expr} para contas e chamadas, if dentro do texto, o cifrão de verdade com \$, ${'$'} e $$&quot;...&quot; (Kotlin 2.2), e os erros reais do Kotlin 2.5 (nome errado, nome colado, chave que não fecha).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">String Templates</span></h1>
+
+<p class="intro">Na aula de <a href="strings.html">Strings</a>, para montar "Olá, Ana! Você tem 30 anos." foi preciso colar pedaço por pedaço com <code>+</code>. Funciona, mas é cansativo e fácil de errar um espaço. O Kotlin tem um jeito muito melhor: escrever o texto <strong>inteiro</strong> e marcar com <code>$</code> os lugares onde entra um valor. Isso se chama <strong>string template</strong> ("modelo de texto"), e é o jeito que você vai usar em quase todo programa.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como encaixar uma variável no texto com <code>$nome</code>.</li>
+  <li>Como encaixar uma conta ou uma chamada com <code>${…}</code>, e quando as chaves são obrigatórias.</li>
+  <li>Como pôr um <code>if</code> dentro do texto.</li>
+  <li>Como escrever um cifrão de verdade: <code>R$ 5</code>, <code>\$</code>, <code>${'$'}</code> e o <code>$$"…"</code> do Kotlin 2.2.</li>
+  <li>Os erros reais: o nome digitado errado, o nome colado no texto, a chave que não fecha, e duas armadilhas que <strong>não</strong> dão erro.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: o formulário com lacunas</h2>
+<p>Pense na ficha da padaria: <em>"Cliente: ______. Total: R$ ______."</em> A frase já está pronta; só falta preencher as lacunas. No Kotlin, a lacuna se marca com <code>$</code>: o <code>$</code> quer dizer "encaixe aqui o valor de…". Na hora de rodar, o Kotlin troca cada lacuna pelo valor e o texto sai completo.</p>
+
+<hr>
+
+<h2>1. <code>$nome</code>: uma variável no texto</h2>
+
+<pre class="file" data-file="ola.kt">fun main() {
+    val nome = "Ana"
+    val idade = 30
+    println("Olá, $nome!")
+    println("A $nome tem $idade anos.")
+    println("Olá, " + nome + "! Você tem " + idade + " anos.")
+}
+</pre>
+
+<pre class="term">$ kotlinc ola.kt -include-runtime -d ola.jar
+$ java -jar ola.jar
+Olá, Ana!
+A Ana tem 30 anos.
+Olá, Ana! Você tem 30 anos.
+</pre>
+
+<dl class="anatomy">
+  <dt>"Olá, $nome!"</dt><dd>O <code>$nome</code> é trocado pelo valor da variável <code>nome</code>. O <code>!</code> logo depois não faz parte do nome (nomes de variável não têm <code>!</code>), então o Kotlin sabe onde o nome acaba.</dd>
+  <dt>"A $nome tem $idade anos."</dt><dd>Quantas lacunas quiser, no meio do texto. A <code>idade</code> é um <code>Int</code>: o template transforma o número em texto sozinho. (Lembre que <code>idade + " anos"</code> não compila; <code>"$idade anos"</code> compila.)</dd>
+  <dt>"Olá, " + nome + "! Você tem " + idade + " anos."</dt><dd>A mesma frase com <code>+</code>: seis pedaços, cinco <code>+</code> e três espaços para não esquecer. Com o template, você lê a frase como ela vai sair.</dd>
+</dl>
+
+<hr>
+
+<h2>2. <code>${…}</code>: contas e chamadas no texto</h2>
+<p>Depois do <code>$</code> sozinho só cabe <strong>um nome</strong>. Para qualquer outra coisa (uma conta, um <code>.length</code>, uma chamada), use chaves: <code>${…}</code>. Dentro das chaves vai uma <strong>expressão</strong>, qualquer pedaço de código que dá um valor.</p>
+
+<pre class="file" data-file="chaves.kt">fun main() {
+    val nome = "Ana"
+    val preco = 4.5
+    val quantidade = 3
+    println("Total: ${preco * quantidade}")
+    println("O nome tem ${nome.length} letras.")
+    println("Em maiúsculas: ${nome.uppercase()}")
+    println("Ano que vem: ${30 + 1}")
+    println("$nome.length")
+    println("${nome}zinha")
+}
+</pre>
+
+<pre class="term">$ kotlinc chaves.kt -include-runtime -d chaves.jar
+$ java -jar chaves.jar
+Total: 13.5
+O nome tem 3 letras.
+Em maiúsculas: ANA
+Ano que vem: 31
+Ana.length
+Anazinha
+</pre>
+
+<dl class="anatomy">
+  <dt>${preco * quantidade}</dt><dd>O Kotlin faz a conta (4,5 × 3) e encaixa o resultado, <code>13.5</code>. Repare no <strong>ponto</strong>: o número é mostrado como o Kotlin escreve um <code>Double</code>, sem formatação. Para <code>13,50</code>, veja <a href="format.html">Formatando Números</a>.</dd>
+  <dt>${nome.length}</dt><dd>O número de letras de <code>nome</code>. As chaves são obrigatórias por causa do ponto.</dd>
+  <dt>${nome.uppercase()}</dt><dd>Uma chamada de função dentro do texto: o resultado, <code>ANA</code>, vai para a lacuna.</dd>
+  <dt>"$nome.length"</dt><dd>A armadilha: <strong>sem chaves</strong>, o template pega só o nome <code>nome</code>. O <code>.length</code> fica como texto comum, e sai <code>Ana.length</code>. Não dá erro nenhum; só um texto errado.</dd>
+  <dt>"${nome}zinha"</dt><dd>As chaves também separam o nome de letras coladas nele. Sem elas, <code>"$nomezinha"</code> procuraria uma variável chamada <code>nomezinha</code> (veja em <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<div class="tip">
+<strong>Chaves só quando precisa</strong>
+<p>As convenções do Kotlin pedem <code>"$nome"</code>, sem chaves, quando é só um nome: <code>"${nome}"</code> funciona igual, mas é ruído. Use <code>${…}</code> para contas, pontos, chamadas, e quando há uma letra colada depois do nome.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:O nome Ana tem 3 letras.">
+<p class="try-task"><strong>Missão:</strong> rode e veja que sai <code>Ana.length</code> no lugar do número. Conserte o template para sair <code>O nome Ana tem 3 letras.</code></p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println("O nome $nome tem $nome.length letras.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println("O nome $nome tem ${nome.length} letras.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Um <code>if</code> dentro do texto</h2>
+<p>No Kotlin, o <code>if</code> também dá um valor (aula <a href="if-expressao.html">if Como Expressão</a>). Por isso ele cabe dentro de <code>${…}</code>, e o texto muda conforme a situação:</p>
+
+<pre class="file" data-file="nota.kt">fun main() {
+    val nota = 8.5
+    println("Nota $nota: ${if (nota &gt;= 7) "aprovada" else "reprovada"}")
+    val faltas = 3
+    println("Faltas: $faltas ${if (faltas == 1) "dia" else "dias"}")
+}
+</pre>
+
+<pre class="term">$ kotlinc nota.kt -include-runtime -d nota.jar
+$ java -jar nota.jar
+Nota 8.5: aprovada
+Faltas: 3 dias
+</pre>
+
+<dl class="anatomy">
+  <dt>${if (nota &gt;= 7) "aprovada" else "reprovada"}</dt><dd>Se a nota for 7 ou mais, a lacuna recebe <code>aprovada</code>; senão, <code>reprovada</code>. Repare que dentro das chaves dá para usar aspas de novo: elas abrem textos <strong>novos</strong>, que não fecham o texto de fora.</dd>
+  <dt>${if (faltas == 1) "dia" else "dias"}</dt><dd>O truque do singular e do plural: "1 dia", "3 dias".</dd>
+</dl>
+
+<p>Funciona, mas não exagere: se a expressão dentro das chaves ficar comprida, guarde o resultado numa variável antes (<code>val situacao = if (…) … else …</code>) e use <code>"$situacao"</code>. O texto fica mais fácil de ler.</p>
+
+<hr>
+
+<h2>4. O cifrão de verdade</h2>
+<p>E quando o texto precisa de um <code>$</code> de verdade, como em <code>R$</code>? Na maioria das vezes, nada muda: o <code>$</code> só vira lacuna quando vem <strong>colado</strong> num nome ou numa chave.</p>
+
+<pre class="file" data-file="cifrao.kt">fun main() {
+    val total = 12
+    println("Preço: R$ 5")
+    println("O sinal: $")
+    println("Total: R$$total")
+    println("Total: R\$ $total")
+    println("Escreva \$total para ver o total")
+    println("Escreva ${'$'}total para ver o total")
+}
+</pre>
+
+<pre class="term">$ kotlinc cifrao.kt -include-runtime -d cifrao.jar
+$ java -jar cifrao.jar
+Preço: R$ 5
+O sinal: $
+Total: R$12
+Total: R$ 12
+Escreva $total para ver o total
+Escreva $total para ver o total
+</pre>
+
+<dl class="anatomy">
+  <dt>"Preço: R$ 5" e "O sinal: $"</dt><dd>Depois do <code>$</code> vem um espaço, ou o fim do texto: não há nome, então o <code>$</code> fica como letra comum.</dd>
+  <dt>"Total: R$$total"</dt><dd>O primeiro <code>$</code> é seguido de outro <code>$</code>: fica como letra. O segundo é seguido do nome <code>total</code>: vira lacuna. Saiu <code>R$12</code>.</dd>
+  <dt>"Total: R\$ $total"</dt><dd>O <code>\$</code> (da aula de <a href="strings.html">Strings</a>) é sempre um cifrão de verdade. Aqui ele não era obrigatório, mas deixa claro para quem lê.</dd>
+  <dt>"Escreva \$total …"</dt><dd>Aqui o <code>\</code> é <strong>necessário</strong>: sem ele, <code>$total</code> viraria <code>12</code>.</dd>
+  <dt>${'$'}total</dt><dd>Outro jeito: uma lacuna cujo valor é o caractere <code>'$'</code>. Parece estranho, mas é o único que funciona dentro das aspas triplas (veja <a href="strings-multilinha.html">Strings Multilinha</a>), onde o <code>\$</code> não vale.</dd>
+</dl>
+
+<h3>Vários cifrões: <code>$$"…"</code> <span class="versao">Kotlin 2.2</span></h3>
+<p>Desde o Kotlin 2.2, dá para dizer quantos cifrões abrem uma lacuna, escrevendo-os <strong>antes</strong> das aspas. Com <code>$$"…"</code>, só <code>$$nome</code> é lacuna, e um <code>$</code> sozinho é letra comum:</p>
+
+<pre class="file" data-file="dolar.kt">fun main() {
+    val total = 12
+    println($$"Escreva $total para ver $$total")
+}
+</pre>
+
+<pre class="term">$ kotlinc dolar.kt -include-runtime -d dolar.jar
+$ java -jar dolar.jar
+Escreva $total para ver 12
+</pre>
+
+<p>Isso é útil em textos cheios de <code>$</code> de verdade (como os modelos de JSON, em <a href="strings-multilinha.html">Strings Multilinha</a>). No dia a dia, <code>\$</code> resolve.</p>
+
+<hr>
+
+<h2>5. O que o template mostra: decimais e <code>null</code></h2>
+<p>O template encaixa o valor do jeito que o Kotlin o escreveria com <code>println</code>. Duas surpresas comuns:</p>
+
+<pre class="file" data-file="decimal.kt">fun main() {
+    val preco = 0.8
+    val paes = 3
+    println("Conta: ${preco * paes}")
+    println("Inteiro: ${5.0}")
+    val apelido: String? = null
+    println("Apelido: $apelido")
+}
+</pre>
+
+<pre class="term">$ kotlinc decimal.kt -include-runtime -d decimal.jar
+$ java -jar decimal.jar
+Conta: 2.4000000000000004
+Inteiro: 5.0
+Apelido: null
+</pre>
+
+<dl class="anatomy">
+  <dt>2.4000000000000004</dt><dd>Três pães de R$ 0,80 deviam dar 2,40. O <code>Double</code> guarda os números em binário e às vezes erra lá na 16ª casa (a aula <a href="decimais.html">Números Decimais</a> explica por quê). O template mostra o número inteiro, com o erro. Para dinheiro, formate: <code>"%.2f".format(preco * paes)</code> dá <code>2,40</code>, assunto de <a href="format.html">Formatando Números</a>.</dd>
+  <dt>5.0</dt><dd>Um <code>Double</code> sempre aparece com casa decimal, mesmo quando é redondo.</dd>
+  <dt>Apelido: null</dt><dd>Uma variável que pode estar vazia (<code>String?</code>, com <code>null</code> dentro, aula <a href="tipos-anulaveis.html">Tipos Anuláveis</a>) aparece como a palavra <code>null</code>. Não dá erro, mas fica feio na tela: em <a href="elvis.html">O Operador Elvis</a> você vai ver como trocar por um texto padrão.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>A mesma frase de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val a = "A " + nome + " tem " + idade + " anos."   // com +
+val b = "A $nome tem $idade anos."                // template (preferido)
+val c = "A %s tem %d anos.".format(nome, idade)   // format (aula Formatando Números)
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Uma variável no texto</td><td><code>"$nome"</code></td></tr>
+<tr><td>Conta, ponto ou chamada</td><td><code>"${preco * qtd}"</code>, <code>"${nome.length}"</code></td></tr>
+<tr><td>Letra colada depois do nome</td><td><code>"${nome}zinha"</code></td></tr>
+<tr><td>Casas decimais certinhas, alinhar colunas</td><td><code>"%.2f".format(x)</code> (<a href="format.html">Formatando Números</a>)</td></tr>
+<tr><td>Texto montado aos pedaços, num laço</td><td><code>buildString</code> (<a href="build-string.html">Montando Textos</a>)</td></tr>
+<tr><td>Cifrão de verdade antes de um nome</td><td><code>"\$total"</code></td></tr>
+<tr><td>Muitos cifrões de verdade (JSON, modelos)</td><td><code>$$"…"</code> (Kotlin 2.2)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O nome da lacuna está errado</strong>
+<pre class="file" data-file="e_nome.kt">fun main() {
+    val nome = "Ana"
+    println("Olá, $nomee!")
+}
+</pre>
+<pre class="term">$ kotlinc e_nome.kt -include-runtime -d e_nome.jar
+e_nome.kt:3:20: error: unresolved reference 'nomee'.
+    println("Olá, $nomee!")
+                   ^^^^^
+</pre>
+<dl class="anatomy">
+  <dt>e_nome.kt:3:20</dt><dd>Linha 3, coluna 20: o começo do nome depois do <code>$</code>.</dd>
+  <dt>error: unresolved reference 'nomee'.</dt><dd>"Referência não resolvida: <code>nomee</code>." O Kotlin procurou uma variável com esse nome e não achou. Os <code>^^^^^</code> sublinham o nome inteiro.</dd>
+</dl>
+<p>É um erro bom: o Kotlin confere as lacunas <strong>na compilação</strong>, antes de o programa rodar. <strong>Como consertar:</strong> corrija o nome, <code>"Olá, $nome!"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Letras coladas no nome</strong>
+<pre class="file" data-file="e_colado.kt">fun main() {
+    val nome = "Ana"
+    println("$nomezinha")
+}
+</pre>
+<pre class="term">$ kotlinc e_colado.kt -include-runtime -d e_colado.jar
+e_colado.kt:3:15: error: unresolved reference 'nomezinha'.
+    println("$nomezinha")
+              ^^^^^^^^^
+</pre>
+<p>A mesma mensagem, outra causa: depois do <code>$</code>, o Kotlin pega <strong>todas</strong> as letras seguidas como um nome só, <code>nomezinha</code>. <strong>Como consertar:</strong> separe o nome com chaves, <code>"${nome}zinha"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A chave não fecha</strong>
+<pre class="file" data-file="e_chave.kt">fun main() {
+    val nome = "Ana"
+    println("Letras: ${nome.length")
+}
+</pre>
+<pre class="term">$ kotlinc e_chave.kt -include-runtime -d e_chave.jar
+e_chave.kt:3:35: error: syntax error: Expecting '}'.
+    println("Letras: ${nome.length")
+                                  ^
+e_chave.kt:3:37: error: syntax error: Expecting '"'.
+    println("Letras: ${nome.length")
+                                    ^
+e_chave.kt:4:2: error: syntax error: Expecting '"'.
+}
+ ^
+e_chave.kt:4:2: error: syntax error: Expecting ')'.
+}
+ ^
+</pre>
+<dl class="anatomy">
+  <dt>3:35: error: syntax error: Expecting '}'.</dt><dd>"Era esperado um <code>}</code>." Na coluna 35, onde está a aspa, o Kotlin ainda estava <strong>dentro</strong> das chaves, lendo código. A <code>"</code> que você queria que fechasse o texto abriu, para ele, um texto novo.</dd>
+  <dt>3:37 e 4:2: Expecting '"' / Expecting ')'</dt><dd>Efeitos do primeiro erro: as aspas e os parênteses ficaram desencontrados até o fim do arquivo.</dd>
+</dl>
+<p>Quatro mensagens, um erro: o <strong>primeiro</strong>. <strong>Como consertar:</strong> <code>"Letras: ${nome.length}"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Chaves vazias</strong>
+<pre class="file" data-file="e_vazio.kt">fun main() {
+    println("Nada: ${}")
+}
+</pre>
+<pre class="term">$ kotlinc e_vazio.kt -include-runtime -d e_vazio.jar
+e_vazio.kt:2:22: error: syntax error: Expecting an expression.
+    println("Nada: ${}")
+                     ^
+</pre>
+<p>"Era esperada uma expressão." Dentro de <code>${…}</code> tem de haver alguma coisa que dê um valor. Se você queria o texto <code>${}</code> de verdade, escape o cifrão: <code>"Nada: \${}"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Duas armadilhas que não dão erro</strong>
+<p>O programa compila e roda, mas o texto sai errado. Você já viu as duas nesta aula:</p>
+<ul>
+  <li><code>"$nome.length"</code> mostra <code>Ana.length</code>: faltaram as chaves, <code>"${nome.length}"</code>.</li>
+  <li><code>"Total: R$$total"</code> está certo, mas <code>"Escreva $total"</code>, quando você queria o texto <code>$total</code>, mostra <code>Escreva 12</code>: faltou o <code>\$</code>.</li>
+</ul>
+<p>Por isso, <strong>sempre olhe a saída</strong>: compilar sem erro não quer dizer que o texto está certo.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo (nome = "Ana", idade = 30)</th></tr>
+<tr><td><code>$nome</code></td><td>Encaixa o valor de uma variável</td><td><code>"Oi, $nome"</code> → <code>Oi, Ana</code></td></tr>
+<tr><td><code>${expressão}</code></td><td>Encaixa o valor de uma expressão</td><td><code>"${nome.length}"</code> → <code>3</code></td></tr>
+<tr><td><code>${nome}texto</code></td><td>Separa o nome de letras coladas</td><td><code>"${nome}zinha"</code> → <code>Anazinha</code></td></tr>
+<tr><td><code>${if (…) "a" else "b"}</code></td><td>Texto que depende de uma condição</td><td><code>"${if (idade &gt; 18) "sim" else "não"}"</code> → <code>sim</code></td></tr>
+<tr><td><code>\$</code></td><td>Cifrão de verdade</td><td><code>"\$nome"</code> → <code>$nome</code></td></tr>
+<tr><td><code>${'$'}</code></td><td>Cifrão de verdade (funciona também em <code>"""</code>)</td><td><code>"${'$'}nome"</code> → <code>$nome</code></td></tr>
+<tr><td><code>$$"…$$nome…"</code></td><td>Só <code>$$</code> abre lacuna (Kotlin 2.2)</td><td><code>$$"$x = $$nome"</code> → <code>$x = Ana</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>unresolved reference 'nomee'.</code></td><td>Nome errado depois do <code>$</code></td></tr>
+<tr><td><code>unresolved reference 'nomezinha'.</code></td><td>Letras coladas no nome: use <code>${nome}zinha</code></td></tr>
+<tr><td><code>syntax error: Expecting '}'.</code></td><td>Faltou fechar o <code>${</code></td></tr>
+<tr><td><code>syntax error: Expecting an expression.</code></td><td><code>${}</code> vazio</td></tr>
+<tr><td>Sai <code>Ana.length</code></td><td>Faltaram as chaves: <code>${nome.length}</code></td></tr>
+<tr><td>Sai <code>2.4000000000000004</code></td><td>Conta com <code>Double</code>: formate com <code>"%.2f".format(…)</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar <code>Olá, Ana!</code> com <code>val nome = "Ana"</code>:</p>
+<div class="ex-code">println("Olá, <input data-answer="$nome|${nome}" aria-label="lacuna do nome">!")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para mostrar quantas letras tem o <code>nome</code>:</p>
+<div class="ex-code">println("Letras: <input data-answer="${nome.length}" aria-label="lacuna do tamanho">")</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Com <code>val nome = "Ana"</code>, o que mostra <code>println("$nome.length")</code>?</p>
+<label><input type="radio" name="q3"> <code>3</code></label>
+<label><input type="radio" name="q3"> Dá erro de compilação</label>
+<label><input type="radio" name="q3"> <code>Ana.length</code></label>
+<label><input type="radio" name="q3"> <code>$nome.length</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>val total = 12</code>, qual linha mostra <code>Total: $total</code> (com o cifrão e a palavra)?</p>
+<label><input type="radio" name="q4"> <code>println("Total: $total")</code></label>
+<label><input type="radio" name="q4"> <code>println("Total: \$total")</code></label>
+<label><input type="radio" name="q4"> <code>println("Total: ${total}")</code></label>
+<label><input type="radio" name="q4"> <code>println("Total: $$total")</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Por que <code>println("$nomezinha")</code> não compila, com <code>val nome = "Ana"</code>?</p>
+<label><input type="radio" name="q5"> O Kotlin procura uma variável chamada <code>nomezinha</code>, que não existe</label>
+<label><input type="radio" name="q5"> O <code>$</code> não pode ficar no começo do texto</label>
+<label><input type="radio" name="q5"> Faltou o ponto e vírgula</label>
+<label><input type="radio" name="q5"> Templates só funcionam com números</label>
+</div>
+
+<h3>Missão final: o recibo da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Ana comprou 6 pães e pagou R$ 3.0;;src:\$nome comprou \$paes pães;;src:\$\{[^}]*\*[^}]*\}">
+<p class="try-task"><strong>Missão:</strong> o programa monta a frase com <code>+</code>. Reescreva o <code>println</code> com um template: <code>$nome</code> e <code>$paes</code> nas lacunas, e a conta <code>paes * preco</code> dentro de <code>${…}</code>. A saída deve continuar <code>Ana comprou 6 pães e pagou R$ 3.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    val paes = 6
+    val preco = 0.5
+    println(nome + " comprou " + paes + " pães e pagou R$ " + paes * preco)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    val paes = 6
+    val preco = 0.5
+    println("$nome comprou $paes pães e pagou R$ ${paes * preco}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou:</p>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Ana comprou 6 pães e pagou R$ 3.0
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <strong>string template</strong> é um texto com lacunas: <code>"Olá, $nome!"</code>.</li>
+  <li><code>$nome</code> encaixa uma variável; <code>${…}</code> encaixa qualquer expressão (conta, <code>.length</code>, chamada, <code>if</code>).</li>
+  <li>Sem chaves, o template pega só o nome: <code>"$nome.length"</code> sai <code>Ana.length</code>.</li>
+  <li>Um <code>$</code> seguido de espaço é letra comum; antes de um nome, escreva <code>\$</code> (ou <code>${'$'}</code>). Desde o Kotlin 2.2, <code>$$"…"</code> muda quantos cifrões abrem a lacuna.</li>
+  <li>O Kotlin confere as lacunas na compilação: nome errado dá <code>unresolved reference</code>.</li>
+  <li>O template mostra o número como o <code>println</code> mostraria (<code>2.4000000000000004</code>, <code>5.0</code>); para dinheiro, use <a href="format.html">format</a>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
