@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Conjuntos — setOf, mutableSetOf, union e intersect | Guia Kotlin</title>
+<meta name="description" content="Conjuntos (Set) do Kotlin para quem nunca programou: setOf sem repetição e na ordem de inserção, mutableSetOf e o add que devolve false, toSet e distinct, union, intersect e subtract, hashSetOf sem ordem garantida, sortedSetOf, e os erros reais do Kotlin 2.5 (set[0], add em Set, elementAt fora do conjunto, first em conjunto vazio).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Conjuntos (Set)</span></h1>
+
+<p class="intro">Na padaria, a Ana anotou os sabores de bolo pedidos no dia: chocolate, cenoura, chocolate, milho, cenoura. Quantos sabores <strong>diferentes</strong> foram pedidos? Para guardar valores <strong>sem repetição</strong>, o Kotlin tem o <strong>conjunto</strong> (<code>Set</code>, "conjunto" em inglês). Ele é parecido com a <a href="listas.html">lista</a>, mas cada valor aparece uma vez só.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar um conjunto com <code>setOf</code> e ver as repetições sumirem.</li>
+  <li>Perguntar se um valor está no conjunto, com <code>in</code>.</li>
+  <li>O conjunto que muda, <code>mutableSetOf</code>, e o <code>add</code> que devolve <code>false</code> quando o valor já estava lá.</li>
+  <li>Tirar as repetições de uma lista com <code>toSet()</code> e <code>distinct()</code>.</li>
+  <li>Juntar, cruzar e subtrair conjuntos: <code>union</code>, <code>intersect</code> e <code>subtract</code>.</li>
+  <li>A ordem: <code>setOf</code> guarda a ordem de inserção; <code>hashSetOf</code> não garante ordem nenhuma; <code>sortedSetOf</code> põe em ordem.</li>
+  <li>Os erros reais: <code>conjunto[0]</code>, <code>add</code> num <code>Set</code>, <code>elementAt</code> fora do conjunto.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: o álbum de figurinhas</h2>
+<p>Pense num álbum de figurinhas. Cada figurinha tem o seu lugar, e colar a mesma duas vezes não faz sentido: a repetida vai para o monte de trocas. O que importa no álbum é <strong>quais</strong> figurinhas você tem, e não quantas vezes ganhou cada uma. O conjunto é esse álbum: ele responde depressa "tenho esta?", e cada valor entra uma vez só.</p>
+
+<hr>
+
+<h2>1. Criando um conjunto com <code>setOf</code></h2>
+
+<pre class="file" data-file="sabores.kt">fun main() {
+    val sabores = setOf("chocolate", "cenoura", "chocolate", "milho")
+    println(sabores)
+    println(sabores.size)
+    println("milho" in sabores)
+    println("morango" in sabores)
+    println(sabores.first())
+    for (sabor in sabores) {
+        println("- $sabor")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc sabores.kt -include-runtime -d sabores.jar
+$ java -jar sabores.jar
+[chocolate, cenoura, milho]
+3
+true
+false
+chocolate
+- chocolate
+- cenoura
+- milho
+</pre>
+
+<dl class="anatomy">
+  <dt>setOf("chocolate", "cenoura", "chocolate", "milho")</dt><dd>"Conjunto de": cria um <code>Set&lt;String&gt;</code>. O segundo <code>chocolate</code> foi ignorado, sem erro e sem aviso.</dd>
+  <dt>[chocolate, cenoura, milho]</dt><dd>O <code>println</code> mostra o conjunto entre colchetes, como a lista. Os itens saíram na <strong>ordem em que entraram</strong>: o <code>setOf</code> do Kotlin guarda essa ordem.</dd>
+  <dt>size → 3</dt><dd>Três sabores diferentes, apesar dos quatro valores escritos.</dd>
+  <dt>"milho" in sabores</dt><dd>"Milho está no conjunto?". Essa é a pergunta que o conjunto responde melhor, e mais depressa que uma lista grande.</dd>
+  <dt>first() e for</dt><dd>Pegar o primeiro e percorrer funcionam como na lista. O que não existe é pegar pela posição com <code>[0]</code> (veja em <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>2. O conjunto que muda: <code>mutableSetOf</code></h2>
+
+<pre class="file" data-file="mutavel.kt">fun main() {
+    val visitantes = mutableSetOf&lt;String&gt;()
+    println(visitantes.add("Bia"))
+    println(visitantes.add("Caio"))
+    println(visitantes.add("Bia"))
+    println(visitantes)
+    visitantes.remove("Caio")
+    println(visitantes)
+    visitantes += "Duda"
+    println(visitantes)
+}
+</pre>
+
+<pre class="term">$ kotlinc mutavel.kt -include-runtime -d mutavel.jar
+$ java -jar mutavel.jar
+true
+true
+false
+[Bia, Caio]
+[Bia]
+[Bia, Duda]
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableSetOf&lt;String&gt;()</dt><dd>Um conjunto mutável, vazio, de textos. Como na lista, o conjunto vazio precisa do tipo entre <code>&lt;</code> e <code>&gt;</code>.</dd>
+  <dt>add("Bia") → true</dt><dd>"Adicionar": a Bia entrou, e o <code>add</code> devolve <code>true</code> ("entrou").</dd>
+  <dt>add("Bia") → false (a terceira linha)</dt><dd>A Bia já estava lá. Nada muda, e o <code>add</code> devolve <code>false</code> ("já tinha"). É assim que você descobre se um valor é novo.</dd>
+  <dt>remove("Caio") e += "Duda"</dt><dd>Tirar e pôr, como na lista mutável.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Tirando as repetições de uma lista</h2>
+<p>Muitas vezes os dados chegam numa lista, com repetições, e você só quer os valores diferentes. O caderno de visitas da padaria tem um nome por visita:</p>
+
+<pre class="file" data-file="repetidos.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia", "Duda", "Caio")
+    val clientes = visitas.toSet()
+    println(clientes)
+    println(clientes.size)
+    println(visitas.distinct())
+    println(visitas.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc repetidos.kt -include-runtime -d repetidos.jar
+$ java -jar repetidos.jar
+[Bia, Caio, Duda]
+3
+[Bia, Caio, Duda]
+5
+</pre>
+
+<dl class="anatomy">
+  <dt>visitas.toSet()</dt><dd>"Para conjunto": um <code>Set</code> com os valores da lista, sem repetição, na ordem da primeira vez que cada um apareceu.</dd>
+  <dt>visitas.distinct()</dt><dd>"Distintos": o mesmo resultado, mas como <strong>lista</strong> (<code>List</code>). Use quando você quer continuar com uma lista.</dd>
+  <dt>visitas.size → 5</dt><dd>A lista original não mudou: 5 visitas, de 3 clientes.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Clientes diferentes: 3">
+<p class="try-task"><strong>Missão:</strong> o programa conta as <strong>visitas</strong>, mas a Ana quer saber quantos <strong>clientes diferentes</strong> vieram. Transforme a lista num conjunto antes de contar. Deve sair <code>Clientes diferentes: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia", "Duda", "Caio")
+    println("Clientes diferentes: ${visitas.size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia", "Duda", "Caio")
+    println("Clientes diferentes: ${visitas.toSet().size}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Juntando e cruzando: <code>union</code>, <code>intersect</code> e <code>subtract</code></h2>
+<p>A grande força dos conjuntos são as contas da matemática de conjuntos, aquela dos diagramas com círculos. Os clientes de segunda e os de terça:</p>
+
+<pre class="file" data-file="operacoes.kt">fun main() {
+    val segunda = setOf("Bia", "Caio", "Duda")
+    val terca = setOf("Duda", "Eva", "Bia")
+    println(segunda union terca)
+    println(segunda intersect terca)
+    println(segunda subtract terca)
+    println(terca subtract segunda)
+    println(segunda.union(terca))
+    println(segunda + "Fábio")
+    println(segunda - "Caio")
+    println(setOf(1, 2, 3) == setOf(3, 2, 1))
+    println(listOf(1, 2, 3) == listOf(3, 2, 1))
+}
+</pre>
+
+<pre class="term">$ kotlinc operacoes.kt -include-runtime -d operacoes.jar
+$ java -jar operacoes.jar
+[Bia, Caio, Duda, Eva]
+[Bia, Duda]
+[Caio]
+[Eva]
+[Bia, Caio, Duda, Eva]
+[Bia, Caio, Duda, Fábio]
+[Bia, Duda]
+true
+false
+</pre>
+
+<dl class="anatomy">
+  <dt>segunda union terca</dt><dd>"União": quem veio na segunda <strong>ou</strong> na terça (ou nos dois dias), cada um uma vez. Primeiro os da segunda, depois os novos da terça.</dd>
+  <dt>segunda intersect terca</dt><dd>"Interseção": quem veio na segunda <strong>e</strong> na terça. A Bia e a Duda.</dd>
+  <dt>segunda subtract terca</dt><dd>"Subtrair": quem veio na segunda e <strong>não</strong> veio na terça. Só o Caio.</dd>
+  <dt>terca subtract segunda</dt><dd>A ordem importa: quem veio na terça e não na segunda é a Eva.</dd>
+  <dt>segunda.union(terca)</dt><dd>O mesmo <code>union</code>, escrito como um método comum, com ponto e parênteses. Escrito sem ponto (<code>a union b</code>), ele se lê como uma frase. Essa forma se chama <strong>infixa</strong> (<a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>).</dd>
+  <dt>+ e -</dt><dd>Um conjunto novo, com um valor a mais ou a menos, como na lista.</dd>
+  <dt>setOf(1, 2, 3) == setOf(3, 2, 1) → true</dt><dd>Dois conjuntos são iguais quando têm os mesmos valores, <strong>em qualquer ordem</strong>. Duas listas só são iguais com a mesma ordem.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Nos dois dias: [Bia, Duda]">
+<p class="try-task"><strong>Missão:</strong> a Ana quer dar um desconto para quem veio <strong>nos dois dias</strong>. O programa usa a união, que mostra todo mundo. Troque pela operação que mostra só quem está nos dois conjuntos. Deve sair <code>Nos dois dias: [Bia, Duda]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segunda = setOf("Bia", "Caio", "Duda")
+    val terca = setOf("Duda", "Eva", "Bia")
+    println("Nos dois dias: ${segunda union terca}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val segunda = setOf("Bia", "Caio", "Duda")
+    val terca = setOf("Duda", "Eva", "Bia")
+    println("Nos dois dias: ${segunda intersect terca}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. A ordem: <code>setOf</code>, <code>hashSetOf</code> e <code>sortedSetOf</code></h2>
+<p>O Kotlin tem mais de um tipo de conjunto, e a diferença entre eles é a <strong>ordem</strong> em que os valores aparecem:</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    val ordemCerta = setOf("pão", "leite", "café", "bolo", "sonho")
+    val semOrdem = hashSetOf("pão", "leite", "café", "bolo", "sonho")
+    val emOrdem = sortedSetOf("pão", "leite", "café", "bolo", "sonho")
+    println(ordemCerta)
+    println(semOrdem)
+    println(emOrdem)
+    println(mutableSetOf(30, 4, 17))
+    println(hashSetOf(30, 4, 17))
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+[pão, leite, café, bolo, sonho]
+[leite, sonho, pão, bolo, café]
+[bolo, café, leite, pão, sonho]
+[30, 4, 17]
+[17, 4, 30]
+</pre>
+
+<dl class="anatomy">
+  <dt>setOf / mutableSetOf → a ordem de inserção</dt><dd>Por dentro, são um <code>LinkedHashSet</code> do Java, que lembra a ordem em que cada valor entrou. É o conjunto que você vai usar quase sempre.</dd>
+  <dt>hashSetOf → uma ordem embaralhada</dt><dd>Um <code>HashSet</code> do Java. Ele guarda cada valor num "escaninho" escolhido por uma conta feita com o próprio valor (o <strong>hash</strong>), e mostra na ordem dos escaninhos. Essa ordem <strong>não é garantida</strong>: pode mudar quando o conjunto cresce ou com outra versão do Java. Ele gasta um pouco menos de memória, mas nunca conte com a ordem dele, nem num teste, nem na tela.</dd>
+  <dt>sortedSetOf → em ordem</dt><dd>Um <code>TreeSet</code> do Java: os valores ficam sempre em ordem, a alfabética para textos e a crescente para números.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>Ordem</th><th>Quando usar</th></tr>
+<tr><td><code>setOf</code>, <code>mutableSetOf</code></td><td>A de inserção</td><td>Quase sempre (o padrão)</td></tr>
+<tr><td><code>sortedSetOf</code></td><td>Sempre em ordem (alfabética, crescente)</td><td>Quando você quer mostrar em ordem</td></tr>
+<tr><td><code>hashSetOf</code></td><td>Nenhuma garantida</td><td>Quando a ordem não importa nada e há muitos valores</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Contar os clientes diferentes, de três jeitos:</p>
+<pre class="file" data-file="formas.kt">fun main() {
+    val visitas = listOf("Bia", "Caio", "Bia")
+    val a = visitas.toSet().size       // conjunto
+    val b = visitas.distinct().size    // lista sem repetição
+    val c = mutableSetOf&lt;String&gt;()     // um add de cada vez
+    for (v in visitas) {
+        c.add(v)
+    }
+    println("$a $b ${c.size}")
+}
+</pre>
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+2 2 2
+</pre>
+<p>Os três dão 2 (a Bia e o Caio). O <code>toSet()</code> é o mais curto quando você só quer contar; o <code>mutableSetOf</code> com <code>add</code> serve quando os valores chegam um de cada vez, como os pedidos do dia.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th></tr>
+<tr><td>Valores em ordem, com repetição, por posição</td><td><code>List</code> (<code>listOf</code>)</td></tr>
+<tr><td>Valores sem repetição, perguntando "tem?"</td><td><code>Set</code> (<code>setOf</code>)</td></tr>
+<tr><td>Tirar as repetições e continuar com lista</td><td><code>lista.distinct()</code></td></tr>
+<tr><td>Tirar as repetições e ter um conjunto</td><td><code>lista.toSet()</code></td></tr>
+<tr><td>Saber se o valor é novo ao guardar</td><td><code>if (conjunto.add(x))</code></td></tr>
+<tr><td>O que dois grupos têm em comum</td><td><code>a intersect b</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Pegar pela posição: <code>conjunto[0]</code></strong>
+<pre class="file" data-file="e_indice.kt">fun main() {
+    val sabores = setOf("chocolate", "cenoura")
+    println(sabores[0])
+}
+</pre>
+<pre class="term">$ kotlinc e_indice.kt -include-runtime -d e_indice.jar
+e_indice.kt:3:20: error: no 'get' operator method providing array access.
+    println(sabores[0])
+                   ^^^
+$ echo $?
+1
+</pre>
+<p>"Nenhum método operador <code>get</code> que permita o acesso com colchetes." O <code>3:20</code> é a linha 3, coluna 20: o <code>[</code>, marcado pelos <code>^^^</code>. O <code>kotlinc</code> termina com o código 1 e não gera o <code>e_indice.jar</code>. O conjunto não tem posições numeradas, como o álbum não tem "a figurinha número 0 que eu ganhei". <strong>Como consertar:</strong> para perguntar se tem, <code>"chocolate" in sabores</code>; para o primeiro, <code>sabores.first()</code>; para percorrer, <code>for</code>; se você precisa mesmo de posições, use uma lista: <code>sabores.toList()[0]</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>add</code> num conjunto do <code>setOf</code></strong>
+<pre class="file" data-file="e_add.kt">fun main() {
+    val sabores = setOf("chocolate", "cenoura")
+    sabores.add("milho")
+}
+</pre>
+<pre class="term">$ kotlinc e_add.kt -include-runtime -d e_add.jar
+e_add.kt:3:13: error: unresolved reference 'add' on receiver of type 'Set&lt;String&gt;'.
+    sabores.add("milho")
+            ^^^
+</pre>
+<p>Como a <code>List</code>, o <code>Set</code> é só de leitura. <strong>Como consertar:</strong> <code>mutableSetOf("chocolate", "cenoura")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>elementAt</code> fora do conjunto</strong>
+<pre class="file" data-file="e_elem.kt">fun main() {
+    val sabores = setOf("chocolate", "cenoura")
+    println(sabores.elementAt(1))
+    println(sabores.elementAt(2))
+}
+</pre>
+<pre class="term">$ kotlinc e_elem.kt -include-runtime -d e_elem.jar
+$ java -jar e_elem.jar
+cenoura
+Exception in thread "main" java.lang.IndexOutOfBoundsException: Collection doesn't contain element at index 2.
+	at kotlin.collections.CollectionsKt___CollectionsKt.elementAt$lambda$0$CollectionsKt___CollectionsKt(_Collections.kt:89)
+	at kotlin.collections.CollectionsKt___CollectionsKt.elementAtOrElse(_Collections.kt:122)
+	at kotlin.collections.CollectionsKt___CollectionsKt.elementAt(_Collections.kt:89)
+	at E_elemKt.main(e_elem.kt:4)
+	at E_elemKt.main(e_elem.kt)
+</pre>
+<dl class="anatomy">
+  <dt>elementAt(1) → cenoura</dt><dd>"Elemento em": o <code>elementAt</code> anda pelo conjunto, na ordem dele, até a posição pedida. Funciona, mas é lento num conjunto grande e depende da ordem (num <code>hashSetOf</code>, não daria para saber qual sai).</dd>
+  <dt>Collection doesn't contain element at index 2.</dt><dd>"A coleção não tem elemento no índice 2." Só há dois sabores, nas posições 0 e 1.</dd>
+  <dt>at E_elemKt.main(e_elem.kt:4)</dt><dd>A linha 4 do programa; as de cima são de dentro da biblioteca do Kotlin.</dd>
+</dl>
+<p><strong>Como consertar:</strong> evite pedir posição a um conjunto. Se precisar, <code>elementAtOrNull(2)</code> devolve <code>null</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>first()</code> num conjunto vazio</strong>
+<pre class="file" data-file="e_first.kt">fun main() {
+    val sabores = mutableSetOf&lt;String&gt;()
+    println(sabores.first())
+}
+</pre>
+<pre class="term">$ kotlinc e_first.kt -include-runtime -d e_first.jar
+$ java -jar e_first.jar
+Exception in thread "main" java.util.NoSuchElementException: Collection is empty.
+	at kotlin.collections.CollectionsKt___CollectionsKt.first(_Collections.kt:211)
+	at E_firstKt.main(e_first.kt:3)
+	at E_firstKt.main(e_first.kt)
+</pre>
+<p>"A coleção está vazia." (Na lista, a mensagem é <code>List is empty.</code>; no conjunto, <code>Collection is empty.</code>) <strong>Como consertar:</strong> <code>sabores.firstOrNull() ?: "nenhum"</code>, ou confira antes com <code>isEmpty()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Contar com a ordem do <code>hashSetOf</code></strong>
+<p>Na seção 5, o <code>hashSetOf("pão", "leite", "café", "bolo", "sonho")</code> mostrou <code>[leite, sonho, pão, bolo, café]</code>. Não dá erro nenhum, e é por isso que é perigoso: se o programa imprime um recibo ou compara o texto com outro, a ordem pode mudar sem aviso quando o conjunto crescer. <strong>Como consertar:</strong> use <code>setOf</code>/<code>mutableSetOf</code> (ordem de inserção) ou <code>sortedSetOf</code> (ordem alfabética).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>setOf(a, b)</code></td><td>Conjunto só de leitura, ordem de inserção</td><td><code>setOf("a", "b", "a")</code> → <code>[a, b]</code></td></tr>
+<tr><td><code>mutableSetOf(a, b)</code></td><td>Conjunto que muda, ordem de inserção</td><td><code>mutableSetOf&lt;String&gt;()</code></td></tr>
+<tr><td><code>hashSetOf(…)</code></td><td>Conjunto sem ordem garantida</td><td>—</td></tr>
+<tr><td><code>sortedSetOf(…)</code></td><td>Conjunto sempre em ordem</td><td><code>sortedSetOf(3, 1, 2)</code> → <code>[1, 2, 3]</code></td></tr>
+<tr><td><code>x in conjunto</code></td><td>Tem o valor?</td><td><code>"a" in setOf("a")</code> → <code>true</code></td></tr>
+<tr><td><code>add(x)</code></td><td>Põe; <code>false</code> se já tinha</td><td><code>c.add("Bia")</code></td></tr>
+<tr><td><code>remove(x)</code></td><td>Tira</td><td><code>c.remove("Bia")</code></td></tr>
+<tr><td><code>lista.toSet()</code>, <code>lista.distinct()</code></td><td>Sem repetição (conjunto / lista)</td><td><code>listOf(1, 1, 2).toSet()</code> → <code>[1, 2]</code></td></tr>
+<tr><td><code>a union b</code></td><td>Os de <code>a</code> ou de <code>b</code></td><td><code>setOf(1) union setOf(2)</code> → <code>[1, 2]</code></td></tr>
+<tr><td><code>a intersect b</code></td><td>Os de <code>a</code> e de <code>b</code></td><td><code>setOf(1, 2) intersect setOf(2)</code> → <code>[2]</code></td></tr>
+<tr><td><code>a subtract b</code></td><td>Os de <code>a</code> que não estão em <code>b</code></td><td><code>setOf(1, 2) subtract setOf(2)</code> → <code>[1]</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>no 'get' operator method providing array access.</code></td><td><code>conjunto[0]</code>: conjunto não tem posições</td></tr>
+<tr><td><code>unresolved reference 'add' on receiver of type 'Set&lt;String&gt;'</code></td><td>Conjunto do <code>setOf</code>: use <code>mutableSetOf</code></td></tr>
+<tr><td><code>IndexOutOfBoundsException: Collection doesn't contain element at index 2.</code></td><td><code>elementAt</code> além do fim</td></tr>
+<tr><td><code>NoSuchElementException: Collection is empty.</code></td><td><code>first()</code> num conjunto vazio</td></tr>
+<tr><td>A ordem dos itens "muda sozinha"</td><td><code>hashSetOf</code>: use <code>setOf</code> ou <code>sortedSetOf</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual a saída?</h3>
+<p>O que mostra <code>println(setOf("pão", "bolo", "pão").size)</code>?</p>
+<div class="ex-code"><input data-answer="2" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para ter só quem está nos dois conjuntos:</p>
+<div class="ex-code">val ambos = segunda <input data-answer="intersect" aria-label="operação de conjuntos"> terca</div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<p>O que mostra <code>println(setOf(1, 2, 3) subtract setOf(2))</code>?</p>
+<div class="ex-code"><input data-answer="[1, 3]" aria-label="saída do subtract"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Num <code>mutableSetOf("Bia")</code>, o que <code>add("Bia")</code> devolve?</p>
+<label><input type="radio" name="q4"> <code>true</code></label>
+<label><input type="radio" name="q4"> <code>false</code></label>
+<label><input type="radio" name="q4"> Uma exceção</label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual destes <strong>não</strong> garante a ordem em que os valores aparecem?</p>
+<label><input type="radio" name="q5"> <code>setOf</code></label>
+<label><input type="radio" name="q5"> <code>sortedSetOf</code></label>
+<label><input type="radio" name="q5"> <code>hashSetOf</code></label>
+<label><input type="radio" name="q5"> <code>mutableSetOf</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. Quanto vale <code>setOf("a", "b") == setOf("b", "a")</code>?</p>
+<label><input type="radio" name="q6"> <code>true</code></label>
+<label><input type="radio" name="q6"> <code>false</code></label>
+<label><input type="radio" name="q6"> Não compila</label>
+<label><input type="radio" name="q6"> Depende da ordem</label>
+</div>
+
+<h3>Missão final: os sabores do dia</h3>
+
+<div class="trykotlin" data-goal="out:Sabores: [chocolate, cenoura, milho];;out:Total: 3">
+<p class="try-task"><strong>Missão:</strong> a cada pedido, a Ana anota o sabor do bolo. Ela quer a lista dos sabores pedidos <strong>sem repetição</strong>. O programa usa uma lista mutável, e os repetidos aparecem. Troque a coleção por um conjunto mutável (o resto do programa pode ficar igual). Deve sair <code>Sabores: [chocolate, cenoura, milho]</code> e <code>Total: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedidos = listOf("chocolate", "cenoura", "chocolate", "milho", "cenoura")
+    val sabores = mutableListOf&lt;String&gt;()
+    for (pedido in pedidos) {
+        sabores.add(pedido)
+    }
+    println("Sabores: $sabores")
+    println("Total: ${sabores.size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pedidos = listOf("chocolate", "cenoura", "chocolate", "milho", "cenoura")
+    val sabores = mutableSetOf&lt;String&gt;()
+    for (pedido in pedidos) {
+        sabores.add(pedido)
+    }
+    println("Sabores: $sabores")
+    println("Total: ${sabores.size}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um conjunto (<code>Set</code>) guarda valores <strong>sem repetição</strong>; o repetido é ignorado sem erro.</li>
+  <li><code>setOf</code> é só de leitura; <code>mutableSetOf</code> aceita <code>add</code> (que devolve <code>false</code> se o valor já estava) e <code>remove</code>.</li>
+  <li>A pergunta do conjunto é <code>x in conjunto</code>. Não há posições: <code>conjunto[0]</code> não compila.</li>
+  <li><code>lista.toSet()</code> e <code>lista.distinct()</code> tiram as repetições de uma lista.</li>
+  <li><code>union</code> (ou), <code>intersect</code> (e) e <code>subtract</code> (menos) fazem as contas de conjuntos.</li>
+  <li><code>setOf</code> e <code>mutableSetOf</code> guardam a ordem de inserção; <code>sortedSetOf</code> põe em ordem; <code>hashSetOf</code> não garante ordem nenhuma.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
