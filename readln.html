@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin readln — lendo o que a pessoa digita | Guia Kotlin</title>
+<meta name="description" content="Lendo o teclado no Kotlin para quem nunca programou: readln(), print para a pergunta, converter a resposta com toInt e toDouble, toIntOrNull para entradas inválidas, trim, readlnOrNull e o antigo readLine, e os erros reais do Kotlin 2.5 e do Java 25 (NumberFormatException, ReadAfterEOFException).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Lendo o Teclado (readln)</span></h1>
+
+<p class="intro">Até agora, todo valor estava escrito no próprio código: <code>val nome = "Ana"</code>. Para mudar o nome, só editando e compilando de novo. Um programa de verdade <strong>pergunta</strong>: "Qual é o seu nome?", "Quantos pães?". Nesta aula você vai ver como o programa espera a pessoa digitar, como transformar a resposta em número e o que acontece quando ela digita algo errado (ou nada).</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como ler uma linha do teclado com <code>readln()</code> e fazer a pergunta com <code>print</code>.</li>
+  <li>Que <code>readln()</code> sempre devolve <strong>texto</strong>, e como converter com <code>toInt()</code> e <code>toDouble()</code>.</li>
+  <li>Como aceitar respostas erradas sem o programa parar: <code>toIntOrNull()</code> e <code>trim()</code>.</li>
+  <li>O que acontece quando não há nada para ler: <code>readln()</code>, <code>readlnOrNull()</code> e o antigo <code>readLine()</code>.</li>
+  <li>Os erros reais: <code>NumberFormatException</code> com letras, espaço, linha vazia e vírgula, e <code>ReadAfterEOFException</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code> num terminal de verdade: o que aparece depois das perguntas foi a Ana que digitou.</p>
+
+<hr>
+
+<h2>A ideia: o caixa da padaria</h2>
+<p>A moça do caixa pergunta "Quantos pães?" e <strong>espera</strong>. Ela não continua enquanto você não responde. E ela anota a resposta do jeito que ouviu: se você disser "seis", ela escreve "seis", não o número 6. O <code>readln()</code> funciona igual: o programa para, espera a pessoa digitar uma linha e apertar Enter, e entrega o que foi digitado <strong>como texto</strong>.</p>
+
+<hr>
+
+<h2>1. O primeiro <code>readln()</code></h2>
+<p><code>readln</code> vem de <em>read line</em>, "ler linha":</p>
+
+<pre class="file" data-file="nome.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+
+<pre class="term">$ kotlinc nome.kt -include-runtime -d nome.jar
+$ java -jar nome.jar
+Qual é o seu nome? Ana     « a Ana digitou Ana e apertou Enter
+Olá, Ana!
+</pre>
+
+<dl class="anatomy">
+  <dt>print("Qual é o seu nome? ")</dt><dd>A pergunta com <code>print</code>, não <code>println</code>: sem pular linha, o cursor fica logo depois da pergunta, e a resposta aparece na mesma linha (veja <a href="print-println.html">print e println</a>). O espaço no fim do texto separa a pergunta da resposta.</dd>
+  <dt>val nome = readln()</dt><dd>O programa <strong>para aqui</strong> e espera. Tudo o que a pessoa digitar, até apertar Enter, vira o texto guardado em <code>nome</code>. O Enter em si não entra no texto.</dd>
+  <dt>println("Olá, $nome!")</dt><dd>Daqui em diante, <code>nome</code> é uma <code>String</code> como outra qualquer (<a href="templates.html">String Templates</a>).</dd>
+</dl>
+
+<p>E se a resposta vier de outro programa, e não do teclado? Com o <code>|</code> do terminal, a saída do <code>echo</code> vira a entrada do programa. Repare que agora o <code>Ana</code> não aparece depois da pergunta: ninguém digitou, então nada foi mostrado na tela.</p>
+
+<pre class="term">$ echo Ana | java -jar nome.jar
+Qual é o seu nome? Olá, Ana!
+</pre>
+
+<div class="trykotlin" data-stdin="Ana" data-goal="out:Olá, Ana!;;src:readln\(\)">
+<p class="try-task"><strong>Missão:</strong> o programa faz a pergunta, mas não lê a resposta: cumprimenta sempre o "visitante". Leia o nome com <code>readln()</code> e cumprimente com ele. (Aqui, a resposta <code>Ana</code> já está pronta para o <code>readln()</code> ler.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    print("Qual é o seu nome? ")
+    println("Olá, visitante!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. A resposta é sempre texto</h2>
+<p>A Ana quer saber quantos anos vai ter no ano que vem. Olhe o que acontece com a resposta direto do <code>readln()</code>:</p>
+
+<pre class="file" data-file="texto.kt">fun main() {
+    print("Sua idade: ")
+    val idade = readln()
+    println("Ano que vem você terá ${idade + 1} anos.")
+}
+</pre>
+
+<pre class="term">$ kotlinc texto.kt -include-runtime -d texto.jar
+$ java -jar texto.jar
+Sua idade: 30
+Ano que vem você terá 301 anos.
+</pre>
+
+<p><strong>301 anos!</strong> Compilou sem erro, mas <code>idade</code> é o <strong>texto</strong> <code>"30"</code>, e texto <code>+ 1</code> <strong>junta</strong> o 1 no fim (como em <a href="strings.html">Strings</a>). Para fazer conta, converta a resposta para número:</p>
+
+<pre class="file" data-file="idade.kt">fun main() {
+    print("Sua idade: ")
+    val idade = readln().toInt()
+    println("Ano que vem você terá ${idade + 1} anos.")
+}
+</pre>
+
+<pre class="term">$ kotlinc idade.kt -include-runtime -d idade.jar
+$ java -jar idade.jar
+Sua idade: 30
+Ano que vem você terá 31 anos.
+</pre>
+
+<dl class="anatomy">
+  <dt>readln().toInt()</dt><dd>Primeiro o <code>readln()</code> lê o texto <code>"30"</code>; depois o <code>.toInt()</code> transforma esse texto no número <code>30</code>, um <code>Int</code> (veja <a href="conversao.html">Conversão de Tipos</a>). Agora <code>idade + 1</code> é uma conta: 31.</dd>
+</dl>
+
+<h3>Números com casas decimais</h3>
+<p>Para preço, peso, nota: <code>toDouble()</code>.</p>
+
+<pre class="file" data-file="pedido.kt">fun main() {
+    print("Preço do pão: ")
+    val preco = readln().toDouble()
+    print("Quantos pães? ")
+    val quantidade = readln().toInt()
+    println("Total: ${preco * quantidade}")
+}
+</pre>
+
+<pre class="term">$ kotlinc pedido.kt -include-runtime -d pedido.jar
+$ java -jar pedido.jar
+Preço do pão: 0.5
+Quantos pães? 6
+Total: 3.0
+</pre>
+
+<div class="warning">
+<strong>Ponto, não vírgula</strong>
+<p>O <code>toDouble()</code> só entende o número escrito com <strong>ponto</strong>: <code>0.5</code>. Se a Ana digitar <code>0,50</code>, como se escreve no Brasil, o programa para com um erro (veja em <a href="#errado">Quando dá errado</a>). Ele não olha a língua do computador; o <code>"%.2f".format</code>, sim, e por isso <strong>mostra</strong> com vírgula (<a href="format.html">Formatando Números</a>). Para aceitar vírgula, troque antes: <code>readln().replace(",", ".").toDouble()</code>.</p>
+</div>
+
+<hr>
+
+<h2>3. Quando a pessoa digita errado: <code>toIntOrNull()</code></h2>
+<p>Gente digita errado: "doze" em vez de 12, um espaço antes do número. Com <code>toInt()</code>, o programa para com uma exceção. Com <code>toIntOrNull()</code> ("para Int, ou nulo"), ele devolve <code>null</code> quando o texto não é um número, e você decide o que fazer:</p>
+
+<pre class="file" data-file="seguro.kt">fun main() {
+    print("Quantos pães? ")
+    val quantidade = readln().trim().toIntOrNull()
+    if (quantidade == null) {
+        println("Isso não é um número.")
+    } else {
+        println("Você pediu $quantidade pães.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc seguro.kt -include-runtime -d seguro.jar
+$ java -jar seguro.jar
+Quantos pães?   12     « a Ana digitou dois espaços, 12 e mais dois espaços
+Você pediu 12 pães.
+$ java -jar seguro.jar
+Quantos pães? doze
+Isso não é um número.
+</pre>
+
+<dl class="anatomy">
+  <dt>readln().trim()</dt><dd>O <code>trim()</code> ("aparar") tira os espaços do começo e do fim do texto (<a href="strings-metodos.html">Métodos de String</a>). Sem ele, <code>"  12  "</code> não seria um número.</dd>
+  <dt>.toIntOrNull()</dt><dd>Converte para <code>Int</code> se puder; senão, devolve <code>null</code>. Por isso o tipo de <code>quantidade</code> é <code>Int?</code>, um <code>Int</code> que pode estar vazio (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+  <dt>if (quantidade == null)</dt><dd>Você confere e responde com educação, em vez de o programa parar. Existe também <code>toDoubleOrNull()</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Quando não há nada para ler</h2>
+<p>Às vezes a entrada <strong>acaba</strong>: a pessoa aperta Ctrl+D no terminal do Linux, ou o programa recebe a entrada de um arquivo vazio. Isso se chama <strong>fim da entrada</strong> (em inglês, <em>EOF</em>, <em>end of file</em>). Para mostrar sem depender de quem digita, a Ana usou <code>&lt; /dev/null</code>, que liga a entrada do programa a um "arquivo" que está sempre vazio:</p>
+
+<pre class="file" data-file="ornull.kt">fun main() {
+    print("Nome: ")
+    val nome = readlnOrNull()
+    println("Recebi: $nome")
+}
+</pre>
+
+<pre class="term">$ java -jar nome.jar &lt; /dev/null
+Qual é o seu nome? Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at NomeKt.main(nome.kt:3)
+	at NomeKt.main(nome.kt)
+$ echo $?
+1
+$ kotlinc ornull.kt -include-runtime -d ornull.jar
+$ java -jar ornull.jar &lt; /dev/null
+Nome: Recebi: null
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlin.io.ReadAfterEOFException: EOF has already been reached</dt><dd>O <code>readln()</code> do <code>nome.kt</code> (seção 1) não tinha o que ler: "exceção de leitura depois do fim: o fim já foi alcançado". O programa parou, com código 1.</dd>
+  <dt>at NomeKt.main(nome.kt:3)</dt><dd>A linha do seu programa: a 3, o <code>readln()</code>. <code>NomeKt</code> é o nome que o Kotlin deu ao programa do arquivo <code>nome.kt</code>.</dd>
+  <dt>readlnOrNull()</dt><dd>"Ler linha, ou nulo": quando a entrada acabou, devolve <code>null</code> em vez de parar. O tipo é <code>String?</code>.</dd>
+</dl>
+
+<h3>E o <code>readLine()</code>?</h3>
+<p>Em programas e tutoriais antigos você vai ver <code>readLine()</code>, que funciona como o <code>readlnOrNull()</code>. No Kotlin 2.5 ele está <strong>depreciado</strong> (marcado para sair), e o <code>kotlinc</code> avisa:</p>
+
+<pre class="file" data-file="antigo2.kt">fun main() {
+    print("Nome: ")
+    val nome = readLine()
+    println("Recebi: $nome")
+}
+</pre>
+
+<pre class="term">$ kotlinc antigo2.kt -include-runtime -d antigo2.jar
+antigo2.kt:3:16: warning: 'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.
+    val nome = readLine()
+               ^^^^^^^^
+$ java -jar antigo2.jar &lt; /dev/null
+Nome: Recebi: null
+</pre>
+
+<p>"A função <code>readLine()</code> está depreciada. Use <code>readln()</code> no lugar de <code>readLine()!!</code>, e <code>readlnOrNull()</code> no lugar de <code>readLine()</code>." É só um aviso (<code>warning</code>): o programa compilou e rodou. Mas siga o conselho nos seus programas.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<pre class="file" data-file="formas.kt">val a = readln()                     // String: para se a entrada acabou
+val b = readlnOrNull()               // String?: null se a entrada acabou
+val c = readln().toInt()             // Int: para se não for número
+val d = readln().trim().toIntOrNull()   // Int?: null se não for número
+val e = readln().replace(",", ".").toDouble()   // aceita 0,50 e 0.50
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Ler um texto (nome, produto)</td><td><code>readln()</code></td></tr>
+<tr><td>Ler um número inteiro, em exercícios e testes rápidos</td><td><code>readln().toInt()</code></td></tr>
+<tr><td>Ler um número de uma pessoa de verdade</td><td><code>readln().trim().toIntOrNull()</code> e conferir o <code>null</code></td></tr>
+<tr><td>Ler um preço</td><td><code>readln().toDouble()</code> (ou <code>toDoubleOrNull()</code>), com ponto</td></tr>
+<tr><td>A entrada pode acabar (arquivo, outro programa)</td><td><code>readlnOrNull()</code></td></tr>
+<tr><td>Código antigo com <code>readLine()</code></td><td>Troque por <code>readlnOrNull()</code> (ou <code>readln()</code>, se era <code>readLine()!!</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Letras onde se esperava um número</strong>
+<pre class="term">$ java -jar idade.jar
+Sua idade: trinta
+Exception in thread "main" java.lang.NumberFormatException: For input string: "trinta"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at IdadeKt.main(idade.kt:3)
+	at IdadeKt.main(idade.kt)
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.NumberFormatException: For input string: "trinta"</dt><dd>"Exceção de formato de número: para o texto de entrada <code>"trinta"</code>." O <code>toInt()</code> não sabe ler números por extenso. As aspas na mensagem mostram <strong>exatamente</strong> o texto que ele recebeu, o que ajuda muito nos próximos casos.</dd>
+  <dt>at java.base/java.lang.Integer.parseInt(…)</dt><dd>Por dentro, o <code>toInt()</code> do Kotlin chama o <code>Integer.parseInt</code> do Java: o erro foi descoberto lá.</dd>
+  <dt>at IdadeKt.main(idade.kt:3)</dt><dd>A linha do seu programa: a 3, o <code>readln().toInt()</code>.</dd>
+</dl>
+</div>
+
+<div class="cenario">
+<strong>Um espaço antes do número</strong>
+<pre class="term">$ java -jar idade.jar
+Sua idade:  30     « a Ana digitou um espaço antes do 30
+Exception in thread "main" java.lang.NumberFormatException: For input string: " 30"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at IdadeKt.main(idade.kt:3)
+	at IdadeKt.main(idade.kt)
+</pre>
+<p>Olhe as aspas: <code>" 30"</code>, com o espaço. Na tela, quase não dá para ver; na mensagem, dá. O <code>toInt()</code> não aceita espaços. <strong>Como consertar:</strong> <code>readln().trim().toInt()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Só apertou Enter</strong>
+<pre class="term">$ java -jar idade.jar
+Sua idade:      « a Ana só apertou Enter
+Exception in thread "main" java.lang.NumberFormatException: For input string: ""
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:542)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at IdadeKt.main(idade.kt:3)
+	at IdadeKt.main(idade.kt)
+</pre>
+<p>Apertar Enter sem digitar nada <strong>não</strong> é o fim da entrada: o <code>readln()</code> leu uma linha <strong>vazia</strong>, o texto <code>""</code>. E texto vazio não é número. <strong>Como consertar:</strong> <code>toIntOrNull()</code> (seção 3), que devolve <code>null</code> também para o texto vazio.</p>
+</div>
+
+<div class="cenario">
+<strong>Vírgula no preço</strong>
+<pre class="term">$ java -jar pedido.jar
+Preço do pão: 0,50
+Exception in thread "main" java.lang.NumberFormatException: For input string: "0,50"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at PedidoKt.main(pedido.kt:3)
+	at PedidoKt.main(pedido.kt)
+</pre>
+<p>A mesma exceção, agora no <code>toDouble()</code> (que chama o <code>Double.parseDouble</code> do Java): <code>"0,50"</code> não é um número para ele, mesmo num computador em português. <strong>Como consertar:</strong> <code>readln().replace(",", ".").toDouble()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Fez conta com o texto lido</strong>
+<pre class="file" data-file="rf0.kt">fun main() {
+    val preco = 0.5
+    print("Seu nome: ")
+    val nome = readln()
+    print("Quantos pães? ")
+    val quantidade = readln()
+    println("$nome, seu pedido: $quantidade pães, total R$ ${quantidade * preco}")
+}
+</pre>
+<pre class="term">$ kotlinc rf0.kt -include-runtime -d rf0.jar
+rf0.kt:7:73: error: unresolved reference 'times' for operator '*' on receiver of type 'String'.
+    println("$nome, seu pedido: $quantidade pães, total R$ ${quantidade * preco}")
+                                                                        ^
+
+</pre>
+<p>Desta vez o erro é de compilação: "referência não resolvida: <code>times</code> para o operador <code>*</code> num valor do tipo <code>String</code>" (<code>times</code>, "vezes", é o nome do <code>*</code> por dentro). A <code>quantidade</code> é <code>String</code>, e texto não tem multiplicação. (Com <code>+</code>, como na seção 2, ele compila e junta os textos, o que é pior: o erro só aparece na saída.) <strong>Como consertar:</strong> <code>val quantidade = readln().toInt()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>readLine()</code> antigo e o <code>null</code></strong>
+<pre class="file" data-file="antigo.kt">fun main() {
+    print("Nome: ")
+    val nome = readLine()
+    println("Recebi: $nome")
+    println("Letras: ${nome.length}")
+}
+</pre>
+<pre class="term">$ kotlinc antigo.kt -include-runtime -d antigo.jar
+antigo.kt:5:28: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println("Letras: ${nome.length}")
+                           ^
+</pre>
+<p>"Chamada insegura num valor do tipo anulável <code>String?</code>. Considere usar uma chamada segura <code>?.</code> ou a afirmação de não nulo <code>!!.</code>." Como <code>readLine()</code> pode devolver <code>null</code>, o Kotlin não deixa pedir o <code>length</code> sem tratar esse caso (as aulas de <a href="null-safety.html">Null Safety</a> explicam o porquê). Repare também que, com o erro, o aviso de depreciação não apareceu. <strong>Como consertar:</strong> use <code>readln()</code>, que devolve <code>String</code> (sem <code>?</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Devolve</th><th>Quando a entrada acabou</th></tr>
+<tr><td><code>readln()</code></td><td><code>String</code>: a linha digitada, sem o Enter</td><td><code>ReadAfterEOFException</code></td></tr>
+<tr><td><code>readlnOrNull()</code></td><td><code>String?</code></td><td><code>null</code></td></tr>
+<tr><td><code>readLine()</code></td><td><code>String?</code> (depreciado)</td><td><code>null</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Conversão</th><th>Texto válido</th><th>Texto inválido</th></tr>
+<tr><td><code>"30".toInt()</code></td><td><code>30</code></td><td><code>NumberFormatException</code></td></tr>
+<tr><td><code>"30".toIntOrNull()</code></td><td><code>30</code></td><td><code>null</code></td></tr>
+<tr><td><code>"0.5".toDouble()</code></td><td><code>0.5</code></td><td><code>NumberFormatException</code> (também com vírgula)</td></tr>
+<tr><td><code>"0.5".toDoubleOrNull()</code></td><td><code>0.5</code></td><td><code>null</code></td></tr>
+<tr><td><code>" 30 ".trim()</code></td><td colspan="2"><code>"30"</code>: tira os espaços das pontas</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>NumberFormatException: For input string: "trinta"</code></td><td>Letras no lugar do número</td></tr>
+<tr><td><code>NumberFormatException: For input string: " 30"</code></td><td>Espaço antes ou depois: use <code>trim()</code></td></tr>
+<tr><td><code>NumberFormatException: For input string: ""</code></td><td>A pessoa só apertou Enter</td></tr>
+<tr><td><code>NumberFormatException: For input string: "0,50"</code></td><td>Vírgula no <code>toDouble()</code></td></tr>
+<tr><td><code>ReadAfterEOFException: EOF has already been reached</code></td><td>A entrada acabou (Ctrl+D, arquivo vazio): use <code>readlnOrNull()</code></td></tr>
+<tr><td>Deu <code>301</code> em vez de <code>31</code></td><td>Faltou converter: <code>readln().toInt()</code></td></tr>
+<tr><td><code>warning: 'fun readLine(): String?' is deprecated.</code></td><td>Troque por <code>readlnOrNull()</code> ou <code>readln()</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para ler a idade já como número:</p>
+<div class="ex-code">val idade = readln().<input data-answer="toInt()" aria-label="conversão para Int"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para tirar os espaços das pontas antes de converter:</p>
+<div class="ex-code">val qtd = readln().<input data-answer="trim()" aria-label="função que tira espaços">.toIntOrNull()</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Com <code>val idade = readln()</code> e a Ana digitando <code>30</code>, o que mostra <code>println(idade + 1)</code>?</p>
+<label><input type="radio" name="q3"> <code>31</code></label>
+<label><input type="radio" name="q3"> Dá erro de compilação</label>
+<label><input type="radio" name="q3"> <code>301</code></label>
+<label><input type="radio" name="q3"> <code>NumberFormatException</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que <code>"doze".toIntOrNull()</code> devolve?</p>
+<label><input type="radio" name="q4"> <code>12</code></label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> <code>0</code></label>
+<label><input type="radio" name="q4"> Uma <code>NumberFormatException</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Por que a pergunta usa <code>print</code> e não <code>println</code>?</p>
+<label><input type="radio" name="q5"> Porque <code>println</code> não funciona com <code>readln</code></label>
+<label><input type="radio" name="q5"> Porque <code>print</code> é mais rápido</label>
+<label><input type="radio" name="q5"> Porque <code>readln</code> só lê depois de um <code>print</code></label>
+<label><input type="radio" name="q5"> Para a resposta aparecer na mesma linha da pergunta</label>
+</div>
+
+<h3>Missão final: o pedido da padaria</h3>
+
+<div class="trykotlin" data-stdin="Ana\n6" data-goal="out:Ana, seu pedido: 6 pães, total R$ 3.0;;semerro">
+<p class="try-task"><strong>Missão:</strong> o programa lê o nome e a quantidade, mas não compila: tenta multiplicar o <strong>texto</strong> da quantidade pelo preço. Converta a quantidade para <code>Int</code> na leitura. (As respostas <code>Ana</code> e <code>6</code> já estão prontas para os dois <code>readln()</code>.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val preco = 0.5
+    print("Seu nome: ")
+    val nome = readln()
+    print("Quantos pães? ")
+    val quantidade = readln()
+    println("$nome, seu pedido: $quantidade pães, total R$ ${quantidade * preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val preco = 0.5
+    print("Seu nome: ")
+    val nome = readln()
+    print("Quantos pães? ")
+    val quantidade = readln().toInt()
+    println("$nome, seu pedido: $quantidade pães, total R$ ${quantidade * preco}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução (<code>rf1.kt</code>) recebeu as duas respostas pelo <code>printf</code>, uma por linha:</p>
+<pre class="term">$ kotlinc rf1.kt -include-runtime -d rf1.jar
+$ printf 'Ana\n6\n' | java -jar rf1.jar
+Seu nome: Quantos pães? Ana, seu pedido: 6 pães, total R$ 3.0
+
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>readln()</code> para o programa, espera a pessoa digitar uma linha e apertar Enter, e devolve o texto, sem o Enter.</li>
+  <li>Faça a pergunta com <code>print</code>, para a resposta ficar na mesma linha.</li>
+  <li>A resposta é sempre <code>String</code>: converta com <code>toInt()</code> ou <code>toDouble()</code> (com ponto) antes de fazer contas.</li>
+  <li>Texto que não é número dá <code>NumberFormatException</code>; a mensagem mostra entre aspas o que foi lido.</li>
+  <li>Para gente de verdade, use <code>trim()</code> e <code>toIntOrNull()</code>, e confira o <code>null</code>.</li>
+  <li>Se a entrada acabou, <code>readln()</code> dá <code>ReadAfterEOFException</code>; <code>readlnOrNull()</code> devolve <code>null</code>. O <code>readLine()</code> está depreciado.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
