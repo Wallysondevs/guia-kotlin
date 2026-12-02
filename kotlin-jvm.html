@@ -93,7 +93,7 @@ Archive:  main.jar
 <dl class="anatomy">
   <dt>META-INF/MANIFEST.MF</dt><dd>O <strong>manifesto</strong>: uma etiqueta de texto que diz à JVM qual classe rodar primeiro.</dd>
   <dt>MainKt.class</dt><dd>O <strong>seu programa</strong>, em bytecode: 631 bytes.</dd>
-  <dt>META-INF/main.kotlin_module</dt><dd>Uma anotação do Kotlin sobre o módulo (o nome vem do <code>main.kt</code>). A JVM não precisa dela; quem a usa são outros programas Kotlin.</dd>
+  <dt>META-INF/main.kotlin_module</dt><dd>Uma anotação do Kotlin sobre o <strong>módulo</strong> (o conjunto de arquivos compilados juntos, que se chama <code>main</code> quando ninguém escolhe outro nome). A JVM não precisa dela; quem a lê é o compilador do Kotlin, quando outro programa usa este <code>.jar</code> como biblioteca.</dd>
   <dt>1979-12-31 21:00</dt><dd>A data e a hora que o <code>kotlinc</code> grava em todos os arquivos. Não é a data de verdade: é a menor data que o formato zip aceita (1º de janeiro de 1980, à meia-noite, mostrada no fuso de São Paulo). Assim, compilar o mesmo código duas vezes dá exatamente o mesmo <code>.jar</code>.</dd>
 </dl>
 
@@ -156,7 +156,7 @@ Archive:  padaria.jar
        39  1979-12-31 21:00   META-INF/main.kotlin_module
 </pre>
 
-<p>O programa ainda conta em que versões ele rodou: <code>KotlinVersion.CURRENT</code> é a versão da biblioteca do Kotlin (2.5.0), e <code>System.getProperty("java.version")</code> pergunta à JVM qual Java está rodando (o 25.0.5.1). Repare que o arquivo continua tendo <code>main.kotlin_module</code>: esse nome vem do módulo, não do arquivo.</p>
+<p>O programa ainda conta em que versões ele rodou: <code>KotlinVersion.CURRENT</code> é a versão da biblioteca do Kotlin (2.5.0), e <code>System.getProperty("java.version")</code> pergunta à JVM qual Java está rodando (o 25.0.5.1). Repare que o <code>.jar</code> continua tendo um <code>main.kotlin_module</code>: esse nome vem do módulo, não do arquivo <code>padaria.kt</code>.</p>
 
 <p>O nome da classe aparece num lugar que você vai ver muito: nas mensagens de <strong>exceção</strong>. Quando o programa para no meio, o Java diz em que classe e em que linha:</p>
 
