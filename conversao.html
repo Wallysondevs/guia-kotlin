@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Conversão de Tipos (toInt e toString) — de texto para número e de volta | Guia Kotlin</title>
+<meta name="description" content="Conversão de tipos em Kotlin para quem nunca programou: toInt, toDouble, toLong e toString, por que o Kotlin não converte Int em Long sozinho, toInt que corta as casas, toIntOrNull que devolve null, e os erros reais do Kotlin 2.5 (NumberFormatException: For input string, initializer type mismatch, unsafe operator call).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Conversão de Tipos (toInt e toString)</span></h1>
+
+<p class="intro">O que a cliente digita no site da lojinha chega ao programa como <strong>texto</strong>, mesmo que seja um número: <code>"3"</code>, e não <code>3</code>. Para fazer conta, é preciso <strong>converter</strong> o texto em número. E o caminho contrário também aparece: transformar um número em texto, ou um <code>Int</code> em <code>Long</code>. O Kotlin quase nunca converte sozinho; você pede, com funções como <code>toInt()</code> e <code>toString()</code>. Nesta aula você vai ver cada conversão, o que se perde em algumas delas e o erro que aparece quando o texto não é um número.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Texto para número com <code>toInt()</code>, <code>toLong()</code> e <code>toDouble()</code>.</li>
+  <li>Número para texto com <code>toString()</code>.</li>
+  <li>Número para número: <code>toLong()</code>, <code>toDouble()</code>, e o <code>toInt()</code> que <strong>corta</strong> as casas decimais.</li>
+  <li>Por que <code>val grande: Long = quantidade</code> não compila (o Kotlin não converte <code>Int</code> em <code>Long</code> sozinho).</li>
+  <li>A exceção real <code>NumberFormatException</code> quando o texto não é um número, e os casos que pegam: vírgula, espaço, <code>"3.0"</code>.</li>
+  <li><code>toIntOrNull()</code>: converter sem o risco de o programa parar.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a comanda de papel</h2>
+<p>Na padaria, o garçom anota o pedido numa comanda: <em>"3 pães"</em>. No caixa, a Ana lê o <strong>desenho</strong> "3" escrito a caneta e digita o <strong>número</strong> 3 na máquina, que então multiplica pelo preço. A comanda e a máquina guardam "a mesma coisa" de jeitos diferentes, e alguém precisa fazer a passagem de um para o outro. Se o garçom tivesse escrito <em>"três"</em>, ou um rabisco, a Ana travaria ali.</p>
+<p>No Kotlin, <code>"3"</code> (um <code>String</code>) é a comanda e <code>3</code> (um <code>Int</code>) é o número da máquina. A conversão é a Ana lendo a comanda: <code>"3".toInt()</code>. E o rabisco ilegível é a exceção <code>NumberFormatException</code>.</p>
+
+<hr>
+
+<h2>1. Texto para número, e número para texto</h2>
+
+<pre class="file" data-file="textos.kt">fun main() {
+    val texto = "42"
+    val numero = texto.toInt()
+    println(numero + 1)
+    val preco = "4.50".toDouble()
+    println(preco * 2)
+    val idade = 30
+    val idadeTexto = idade.toString()
+    println(idadeTexto + "1")
+    println(idadeTexto.length)
+    println("-7".toInt())
+}
+</pre>
+
+<pre class="term">$ kotlinc textos.kt -include-runtime -d textos.jar
+$ java -jar textos.jar
+43
+9.0
+301
+2
+-7
+</pre>
+
+<dl class="anatomy">
+  <dt>texto.toInt()</dt><dd>"Para <code>Int</code>": lê o texto <code>"42"</code> e devolve o número <code>42</code>. O texto original não muda; a conversão cria um valor novo, que guardamos em <code>numero</code>.</dd>
+  <dt>numero + 1 → 43</dt><dd>Agora é número de verdade: a conta funciona.</dd>
+  <dt>"4.50".toDouble() → 9.0 (depois de * 2)</dt><dd>O mesmo para decimais, com <code>toDouble()</code>. O texto precisa usar <strong>ponto</strong> (veja <a href="#errado">Quando dá errado</a>). Também existe <code>toLong()</code>, para textos com números grandes.</dd>
+  <dt>idade.toString()</dt><dd>O caminho contrário: o número <code>30</code> vira o texto <code>"30"</code>. Todo valor do Kotlin tem um <code>toString()</code>.</dd>
+  <dt>idadeTexto + "1" → 301</dt><dd>Com textos, o <code>+</code> <strong>junta</strong>: <code>"30"</code> + <code>"1"</code> = <code>"301"</code>. É a prova de que <code>idadeTexto</code> é texto, não número.</dd>
+  <dt>idadeTexto.length → 2</dt><dd>O texto <code>"30"</code> tem 2 caracteres (aula <a href="strings.html">Strings</a>).</dd>
+  <dt>"-7".toInt() → -7</dt><dd>O sinal de menos na frente é aceito.</dd>
+</dl>
+
+<p>Na prática, para pôr um número dentro de um texto, você raramente precisa de <code>toString()</code>: o template <code>"$idade anos"</code> já converte (aula <a href="templates.html">String Templates</a>). O <code>toString()</code> aparece quando você precisa do texto em si, para medir, guardar ou passar adiante.</p>
+
+<hr>
+
+<h2>2. Número para outro tipo de número</h2>
+
+<pre class="file" data-file="numeros.kt">fun main() {
+    val quantidade = 12
+    val grande: Long = quantidade.toLong()
+    val decimal: Double = quantidade.toDouble()
+    println(grande)
+    println(decimal)
+    println(4.9.toInt())
+    println((-4.9).toInt())
+    println(quantidade / 5)
+    println(quantidade.toDouble() / 5)
+}
+</pre>
+
+<pre class="term">$ kotlinc numeros.kt -include-runtime -d numeros.jar
+$ java -jar numeros.jar
+12
+12.0
+4
+-4
+2
+2.4
+</pre>
+
+<dl class="anatomy">
+  <dt>quantidade.toLong()</dt><dd>O <code>Int</code> <code>12</code> vira o <code>Long</code> <code>12</code>. Sempre cabe: o <code>Long</code> é maior.</dd>
+  <dt>quantidade.toDouble() → 12.0</dt><dd>Vira <code>Double</code>, e por isso aparece com <code>.0</code>.</dd>
+  <dt>4.9.toInt() → 4</dt><dd>Atenção: <code>toInt()</code> de um decimal <strong>corta</strong> as casas, não arredonda. 4,9 vira 4. Para arredondar, use <code>roundToInt()</code> (aula <a href="decimais.html">Números Decimais</a>).</dd>
+  <dt>(-4.9).toInt() → -4</dt><dd>Nos negativos, cortar é ir em direção ao zero: −4, não −5. Os parênteses fazem o <code>toInt()</code> valer para o número −4,9 inteiro; sem eles, o Kotlin aplicaria o <code>toInt()</code> ao 4,9 primeiro e só depois o sinal de menos.</dd>
+  <dt>quantidade / 5 → 2 e quantidade.toDouble() / 5 → 2.4</dt><dd>Um uso muito comum: converter antes de dividir, para a divisão não ser inteira.</dd>
+</dl>
+
+<hr>
+
+<h2>3. O Kotlin não converte sozinho</h2>
+<p>Em muitas linguagens (Java, C), guardar um <code>Int</code> numa variável <code>Long</code> é automático, porque "sempre cabe". No Kotlin, não:</p>
+
+<pre class="file" data-file="err_long.kt">fun main() {
+    val quantidade: Int = 12
+    val grande: Long = quantidade
+    println(grande)
+}
+</pre>
+
+<pre class="term">$ kotlinc err_long.kt -include-runtime -d err_long.jar
+err_long.kt:3:24: error: initializer type mismatch: expected 'Long', actual 'Int'.
+    val grande: Long = quantidade
+                       ^^^^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>initializer type mismatch: expected 'Long', actual 'Int'.</dt><dd>"Esperado <code>Long</code>, veio <code>Int</code>." O <code>^^^^^^^^^^</code> sublinha <code>quantidade</code>, a variável <code>Int</code>.</dd>
+  <dt>Por quê?</dt><dd>O Kotlin trata <code>Int</code> e <code>Long</code> como tipos diferentes, ponto. A regra é simples de lembrar: <strong>nenhuma conversão escondida</strong>. Quando um número muda de tipo, está escrito no código (<code>toLong()</code>), e quem lê sabe.</dd>
+</dl>
+
+<p>O mesmo vale para <code>Double</code>: <code>val decimal: Double = quantidade</code> dá <code>expected 'Double', actual 'Int'</code>. Lembre que um número <strong>escrito</strong> no código se ajusta (<code>val vendas: Long = 5</code> compila, como em <a href="tipos.html">Os Tipos Básicos</a>); o que não se ajusta é uma <strong>variável</strong> de outro tipo.</p>
+
+<p>Já nas <strong>contas</strong>, misturar tipos de número é permitido, e o resultado é do tipo "maior":</p>
+
+<pre class="file" data-file="misturar.kt">fun main() {
+    val quantidade = 12
+    val total = quantidade + 5L
+    println(total)
+    println(total::class.simpleName)
+    val conta = quantidade * 1.5
+    println(conta)
+    println(conta::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc misturar.kt -include-runtime -d misturar.jar
+$ java -jar misturar.jar
+17
+Long
+18.0
+Double
+</pre>
+
+<p><code>Int</code> + <code>Long</code> dá <code>Long</code>; <code>Int</code> × <code>Double</code> dá <code>Double</code>. (O <code>::class.simpleName</code> mostra o tipo, como em <a href="tipos.html">Os Tipos Básicos</a>.)</p>
+
+<div class="trykotlin" data-goal="semerro;;out:12;;src:toLong\(\)">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque tenta guardar um <code>Int</code> numa variável <code>Long</code>. Converta com <code>toLong()</code> para ele compilar e mostrar <code>12</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val quantidade: Int = 12
+    val grande: Long = quantidade
+    println(grande)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val quantidade: Int = 12
+    val grande: Long = quantidade.toLong()
+    println(grande)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Quando o texto não é um número: <code>NumberFormatException</code></h2>
+<p>O <code>toInt()</code> só funciona se o texto for <strong>exatamente</strong> um número inteiro. Se não for, o <code>kotlinc</code> não tem como saber (o texto pode vir do teclado, só na hora de rodar), então o problema aparece com o programa rodando:</p>
+
+<pre class="file" data-file="err_abc.kt">fun main() {
+    val idade = "trinta".toInt()
+    println(idade)
+}
+</pre>
+
+<pre class="term">$ kotlinc err_abc.kt -include-runtime -d err_abc.jar
+$ java -jar err_abc.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "trinta"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Err_abcKt.main(err_abc.kt:2)
+	at Err_abcKt.main(err_abc.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>(o kotlinc não reclamou)</dt><dd>Compilou sem erro: para ele, <code>"trinta".toInt()</code> é uma chamada válida. O erro é de <strong>execução</strong>.</dd>
+  <dt>java.lang.NumberFormatException</dt><dd>"Exceção de formato de número": o texto não tem o formato de um número.</dd>
+  <dt>For input string: "trinta"</dt><dd>"Para o texto de entrada: <code>"trinta"</code>." Mostra exatamente o texto que não deu para converter, entre aspas. Isso ajuda muito quando o texto veio de fora (um espaço sobrando, por exemplo, aparece aqui).</dd>
+  <dt>at java.base/java.lang.Integer.parseInt(…)</dt><dd>Por baixo, o <code>toInt()</code> do Kotlin chama o <code>Integer.parseInt</code> do Java. Essas linhas são de dentro do Java; pode pular.</dd>
+  <dt>at Err_abcKt.main(err_abc.kt:2)</dt><dd>A linha que interessa: <strong>seu</strong> arquivo, linha 2. (O nome <code>Err_abcKt</code> é a classe que o <code>kotlinc</code> criou a partir de <code>err_abc.kt</code>.)</dd>
+  <dt>echo $? → 1</dt><dd>O programa terminou com erro, código 1. O <code>println(idade)</code> nunca rodou.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Converter sem susto: <code>toIntOrNull()</code></h2>
+<p>Quando o texto vem de fora (teclado, arquivo, site), você não sabe se ele é um número. Para não deixar o programa parar, existe a versão "ou nulo": <code>toIntOrNull()</code> (e <code>toDoubleOrNull()</code>, <code>toLongOrNull()</code>). Se o texto não é um número, em vez de lançar a exceção ela devolve <code>null</code>, que em Kotlin quer dizer "<strong>nada</strong>", "sem valor".</p>
+
+<pre class="file" data-file="ornull.kt">fun main() {
+    println("42".toIntOrNull())
+    println("trinta".toIntOrNull())
+    println("4,50".toDoubleOrNull())
+    println(" 42".trim().toInt())
+    println("4,50".replace(",", ".").toDouble())
+    val quantidade = "trinta".toIntOrNull() ?: 0
+    println(quantidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc ornull.kt -include-runtime -d ornull.jar
+$ java -jar ornull.jar
+42
+null
+null
+42
+4.5
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>"42".toIntOrNull() → 42</dt><dd>Texto válido: devolve o número, como o <code>toInt()</code>.</dd>
+  <dt>"trinta".toIntOrNull() → null</dt><dd>Texto inválido: devolve <code>null</code>, e o programa <strong>continua</strong>.</dd>
+  <dt>"4,50".toDoubleOrNull() → null</dt><dd>A vírgula não é aceita (seção <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>" 42".trim().toInt() → 42</dt><dd>O <code>trim()</code> ("aparar") tira os espaços do começo e do fim do texto antes de converter (aula <a href="strings-metodos.html">Métodos de String</a>).</dd>
+  <dt>"4,50".replace(",", ".").toDouble() → 4.5</dt><dd>O <code>replace</code> ("substituir") troca a vírgula por ponto: o jeito simples de aceitar o número escrito à brasileira.</dd>
+  <dt>"trinta".toIntOrNull() ?: 0 → 0</dt><dd>O <code>?:</code> quer dizer "se der <code>null</code>, use este outro valor". Aqui, um texto inválido vira <code>0</code>. Esse operador se chama <strong>Elvis</strong> e tem aula própria: <a href="elvis.html">O Operador Elvis</a>.</dd>
+</dl>
+
+<p>O valor que o <code>toIntOrNull()</code> devolve é de um tipo novo: <code>Int?</code> ("um <code>Int</code> ou nada"). O Kotlin não deixa você fazer conta com ele direto, porque pode ser <code>null</code>:</p>
+
+<pre class="file" data-file="err_nulo.kt">fun main() {
+    val n = "42".toIntOrNull()
+    println(n + 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc err_nulo.kt -include-runtime -d err_nulo.jar
+err_nulo.kt:3:15: error: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(n + 1)
+              ^
+</pre>
+
+<p>"Chamada de operador insegura num valor de tipo que pode ser nulo, <code>Int?</code>." O Kotlin está protegendo você: se o texto fosse <code>"trinta"</code>, o <code>n</code> seria <code>null</code>, e <code>null + 1</code> não faz sentido. O jeito mais simples de resolver é o <code>?: 0</code> do exemplo acima: <code>val n = "42".toIntOrNull() ?: 0</code>. Os tipos com <code>?</code> são o assunto do grupo <a href="null-safety.html">Null Safety</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo texto convertido de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val a = "42".toInt()               // 42; se o texto for ruim, o programa para
+val b = "42".toIntOrNull()         // 42, ou null se o texto for ruim (tipo Int?)
+val c = "42".toIntOrNull() ?: 0    // 42, ou 0 se o texto for ruim (tipo Int)
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>O texto foi escrito por você no código e é um número certo</td><td><code>toInt()</code></td></tr>
+<tr><td>O texto vem de fora (teclado, arquivo)</td><td><code>toIntOrNull()</code>, com <code>?:</code> para um valor padrão</td></tr>
+<tr><td>O texto pode ter espaços em volta</td><td><code>texto.trim().toInt()</code></td></tr>
+<tr><td>O decimal pode vir com vírgula</td><td><code>texto.replace(",", ".").toDouble()</code></td></tr>
+<tr><td>Número dentro de um texto</td><td>Template <code>"$numero"</code> (ou <code>numero.toString()</code>)</td></tr>
+<tr><td><code>Int</code> para <code>Long</code> ou <code>Double</code></td><td><code>toLong()</code>, <code>toDouble()</code></td></tr>
+<tr><td>Decimal para inteiro</td><td><code>roundToInt()</code> para arredondar; <code>toInt()</code> só se quiser cortar</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Decimal com vírgula</strong>
+<pre class="file" data-file="err_virgula.kt">fun main() {
+    val preco = "4,50".toDouble()
+    println(preco)
+}
+</pre>
+<pre class="term">$ kotlinc err_virgula.kt -include-runtime -d err_virgula.jar
+$ java -jar err_virgula.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "4,50"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at Err_virgulaKt.main(err_virgula.kt:2)
+	at Err_virgulaKt.main(err_virgula.kt)
+</pre>
+<p>O <code>toDouble()</code> só entende o <strong>ponto</strong>, mesmo num computador em português (ele não segue o idioma, ao contrário do <code>"%.2f".format</code>). As linhas com <code>FloatingDecimal</code> são o Java tentando ler o número; a sua linha é a <code>err_virgula.kt:2</code>. <strong>Como consertar:</strong> <code>"4,50".replace(",", ".").toDouble()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um decimal no <code>toInt()</code></strong>
+<pre class="file" data-file="err_ponto.kt">fun main() {
+    val quantidade = "3.0".toInt()
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc err_ponto.kt -include-runtime -d err_ponto.jar
+$ java -jar err_ponto.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "3.0"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Err_pontoKt.main(err_ponto.kt:2)
+	at Err_pontoKt.main(err_ponto.kt)
+</pre>
+<p>Para o <code>toInt()</code>, <code>"3.0"</code> não é um inteiro, mesmo valendo 3. Ao contrário de <code>4.9.toInt()</code> (um <strong>número</strong> decimal, que é cortado), um <strong>texto</strong> com ponto é recusado. <strong>Como consertar:</strong> converta em duas etapas: <code>"3.0".toDouble().toInt()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um espaço sobrando</strong>
+<pre class="file" data-file="err_espaco.kt">fun main() {
+    val quantidade = " 42".toInt()
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc err_espaco.kt -include-runtime -d err_espaco.jar
+$ java -jar err_espaco.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: " 42"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Err_espacoKt.main(err_espaco.kt:2)
+	at Err_espacoKt.main(err_espaco.kt)
+</pre>
+<p>Olhe as aspas em <code>For input string: " 42"</code>: o espaço antes do 4 está lá. Um espaço invisível basta para o <code>toInt()</code> recusar. <strong>Como consertar:</strong> <code>" 42".trim().toInt()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Número grande demais para o <code>Int</code></strong>
+<pre class="file" data-file="err_grande.kt">fun main() {
+    val visitas = "3000000000".toInt()
+    println(visitas)
+}
+</pre>
+<pre class="term">$ kotlinc err_grande.kt -include-runtime -d err_grande.jar
+$ java -jar err_grande.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "3000000000"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Err_grandeKt.main(err_grande.kt:2)
+	at Err_grandeKt.main(err_grande.kt)
+</pre>
+<p>Três bilhões passam do <code>Int.MAX_VALUE</code> (2.147.483.647, veja <a href="inteiros.html">Números Inteiros</a>). A mensagem é a mesma de um texto inválido. <strong>Como consertar:</strong> <code>"3000000000".toLong()</code>. (O texto vazio, <code>"".toInt()</code>, dá a mesma exceção, com <code>For input string: ""</code>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Conversões que não dão erro, mas mudam o número</strong>
+<pre class="file" data-file="limites.kt">fun main() {
+    println(3000000000L.toInt())
+    println(1e20.toInt())
+    println(300.toByte())
+}
+</pre>
+<pre class="term">$ kotlinc limites.kt -include-runtime -d limites.jar
+$ java -jar limites.jar
+-1294967296
+2147483647
+44
+</pre>
+<p>Nenhum erro, nenhum aviso, três números "errados". Converter de um tipo <strong>maior</strong> para um <strong>menor</strong> não confere se o valor cabe:</p>
+<ul>
+  <li><code>3000000000L.toInt()</code>: um <code>Long</code> que não cabe no <code>Int</code> "dá a volta", como no estouro de <a href="inteiros.html">Números Inteiros</a>.</li>
+  <li><code>1e20.toInt()</code>: um <code>Double</code> grande demais vira o maior <code>Int</code> possível (2147483647).</li>
+  <li><code>300.toByte()</code>: 300 não cabe no <code>Byte</code> (máximo 127) e vira 44.</li>
+</ul>
+<p><strong>Como evitar:</strong> converta para o tipo menor só quando tiver certeza de que o valor cabe.</p>
+</div>
+
+<div class="cenario">
+<strong>Esperou que o Kotlin convertesse sozinho</strong>
+<pre class="file" data-file="err_tostring.kt">fun main() {
+    val idade = 30
+    val texto: String = idade
+    println(texto)
+}
+</pre>
+<pre class="term">$ kotlinc err_tostring.kt -include-runtime -d err_tostring.jar
+err_tostring.kt:3:25: error: initializer type mismatch: expected 'String', actual 'Int'.
+    val texto: String = idade
+                        ^^^^^
+</pre>
+<p>"Esperado <code>String</code>, veio <code>Int</code>." Nem número para texto é automático. <strong>Como consertar:</strong> <code>val texto: String = idade.toString()</code> ou <code>val texto = "$idade"</code>. O contrário, <code>val idade: Int = "30"</code>, também não compila (<code>expected 'Int', actual 'String'</code>): use <code>"30".toInt()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>De</th><th>Para</th><th>Como</th><th>Cuidado</th></tr>
+<tr><td><code>String</code></td><td><code>Int</code></td><td><code>"42".toInt()</code></td><td><code>NumberFormatException</code> se não for inteiro</td></tr>
+<tr><td><code>String</code></td><td><code>Long</code></td><td><code>"3000000000".toLong()</code></td><td>Idem</td></tr>
+<tr><td><code>String</code></td><td><code>Double</code></td><td><code>"4.50".toDouble()</code></td><td>Só com ponto</td></tr>
+<tr><td><code>String</code></td><td><code>Int?</code></td><td><code>"42".toIntOrNull()</code></td><td>Devolve <code>null</code> se não for inteiro</td></tr>
+<tr><td>qualquer</td><td><code>String</code></td><td><code>x.toString()</code> ou <code>"$x"</code></td><td>—</td></tr>
+<tr><td><code>Int</code></td><td><code>Long</code>, <code>Double</code></td><td><code>toLong()</code>, <code>toDouble()</code></td><td>Sempre cabe</td></tr>
+<tr><td><code>Double</code></td><td><code>Int</code></td><td><code>toInt()</code></td><td><strong>Corta</strong>: <code>4.9</code> → <code>4</code></td></tr>
+<tr><td><code>Long</code></td><td><code>Int</code></td><td><code>toInt()</code></td><td>Se não couber, dá a volta</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>NumberFormatException: For input string: "…"</code></td><td>O texto entre aspas não é um número do tipo pedido: letras, vírgula, espaço, ponto num <code>toInt()</code>, número grande demais, texto vazio</td></tr>
+<tr><td><code>initializer type mismatch: expected 'Long', actual 'Int'.</code></td><td>Faltou <code>toLong()</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'String', actual 'Int'.</code></td><td>Faltou <code>toString()</code> (ou um template)</td></tr>
+<tr><td><code>unsafe operator call on receiver of nullable type 'Int?'.</code></td><td>Conta com o resultado de <code>toIntOrNull()</code>: use <code>?: 0</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para converter o texto em número e somar 1:</p>
+<div class="ex-code">val numero = "41".<input data-answer="toInt()" aria-label="função de conversão"> + 1</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que <code>println(7.8.toInt())</code> mostra?</p>
+<div class="ex-code"><input data-answer="7" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O que acontece com <code>val n = "12a".toInt()</code>?</p>
+<label><input type="radio" name="q3"> Erro de compilação</label>
+<label><input type="radio" name="q3"> Compila, e ao rodar dá <code>NumberFormatException</code></label>
+<label><input type="radio" name="q3"> <code>n</code> vale <code>12</code></label>
+<label><input type="radio" name="q3"> <code>n</code> vale <code>null</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Qual linha <strong>compila</strong>, com <code>val quantidade: Int = 12</code>?</p>
+<label><input type="radio" name="q4"> <code>val grande: Long = quantidade</code></label>
+<label><input type="radio" name="q4"> <code>val texto: String = quantidade</code></label>
+<label><input type="radio" name="q4"> <code>val decimal: Double = quantidade</code></label>
+<label><input type="radio" name="q4"> <code>val grande: Long = quantidade.toLong()</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O que <code>println("abc".toIntOrNull())</code> mostra?</p>
+<label><input type="radio" name="q5"> <code>null</code></label>
+<label><input type="radio" name="q5"> <code>0</code></label>
+<label><input type="radio" name="q5"> <code>abc</code></label>
+<label><input type="radio" name="q5"> <code>NumberFormatException</code></label>
+</div>
+
+<h3>Missão final: a comanda da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Total: 13.5;;src:toInt\(\);;src:toDouble\(\)">
+<p class="try-task"><strong>Missão:</strong> a comanda chegou como texto: <code>"3"</code> pães a <code>"4.50"</code>. O programa usa <code>+</code> com os dois textos e mostra <code>Total: 34.50</code> (ele <strong>juntou</strong> os textos!). Converta a quantidade com <code>toInt()</code> e o preço com <code>toDouble()</code>, e multiplique (<code>*</code>), para aparecer <code>Total: 13.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val quantidadeTexto = "3"
+    val precoTexto = "4.50"
+    val total = quantidadeTexto + precoTexto
+    println("Total: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val quantidadeTexto = "3"
+    val precoTexto = "4.50"
+    val total = quantidadeTexto.toInt() * precoTexto.toDouble()
+    println("Total: $total")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original e a solução mostraram:</p>
+<pre class="term">$ kotlinc comanda.kt -include-runtime -d comanda.jar
+$ java -jar comanda.jar
+Total: 34.50
+</pre>
+<pre class="term">$ kotlinc comanda.kt -include-runtime -d comanda.jar
+$ java -jar comanda.jar
+Total: 13.5
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O Kotlin não converte tipos sozinho: nem <code>Int</code> → <code>Long</code>, nem número → texto. Você pede, com <code>toInt()</code>, <code>toLong()</code>, <code>toDouble()</code> e <code>toString()</code>.</li>
+  <li>Em contas, misturar tipos de número pode: <code>Int</code> + <code>Long</code> dá <code>Long</code>; <code>Int</code> × <code>Double</code> dá <code>Double</code>.</li>
+  <li>Texto que não é número dá <code>NumberFormatException: For input string: "…"</code> ao rodar. Cuidado com vírgula, espaço e <code>"3.0"</code> no <code>toInt()</code>.</li>
+  <li>Texto de fora: <code>toIntOrNull()</code> devolve <code>null</code> em vez de parar; com <code>?: 0</code>, vira um valor padrão.</li>
+  <li><code>toInt()</code> de um decimal corta (<code>4.9</code> → <code>4</code>); de um <code>Long</code> grande, dá a volta.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
