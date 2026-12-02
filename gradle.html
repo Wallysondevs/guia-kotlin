@@ -170,7 +170,7 @@ BUILD SUCCESSFUL in 48s
 </div>
 
 <dl class="anatomy">
-  <dt>Starting a Gradle Daemon (subsequent builds will be faster)</dt><dd>"Iniciando um daemon do Gradle (os próximos builds serão mais rápidos)". O <strong>daemon</strong> é um Gradle que fica ligado em segundo plano depois do comando, para responder rápido da próxima vez (seção 7).</dd>
+  <dt>Starting a Gradle Daemon (subsequent builds will be faster)</dt><dd>"Iniciando um daemon do Gradle (os próximos builds serão mais rápidos)". O <strong>daemon</strong> é um Gradle que fica ligado em segundo plano depois do comando, para responder rápido da próxima vez (seção 8).</dd>
   <dt>&gt; Task :init</dt><dd>A tarefa que rodou: <code>init</code>. Toda linha <code>&gt; Task :nome</code> anuncia uma tarefa que escreveu alguma coisa na tela.</dd>
   <dt>BUILD SUCCESSFUL in 48s</dt><dd>"Build concluído com sucesso em 48 segundos". O tempo inclui as respostas da Ana: o Gradle ficou esperando ela digitar. No seu computador, o número será outro.</dd>
   <dt>1 actionable task: 1 executed</dt><dd>"1 tarefa com trabalho a fazer: 1 executada".</dd>
@@ -270,12 +270,12 @@ fun main() {
 
 <dl class="anatomy">
   <dt>/* … */</dt><dd>Um <a href="comentarios.html">comentário</a>: "este arquivo foi gerado pela tarefa <code>init</code> do Gradle". Pode apagar.</dd>
-  <dt>package org.example</dt><dd>O pacote do arquivo, igual ao caminho das pastas (<code>org/example</code>). O nome completo da função <code>main</code> fica <code>org.example.AppKt</code>.</dd>
+  <dt>package org.example</dt><dd>O pacote do arquivo, igual ao caminho das pastas (<code>org/example</code>). Na JVM, o <code>main</code> deste arquivo mora na classe <code>org.example.AppKt</code> (o porquê está em <a href="build-gradle-kts.html">O build.gradle.kts</a>).</dd>
   <dt>class App { val greeting … get() }</dt><dd>Uma <a href="classes.html">classe</a> com uma <a href="propriedades.html">propriedade calculada</a>, <code>greeting</code> ("saudação"), que devolve <code>"Hello World!"</code>. É só um exemplo.</dd>
   <dt>fun main()</dt><dd>O começo do programa, como em todas as aulas até aqui.</dd>
 </dl>
 
-<p>O outro arquivo, <code>app/src/test/kotlin/org/example/AppTest.kt</code>, é um teste de exemplo que confere se o <code>greeting</code> existe. Ele vai dar trabalho na seção 6.</p>
+<p>O outro arquivo, <code>app/src/test/kotlin/org/example/AppTest.kt</code>, é um teste de exemplo que confere se o <code>greeting</code> existe. Ele vai dar trabalho quando a Ana trocar o código (veja <a href="#errado">Quando dá errado</a>).</p>
 
 <div class="trykotlin" data-goal="out:Olá, Padaria da Ana!">
 <p class="try-task"><strong>Missão:</strong> este é o <code>App.kt</code> que o <code>gradle init</code> criou. Troque a saudação <code>"Hello World!"</code> por <code>"Olá, Padaria da Ana!"</code> e clique em Rodar.</p>
