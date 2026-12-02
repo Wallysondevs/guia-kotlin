@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Null Safety: o que é — o erro de um bilhão de dólares e o que o kotlinc recusa | Guia Kotlin</title>
+<meta name="description" content="Null safety em Kotlin para quem nunca programou: o que é o null, o erro de um bilhão de dólares, a NullPointerException do Java que compila e quebra na hora de rodar, o que o kotlinc recusa (null em tipo comum, chamada insegura, parâmetro e retorno) com as mensagens reais do Kotlin 2.5, e o mapa das ferramentas: String?, ?., ?:, !! e if (x != null).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Null Safety: o que é</span></h1>
+
+<p class="intro">Nem toda informação existe. A cliente da lojinha pode não ter telefone; a padaria pode não ter bolo hoje; o texto <code>"doze"</code> não vira número nenhum. Em programação, essa "falta de valor" tem nome: <code>null</code> ("nulo", "nada"). O <code>null</code> é útil, mas é também a causa do erro mais comum da história da programação: usar um valor que não está lá. O Kotlin foi feito para impedir isso <strong>antes</strong> de o programa rodar. Essa proteção se chama <strong>null safety</strong> ("segurança contra o nulo"), e esta aula mostra o que ela é e o que o compilador recusa.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é o <code>null</code> e onde ele aparece num programa de verdade.</li>
+  <li>Por que o inventor do <code>null</code> o chamou de "o erro de um bilhão de dólares".</li>
+  <li>Como um programa em Java <strong>compila</strong> e depois quebra com <code>NullPointerException</code> na hora de rodar.</li>
+  <li>O que o <code>kotlinc</code> <strong>recusa</strong>: <code>null</code> num tipo comum, chamar algo num valor que pode ser nulo, passar ou devolver <code>null</code> onde não pode.</li>
+  <li>O mapa das ferramentas que você vai aprender nas próximas aulas: <code>String?</code>, <code>?.</code>, <code>?:</code>, <code>!!</code> e o <code>if (x != null)</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a gaveta vazia</h2>
+<p>Na lojinha da Ana, cada cliente tem uma ficha numa gaveta do arquivo. A ficha tem os campos <em>nome</em>, <em>telefone</em> e <em>aniversário</em>. A Bia não deu o telefone, então esse campo da ficha dela ficou <strong>em branco</strong>.</p>
+<p>Agora imagine um ajudante novo com a ordem: "ligue para cada cliente". Ele pega a ficha da Bia, olha o telefone e... não tem nada ali. Duas coisas podem acontecer:</p>
+<ol class="passo">
+  <li>Ele <strong>não esperava</strong> um campo vazio, tenta discar "nada" e trava no meio do trabalho, com o telefone na mão. Esse é o jeito de muitas linguagens: o erro só aparece <strong>na hora</strong>, com o programa já rodando.</li>
+  <li>A ficha tem um aviso impresso: <em>"telefone: pode estar em branco"</em>. Antes de começar, o chefe confere se o ajudante sabe o que fazer nesse caso ("se não tiver telefone, mande uma carta"). Esse é o jeito do Kotlin: o compilador confere <strong>antes</strong> de o programa rodar.</li>
+</ol>
+<p>No Kotlin, o "aviso impresso na ficha" é um ponto de interrogação no tipo: <code>String?</code> quer dizer "um texto, ou nada". Sem o <code>?</code>, o campo <strong>nunca</strong> fica em branco, e o compilador garante isso.</p>
+
+<hr>
+
+<h2>1. O que é o <code>null</code></h2>
+<p>O <code>null</code> é um valor especial que quer dizer <strong>"não tem nada aqui"</strong>. Ele aparece sozinho em muitos lugares. Este programa pergunta o preço de dois produtos à tabela da padaria (um <a href="maps.html">mapa</a>) e tenta converter dois textos em número (com <code>toIntOrNull</code>, de <a href="conversao.html">Conversão de Tipos</a>):</p>
+
+<pre class="file" data-file="nada.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    println(precos["pão"])
+    println(precos["bolo"])
+    println("12".toIntOrNull())
+    println("doze".toIntOrNull())
+}
+</pre>
+
+<pre class="term">$ kotlinc nada.kt -include-runtime -d nada.jar
+$ java -jar nada.jar
+0.75
+null
+12
+null
+</pre>
+
+<dl class="anatomy">
+  <dt>precos["pão"] → 0.75</dt><dd>O pão está na tabela: vem o preço.</dd>
+  <dt>precos["bolo"] → null</dt><dd>Não existe bolo na tabela. O mapa não inventa um preço nem para o programa: devolve <code>null</code>, "não achei nada".</dd>
+  <dt>"12".toIntOrNull() → 12</dt><dd>O texto é um número: vem o número.</dd>
+  <dt>"doze".toIntOrNull() → null</dt><dd>"doze" escrito por extenso não é um número que o Kotlin entenda. O nome da função já avisa: "para <code>Int</code>, <strong>ou null</strong>".</dd>
+</dl>
+
+<p>Nos dois casos, <code>null</code> é uma resposta honesta: "isso não existe". O problema não é o <code>null</code> existir. O problema é o programa <strong>esquecer</strong> que ele pode aparecer e tentar usar o "nada" como se fosse um valor de verdade.</p>
+
+<hr>
+
+<h2>2. "O erro de um bilhão de dólares"</h2>
+<p>A ideia da "referência nula" foi criada em 1965 pelo cientista britânico <strong>Tony Hoare</strong>, para a linguagem ALGOL W. Em 2009, numa palestra, ele pediu desculpas por ela: disse que era o seu <strong>"erro de um bilhão de dólares"</strong>, pela quantidade de defeitos, travamentos e falhas de segurança que ela causou desde então. A documentação oficial do Kotlin cita essa frase na página de null safety.</p>
+<p>O defeito acontece assim: uma variável que deveria guardar um texto está, na verdade, guardando <code>null</code>; o programa pede o tamanho dela, e não existe tamanho de "nada". Em Java (a linguagem que o Kotlin conversa na <a href="kotlin-jvm.html">JVM</a>), isso <strong>compila sem reclamar</strong>. Veja a ficha da Bia, escrita em Java:</p>
+
+<pre class="file" data-file="Cadastro.java">public class Cadastro {
+    public static void main(String[] args) {
+        String telefone = null;
+        System.out.println("Cadastro da Bia");
+        System.out.println(telefone.length());
+    }
+}
+</pre>
+
+<pre class="term">$ javac Cadastro.java
+$ echo $?
+0
+$ java Cadastro
+Cadastro da Bia
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "String.length()" because "&lt;local1&gt;" is null
+	at Cadastro.main(Cadastro.java:5)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>javac Cadastro.java → código 0</dt><dd>O compilador do Java (<code>javac</code>) aceitou o programa: nenhum erro, nenhum aviso. Ele não confere se o <code>telefone</code> pode ser nulo.</dd>
+  <dt>Cadastro da Bia</dt><dd>O programa começou a rodar normalmente e mostrou a primeira linha.</dd>
+  <dt>java.lang.NullPointerException</dt><dd>"Exceção de ponteiro nulo", a famosa <strong>NPE</strong>. Na linha 5, o programa tentou pegar o tamanho (<code>length()</code>) de um valor que era <code>null</code>.</dd>
+  <dt>Cannot invoke "String.length()" because "&lt;local1&gt;" is null</dt><dd>"Não dá para chamar <code>String.length()</code> porque <code>&lt;local1&gt;</code> é null." O <code>&lt;local1&gt;</code> é a variável local número 1 (o <code>telefone</code>; a número 0 é o <code>args</code>): o <code>javac</code>, por padrão, não guarda o nome das variáveis no programa compilado.</dd>
+  <dt>echo $? → 1</dt><dd>O programa parou no meio, com código de saída 1. Se depois da linha 5 houvesse mais trabalho, ele não seria feito.</dd>
+</dl>
+
+<p>Aqui o defeito estava a duas linhas de distância e foi fácil de achar. Num sistema grande, o <code>null</code> pode nascer num arquivo, passar por dez funções e só explodir lá na frente, às vezes só no computador do cliente. É por isso que a NPE ganhou o apelido de "erro de um bilhão de dólares".</p>
+
+<hr>
+
+<h2>3. O mesmo programa em Kotlin: o <code>kotlinc</code> recusa</h2>
+<p>Agora a ficha da Bia em Kotlin, do mesmo jeito: um texto (<code>String</code>) que recebe <code>null</code>.</p>
+
+<pre class="file" data-file="cadastro.kt">fun main() {
+    val telefone: String = null
+    println("Cadastro da Bia")
+    println(telefone.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc cadastro.kt -include-runtime -d cadastro.jar
+cadastro.kt:2:28: error: null cannot be a value of a non-null type 'String'.
+    val telefone: String = null
+                           ^^^^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>cadastro.kt:2:28</dt><dd>Arquivo <code>cadastro.kt</code>, linha 2, coluna 28: onde começa o <code>null</code>.</dd>
+  <dt>error: null cannot be a value of a non-null type 'String'.</dt><dd>"<code>null</code> não pode ser o valor de um tipo não nulo <code>'String'</code>." No Kotlin, <code>String</code> quer dizer "um texto, <strong>sempre</strong>". O "nada" não cabe ali.</dd>
+  <dt>^^^^</dt><dd>Sublinha exatamente o <code>null</code> que não pode estar ali.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>kotlinc</code> terminou com código 1 e <strong>não gerou</strong> o <code>cadastro.jar</code>. O programa nem começou: nenhum <code>Cadastro da Bia</code> apareceu.</dd>
+</dl>
+
+<p>Essa é a diferença inteira: o Java descobriu o problema <strong>rodando</strong> (tarde, na mão do usuário); o Kotlin descobriu <strong>compilando</strong> (cedo, na mão de quem escreve). O defeito da NPE virou um erro de compilação.</p>
+
+<h3>"Mas o telefone pode mesmo faltar!"</h3>
+<p>Então diga isso ao Kotlin, com um <code>?</code> depois do tipo: <code>String?</code> ("texto ou nulo"). O compilador aceita o <code>null</code>, mas passa a vigiar <strong>cada uso</strong> do telefone:</p>
+
+<pre class="file" data-file="cadastro2.kt">fun main() {
+    val telefone: String? = null
+    println("Cadastro da Bia")
+    println(telefone.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc cadastro2.kt -include-runtime -d cadastro2.jar
+cadastro2.kt:4:21: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(telefone.length)
+                    ^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>unsafe call on receiver of nullable type 'String?'</dt><dd>"Chamada insegura num valor de tipo anulável <code>'String?'</code>." Você chamou <code>.length</code> num valor que <strong>pode ser nulo</strong>: se for, não há tamanho para pegar. É exatamente a linha que quebrou no Java.</dd>
+  <dt>Consider using a safe call '?.' or non-null asserted call '!!.'.</dt><dd>"Considere usar uma chamada segura <code>?.</code> ou uma chamada com afirmação de não nulo <code>!!.</code>." O próprio compilador já sugere duas saídas, que são assuntos de aulas próximas (<a href="chamada-segura.html">Chamada Segura</a> e <a href="nao-nulo.html">O Operador !!</a>).</dd>
+  <dt>^ (embaixo do ponto)</dt><dd>Aponta o <code>.</code> de <code>telefone.length</code>: o problema é o "ponto comum" num valor que pode ser nulo.</dd>
+</dl>
+
+<p>Repare na ordem: primeiro o Kotlin recusou o <code>null</code> num <code>String</code>; quando você disse que o telefone pode faltar (<code>String?</code>), ele aceitou, mas não deixa você <strong>esquecer</strong> disso. Os dois erros juntos são a null safety.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Telefone: null">
+<p class="try-task"><strong>Missão:</strong> este programa não compila. A Bia não tem telefone, e isso é normal. Diga ao Kotlin que o telefone pode faltar (acrescente o <code>?</code> no tipo) e rode de novo.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val telefone: String = null
+    println("Cliente: Bia")
+    println("Telefone: $telefone")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val telefone: String? = null
+    println("Cliente: Bia")
+    println("Telefone: $telefone")
+}
+</pre>
+</div>
+
+<p>Mostrar o valor dentro de um texto (<code>"Telefone: $telefone"</code>) é permitido mesmo quando ele é nulo: o <code>println</code> escreve a palavra <code>null</code>. O que o Kotlin barra é <strong>usar</strong> o valor como se ele existisse (pegar o tamanho, fazer conta).</p>
+
+<hr>
+
+<h2>4. Tudo o que o <code>kotlinc</code> recusa</h2>
+<p>A regra vale em todo lugar onde um valor passa de um ponto para outro do programa. Estes são os casos que você vai encontrar.</p>
+
+<h3>Passar <code>null</code> para uma função que espera um valor</h3>
+<pre class="file" data-file="saudar.kt">fun saudar(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Ana")
+    saudar(null)
+}
+</pre>
+
+<pre class="term">$ kotlinc saudar.kt -include-runtime -d saudar.jar
+saudar.kt:7:12: error: null cannot be a value of a non-null type 'String'.
+    saudar(null)
+           ^^^^
+</pre>
+<p>O parâmetro <code>nome: String</code> (veja <a href="parametros.html">Parâmetros e Retorno</a>) promete que <code>saudar</code> sempre recebe um nome de verdade. Por isso, lá dentro, a função pode usar o <code>nome</code> sem medo: o compilador barra o <code>null</code> na porta.</p>
+
+<h3>Devolver <code>null</code> de uma função que promete um valor</h3>
+<pre class="file" data-file="retorno.kt">fun telefoneDa(cliente: String): String {
+    if (cliente == "Ana") return "99999-1234"
+    return null
+}
+
+fun main() {
+    println(telefoneDa("Ana"))
+}
+</pre>
+
+<pre class="term">$ kotlinc retorno.kt -include-runtime -d retorno.jar
+retorno.kt:3:12: error: null cannot be a value of a non-null type 'String'.
+    return null
+           ^^^^
+</pre>
+<p>O <code>: String</code> depois dos parênteses diz que a função <strong>sempre</strong> devolve um texto. Se o telefone pode não existir, o certo é declarar o retorno como <code>String?</code>; aí quem chamar a função fica sabendo que a resposta pode ser "nada".</p>
+
+<h3>Fazer conta com um valor que pode ser nulo</h3>
+<p>A Ana quer o preço de dois bolos. Mas, como você viu na seção 1, <code>precos["bolo"]</code> pode dar <code>null</code>:</p>
+<pre class="file" data-file="bolo.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val preco = precos["bolo"]
+    println(preco * 2)
+}
+</pre>
+
+<pre class="term">$ kotlinc bolo.kt -include-runtime -d bolo.jar
+bolo.kt:4:19: error: unsafe operator call on receiver of nullable type 'Double?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(preco * 2)
+                  ^
+</pre>
+<p>"Uso inseguro de operador num valor de tipo anulável <code>'Double?'</code>." Repare que a Ana <strong>não escreveu</strong> <code>Double?</code> em lugar nenhum: o Kotlin descobriu sozinho (por <a href="tipos.html">inferência</a>) que procurar num mapa devolve "um <code>Double</code> ou nada". Multiplicar "nada" por 2 não faz sentido, e o <code>^</code> aponta o <code>*</code>.</p>
+
+<h3>Pôr <code>null</code> numa variável que nasceu com um texto</h3>
+<pre class="file" data-file="inferido.kt">fun main() {
+    var nome = "Ana"
+    nome = null
+}
+</pre>
+
+<pre class="term">$ kotlinc inferido.kt -include-runtime -d inferido.jar
+inferido.kt:3:12: error: null cannot be a value of a non-null type 'String'.
+    nome = null
+           ^^^^
+</pre>
+<p>Sem tipo escrito, o Kotlin olha o valor inicial (<code>"Ana"</code>) e decide que <code>nome</code> é <code>String</code>, sem <code>?</code>. O <code>var</code> deixa trocar o valor, mas só por <strong>outro texto</strong>. Para poder esvaziar a variável, escreva o tipo: <code>var nome: String? = "Ana"</code> (detalhes em <a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</p>
+
+<div class="trykotlin" data-goal="erro:null cannot be a value of a non-null type">
+<p class="try-task"><strong>Missão:</strong> agora é você quem provoca o erro. Este programa compila e roda. Acrescente, no fim do <code>main</code>, a linha <code>saudar(null)</code>, rode e leia a mensagem do compilador. (Depois apague a linha: o programa volta a funcionar.)</p>
+<pre class="script" data-file="main.kt">fun saudar(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Ana")
+    saudar("Bia")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun saudar(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    saudar("Ana")
+    saudar("Bia")
+    saudar(null)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. O que fazer com um valor que pode ser nulo</h2>
+<p>O Kotlin não proíbe o <code>null</code>; ele obriga você a <strong>decidir</strong> o que fazer quando ele aparece. O jeito mais simples é perguntar antes, com um <a href="if-else.html">if</a>:</p>
+
+<pre class="file" data-file="bolo2.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val preco = precos["bolo"]
+    if (preco != null) {
+        println(preco * 2)
+    } else {
+        println("Não temos bolo hoje.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc bolo2.kt -include-runtime -d bolo2.jar
+$ java -jar bolo2.jar
+Não temos bolo hoje.
+</pre>
+
+<dl class="anatomy">
+  <dt>if (preco != null)</dt><dd>"Se o preço não for nulo". O <code>!=</code> quer dizer "diferente de" (veja <a href="operadores-comparacao.html">Comparação</a>).</dd>
+  <dt>println(preco * 2)</dt><dd>A <strong>mesma conta</strong> que o compilador recusou na seção 4, agora aceita. Dentro deste bloco, o Kotlin sabe que <code>preco</code> não é nulo (alguém acabou de conferir) e o trata como <code>Double</code> comum. Esse "o compilador lembra o que você conferiu" se chama <strong>smart cast</strong> ("conversão esperta"), assunto de <a href="is-as.html">is, as e Smart Cast</a>.</dd>
+  <dt>else { … }</dt><dd>O caso do "nada": em vez de quebrar, o programa tem um plano B.</dd>
+</dl>
+
+<p>Além do <code>if</code>, o Kotlin tem operadores curtos para os casos mais comuns. Este programa mostra cada um, só para você reconhecer a cara deles; cada um tem a sua aula:</p>
+
+<pre class="file" data-file="ferramentas.kt">fun main() {
+    val apelido: String? = null
+    val nome: String? = "Ana"
+    println(apelido?.length)
+    println(apelido ?: "sem apelido")
+    if (nome != null) {
+        println(nome.uppercase())
+    }
+    println(nome!!.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc ferramentas.kt -include-runtime -d ferramentas.jar
+$ java -jar ferramentas.jar
+null
+sem apelido
+ANA
+3
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Lê-se</th><th>O que faz</th><th>Aula</th></tr>
+<tr><td><code>String?</code></td><td>"texto ou nulo"</td><td>Declara que o valor pode faltar</td><td><a href="tipos-anulaveis.html">Tipos Anuláveis</a></td></tr>
+<tr><td><code>if (x != null) { … }</code></td><td>"se não for nulo"</td><td>Confere antes; dentro do bloco, <code>x</code> vira não nulo</td><td><a href="tipos-anulaveis.html">Tipos Anuláveis</a></td></tr>
+<tr><td><code>apelido?.length</code></td><td>"se existir, o tamanho"</td><td>Chamada segura: se for nulo, a resposta é <code>null</code> e nada quebra</td><td><a href="chamada-segura.html">Chamada Segura</a></td></tr>
+<tr><td><code>apelido ?: "sem apelido"</code></td><td>"ou então"</td><td>Operador Elvis: um valor padrão para o caso nulo</td><td><a href="elvis.html">O Operador Elvis</a></td></tr>
+<tr><td><code>nome!!.length</code></td><td>"garanto que não é nulo"</td><td>Tira a proteção: se for nulo, <code>NullPointerException</code></td><td><a href="nao-nulo.html">O Operador !!</a></td></tr>
+</table>
+</div>
+
+<div class="warning">
+<strong>A NPE ainda existe no Kotlin?</strong>
+<p>Existe, mas só quando você pede ou quando o valor vem de fora do Kotlin. A documentação oficial lista os casos: o operador <code>!!</code> num valor nulo (aula <a href="nao-nulo.html">O Operador !!</a>), um <code>throw NullPointerException()</code> escrito à mão, valores que vêm de código Java (aula <a href="java-interop.html">Usando Classes do Java</a>) e propriedades usadas antes de serem preenchidas (aula <a href="lateinit-lazy.html">lateinit e by lazy</a>). Num programa todo em Kotlin, sem <code>!!</code>, o <code>kotlinc</code> barra a NPE na compilação.</p>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Nesta aula, "dar errado" é o assunto principal: são os erros que o <code>kotlinc</code> dá para proteger você. Um resumo, com o que cada um quer dizer:</p>
+
+<div class="cenario">
+<strong><code>null cannot be a value of a non-null type 'String'.</code></strong>
+<pre class="term">$ kotlinc cadastro.kt -include-runtime -d cadastro.jar
+cadastro.kt:2:28: error: null cannot be a value of a non-null type 'String'.
+    val telefone: String = null
+                           ^^^^
+</pre>
+<p>"<code>null</code> não pode ser valor de um tipo não nulo." Aparece quando o <code>null</code> tenta entrar num lugar marcado como "sempre tem valor": uma variável (<code>val telefone: String = null</code>), um parâmetro (<code>saudar(null)</code>), um retorno (<code>return null</code>) ou um <code>var</code> que nasceu com texto. <strong>Como consertar:</strong> se o valor pode mesmo faltar, acrescente o <code>?</code> no tipo (<code>String?</code>); se não pode, ponha um valor de verdade.</p>
+</div>
+
+<div class="cenario">
+<strong><code>unsafe call on receiver of nullable type 'String?'.</code></strong>
+<pre class="term">$ kotlinc cadastro2.kt -include-runtime -d cadastro2.jar
+cadastro2.kt:4:21: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(telefone.length)
+                    ^
+</pre>
+<p>"Chamada insegura num valor que pode ser nulo." Você usou o ponto comum (<code>.length</code>, <code>.uppercase()</code>) num <code>String?</code>. <strong>Como consertar:</strong> confira antes com <code>if (telefone != null)</code>, ou use a chamada segura <code>telefone?.length</code> (próximas aulas). O <code>!!</code> que a mensagem sugere também compila, mas traz a NPE de volta: deixe-o para quando você tiver certeza.</p>
+</div>
+
+<div class="cenario">
+<strong><code>unsafe operator call on receiver of nullable type 'Double?'.</code></strong>
+<pre class="term">$ kotlinc bolo.kt -include-runtime -d bolo.jar
+bolo.kt:4:19: error: unsafe operator call on receiver of nullable type 'Double?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(preco * 2)
+                  ^
+</pre>
+<p>O mesmo problema, com um operador (<code>*</code>, <code>+</code>, <code>-</code>…) no lugar do ponto. É comum com valores que vêm de um mapa (<code>precos["bolo"]</code>) ou de um <code>toIntOrNull()</code>. <strong>Como consertar:</strong> como no <code>bolo2.kt</code> da seção 5, com um <code>if (preco != null)</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>null</code></td><td>"Não tem nada aqui": a falta de valor</td></tr>
+<tr><td><code>String</code>, <code>Int</code>, <code>Double</code>…</td><td>Tipos <strong>não nulos</strong>: sempre têm um valor; o <code>kotlinc</code> recusa o <code>null</code></td></tr>
+<tr><td><code>String?</code>, <code>Int?</code>, <code>Double?</code>…</td><td>Tipos <strong>anuláveis</strong>: o valor ou <code>null</code></td></tr>
+<tr><td><code>precos["bolo"]</code>, <code>"doze".toIntOrNull()</code></td><td>Exemplos de expressões que podem dar <code>null</code></td></tr>
+<tr><td><code>if (x != null) { … }</code></td><td>Confere antes de usar; dentro do bloco, <code>x</code> é tratado como não nulo</td></tr>
+<tr><td><code>NullPointerException</code></td><td>A exceção do "usei o nada"; no Kotlin, só com <code>!!</code>, código Java e casos raros</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o tipo</h3>
+<p>Complete para a variável poder guardar um texto <strong>ou</strong> nada:</p>
+<div class="ex-code">val apelido: String<input data-answer="?" aria-label="símbolo do tipo anulável"> = null</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que o programa mostra?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val estoque = mapOf("pão" to 30, "bolo" to 2)
+    println(estoque["café"])
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="null" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Qual a diferença principal entre o Java e o Kotlin no programa da ficha da Bia (<code>telefone</code> nulo e depois <code>telefone.length</code>)?</p>
+<label><input type="radio" name="q3"> Nenhuma: os dois quebram com <code>NullPointerException</code> ao rodar</label>
+<label><input type="radio" name="q3"> O Kotlin roda e mostra 0 como tamanho</label>
+<label><input type="radio" name="q3"> O Java compila e quebra ao rodar; o <code>kotlinc</code> recusa o programa antes de rodar</label>
+<label><input type="radio" name="q3"> O Java recusa e o Kotlin compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Qual destas linhas o <code>kotlinc</code> <strong>aceita</strong>?</p>
+<label><input type="radio" name="q4"> <code>val nome: String = null</code></label>
+<label><input type="radio" name="q4"> <code>val nome: String? = null</code></label>
+<label><input type="radio" name="q4"> <code>var nome = "Ana"</code> e depois <code>nome = null</code></label>
+<label><input type="radio" name="q4"> <code>saudar(null)</code>, com <code>fun saudar(nome: String)</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. A mensagem <code>unsafe call on receiver of nullable type 'String?'</code> quer dizer que…</p>
+<label><input type="radio" name="q5"> …você usou o ponto comum (<code>.length</code>) num valor que pode ser nulo</label>
+<label><input type="radio" name="q5"> …o programa quebrou ao rodar com uma NPE</label>
+<label><input type="radio" name="q5"> …a variável não foi criada</label>
+<label><input type="radio" name="q5"> …faltou o <code>fun main</code></label>
+</div>
+
+<h3>Missão final: o bolo que não tem</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Não temos bolo hoje.">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque <code>precos["bolo"]</code> pode dar <code>null</code>. Faça como na seção 5: envolva a conta num <code>if (preco != null)</code> e, no <code>else</code>, mostre <code>Não temos bolo hoje.</code></p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val preco = precos["bolo"]
+    println("Dois bolos: R$ ${preco * 2}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val preco = precos["bolo"]
+    if (preco != null) {
+        println("Dois bolos: R$ ${preco * 2}")
+    } else {
+        println("Não temos bolo hoje.")
+    }
+}
+</pre>
+</div>
+
+<p>Depois de cumprir a missão, troque <code>"bolo"</code> por <code>"café"</code> e rode de novo: agora o preço existe, e o programa mostra <code>Dois bolos: R$ 9.0</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>null</code> quer dizer "não tem nada aqui". Ele aparece sozinho: num mapa sem a chave, num <code>toIntOrNull()</code> que não conseguiu converter.</li>
+  <li>Usar o <code>null</code> como se fosse um valor causa a <code>NullPointerException</code>, o "erro de um bilhão de dólares". Em Java, o programa compila e quebra ao rodar.</li>
+  <li>No Kotlin, <code>String</code> (sem <code>?</code>) <strong>nunca</strong> é nulo: o <code>kotlinc</code> recusa <code>null</code> em variável, parâmetro e retorno desse tipo.</li>
+  <li><code>String?</code> aceita o <code>null</code>, mas o <code>kotlinc</code> recusa o ponto comum e os operadores nele (<code>unsafe call</code>) até você tratar o caso nulo.</li>
+  <li>Para tratar: <code>if (x != null)</code>, <code>?.</code>, <code>?:</code> e, com cuidado, <code>!!</code>. Cada um tem a sua aula a seguir.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
