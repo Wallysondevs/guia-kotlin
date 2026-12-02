@@ -1,0 +1,534 @@
+/* =====================================================================
+   gerar-chamada.js — chamadas: f(…), obj.m(…), Classe(…), super.m(…),
+   argumentos nomeados / padrão / vararg / lambda no fim, e as dicas de
+   tipo para as lambdas da biblioteca (it de forEach, this de apply…).
+   ===================================================================== */
+(function (raiz) {
+  "use strict";
+  var K = raiz.KotlinGuia || (raiz.KotlinGuia = {});
+  var G = K.Gerador.prototype, T = K.T, q = K.q, jsId = K.jsId, Escopo = K.Escopo;
+  function R(j, t) { return { j: j, t: t || null }; }
+  function ehT(t, n) { return !!t && t.n === n && !t.nul; }
+
+  // lambdas cujo receptor é o objeto (this): apply, run, with, buildString…
+  var COM_RECEPTOR = { apply: 1, run: 1, with: 1, buildString: 1, buildList: 1, buildMap: 1, buildSet: 1, sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, channelFlow: 1, use: 0 };
+  var SUSPENSAS = { sequence: 1, iterator: 1, flow: 1, runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, collect: 1, channelFlow: 1, transform: 1, onEach: 0, collectLatest: 1, onCompletion: 1, onStart: 1, catch: 1 };
+  K.SUSPENSAS = SUSPENSAS;
+  // funções de coleção cuja lambda recebe o elemento
+  var DO_ELEMENTO = "forEach map filter filterNot any all none count find findLast first last firstOrNull lastOrNull single singleOrNull sumOf sortedBy sortedByDescending groupBy associateBy associateWith associate partition flatMap mapNotNull takeWhile dropWhile takeLastWhile dropLastWhile indexOfFirst indexOfLast maxByOrNull minByOrNull maxBy minBy maxOf minOf distinctBy onEach filterTo mapTo sumBy chunked windowed removeIf removeAll retainAll let also takeIf takeUnless forEachIndexed mapIndexed filterIndexed fold reduce foldRight reduceRight runningFold scan zipWithNext groupingBy compareBy thenBy".split(" ");
+
+  G.e_chamada = function (e, esc) {
+    var f = e.cal;
+    if (f.k === "id") return this.chamarNome(e, esc);
+    if (f.k === "membro") return this.chamarMembro(e, esc, null);
+    if (f.k === "super") { this.erro("expecting '.' after 'super'.", f.p, f.f); return R("null"); }
+    // (expressão)(args): valor função
+    var r = this.expr(f, esc);
+    return this.chamarValor(r, e, esc);
+  };
+  G.chamarValor = function (r, e, esc) {
+    var args = this.argsSimples(e, esc, r.t && r.t.fn ? r.t.fn.params : null);
+    var susp = r.t && r.t.fn && r.t.fn.susp;
+    var j = (r.t && r.t.fn ? "(" + r.j + ")(" + args.join(", ") + ")" : "$R.call(" + r.j + (args.length ? ", " + args.join(", ") : "") + ")");
+    if (susp && esc.fn && esc.fn.susp) j = "(yield* " + j + ")";
+    return R(j, r.t && r.t.fn ? r.t.fn.ret : null);
+  };
+  // argumentos sem declaração conhecida (posicionais; lambda no fim)
+  G.argsSimples = function (e, esc, tiposParams) {
+    var self = this;
+    var r = e.args.map(function (a, i) {
+      var t = tiposParams ? tiposParams[i] : null;
+      if (a.e.k === "lambda") return self.lambda(a.e, esc, t && t.fn ? { tipoFn: t } : {}).j;
+      return (a.spread ? "..." : "") + self.exprTipada(a.e, esc, t).j;
+    });
+    if (e.lambda) { var tl = tiposParams ? tiposParams[e.args.length] : null; r.push(this.lambda(e.lambda, esc, tl && tl.fn ? { tipoFn: tl } : {}).j); }
+    return r;
+  };
+
+  /* f(…) */
+  G.chamarNome = function (e, esc) {
+    var self = this;
+    var nome = e.cal.nome;
+    var v = this.resolverNome(nome, esc, e.f);
+    if (v && v.k === "var") {
+      var tf = v.t && v.t.fn ? v.t : null;
+      if (v.t && !tf && K.PRIMITIVOS[v.t.n]) { this.erro("expression '" + nome + "' of type '" + K.nomeT(v.t) + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
+      return this.chamarValor(R(v.deleg ? "$R.delegGet(" + v.js + ", null, " + q(v.nomeK) + ")" : v.js, v.t), e, esc);
+    }
+    if (v && v.k === "fun") return this.chamarDecl([v.decl], function () { return v.js; }, e, esc, null);
+    if (v && v.k === "metodo") {
+      var ds = v.d;
+      if (ds[0].dono && ds[0].dono !== v.dono) {}
+      return this.chamarDecl(ds, function (d) { return v.recJs + ".m_" + jsId(nome); }, e, esc, null, true);
+    }
+    if (v && v.k === "prop") {
+      return this.chamarValor(R(v.alvoJs, v.t), e, esc);
+    }
+    if (v && v.k === "topo") {
+      return this.chamarValor(R(v.d.js, this.tipoDecl(v.d.tipo) || v.d.tipoInf), e, esc);
+    }
+    if (v && v.k === "classe") return this.construir(v.info, e, esc);
+    if (v && v.k === "dinamico") {
+      // receptor sem tipo conhecido (apply/with/buildString…): tenta nele, depois as funções de fora
+      var args = this.argsSimples(e, esc, null);
+      var fora = this.funcs[nome] ? (this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js) : (K.GLOBAIS.indexOf(nome) >= 0 ? "$B." + nome : "null");
+      var ehSusp = esc.fn && esc.fn.susp;
+      var j = "$R.chamarDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + (ehSusp ? ", true" : "") + ")";
+      if (ehSusp) j = "(yield* $R.esperarSusp(" + j + "))";
+      return R(j, null);
+    }
+    if (this.funcs[nome]) {
+      var ds2 = this.funcs[nome];
+      return this.chamarDecl(ds2, function (d) { return ds2.length > 1 && !d ? "f_" + jsId(nome) : (d ? d.js : ds2[0].js); }, e, esc, null);
+    }
+    // funções da biblioteca
+    if (K.GLOBAIS.indexOf(nome) >= 0 || K.IMPORTS[nome]) {
+      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      if (K.GLOBAIS.indexOf(nome) < 0) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      return this.chamarGlobal(nome, e, esc);
+    }
+    if (K.OBJ_GLOBAIS && K.OBJ_GLOBAIS[nome] !== undefined) {
+      if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      return this.chamarGlobal(nome, e, esc);
+    }
+    this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f);
+    return R("null");
+  };
+
+  // tipos de retorno conhecidos de algumas funções globais
+  var RET_GLOBAIS = { readln: T("String"), readLine: T("String", [], true), readlnOrNull: T("String", [], true), println: T("Unit"), print: T("Unit"), maxOf: null, minOf: null, sqrt: T("Double"), abs: null, repeat: T("Unit"), require: T("Unit"), check: T("Unit"), error: T("Nothing"), TODO: T("Nothing"), exitProcess: T("Nothing"), buildString: T("String") };
+  G.chamarGlobal = function (nome, e, esc) {
+    var self = this;
+    var dica = {};
+    var susp = !!SUSPENSAS[nome];
+    if (COM_RECEPTOR[nome]) dica.rec = "din";
+    if (nome === "with" && e.args.length) {
+      var w = this.expr(e.args[0].e, esc);
+      var lam = e.lambda || (e.args[1] && e.args[1].e.k === "lambda" ? e.args[1].e : null);
+      var lj = lam ? this.lambda(lam, esc, { rec: w.t && this.classes[w.t.n] ? w.t : "din", label: "with" }) : null;
+      return R("$B.with_(" + w.j + ", " + (lj ? lj.j : this.expr(e.args[1].e, esc).j) + ")", null);
+    }
+    if (nome === "repeat") dica.params = [T("Int")];
+    if (nome === "launch" || nome === "async") {
+      // launch dentro de runBlocking/coroutineScope: no escopo do receptor dinâmico
+    }
+    dica.susp = susp;
+    dica.label = nome;
+    var temNomeados = e.args.some(function (a) { return a.nome; });
+    var args = e.args.map(function (a) {
+      if (a.e.k === "lambda") return self.lambda(a.e, esc, dica).j;
+      return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
+    });
+    var tipos = e.args.map(function (a) { return null; });
+    if (e.lambda) args.push(this.lambda(e.lambda, esc, dica).j);
+    var j;
+    if (temNomeados) {
+      var pos = [], nom = [];
+      e.args.forEach(function (a, i) { if (a.nome) nom.push(q(a.nome) + ": " + args[i]); else pos.push(args[i]); });
+      if (e.lambda) pos.push(args[args.length - 1]);
+      j = "$R.nomeados($B." + nome + ", [" + pos.join(", ") + "], {" + nom.join(", ") + "})";
+    } else j = "$B." + nome + "(" + args.join(", ") + ")";
+    if (this.ehSuspGlobal(nome) && esc.fn && esc.fn.susp) j = "(yield* $R.esperarSusp(" + j + "))";
+    else if (this.ehSuspGlobal(nome) && !(esc.fn && esc.fn.susp) && /^(delay|yield|awaitAll|joinAll|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope)$/.test(nome)) {
+      this.erro("suspend function '" + nome + "' should be called only from a coroutine or another suspend function.", e.cal.p, e.cal.f);
+    }
+    var t = RET_GLOBAIS[nome] || null;
+    if (!t) t = this.tipoGlobal(nome, e, esc);
+    return R(j, t);
+  };
+  G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll)$/.test(nome); };
+  G.tipoGlobal = function (nome, e, esc) {
+    var self = this;
+    function el(i) { var a = e.args[i]; if (!a) return null; try { return self.tipoExpr(a.e, esc); } catch (x) { return null; } }
+    if (/^(listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|hashSetOf|linkedSetOf|arrayOf|emptyList|emptySet|listOfNotNull|sortedSetOf)$/.test(nome)) {
+      var te = e.targs && e.targs[0] ? this.tipoDecl(e.targs[0]) : el(0);
+      if (te && e.args.length > 1) { for (var i = 1; i < e.args.length; i++) { var ti = el(i); if (!ti || ti.n !== te.n) { te = ti && te && ti.n === "Null" ? K.comNul(te) : (ti && te && te.n === "Null" ? K.comNul(ti) : null); if (!te) break; } } }
+      var nn = { listOf: "List", mutableListOf: "MutableList", arrayListOf: "ArrayList", setOf: "Set", mutableSetOf: "MutableSet", hashSetOf: "HashSet", linkedSetOf: "LinkedHashSet", arrayOf: "Array", emptyList: "List", emptySet: "Set", listOfNotNull: "List", sortedSetOf: "Set" }[nome];
+      return T(nn, te ? [te] : []);
+    }
+    if (/^(mapOf|mutableMapOf|hashMapOf|linkedMapOf|emptyMap|sortedMapOf)$/.test(nome)) {
+      var tp = e.targs && e.targs.length === 2 ? e.targs.map(function (x) { return self.tipoDecl(x); }) : null;
+      if (!tp && e.args[0]) { var t0 = el(0); if (t0 && t0.n === "Pair") tp = t0.args; }
+      return T({ mapOf: "Map", mutableMapOf: "MutableMap", hashMapOf: "HashMap", linkedMapOf: "LinkedHashMap", emptyMap: "Map", sortedMapOf: "Map" }[nome], tp || []);
+    }
+    if (nome === "intArrayOf" || nome === "IntArray") return T("IntArray");
+    if (nome === "doubleArrayOf" || nome === "DoubleArray") return T("DoubleArray");
+    if (nome === "charArrayOf" || nome === "CharArray") return T("CharArray");
+    if (nome === "booleanArrayOf" || nome === "BooleanArray") return T("BooleanArray");
+    if (nome === "longArrayOf" || nome === "LongArray") return T("LongArray");
+    if (nome === "Pair") return T("Pair", [el(0) || T("Any"), el(1) || T("Any")]);
+    if (nome === "StringBuilder") return T("StringBuilder");
+    if (nome === "Random") return T("Random");
+    if (nome === "File") return T("File");
+    if (nome === "Regex") return T("Regex");
+    if (nome === "maxOf" || nome === "minOf") { var a = el(0), b = el(1); return a && b && a.n === b.n ? a : null; }
+    if (nome === "abs") { var c = el(0); return c && /^(Int|Double|Long|Float)$/.test(c.n) ? c : null; }
+    if (/^(sqrt|pow|sin|cos|tan|ln|log10|log2|exp|floor|ceil|round|hypot|cbrt|atan2|atan|asin|acos)$/.test(nome)) return T("Double");
+    if (/Exception$|Error$/.test(nome)) return T(nome);
+    if (nome === "lazy") return null;
+    if (nome === "Array") return T("Array", []);
+    return null;
+  };
+
+  /* Classe(…) */
+  G.construir = function (info, e, esc) {
+    if (info.kind === "interface") { this.erro("interface '" + info.nome + "' does not have constructors.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.abstrata) { this.erro("cannot create an instance of an abstract class.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.objeto) { this.erro("expression '" + info.nome + "' of type '" + info.nome + "' cannot be invoked as a function. Function 'invoke()' is not found.", e.cal.p, e.cal.f); return R("null"); }
+    if (info.enum) { this.erro("enum types cannot be instantiated.", e.cal.p, e.cal.f); return R("null"); }
+    var d = info.decl;
+    var ctors = [];
+    if (d.prim || !d.corpo.some(function (m) { return m.k === "ctor"; })) ctors.push({ params: d.prim || [], nome: info.nome, ctor: true, mods: d.primMods || {} });
+    d.corpo.forEach(function (m) { if (m.k === "ctor") ctors.push({ params: m.params, nome: info.nome, ctor: true, mods: m.mods }); });
+    var self = this;
+    if (ctors.length === 1 && ctors[0].mods && ctors[0].mods.private && !this.dentroDaClasse(esc, info)) {
+      this.erro("cannot access 'constructor(" + ctors[0].params.map(function (p) { return p.nome + ": " + K.nomeT(p.tipo); }).join(", ") + "): " + info.nome + "': it is private in '" + info.nome + "'.", e.cal.p, e.cal.f);
+    }
+    var r = this.chamarDecl(ctors, function () { return "n_" + info.js; }, e, esc, info);
+    r.t = T(info.nome, e.targs ? e.targs.map(function (x) { return self.tipoDecl(x); }) : []);
+    return r;
+  };
+
+  /* chamada a uma função/método declarado no programa (posições, nomes, padrões, vararg) */
+  G.chamarDecl = function (ds, jsDe, e, esc, infoCtor, metodo, recvExtra) {
+    var self = this;
+    var escolhida = null;
+    if (ds.length === 1) escolhida = ds[0];
+    else {
+      // overload: pelo número de argumentos (e nomes)
+      var nArgs = e.args.length + (e.lambda ? 1 : 0);
+      var cand = ds.filter(function (d) {
+        var obrig = d.params.filter(function (p) { return !p.def && !p.vararg; }).length;
+        var max = d.params.some(function (p) { return p.vararg; }) ? 999 : d.params.length;
+        return nArgs >= obrig && nArgs <= max && e.args.every(function (a) { return !a.nome || d.params.some(function (p) { return p.nome === a.nome; }); });
+      });
+      if (cand.length === 1) escolhida = cand[0];
+      else if (cand.length > 1) {
+        // pelos tipos estáticos dos argumentos
+        var tipos = e.args.map(function (a) { return self.tipoExpr(a.e, esc); });
+        var c2 = cand.filter(function (d) { return tipos.every(function (t, i) { var p = d.params[i]; return !p || !p.tipo || !t || K.atribuivel(t, self.tipoDecl(p.tipo), self.classes); }); });
+        if (c2.length === 1) escolhida = c2[0];
+        else if (c2.length > 1) {
+          // o mais específico: tipos iguais
+          var c3 = c2.filter(function (d) { return tipos.every(function (t, i) { var p = d.params[i]; return !p || !t || !p.tipo || K.nomeT(self.tipoDecl(p.tipo)) === K.nomeT(t); }); });
+          escolhida = c3.length ? c3[0] : null;
+        }
+      }
+      if (!escolhida && !cand.length) {
+        this.erro("none of the following candidates is applicable:", e.cal.k === "membro" ? e.cal.pn : e.cal.p, e.cal.f);
+      }
+    }
+    if (!escolhida) {
+      // decide em tempo de execução
+      var args0 = this.argsSimples(e, esc, null);
+      var alvo = jsDe(null);
+      var j0 = alvo + "(" + args0.join(", ") + ")";
+      return R(j0, null);
+    }
+    var d = escolhida;
+    var params = d.params;
+    var pos = new Array(params.length);
+    var preenchido = new Array(params.length);
+    var vaIdx = params.findIndex(function (p) { return p.vararg; });
+    var vaItens = [];
+    var nomeFn = this.assinatura(d, infoCtor);
+    var erroFeito = false;
+    var i = 0, posicional = 0;
+    var argsTodos = e.args.slice();
+    var temLambda = !!e.lambda;
+    argsTodos.forEach(function (a) {
+      if (a.nome) {
+        var k = params.findIndex(function (p) { return p.nome === a.nome; });
+        if (k < 0) { self.erro("no parameter with name '" + a.nome + "' found.", a.p, a.p + a.nome.length); erroFeito = true; return; }
+        if (preenchido[k]) { self.erro("an argument is already passed for this parameter.", a.p, a.p + a.nome.length); erroFeito = true; return; }
+        if (k === vaIdx) { vaItens.push(a); preenchido[k] = true; return; }
+        pos[k] = a; preenchido[k] = true;
+        return;
+      }
+      // posicional
+      while (posicional < params.length && preenchido[posicional] && posicional !== vaIdx) posicional++;
+      if (posicional === vaIdx) { vaItens.push(a); preenchido[vaIdx] = true; return; }
+      if (posicional >= params.length) {
+        if (!erroFeito) self.erro("too many arguments for '" + nomeFn + "'.", a.e.p, a.e.f);
+        erroFeito = true; return;
+      }
+      pos[posicional] = a; preenchido[posicional] = true; posicional++;
+    });
+    if (temLambda) {
+      var ult = params.length - 1;
+      if (ult < 0 || (preenchido[ult] && ult !== vaIdx)) { if (!erroFeito) self.erro("too many arguments for '" + nomeFn + "'.", e.lambda.p, e.lambda.f); erroFeito = true; }
+      else { pos[ult] = { e: e.lambda, lambda: true }; preenchido[ult] = true; }
+    }
+    if (!erroFeito) {
+      params.forEach(function (p, k) {
+        if (!preenchido[k] && !p.def && !p.vararg) {
+          var fim = self.arqAtual.src.lastIndexOf(")", e.f) ;
+          var pp = e.f - 1;
+          self.erro("no value passed for parameter '" + p.nome + "'.", pp, pp + 1);
+        }
+      });
+    }
+    var js = [];
+    var ultimoDef = -1;
+    params.forEach(function (p, k) {
+      var tp = self.tipoDecl(p.tipo);
+      if (k === vaIdx) {
+        var itens = vaItens.map(function (a) {
+          if (a.spread) return "..." + self.expr(a.e, esc).j;
+          var r = self.exprTipada(a.e, esc, tp);
+          self.conferirTipo(r.t, tp, a.e, "argument");
+          return r.j;
+        });
+        js.push("$R.arr([" + itens.join(", ") + "]" + (tp ? ", " + q(K.nomeT(tp)) : "") + ")");
+        ultimoDef = k;
+        return;
+      }
+      var a = pos[k];
+      if (!a) { js.push("undefined"); return; }
+      ultimoDef = k;
+      if (a.e.k === "lambda") {
+        var dica = tp && tp.fn ? { tipoFn: tp } : {};
+        if (tp && tp.fn && tp.fn.recv) dica.rec = tp.fn.recv;
+        if (tp && tp.fn && tp.fn.susp) dica.susp = true;
+        js.push(self.lambda(a.e, esc, dica).j);
+        return;
+      }
+      var r = self.exprTipada(a.e, esc, tp);
+      self.conferirTipo(r.t, tp, a.e, "argument");
+      js.push(r.j);
+    });
+    while (js.length && js[js.length - 1] === "undefined") js.pop();
+    if (recvExtra !== undefined) js.unshift(recvExtra);
+    var alvo2 = jsDe(d);
+    var ret = infoCtor ? T(infoCtor.nome) : (this.tipoDecl(d.ret) || d.retInf || (d.expr ? null : T("Unit")));
+    var jcall = alvo2 + "(" + js.join(", ") + ")";
+    if (d.mods && d.mods.suspend) {
+      if (esc.fn && esc.fn.susp) jcall = "(yield* " + jcall + ")";
+      else this.erro("suspend function '" + d.nome + "' should be called only from a coroutine or another suspend function.", e.cal.k === "membro" ? e.cal.pn : e.cal.p, e.cal.f);
+    }
+    return R(jcall, ret);
+  };
+  G.assinatura = function (d, info) {
+    var ps = d.params.map(function (p) { return (p.vararg ? "vararg " : "") + p.nome + ": " + K.nomeT(p.tipo); }).join(", ");
+    if (info) return "constructor(" + ps + "): " + info.nome;
+    return "fun " + (d.recv ? K.nomeT(d.recv) + "." : "") + d.nome + "(" + ps + "): " + (d.ret ? K.nomeT(d.ret) : (d.retInf ? K.nomeT(d.retInf) : "Unit"));
+  };
+  // args posicionais para construtores de enum / delegação this(…)
+  G.argsPosicionais = function (args, esc, params) {
+    var self = this;
+    if (!params) return args.map(function (a) { return self.expr(a.e, esc).j; }).join(", ");
+    var pos = new Array(params.length);
+    var p = 0;
+    args.forEach(function (a) {
+      if (a.nome) { var k = params.findIndex(function (x) { return x.nome === a.nome; }); if (k >= 0) pos[k] = a; return; }
+      pos[p++] = a;
+    });
+    var r = [];
+    for (var i = 0; i < params.length; i++) r.push(pos[i] ? self.exprTipada(pos[i].e, esc, self.tipoDecl(params[i].tipo)).j : "undefined");
+    while (r.length && r[r.length - 1] === "undefined") r.pop();
+    return r.join(", ");
+  };
+
+  /* obj.m(…) */
+  G.chamarMembro = function (e, esc, prontoRecv) {
+    var self = this;
+    var f = e.cal, nome = f.nome;
+    // super.m(…)
+    if (f.e.k === "super") {
+      var cl = null;
+      for (var x = esc; x; x = x.pai) if (x.rec && x.rec.classe) { cl = x.rec.classe; break; }
+      var thisJs = cl ? this.e_this({ k: "this" }, esc).j : "this";
+      var base = cl && cl.base;
+      if (f.e.tipo && cl) { var ii = this.classes[f.e.tipo.n]; if (ii) base = ii; }
+      if (base) {
+        var m = this.membro(base, nome);
+        if (m && m.k === "metodo") return this.chamarDecl(m.d, function () { return base.js + ".prototype.m_" + jsId(nome) + ".call"; }, e, esc, null, true, thisJs);
+        if (m && m.k === "prop") return R(this.chamarDin0(thisJs, nome, e, esc), null);
+      }
+      var baseRt = cl && (cl.baseRt ? "$R.classeRt(" + q(cl.baseRt) + ")" : cl.enum ? "$R.KEnum" : "$R.KObj");
+      if (cl && cl.ifaces.length) {
+        var iface = cl.ifaces.filter(function (i) { return self.membro(i, nome); })[0];
+        if (iface) return R(iface.js + ".prototype.m_" + jsId(nome) + ".call(" + [thisJs].concat(this.argsSimples(e, esc, null)).join(", ") + ")", null);
+      }
+      return R("$R.superChamar(" + baseRt + ", " + thisJs + ", " + q(nome) + ", [" + this.argsSimples(e, esc, null).join(", ") + "])", null);
+    }
+    // Classe.metodo(…): companion, objeto, enum
+    if (f.e.k === "id" && !esc.busca(f.e.nome)) {
+      var rn = this.resolverNome(f.e.nome, esc, f.e);
+      var info = rn && rn.k === "classe" ? rn.info : null;
+      if (info) {
+        if (info.objeto) {
+          var mo = this.membro(info, nome);
+          if (mo && mo.k === "metodo") return this.chamarDecl(mo.d, function () { return "o_" + info.js + "().m_" + jsId(nome); }, e, esc, null);
+          if (!mo && !/^(toString|hashCode|equals)$/.test(nome)) { this.erro("unresolved reference '" + nome + "'.", f.pn, f.f); return R("null"); }
+        }
+        if (info.enum && (nome === "valueOf" || nome === "values" || nome === "entries")) {
+          var a0 = e.args[0] ? this.expr(e.args[0].e, esc).j : "";
+          return R(nome === "valueOf" ? "$R.enumValueOf(e_" + info.js + "(), " + a0 + ", " + q(info.nome) + ")" : "$R.arrEnum(e_" + info.js + "())", nome === "valueOf" ? T(info.nome) : T("Array", [T(info.nome)]));
+        }
+        if (info.companion) {
+          var mc = this.membro(info.companion, nome);
+          if (mc && mc.k === "metodo") return this.chamarDecl(mc.d, function () { return "o_" + info.companion.js + "().m_" + jsId(nome); }, e, esc, null);
+        }
+        if (info.aninhadas[nome]) return this.construir(info.aninhadas[nome], Object.assign({}, e, { cal: { k: "id", nome: nome, p: f.pn, f: f.f } }), esc);
+        if (!info.objeto) { this.erro("unresolved reference '" + nome + "'.", f.pn, f.f); return R("null"); }
+      }
+      // Int.MAX_VALUE.toString() etc. caem no caso geral
+    }
+    var r = prontoRecv || this.expr(f.e, esc);
+    var t = r.t;
+    if (t && t.nul && !f.seguro && t.n !== "Null" && !this.extAceitaNulo(nome) && !this.temSmartCast(f.e, esc)) {
+      var pDot = f.pn - 1;
+      while (pDot > 0 && this.arqAtual.src[pDot] !== ".") pDot--;
+      this.erro("only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type '" + K.nomeT(t) + "'.", pDot, f.f);
+    }
+    var recvJ = r.j, tmp = null;
+    if (f.seguro) { tmp = this.temp(esc); recvJ = tmp; }
+    var out;
+    var info2 = t && t.n && this.classes[t.n];
+    var mm = info2 ? this.membro(info2, nome) : null;
+    if (mm && mm.k === "metodo") {
+      var privado = mm.d.every(function (d) { return d.mods.private; });
+      if (privado && !this.dentroDaClasse(esc, mm.dono)) this.erro("cannot access '" + nome + "': it is private in '" + mm.dono.nome + "'.", f.pn, f.f);
+      out = this.chamarDecl(mm.d, function () { return recvJ + ".m_" + jsId(nome); }, e, esc, null, true);
+    } else if (mm && mm.k === "prop") {
+      out = this.chamarValor(R(recvJ + ".p_" + jsId(nome), this.tipoDecl(mm.d.tipo)), e, esc);
+    } else if (this.exts[nome] && !(info2 && false)) {
+      var ds = this.exts[nome];
+      var cand = ds;
+      if (ds.length > 1 && t) {
+        var c1 = ds.filter(function (d) { return K.atribuivel(t, self.tipoDecl(d.recv), self.classes) && (!K.PRIMITIVOS[d.recv.n] || d.recv.n === t.n || d.recv.n.length === 1); });
+        if (c1.length) cand = c1;
+      }
+      if (cand.length === 1 || !info2) {
+        var d0 = cand[0];
+        if (cand.length === 1) {
+          if (t && d0.recv && !K.atribuivel(t, this.tipoDecl(d0.recv), this.classes) && d0.recv.n.length > 1 && !(this.classes[d0.recv.n] && this.classes[d0.recv.n].kind === "interface")) {
+            this.erro("unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:", f.pn, f.f);
+          }
+          out = this.chamarDecl([d0], function () { return d0.js; }, e, esc, null, false, recvJ);
+        } else {
+          var argsX = this.argsSimples(e, esc, null);
+          out = R("$R.chamarExt([" + cand.map(function (d) { return "[" + d.js + ", " + q(K.nomeT(d.recv).replace(/<.*>/, "")) + "]"; }).join(", ") + "], " + recvJ + ", [" + argsX.join(", ") + "], " + q(nome) + ")", null);
+        }
+      } else out = R(this.chamarDin0(recvJ, nome, e, esc, t), null);
+    } else {
+      if (info2 && !mm && !this.temBaseRt(info2) && !/^(toString|hashCode|equals|let|also|apply|run|takeIf|takeUnless|copy|compareTo|javaClass|to|ifEmpty|component\d+|invoke|plus|minus|use)$/.test(nome) && !(info2.enum && /^(name|ordinal|compareTo)$/.test(nome)) && !info2.delegacoes && !info2.ifaces.length && !K.METODOS_ANY[nome]) {
+        this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+      }
+      if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math") this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+      out = R(this.chamarDin0(recvJ, nome, e, esc, t), this.tipoMetodoRt(t, nome, e, esc));
+    }
+    if (f.seguro) {
+      return R("((" + tmp + " = " + r.j + ") == null ? null : " + out.j + ")", out.t ? K.comNul(out.t) : null);
+    }
+    return out;
+  };
+  G.extAceitaNulo = function (nome) {
+    if (this.exts[nome] && this.exts[nome].some(function (d) { return d.recv && d.recv.nul; })) return true;
+    return /^(toString|isNullOrEmpty|isNullOrBlank|orEmpty|let|also|run|apply|takeIf|equals|hashCode|ifEmpty|toIntOrNull|plus)$/.test(nome) && /^(toString|isNullOrEmpty|isNullOrBlank|orEmpty|equals|hashCode)$/.test(nome);
+  };
+  G.e_$js = function (e) { return R(e.j, e.t || null); };
+  // chamada dinâmica ao runtime: $R.inv(obj, "nome", [args], {nomeados})
+  G.chamarDin0 = function (recvJ, nome, e, esc, t) {
+    var self = this;
+    var dica = { label: nome };
+    var tEl = this.tipoElem ? this.tipoElem(t) : null;
+    if (t && t.n === "String" && DO_ELEMENTO.indexOf(nome) >= 0) tEl = T("Char");
+    if (DO_ELEMENTO.indexOf(nome) >= 0) {
+      if (/^(let|also|takeIf|takeUnless)$/.test(nome)) dica.params = [t ? K.semNul(t) : null];
+      else if (/^(forEachIndexed|mapIndexed|filterIndexed)$/.test(nome)) { dica.params = [T("Int"), tEl]; dica.semIt = true; }
+      else if (/^(fold|foldRight|runningFold|scan)$/.test(nome)) { dica.params = [null, tEl]; }
+      else if (/^(reduce|reduceRight)$/.test(nome)) dica.params = [tEl, tEl];
+      else if (t && /^(Map|MutableMap|HashMap|LinkedHashMap)$/.test(t.n)) dica.params = [T("Map.Entry", t.args)];
+      else dica.params = [tEl];
+    }
+    if (/^(apply|run)$/.test(nome)) dica.rec = t && this.classes[t.n] ? K.semNul(t) : "din";
+    if (/^(use)$/.test(nome)) dica.params = [t];
+    if (nome === "forEach" && t && /Map/.test(t.n) && ((e.lambda && e.lambda.params && e.lambda.params.length === 2))) dica.params = t.args;
+    if (SUSPENSAS[nome]) dica.susp = true;
+    if (/^(map|filter|onEach|transform|take|collect|catch|onCompletion|onStart|collectLatest)$/.test(nome) && t && t.n === "Flow") dica.susp = true;
+    var temNomeados = e.args.some(function (a) { return a.nome; });
+    var args = e.args.map(function (a) {
+      if (a.e.k === "lambda") return self.lambda(a.e, esc, dica).j;
+      return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
+    });
+    if (e.lambda) args.push(this.lambda(e.lambda, esc, dica).j);
+    var j;
+    if (temNomeados) {
+      var pos = [], nom = [];
+      e.args.forEach(function (a, i) { if (a.nome) nom.push(q(a.nome) + ": " + args[i]); else pos.push(args[i]); });
+      if (e.lambda) pos.push(args[args.length - 1]);
+      j = "$R.inv(" + recvJ + ", " + q(nome) + ", [" + pos.join(", ") + "], {" + nom.join(", ") + "})";
+    } else j = "$R.inv(" + recvJ + ", " + q(nome) + ", [" + args.join(", ") + "])";
+    // métodos suspensos (join, await, emit, send, collect…) dentro de corrotina
+    if (esc.fn && esc.fn.susp && (K.METODOS_SUSP[nome] || this.membroSusp(nome))) j = "(yield* $R.esperarSusp(" + j + "))";
+    return j;
+  };
+  G.membroSusp = function (nome) {
+    var ds = this.membrosPorNome[nome];
+    return !!(ds && ds.some(function (d) { return d.mods && d.mods.suspend; }));
+  };
+  K.METODOS_SUSP = { join: 1, await: 1, emit: 1, collect: 1, send: 1, receive: 1, cancelAndJoin: 1, yield: 1, emitAll: 1, toList: 0, first: 0, collectLatest: 1, yieldAll: 1, delay: 1, single: 0, count: 0, reduce: 0, fold: 0, lock: 1, withLock: 1, awaitAll: 1, joinAll: 1 };
+  K.METODOS_ANY = { toString: 1, hashCode: 1, equals: 1, let: 1, also: 1, apply: 1, run: 1, takeIf: 1, takeUnless: 1 };
+  // tipo de retorno de alguns métodos do runtime (para os for numéricos e as checagens)
+  G.tipoMetodoRt = function (t, nome, e, esc) {
+    if (!t) {
+      if (/^(toInt|roundToInt|digitToInt|indexOf|lastIndexOf|compareTo|nextInt|toIntOrNull)$/.test(nome)) return nome === "toIntOrNull" ? T("Int", [], true) : T("Int");
+      if (/^(toString|uppercase|lowercase|trim|joinToString|substring|replace|repeat|padStart|padEnd|format|reversed)$/.test(nome) && nome !== "reversed") return T("String");
+      if (/^(toDouble|nextDouble)$/.test(nome)) return T("Double");
+      if (nome === "toLong") return T("Long");
+      return null;
+    }
+    var n = t.n;
+    if (/^(toInt|roundToInt|digitToInt|compareTo|nextInt|code)$/.test(nome)) return T("Int");
+    if (nome === "toIntOrNull") return T("Int", [], true);
+    if (nome === "toDoubleOrNull") return T("Double", [], true);
+    if (/^(toDouble|nextDouble|pow|sqrt)$/.test(nome)) return T("Double");
+    if (nome === "toLong") return T("Long");
+    if (nome === "toFloat") return T("Float");
+    if (nome === "toChar") return T("Char");
+    if (nome === "toString" || nome === "joinToString" || nome === "format") return T("String");
+    if (n === "String") {
+      if (/^(uppercase|lowercase|trim|trimStart|trimEnd|substring|replace|repeat|padStart|padEnd|reversed|capitalize|replaceFirstChar|removePrefix|removeSuffix|take|drop|takeLast|dropLast|trimIndent|trimMargin|substringBefore|substringAfter|filter|lowercase|prependIndent)$/.test(nome)) return T("String");
+      if (/^(length|indexOf|lastIndexOf|count)$/.test(nome)) return T("Int");
+      if (/^(startsWith|endsWith|contains|isEmpty|isNotEmpty|isBlank|isNotBlank|equals|matches|all|any|none)$/.test(nome)) return T("Boolean");
+      if (/^(split|lines|toList|chunked|windowed)$/.test(nome)) return T("List", [T("String")]);
+      if (/^(first|last|get|elementAt|random)$/.test(nome)) return T("Char");
+      if (nome === "toCharArray") return T("CharArray");
+    }
+    if (n === "Char") {
+      if (/^(uppercaseChar|lowercaseChar|plus|minus)$/.test(nome)) return T("Char");
+      if (/^(isDigit|isLetter|isUpperCase|isLowerCase|isWhitespace|isLetterOrDigit)$/.test(nome)) return T("Boolean");
+      if (/^(uppercase|lowercase)$/.test(nome)) return T("String");
+    }
+    if (/^(List|MutableList|ArrayList|Set|MutableSet|Collection|Iterable|IntRange|Array)$/.test(n)) {
+      var el = this.tipoElem(t);
+      if (/^(size|count|indexOf|lastIndexOf|indexOfFirst|indexOfLast)$/.test(nome)) return T("Int");
+      if (/^(isEmpty|isNotEmpty|contains|any|all|none|containsAll|add|remove)$/.test(nome)) return T("Boolean");
+      if (/^(first|last|get|elementAt|random|single|removeAt|removeFirst|removeLast)$/.test(nome)) return el;
+      if (/^(firstOrNull|lastOrNull|find|getOrNull|maxOrNull|minOrNull|maxByOrNull|minByOrNull|singleOrNull|randomOrNull)$/.test(nome)) return el ? K.comNul(el) : null;
+      if (/^(filter|filterNot|sorted|sortedDescending|sortedBy|sortedByDescending|reversed|distinct|take|drop|takeLast|dropLast|shuffled|toList|toMutableList|plus|minus|takeWhile|dropWhile|filterNotNull|sortedWith|subList|slice)$/.test(nome)) return T(/^(toMutableList)$/.test(nome) ? "MutableList" : "List", el ? [el] : []);
+      if (/^(toSet|toMutableSet)$/.test(nome)) return T("Set", el ? [el] : []);
+      if (/^(sum)$/.test(nome)) return el && /^(Int|Long|Double)$/.test(el.n) ? el : null;
+      if (/^(average)$/.test(nome)) return T("Double");
+      if (/^(max|min|maxOf|minOf|reduce)$/.test(nome)) return el;
+      if (nome === "withIndex") return T("Iterable", [T("IndexedValue", [el])]);
+    }
+    if (/^(Map|MutableMap|HashMap|LinkedHashMap)$/.test(n)) {
+      if (nome === "get") return t.args[1] ? K.comNul(t.args[1]) : null;
+      if (/^(getValue|getOrDefault|getOrElse|getOrPut)$/.test(nome)) return t.args[1] || null;
+      if (/^(containsKey|containsValue|isEmpty|isNotEmpty)$/.test(nome)) return T("Boolean");
+      if (nome === "size" || nome === "count") return T("Int");
+      if (/^(toList)$/.test(nome)) return T("List", [T("Pair", t.args)]);
+    }
+    if (n === "Int" || n === "Long" || n === "Double") {
+      if (/^(coerceAtLeast|coerceAtMost|coerceIn|plus|minus|times|rem|mod|absoluteValue)$/.test(nome)) return T(n);
+    }
+    if (n === "Random" && nome === "nextBoolean") return T("Boolean");
+    if (n === "StringBuilder" && nome === "toString") return T("String");
+    return null;
+  };
+
+  if (typeof module === "object" && module.exports) module.exports = K;
+})(typeof self !== "undefined" ? self : (typeof globalThis !== "undefined" ? globalThis : this));
