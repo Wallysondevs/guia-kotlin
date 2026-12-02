@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial Kotlin — aprenda a programar do zero, como numa escola | Guia Kotlin</title>
+<meta name="description" content="Curso de Kotlin do zero ao avançado, em português, para quem nunca programou: println, val e var, null safety, if, when, for, listas, mapas, funções, lambdas, classes, data classes, exceções, genéricos, coroutines, arquivos e Gradle, com um editor que roda Kotlin no seu navegador, missões, projetos e exercícios. Saídas e mensagens de erro conferidas no Kotlin 2.5.0 de verdade, com o JDK Temurin 25 LTS.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="hero">
+<h1>Tutorial Kotlin</h1>
+<p>Aprenda a <strong>programar do zero</strong> com Kotlin, como numa escola. Cada comando é explicado pedaço por pedaço, você vê o que o programa responde de verdade e pratica num editor aqui mesmo na página. O Kotlin é a linguagem preferida do Google para criar aplicativos <strong>Android</strong>, e também roda no terminal, em servidores e em qualquer lugar onde exista Java. Você não precisa instalar nada para começar: basta um navegador, em qualquer sistema (Windows, macOS, Linux ou um Chromebook).</p>
+<a class="btn btn-lg" href="introducao.html">Comece pelo Nível 1 &#10095;</a>
+</div>
+
+<div class="pager"></div>
+
+<h2>Experimente agora</h2>
+<p>A caixa abaixo é uma caixa <strong>Experimente</strong>. Em cima fica o programa; clique em <strong>▶ Rodar</strong> e veja o que ele escreve. Pode mexer à vontade: nada que você fizer aqui estraga o guia. Se quiser, a aula <a href="simulador.html">O Editor do Guia</a> mostra tudo o que essas caixas sabem fazer.</p>
+
+<div class="trykotlin" data-goal="out:Comprar: manteiga;;out:Total de itens: 4">
+<p class="try-task"><strong>Missão:</strong> rode o programa como está e veja a lista de compras da Ana. Depois, ela lembrou que acabou a manteiga: acrescente <code>"manteiga"</code> na lista da segunda linha (depois de <code>"café"</code>, com uma vírgula antes) e rode de novo.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (item in compras) {
+        println("Comprar: $item")
+    }
+    println("Total de itens: ${compras.size}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café", "manteiga")
+    for (item in compras) {
+        println("Comprar: $item")
+    }
+    println("Total de itens: ${compras.size}")
+}
+</pre>
+</div>
+
+<p>O que aconteceu: você escreveu um <strong>programa</strong>, uma lista de instruções que o computador segue na ordem. Lido em voz alta, ele diz: "a lista de compras é pão, leite, café e manteiga; <strong>para cada</strong> item da lista, escreva 'Comprar: ' e o item; no fim, escreva quantos itens a lista tem". O computador seguiu as instruções e escreveu uma linha por item. Você não precisou mudar o resto do programa: ele se adaptou sozinho à lista maior. Essa língua de instruções é o <strong>Kotlin</strong>, e é isso que este guia ensina.</p>
+
+<p>E se algo saiu errado? Se você esqueceu de fechar as aspas de <code>"manteiga</code>, o Kotlin não roda o programa e responde, em inglês, <code>main.kt:2:60: error: syntax error: Expecting '"'.</code> ("erro de sintaxe: era esperado um <code>"</code>"), apontando a linha 2, coluna 60 do arquivo. Se esqueceu a <strong>vírgula</strong> entre <code>"café"</code> e <code>"manteiga"</code>, a resposta é <code>main.kt:2:48: error: syntax error: Expecting ','.</code> ("era esperada uma vírgula"). O Kotlin não adivinha o que você quis dizer: ele confere o que está escrito e diz onde parou de entender. Errar e ler o que o computador responde é metade do aprendizado. Por isso todas as aulas mostram os erros mais comuns, com a mensagem real e o jeito de consertar.</p>
+
+<h3>Um programa que conversa</h3>
+<p>Programas também podem <strong>perguntar</strong>. Rode a caixa e, quando aparecer a pergunta, digite o seu nome e tecle <kbd>Enter</kbd>:</p>
+
+<div class="trykotlin" data-digitar="Ana">
+<pre class="script" data-file="main.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome! Bem-vinda ao Kotlin.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>O que é este guia</h2>
+<p>Um programa é uma receita que o computador segue. O <strong>Kotlin</strong> é uma língua para escrever essas receitas, criada pela empresa JetBrains (a mesma do IntelliJ IDEA) e com a versão 1.0 lançada em 2016. Em 2019, o Google passou a recomendar o Kotlin como a primeira escolha para aplicativos Android. A aula <a href="introducao.html">O que é Kotlin</a> conta essa história, e <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a> explica por que um programa Kotlin roda onde o Java roda.</p>
+<p>Quem aprende Kotlin consegue:</p>
+<ul>
+  <li>fazer o computador repetir tarefas e tomar decisões: "se a nota for 7 ou mais, aprovada; senão, recuperação";</li>
+  <li>guardar e organizar informações em <strong>listas</strong>, <strong>conjuntos</strong> e <strong>mapas</strong>: o estoque da lojinha, as notas da turma;</li>
+  <li>escrever programas protegidos contra o erro mais comum de todos, o valor "vazio" (<code>null</code>), com o <strong>null safety</strong>;</li>
+  <li>organizar programas grandes em <strong>classes</strong>, com data classes, herança, interfaces, enums e classes <code>sealed</code>;</li>
+  <li>fazer várias coisas ao mesmo tempo sem travar, com as <strong>coroutines</strong>;</li>
+  <li>ler e gravar arquivos, montar projetos com o <strong>Gradle</strong> e, depois, partir para o Android.</li>
+</ul>
+<p>O guia é para quem <strong>nunca programou</strong>. Ele começa do zero absoluto (o que é um programa? como se roda um?) e vai até genéricos, coroutines, testes e projetos com Gradle. Cada aula ensina <strong>um assunto só</strong>, com calma. O Kotlin das aulas é o <strong>Kotlin 2</strong>; o que é recente aparece marcado com a versão em que chegou.</p>
+
+<hr>
+
+<h2>Como as aulas funcionam</h2>
+<p>Nenhum código aparece "seco". Toda aula segue o mesmo caminho:</p>
+<ol class="passo">
+  <li><strong>A ideia primeiro.</strong> Antes do código, você entende o problema que ele resolve, com uma comparação do dia a dia: uma receita de bolo, uma caixa com etiqueta, uma lista de compras.</li>
+  <li><strong>Anatomia.</strong> Cada parte de um comando novo é separada e explicada.</li>
+  <li><strong>A saída real.</strong> Depois de cada exemplo, o que o Kotlin respondeu de verdade, no terminal. Nenhuma saída foi inventada.</li>
+  <li><strong>Experimente.</strong> Pelo menos duas caixas por aula para você mudar o código e rodar, muitas com uma <strong>missão</strong> que confere sozinha se você acertou.</li>
+  <li><strong>Várias formas de fazer.</strong> Quase sempre há mais de um jeito de escrever a mesma coisa, e uma tabela "qual usar" mostra quando escolher cada um.</li>
+  <li><strong>Quando dá errado.</strong> O código com erro e a mensagem real do Kotlin (<code>main.kt:3:9: error: …</code>) ou do Java (<code>Exception in thread "main" …</code>), traduzida e explicada linha por linha.</li>
+  <li><strong>Exercícios e resumo.</strong> Perguntas com correção na hora e uma lista curta do que levar da aula.</li>
+</ol>
+
+<h3>Exemplo: a anatomia de um programa</h3>
+<p>Veja como as aulas desmontam um programa. Primeiro o código, num arquivo chamado <code>compras.kt</code> (programas em Kotlin terminam em <code>.kt</code>):</p>
+
+<pre class="file" data-file="compras.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (item in compras) {
+        println("Comprar: $item")
+    }
+    println("Total de itens: ${compras.size}")
+}
+</pre>
+
+<p>Agora cada parte:</p>
+<dl class="anatomy">
+  <dt>fun main() { … }</dt><dd>A <strong>porta de entrada</strong>: todo programa Kotlin começa pela função <code>main</code> ("principal"). O <code>fun</code> vem de <em>function</em>, "função". O que fica entre as chaves é o que o programa faz (aula <a href="primeiro-programa.html">Seu Primeiro Programa</a>).</dd>
+  <dt>val compras = listOf("pão", "leite", "café")</dt><dd>Uma <strong>variável</strong>: um nome (<code>compras</code>) que guarda um valor. O <code>val</code> vem de <em>value</em>, "valor": um nome que não vai trocar de valor. Aqui o valor é uma <strong>lista</strong> com três textos, criada pelo <code>listOf</code> ("lista de"). Repare que a linha não termina com <code>;</code>: no Kotlin, o fim da linha já fecha a instrução (aulas <a href="val-var.html">Variáveis</a>, <a href="listas.html">Listas</a> e <a href="sintaxe.html">Instruções, Blocos e Chaves</a>).</dd>
+  <dt>for (item in compras) {</dt><dd>"Para cada item em compras, faça": repete o bloco de baixo uma vez para cada elemento da lista (aula <a href="for.html">for</a>).</dd>
+  <dt>    println("Comprar: $item")</dt><dd>O bloco que se repete. O <code>println</code> ("print line", imprimir e pular linha) escreve um texto na tela (aula <a href="print-println.html">print e println</a>). O <code>$item</code> põe o valor do item dentro do texto (aula <a href="templates.html">String Templates</a>). Os 4 espaços a mais no começo mostram que a linha está "dentro" do <code>for</code>.</dd>
+  <dt>}</dt><dd>Fecha o bloco do <code>for</code>.</dd>
+  <dt>println("Total de itens: ${compras.size}")</dt><dd>Depois do <code>}</code>: roda uma vez só. O <code>size</code> ("tamanho") é quantos itens a lista tem, e o <code>${…}</code> põe o resultado dentro do texto.</dd>
+</dl>
+
+<h3>Exemplo: o terminal</h3>
+<p>Além das caixas Experimente, as aulas mostram o <strong>terminal</strong> da máquina das aulas: um computador chamado <code>notebook</code>, da usuária <code>ana</code>. Lá, o programa fica no arquivo <code>compras.kt</code>. Rodar um programa Kotlin no terminal tem dois passos: o <code>kotlinc</code> (o <strong>compilador</strong>, "Kotlin compiler") traduz o arquivo para um pacote <code>.jar</code>, e o <code>java</code> roda esse pacote:</p>
+
+<pre class="term">$ cd ~/inicio
+$ kotlinc compras.kt -include-runtime -d compras.jar
+$ java -jar compras.jar
+Comprar: pão
+Comprar: leite
+Comprar: café
+Total de itens: 3
+</pre>
+
+<p>O <code>kotlinc</code> não escreve nada quando dá tudo certo (ele leva uns 5 segundos para compilar). Quem escreve as quatro linhas é o programa, rodado pelo <code>java</code>. A aula <a href="compilar-executar.html">Compilando e Rodando</a> explica cada pedaço desses dois comandos, e <a href="instalar.html">Instalar o JDK e o Kotlin</a> ensina a pôr os dois no seu computador.</p>
+
+<p>E o programa que conversa, com a Ana digitando o nome dela:</p>
+
+<pre class="term" data-cwd="~/inicio">$ java -jar conversa.jar
+Qual é o seu nome? Ana
+Olá, Ana! Bem-vinda ao Kotlin.
+</pre>
+
+<hr>
+
+<h2>Escolha sua trilha</h2>
+<p>O guia tem três níveis, uma seção de projetos e uma de referência. Os níveis foram pensados para serem feitos em ordem: cada aula usa o que as anteriores ensinaram.</p>
+
+<div class="trilhas">
+  <div class="trilha n1">
+    <h3>Nível 1 · Iniciante</h3>
+    <p>Kotlin do zero.</p>
+    <ul>
+      <li><a href="introducao.html">Começando</a>: o que é Kotlin, a JVM, instalar, compilar e rodar, o editor do guia, o primeiro programa, <code>println</code>, sintaxe e comentários</li>
+      <li><a href="val-var.html">Variáveis e tipos</a>: <code>val</code> e <code>var</code>, <code>Int</code>, <code>Double</code>, textos e templates, <code>Char</code>, <code>Boolean</code>, conversões e <code>const val</code></li>
+      <li><a href="null-safety.html">Null safety</a>: tipos anuláveis (<code>String?</code>), <code>?.</code>, <code>?:</code> e o <code>!!</code></li>
+      <li><a href="operadores-aritmeticos.html">Operadores</a>: contas, comparação, lógica, <code>is</code>/<code>as</code> e intervalos (<code>1..10</code>)</li>
+      <li><a href="if-else.html">Decisões e repetição</a>: <code>if</code>, <code>when</code>, <code>for</code>, <code>repeat</code>, <code>while</code>, <code>break</code> e <code>continue</code></li>
+      <li><a href="readln.html">Entrada e saída</a>: o teclado (<code>readln</code>), os métodos de texto, <code>buildString</code> e <code>format</code></li>
+    </ul>
+    <a class="btn" href="introducao.html">Começar &#10095;</a>
+  </div>
+  <div class="trilha n2">
+    <h3>Nível 2 · Intermediário</h3>
+    <p>Funções, coleções e classes.</p>
+    <ul>
+      <li><a href="funcoes.html">Funções</a>: parâmetros, valores padrão, argumentos nomeados, lambdas, closures, recursão, extensões e <code>let</code>/<code>apply</code></li>
+      <li><a href="listas.html">Coleções</a>: listas, arrays, conjuntos, mapas, <code>map</code>/<code>filter</code>, ordenar, agrupar e <code>fold</code></li>
+      <li><a href="classes.html">Classes e objetos</a>: construtores, propriedades, data classes, herança, interfaces, <code>object</code>, enums e <code>sealed</code></li>
+      <li><a href="erros.html">Erros</a>: ler uma mensagem, <code>try</code>/<code>catch</code>, <code>throw</code>, <code>require</code> e <code>runCatching</code></li>
+    </ul>
+    <a class="btn" href="funcoes.html">Começar &#10095;</a>
+  </div>
+  <div class="trilha n3">
+    <h3>Nível 3 · Avançado</h3>
+    <p>Genéricos, coroutines e projetos de verdade.</p>
+    <ul>
+      <li><a href="genericos.html">Tipos avançados</a>: genéricos (<code>List&lt;T&gt;</code>), variância, <code>inline</code>, <code>value class</code>, operadores, delegação e sequências</li>
+      <li><a href="coroutines.html">Coroutines</a>: <code>runBlocking</code>, <code>launch</code>, <code>suspend</code>, <code>async</code>/<code>await</code>, cancelamento e <code>Flow</code></li>
+      <li><a href="arquivos.html">Arquivos e projetos</a>: arquivos, argumentos, pacotes, Gradle, dependências, JSON, testes e scripts</li>
+      <li><a href="estilo.html">Kotlin no mundo</a>: estilo de código, IntelliJ IDEA, Android, Multiplatform e as versões do Kotlin</li>
+    </ul>
+    <a class="btn" href="genericos.html">Começar &#10095;</a>
+  </div>
+  <div class="trilha proj">
+    <h3>Projetos</h3>
+    <p>Programas completos, construídos passo a passo.</p>
+    <ul>
+      <li><a href="projeto-adivinhacao.html">Jogo de adivinhação</a> e <a href="projeto-calculadora.html">calculadora</a></li>
+      <li><a href="projeto-tarefas.html">Lista de tarefas</a> e <a href="projeto-notas.html">notas da turma</a></li>
+      <li><a href="projeto-banco.html">Conta bancária (classes)</a> e <a href="projeto-estoque.html">estoque da lojinha (arquivos)</a></li>
+      <li><a href="projeto-coroutines.html">Pedidos simultâneos (coroutines)</a></li>
+    </ul>
+    <a class="btn" href="projeto-adivinhacao.html">Começar &#10095;</a>
+  </div>
+  <div class="trilha ref">
+    <h3>Referência</h3>
+    <p>Consulta rápida.</p>
+    <ul>
+      <li><a href="ref-palavras-reservadas.html">Palavras reservadas</a> e <a href="ref-operadores.html">operadores</a></li>
+      <li><a href="ref-string.html">Funções de String</a> e <a href="ref-colecoes.html">de List, Set e Map</a></li>
+      <li><a href="ref-cli.html">Comandos <code>kotlinc</code>, <code>kotlin</code> e <code>gradle</code></a> e <a href="ref-erros.html">mensagens de erro comuns</a></li>
+    </ul>
+    <a class="btn" href="ref-palavras-reservadas.html">Consultar &#10095;</a>
+  </div>
+</div>
+
+<hr>
+
+<h2>Como estudar</h2>
+<p>Programar se aprende programando, como quem aprende a cozinhar cozinhando. Para cada aula, siga estes quatro passos:</p>
+<ol class="passo">
+  <li><strong>Leia com calma.</strong> Leia a ideia, a anatomia e a saída. Não pule a parte "Quando dá errado": quem entende a mensagem de erro conserta o problema em segundos.</li>
+  <li><strong>Mexa nos exemplos.</strong> Em toda caixa Experimente, mude um número, troque um texto, apague um pedaço de propósito e veja o que o Kotlin responde. Não tem como estragar nada: cada Rodar começa do zero.</li>
+  <li><strong>Faça as missões.</strong> As caixas com <strong>Missão</strong> conferem sozinhas se você acertou. Tente de verdade antes de abrir a solução; se abrir, digite a solução você mesmo em vez de só olhar.</li>
+  <li><strong>Repita no seu computador.</strong> Quando chegar à aula <a href="instalar.html">Instalar o JDK e o Kotlin</a>, instale os dois e refaça os programas no terminal. Algumas coisas (projetos com Gradle, bibliotecas do Maven Central, arquivos de verdade) só existem lá.</li>
+</ol>
+
+<div class="tip">
+<strong>A regra de ouro</strong>
+<p>Ler não basta: digite cada programa. Copiar e colar ensina pouco; digitar faz você reparar em cada aspa, cada parêntese e cada chave. Comece pela aula <a href="introducao.html">O que é Kotlin</a> e, antes de ir longe, dê uma olhada em <a href="simulador.html">O Editor do Guia</a>.</p>
+</div>
+
+<hr>
+
+<h2>Como ler este guia</h2>
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>Elemento</th><th>O que significa</th></tr></thead>
+<tbody>
+<tr><td>Caixa com <code>compras.kt</code> no canto</td><td>Um programa para ler. O nome no canto é o nome do arquivo (programas em Kotlin terminam em <code>.kt</code>).</td></tr>
+<tr><td>Caixa <strong>Experimente</strong></td><td>Um programa para você mudar e rodar no navegador. As com <strong>Missão</strong> conferem a sua resposta.</td></tr>
+<tr><td>Caixa <strong>Quando dá errado</strong></td><td>Um programa com um erro colocado de propósito, com a mensagem real do Kotlin e a explicação.</td></tr>
+<tr><td><code>ana@notebook:~$</code></td><td>O prompt do terminal: usuária <code>ana</code>, no computador <code>notebook</code>, na pasta pessoal (<code>~</code>). O que vem depois é o comando digitado.</td></tr>
+<tr><td>Linhas sem prompt</td><td>A resposta do computador.</td></tr>
+<tr><td><span class="t-a">← etiqueta</span></td><td>Uma explicação do guia sobre aquela linha. Não aparece no terminal real.</td></tr>
+<tr><td><span class="versao">Kotlin 2.x</span></td><td>Algo que só existe a partir daquela versão do Kotlin (a lista está em <a href="novidades.html">Novidades do Kotlin 2</a>).</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="note">
+<strong>Versões de referência</strong>
+<p>O guia ensina o <strong>Kotlin 2</strong>, com o compilador novo (chamado K2). As saídas de terminal foram colhidas num Ubuntu 26.04 em português do Brasil, com estas versões:</p>
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>Programa</th><th>Versão</th><th>Para que serve</th></tr></thead>
+<tbody>
+<tr><td>Kotlin (<code>kotlinc</code>)</td><td><strong>2.5.0</strong></td><td>O compilador: transforma o seu <code>.kt</code> num <code>.jar</code></td></tr>
+<tr><td>JDK Eclipse Temurin (<code>java</code>)</td><td><strong>25 LTS</strong> (25.0.5.1)</td><td>O Java, que roda o <code>.jar</code>. LTS quer dizer <em>long-term support</em>, "suporte longo": a versão que recebe correções por anos</td></tr>
+<tr><td>Gradle (<code>gradle</code>)</td><td><strong>9.9.3</strong></td><td>A ferramenta que monta projetos maiores, a partir do Nível 3 (<a href="gradle.html">Projetos com Gradle</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>As mensagens de erro saem em inglês, exatamente como o Kotlin e o Java as escrevem, e as aulas as explicam em português. O editor das caixas Experimente não é o compilador oficial: é um tradutor de Kotlin feito para o guia. O que ele faz diferente do Kotlin de verdade está em <a href="simulador.html">O Editor do Guia</a>.</p>
+</div>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
