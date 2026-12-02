@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Propriedades, get e set — controlando o que entra e o que sai | Guia Kotlin</title>
+<meta name="description" content="Propriedades em Kotlin para quem nunca programou: o get e o set que toda propriedade tem, propriedade calculada (get sem campo), set com validação, o field, get personalizado, o valor inicial que não passa pelo set, private set, e os erros reais do Kotlin 2.5 (StackOverflowError do set que chama a si mesmo, a 'val' property cannot have a setter, initializer is prohibited here, unresolved reference 'field').">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Propriedades, get e set</span></h1>
+
+<p class="intro">Em <a href="classes.html">Classes</a>, as propriedades eram caixinhas abertas: <code>pao.estoque = -3</code> e pronto, o estoque ficava negativo, e ninguém reclamava. Nesta aula, a Ana aprende a pôr um <strong>atendente</strong> na frente de cada caixinha: o <code>get</code> ("pegar"), que entrega o valor, e o <code>set</code> ("pôr"), que recebe o valor novo e pode conferir antes de guardar. Você também vai ver as propriedades <strong>calculadas</strong>, que não guardam nada e fazem a conta toda vez, e o <code>private set</code>, que deixa todo mundo ler mas só a própria classe mudar.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Que toda propriedade tem um <code>get</code> e (se for <code>var</code>) um <code>set</code>, mesmo sem você escrever.</li>
+  <li>Propriedade calculada: <code>val total get() = preco * quantidade</code>, que refaz a conta a cada leitura.</li>
+  <li><code>set(valor)</code> com validação, e o <code>field</code>, a caixinha de verdade por trás da propriedade.</li>
+  <li><code>get()</code> personalizado, e que o valor inicial <strong>não</strong> passa pelo <code>set</code>.</li>
+  <li><code>private set</code>: leitura livre, mudança só por dentro da classe.</li>
+  <li>Os erros reais: o <code>set</code> que chama a si mesmo (<code>StackOverflowError</code>), <code>set</code> num <code>val</code>, valor inicial numa propriedade calculada, <code>field</code> fora do lugar.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o balcão da padaria</h2>
+<p>Na padaria, o cliente não entra no estoque para pegar o pão: ele pede no balcão, e a atendente vai buscar. Quando chega a entrega do fornecedor, também é a atendente que recebe e confere ("50 pães? ok. Menos 3 pães? isso não existe, devolve"). O estoque fica nos fundos; o balcão controla o que sai e o que entra.</p>
+<ul>
+  <li>O estoque nos fundos é o <strong><code>field</code></strong>: onde o valor fica guardado de verdade.</li>
+  <li>Entregar o valor é o <strong><code>get</code></strong>; receber um valor novo é o <strong><code>set</code></strong>.</li>
+  <li>Quando você escreve <code>pao.estoque</code>, está pedindo no balcão (o <code>get</code>); com <code>pao.estoque = 50</code>, está entregando (o <code>set</code>).</li>
+</ul>
+
+<hr>
+
+<h2>1. O <code>get</code> e o <code>set</code> que você não vê</h2>
+<p>Quando a Ana escreve uma propriedade simples, o Kotlin cria o balcão sozinho, com uma atendente que não confere nada. Estas duas formas são <strong>a mesma coisa</strong> (é só um trecho, para ler):</p>
+
+<pre class="file" data-file="ideia.kt">// o que a Ana escreve
+var estoque: Int = 0
+
+// o que o Kotlin entende
+var estoque: Int = 0
+    get() = field
+    set(valor) {
+        field = valor
+    }
+</pre>
+
+<p>O <code>get</code> e o <code>set</code> ficam logo abaixo da propriedade, com 4 espaços a mais de recuo. Um <code>val</code> só tem <code>get</code> (não pode mudar, então não tem balcão de entrega). Você só escreve o <code>get</code> ou o <code>set</code> quando quer que eles façam algo diferente: é o que o resto da aula mostra.</p>
+
+<hr>
+
+<h2>2. Propriedade calculada: a conta refeita a cada leitura</h2>
+<p>A Ana anota os itens de um pedido: o produto, o preço e a quantidade. O total do item não precisa ser guardado; ele é sempre <em>preço × quantidade</em>. Uma propriedade com <code>get()</code> e sem valor inicial é <strong>calculada</strong>: ela não guarda nada e refaz a conta toda vez que alguém a lê.</p>
+
+<pre class="file" data-file="calculada.kt">class ItemDoPedido(val produto: String, val preco: Double, var quantidade: Int) {
+    val total: Double
+        get() = preco * quantidade
+
+    val vazio
+        get() = quantidade == 0
+}
+
+fun main() {
+    val item = ItemDoPedido("Café", 4.5, 1)
+    println("${item.produto}: ${item.total} (vazio? ${item.vazio})")
+    item.quantidade = 3
+    println("${item.produto}: ${item.total} (vazio? ${item.vazio})")
+    item.quantidade = 0
+    println("${item.produto}: ${item.total} (vazio? ${item.vazio})")
+}
+</pre>
+
+<pre class="term">$ kotlinc calculada.kt -include-runtime -d calculada.jar
+$ java -jar calculada.jar
+Café: 4.5 (vazio? false)
+Café: 13.5 (vazio? false)
+Café: 0.0 (vazio? true)
+</pre>
+
+<dl class="anatomy">
+  <dt>val total: Double</dt><dd>A propriedade, sem <code>=</code> e sem valor. Quem dá o valor é o <code>get</code> da linha de baixo.</dd>
+  <dt>get() = preco * quantidade</dt><dd>O <code>get</code> personalizado, na forma de uma expressão (como as <a href="funcao-expressao.html">funções de uma expressão</a>). Toda vez que alguém escreve <code>item.total</code>, essa conta roda de novo, com os valores daquele momento.</dd>
+  <dt>4.5 → 13.5 → 0.0</dt><dd>A quantidade mudou, e o total acompanhou, sem nenhuma linha a mais no <code>main</code>.</dd>
+  <dt>val vazio / get() = quantidade == 0</dt><dd>Outra calculada, um <code>Boolean</code>. Aqui o tipo ficou de fora: o Kotlin descobre pelo <code>get</code>.</dd>
+</dl>
+
+<h3>Compare: a conta feita uma vez só</h3>
+<p>Sem o <code>get()</code>, a conta vira o <strong>valor inicial</strong>: ela roda uma vez, quando o objeto nasce, e o resultado fica guardado.</p>
+
+<pre class="file" data-file="umavez.kt">class ItemDoPedido(val produto: String, val preco: Double, var quantidade: Int) {
+    val total = preco * quantidade
+}
+
+fun main() {
+    val item = ItemDoPedido("Café", 4.5, 1)
+    item.quantidade = 3
+    println("Total: R$ ${item.total}")
+}
+</pre>
+
+<pre class="term">$ kotlinc umavez.kt -include-runtime -d umavez.jar
+$ java -jar umavez.jar
+Total: R$ 4.5
+</pre>
+
+<p>A cliente pediu 3 cafés, mas o total continuou o de 1 (4.5): ele foi calculado na criação, com <code>quantidade = 1</code>, e nunca mais. Uma linha de diferença (<code>= conta</code> ou <code>get() = conta</code>) muda tudo.</p>
+
+<div class="trykotlin" data-goal="out:Total: R$ 13.5;;src:get\(\)">
+<p class="try-task"><strong>Missão:</strong> o total está errado (4.5 para 3 cafés). Transforme o <code>total</code> numa propriedade calculada: troque <code>val total = preco * quantidade</code> por <code>val total: Double</code> e, na linha de baixo, <code>get() = preco * quantidade</code>. A saída deve ser <code>Total: R$ 13.5</code>.</p>
+<pre class="script" data-file="main.kt">class ItemDoPedido(val produto: String, val preco: Double, var quantidade: Int) {
+    val total = preco * quantidade
+}
+
+fun main() {
+    val item = ItemDoPedido("Café", 4.5, 1)
+    item.quantidade = 3
+    println("Total: R$ ${item.total}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class ItemDoPedido(val produto: String, val preco: Double, var quantidade: Int) {
+    val total: Double
+        get() = preco * quantidade
+}
+
+fun main() {
+    val item = ItemDoPedido("Café", 4.5, 1)
+    item.quantidade = 3
+    println("Total: R$ ${item.total}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>set</code> com conferência, e o <code>field</code></h2>
+<p>Agora a atendente confere a entrega. O estoque de pão não pode ficar negativo:</p>
+
+<pre class="file" data-file="setter.kt">class Produto(val nome: String) {
+    var estoque: Int = 0
+        set(valor) {
+            if (valor &lt; 0) {
+                println("Recusado: estoque de $nome não pode ser $valor")
+            } else {
+                field = valor
+            }
+        }
+}
+
+fun main() {
+    val pao = Produto("Pão francês")
+    pao.estoque = 50
+    println(pao.estoque)
+    pao.estoque = -3
+    println(pao.estoque)
+    pao.estoque = pao.estoque - 10
+    println(pao.estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc setter.kt -include-runtime -d setter.jar
+$ java -jar setter.jar
+50
+Recusado: estoque de Pão francês não pode ser -3
+50
+40
+</pre>
+
+<dl class="anatomy">
+  <dt>set(valor) { … }</dt><dd>O <code>set</code> personalizado. Ele roda toda vez que alguém escreve <code>pao.estoque = …</code>, e o valor da direita do <code>=</code> chega no parâmetro <code>valor</code> (o nome é você quem escolhe; <code>value</code> é o mais comum em código em inglês). O tipo do parâmetro não se escreve: é sempre o da propriedade.</dd>
+  <dt>field = valor</dt><dd><code>field</code> ("campo") é a caixinha de verdade, o estoque nos fundos. Só dentro do <code>get</code> e do <code>set</code> dessa propriedade a palavra existe. Guardar é <code>field = …</code>; se o <code>set</code> não fizer isso, o valor novo é jogado fora.</dd>
+  <dt>pao.estoque = -3</dt><dd>O <code>set</code> recusou: mostrou a mensagem e não tocou no <code>field</code>. O estoque continuou 50.</dd>
+  <dt>pao.estoque = pao.estoque - 10</dt><dd>Primeiro o <code>get</code> (50), depois a conta (40), depois o <code>set</code>, que aceitou.</dd>
+</dl>
+
+<div class="warning">
+<strong>Use <code>field</code>, nunca o nome da propriedade, dentro do <code>set</code></strong>
+<p>Dentro do <code>set</code> de <code>estoque</code>, escrever <code>estoque = valor</code> chama o <strong>mesmo</strong> <code>set</code> de novo, que chama de novo, sem parar, até o programa quebrar. O <code>kotlinc</code> não avisa; o erro só aparece quando o programa roda (veja <a href="#errado">Quando dá errado</a>).</p>
+</div>
+
+<h3>Um <code>get</code> personalizado com <code>field</code></h3>
+<p>O <code>get</code> também pode usar o <code>field</code>, para entregar o valor de outro jeito. Aqui o <code>get</code> entrega o nome sem os espaços das pontas, e o <code>set</code> guarda o nome com a primeira letra maiúscula:</p>
+
+<pre class="file" data-file="getter.kt">class Cliente(nomeDigitado: String) {
+    var nome: String = nomeDigitado
+        get() = field.trim()
+        set(valor) {
+            field = valor.replaceFirstChar { it.uppercase() }
+        }
+}
+
+fun main() {
+    val c = Cliente("  bia ")
+    println("[${c.nome}]")
+    c.nome = "caio"
+    println("[${c.nome}]")
+}
+</pre>
+
+<pre class="term">$ kotlinc getter.kt -include-runtime -d getter.jar
+$ java -jar getter.jar
+[bia]
+[Caio]
+</pre>
+
+<dl class="anatomy">
+  <dt>get() = field.trim()</dt><dd>O <code>field</code> guarda <code>"  bia "</code>, com os espaços; o <code>get</code> entrega <code>"bia"</code>. Os colchetes mostram que os espaços sumiram.</dd>
+  <dt>[bia], com minúscula</dt><dd>Repare: o <code>set</code> deveria ter deixado <code>Bia</code>, mas não deixou. O valor inicial (<code>= nomeDigitado</code>) vai <strong>direto para o <code>field</code></strong>, sem passar pelo <code>set</code>. A próxima seção mostra isso de perto.</dd>
+  <dt>[Caio]</dt><dd><code>c.nome = "caio"</code> passou pelo <code>set</code>, que trocou a primeira letra por maiúscula (<code>replaceFirstChar { it.uppercase() }</code>, de <a href="strings-metodos.html">Métodos de String</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>4. O valor inicial não passa pelo <code>set</code></h2>
+<p>Esta pega muita gente. A Ana pôs a conferência no <code>set</code> e criou um bolo com estoque <code>-5</code>:</p>
+
+<pre class="file" data-file="inicial.kt">class Produto(val nome: String, estoqueInicial: Int) {
+    var estoque: Int = estoqueInicial
+        set(valor) {
+            if (valor &gt;= 0) field = valor
+        }
+}
+
+fun main() {
+    val bolo = Produto("Bolo", -5)
+    println(bolo.estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc inicial.kt -include-runtime -d inicial.jar
+$ java -jar inicial.jar
+-5
+</pre>
+
+<p>O <code>-5</code> entrou. O <code>= estoqueInicial</code> é o valor inicial, e ele é guardado direto no <code>field</code>: o <code>set</code> só roda nas atribuições <strong>depois</strong> que o objeto existe. Para que o valor do construtor também seja conferido, comece com um valor seguro e faça a atribuição num <a href="construtores.html"><code>init</code></a>, que passa pelo <code>set</code>:</p>
+
+<pre class="file" data-file="inicial2.kt">class Produto(val nome: String, estoqueInicial: Int) {
+    var estoque: Int = 0
+        set(valor) {
+            if (valor &gt;= 0) field = valor
+        }
+
+    init {
+        estoque = estoqueInicial
+    }
+}
+
+fun main() {
+    val bolo = Produto("Bolo", -5)
+    val pao = Produto("Pão", 40)
+    println("${bolo.estoque} e ${pao.estoque}")
+}
+</pre>
+
+<pre class="term">$ kotlinc inicial2.kt -include-runtime -d inicial2.jar
+$ java -jar inicial2.jar
+0 e 40
+</pre>
+
+<p>O bolo ficou com 0 (o <code>-5</code> foi recusado pelo <code>set</code>) e o pão com 40. Pelo mesmo motivo, uma propriedade declarada no construtor (<code>class Produto(var estoque: Int)</code>) não pode ter <code>set</code> personalizado: quando o <code>set</code> é importante, a propriedade vai para o corpo da classe.</p>
+
+<hr>
+
+<h2>5. <code>private set</code>: todos leem, só a classe muda</h2>
+<p>A Ana quer saber quantos cafés foram vendidos, mas não quer que ninguém mude esse número "na mão": ele só pode subir por uma venda. O <code>private set</code> ("pôr particular") deixa o <code>get</code> aberto e fecha o <code>set</code> para quem está fora da classe:</p>
+
+<pre class="file" data-file="privado.kt">class Produto(val nome: String) {
+    var vendidos: Int = 0
+        private set
+
+    fun vender(quantidade: Int) {
+        vendidos += quantidade
+        println("Vendi $quantidade de $nome")
+    }
+}
+
+fun main() {
+    val cafe = Produto("Café")
+    cafe.vender(2)
+    cafe.vender(3)
+    println("Vendidos: ${cafe.vendidos}")
+}
+</pre>
+
+<pre class="term">$ kotlinc privado.kt -include-runtime -d privado.jar
+$ java -jar privado.jar
+Vendi 2 de Café
+Vendi 3 de Café
+Vendidos: 5
+</pre>
+
+<dl class="anatomy">
+  <dt>private set</dt><dd>Na linha de baixo da propriedade, sem corpo: o <code>set</code> continua o normal, só que particular da classe.</dd>
+  <dt>vendidos += quantidade</dt><dd>Dentro da classe (no método <code>vender</code>), mudar pode.</dd>
+  <dt>cafe.vendidos</dt><dd>Fora da classe, ler pode.</dd>
+</dl>
+
+<p>E mudar de fora? O <code>kotlinc</code> recusa:</p>
+
+<pre class="file" data-file="privado-erro.kt">class Produto(val nome: String) {
+    var vendidos: Int = 0
+        private set
+}
+
+fun main() {
+    val cafe = Produto("Café")
+    cafe.vendidos = 100
+    println(cafe.vendidos)
+}
+</pre>
+
+<pre class="term">$ kotlinc privado-erro.kt -include-runtime -d privado-erro.jar
+privado-erro.kt:8:10: error: cannot access 'vendidos': it is private in 'Produto'.
+    cafe.vendidos = 100
+         ^^^^^^^^
+</pre>
+
+<p>"Não é possível acessar <code>'vendidos'</code>: ele é particular em <code>'Produto'</code>." A mensagem fala da propriedade inteira, mas o que é particular é só a mudança: a linha <code>println(cafe.vendidos)</code>, sozinha, compila. O <code>private</code> e seus primos são o assunto de <a href="visibilidade.html">Visibilidade</a>.</p>
+
+<div class="trykotlin" data-goal="out:Saldo: 50.0;;src:private set">
+<p class="try-task"><strong>Missão:</strong> o cofrinho da Ana só deveria crescer por depósitos, mas o <code>main</code> trapaceia com <code>cofre.saldo = 1000.0</code>. Acrescente <code>private set</code> na linha de baixo do <code>var saldo = 0.0</code>. O Kotlin vai recusar a trapaça: apague essa linha do <code>main</code>. A saída deve ser <code>Saldo: 50.0</code>.</p>
+<pre class="script" data-file="main.kt">class Cofrinho(val dona: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        if (valor &gt; 0) saldo += valor
+    }
+}
+
+fun main() {
+    val cofre = Cofrinho("Ana")
+    cofre.depositar(30.0)
+    cofre.depositar(20.0)
+    cofre.saldo = 1000.0
+    println("Saldo: ${cofre.saldo}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Cofrinho(val dona: String) {
+    var saldo = 0.0
+        private set
+
+    fun depositar(valor: Double) {
+        if (valor &gt; 0) saldo += valor
+    }
+}
+
+fun main() {
+    val cofre = Cofrinho("Ana")
+    cofre.depositar(30.0)
+    cofre.depositar(20.0)
+    println("Saldo: ${cofre.saldo}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer: qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th><th>Exemplo</th></tr>
+<tr><td>Um dado comum, sem regra</td><td>Propriedade simples</td><td><code>var estoque: Int = 0</code></td></tr>
+<tr><td>O valor sai de uma conta com outras propriedades</td><td>Propriedade calculada</td><td><code>val total get() = preco * quantidade</code></td></tr>
+<tr><td>A mesma conta, mas como ação ("faça algo")</td><td>Método</td><td><code>fun total(): Double = preco * quantidade</code></td></tr>
+<tr><td>Recusar ou ajustar o valor novo</td><td><code>set</code> com <code>field</code></td><td><code>set(valor) { if (valor &gt;= 0) field = valor }</code></td></tr>
+<tr><td>Ler de fora, mudar só por métodos da classe</td><td><code>private set</code></td><td><code>var vendidos = 0</code> + <code>private set</code></td></tr>
+<tr><td>Recusar com erro, em vez de ignorar</td><td><code>require</code> no <code>set</code> ou no <code>init</code></td><td>Veja <a href="require-check.html">require, check e error</a></td></tr>
+</table>
+</div>
+<p>Propriedade calculada ou método? A convenção do Kotlin: use propriedade quando a conta é rápida, não lança exceção e dá o mesmo resultado enquanto o objeto não muda (<code>total</code>, <code>vazio</code>); use método quando é uma ação ou um trabalho pesado (<code>darDesconto</code>, <code>salvar</code>).</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>set</code> que chama a si mesmo</strong>
+<pre class="file" data-file="recursivo.kt">class Produto(val nome: String) {
+    var estoque: Int = 0
+        set(valor) {
+            if (valor &gt;= 0) estoque = valor
+        }
+}
+
+fun main() {
+    val pao = Produto("Pão francês")
+    pao.estoque = 50
+    println(pao.estoque)
+}
+</pre>
+<pre class="term">$ kotlinc recursivo.kt -include-runtime -d recursivo.jar
+$ java -jar recursivo.jar 2&gt;&amp;1 | head -4
+Exception in thread "main" java.lang.StackOverflowError
+	at Produto.setEstoque(recursivo.kt:4)
+	at Produto.setEstoque(recursivo.kt:4)
+	at Produto.setEstoque(recursivo.kt:4)
+$ java -jar recursivo.jar 2&gt;&amp;1 | wc -l
+1025
+</pre>
+<p>Compilou sem aviso nenhum. Ao rodar, <code>StackOverflowError</code> ("estouro da pilha"): o <code>estoque = valor</code> da linha 4 chamou o <code>set</code>, que chamou o <code>set</code>, que chamou… até a memória das chamadas acabar. A mensagem é longa (1025 linhas, todas iguais), por isso o <code>| head -4</code> mostra só as primeiras e o <code>| wc -l</code> conta as linhas. Repare no nome <code>setEstoque</code>: é o nome que o <code>set</code> da propriedade <code>estoque</code> ganha na JVM. O programa termina com código 1. <strong>Como consertar:</strong> <code>field = valor</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>set</code> num <code>val</code></strong>
+<pre class="file" data-file="valset.kt">class Produto(val nome: String) {
+    val estoque: Int = 0
+        set(valor) {
+            field = valor
+        }
+}
+
+fun main() {
+    println(Produto("Pão").estoque)
+}
+</pre>
+<pre class="term">$ kotlinc valset.kt -include-runtime -d valset.jar
+valset.kt:3:9: error: a 'val' property cannot have a setter.
+        set(valor) {
+        ^^^^^^^^^^^^
+</pre>
+<p>"Uma propriedade <code>'val'</code> não pode ter <code>set</code>." Um <code>val</code> não muda, então não tem o que receber. <strong>Como consertar:</strong> troque para <code>var</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Valor inicial numa propriedade calculada</strong>
+<pre class="file" data-file="iniciador.kt">class ItemDoPedido(val preco: Double, var quantidade: Int) {
+    val total: Double = 0.0
+        get() = preco * quantidade
+}
+
+fun main() {
+    println(ItemDoPedido(4.5, 2).total)
+}
+</pre>
+<pre class="term">$ kotlinc iniciador.kt -include-runtime -d iniciador.jar
+iniciador.kt:2:25: error: initializer is prohibited here because this property has no backing field.
+    val total: Double = 0.0
+                        ^^^
+</pre>
+<p>"Valor inicial proibido aqui, porque esta propriedade não tem <em>backing field</em>" (o <code>field</code>, a caixinha dos fundos). Como o <code>get</code> não usa o <code>field</code>, o Kotlin nem cria a caixinha, e não há onde guardar o <code>0.0</code>. <strong>Como consertar:</strong> apague o <code>= 0.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>field</code> fora do <code>get</code> e do <code>set</code></strong>
+<pre class="file" data-file="campofora.kt">class Produto(val nome: String) {
+    var estoque: Int = 0
+
+    fun zerar() {
+        field = 0
+    }
+}
+
+fun main() {
+    Produto("Pão").zerar()
+}
+</pre>
+<pre class="term">$ kotlinc campofora.kt -include-runtime -d campofora.jar
+campofora.kt:5:9: error: unresolved reference 'field'.
+        field = 0
+        ^^^^^
+</pre>
+<p>"Referência não resolvida: <code>'field'</code>." Num método, o <code>field</code> não existe: não dá para saber de qual propriedade seria. <strong>Como consertar:</strong> use o nome da propriedade, <code>estoque = 0</code> (aí o <code>set</code> roda, se houver).</p>
+</div>
+
+<div class="cenario">
+<strong>Tipo escrito no parâmetro do <code>set</code></strong>
+<pre class="file" data-file="tiposet.kt">class Produto(val nome: String) {
+    var estoque: Int = 0
+        set(valor: String) {
+            field = valor.toInt()
+        }
+}
+
+fun main() {
+    println(Produto("Pão").estoque)
+}
+</pre>
+<pre class="term">$ kotlinc tiposet.kt -include-runtime -d tiposet.jar
+tiposet.kt:3:20: error: setter parameter type must be equal to the type of the property, i.e. 'Int'.
+        set(valor: String) {
+                   ^^^^^^
+$ echo $?
+1
+</pre>
+<p>"O tipo do parâmetro do <code>set</code> tem de ser igual ao da propriedade, ou seja, <code>'Int'</code>." O <code>set</code> não converte tipos: um estoque <code>Int</code> só recebe <code>Int</code>. <strong>Como consertar:</strong> tire o tipo (<code>set(valor)</code>) e converta antes de atribuir: <code>pao.estoque = texto.toInt()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>val total get() = preco * quantidade</code></td><td>Propriedade calculada: refaz a conta a cada leitura, não guarda nada</td></tr>
+<tr><td><code>get() = field.trim()</code></td><td><code>get</code> personalizado que usa o valor guardado</td></tr>
+<tr><td><code>set(valor) { field = valor }</code></td><td><code>set</code> personalizado; <code>field</code> é onde o valor fica</td></tr>
+<tr><td><code>set(valor) { if (valor &gt;= 0) field = valor }</code></td><td>Recusa valores ruins (o antigo continua)</td></tr>
+<tr><td><code>private set</code></td><td>Lê de qualquer lugar; muda só dentro da classe</td></tr>
+<tr><td><code>var x: Int = valorInicial</code></td><td>O valor inicial vai direto ao <code>field</code>, sem passar pelo <code>set</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A caixinha de verdade</h3>
+<p>Complete o <code>set</code> para guardar o valor novo:</p>
+<div class="ex-code">set(valor) { <input data-answer="field" aria-label="palavra que falta"> = valor }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Calculada ou guardada?</h3>
+<pre class="file" data-file="ex2.kt">class Caixa(var largura: Int) {
+    val dobro get() = largura * 2
+}
+
+fun main() {
+    val c = Caixa(5)
+    c.largura = 10
+    println(c.dobro)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="20" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O valor inicial</h3>
+<p>Com <code>var nota: Double = -1.0</code> e um <code>set(valor) { if (valor &gt;= 0) field = valor }</code>, o que <code>println(aluna.nota)</code> mostra logo depois de criar o objeto?</p>
+<div class="ex-code">Mostra <input data-answer="-1.0" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que acontece quando o <code>set</code> de <code>estoque</code> faz <code>estoque = valor</code>?</p>
+<label><input type="radio" name="q4"> Guarda o valor normalmente</label>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> dá erro de compilação</label>
+<label><input type="radio" name="q4"> O <code>set</code> chama a si mesmo sem parar e o programa quebra com <code>StackOverflowError</code></label>
+<label><input type="radio" name="q4"> O valor é ignorado</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Com <code>var vendidos = 0</code> e <code>private set</code>, o que o <code>main</code> pode fazer?</p>
+<label><input type="radio" name="q5"> Ler e mudar <code>vendidos</code></label>
+<label><input type="radio" name="q5"> Só ler <code>vendidos</code></label>
+<label><input type="radio" name="q5"> Só mudar <code>vendidos</code></label>
+<label><input type="radio" name="q5"> Nada: a propriedade inteira fica escondida</label>
+</div>
+
+<h3>Missão final: a nota que não passa de 10</h3>
+
+<div class="trykotlin" data-goal="out:Nota da Bia: 8.0;;src:field">
+<p class="try-task"><strong>Missão:</strong> a Ana digitou a nota da Bia errado (<code>15.0</code>) e ela ficou guardada. Escreva um <code>set(valor)</code> para a propriedade <code>nota</code> que só guarde no <code>field</code> notas de 0.0 a 10.0 (<code>if (valor in 0.0..10.0) field = valor</code>). A nota 15.0 deve ser ignorada, e a saída, <code>Nota da Bia: 8.0</code>.</p>
+<pre class="script" data-file="main.kt">class Aluna(val nome: String) {
+    var nota: Double = 0.0
+}
+
+fun main() {
+    val bia = Aluna("Bia")
+    bia.nota = 8.0
+    bia.nota = 15.0
+    println("Nota da ${bia.nome}: ${bia.nota}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Aluna(val nome: String) {
+    var nota: Double = 0.0
+        set(valor) {
+            if (valor in 0.0..10.0) field = valor
+        }
+}
+
+fun main() {
+    val bia = Aluna("Bia")
+    bia.nota = 8.0
+    bia.nota = 15.0
+    println("Nota da ${bia.nome}: ${bia.nota}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Toda propriedade tem um <code>get</code> e, se for <code>var</code>, um <code>set</code>. O Kotlin escreve os dois sozinho; você só escreve quando quer mudar o comportamento.</li>
+  <li>Propriedade calculada (<code>val total get() = …</code>) não guarda nada e refaz a conta a cada leitura; <code>val total = …</code> calcula uma vez, na criação.</li>
+  <li>No <code>set(valor)</code>, guarde com <code>field = valor</code>. Escrever o nome da propriedade ali chama o <code>set</code> de novo (<code>StackOverflowError</code>).</li>
+  <li>O valor inicial vai direto para o <code>field</code>, sem passar pelo <code>set</code>; para conferir o valor do construtor, atribua num <code>init</code>.</li>
+  <li><code>private set</code>: todos leem, só a própria classe muda.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
