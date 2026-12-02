@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Lendo uma Mensagem de Erro — kotlinc e stack trace | Guia Kotlin</title>
+<meta name="description" content="Como ler uma mensagem de erro do Kotlin para quem nunca programou: a anatomia do erro do kotlinc (main.kt:4:28: error:, a linha do código e a régua ^^^), vários erros de uma vez, o erro que aparece na linha errada, warning × error e o -Werror; e a anatomia do stack trace da JVM (Exception in thread &quot;main&quot;, o nome completo da exceção, as linhas at MainKt.f(main.kt:N), Caused by, o código de saída 1), o jar velho que roda escondido e como pesquisar a mensagem.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Lendo uma Mensagem de Erro</span></h1>
+
+<p class="intro">Todo mundo que programa vê mensagens de erro o dia inteiro, inclusive quem programa há 20 anos. A diferença é que, com o tempo, a pessoa aprende a <strong>ler</strong> a mensagem em vez de se assustar com ela. Uma mensagem de erro do Kotlin diz quase sempre <strong>o que</strong> deu errado e <strong>onde</strong>: o arquivo, a linha e até a coluna. Nesta aula você aprende a ler as duas famílias de mensagem que aparecem no terminal da Ana: os erros do <code>kotlinc</code>, antes de o programa rodar, e o <strong>stack trace</strong> da JVM, quando o programa para no meio.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A diferença entre um <strong>erro de compilação</strong> (do <code>kotlinc</code>) e uma <strong>exceção</strong> (do <code>java</code>, com o programa rodando).</li>
+  <li>As partes de uma mensagem do <code>kotlinc</code>: <code>main.kt:4:28: error: …</code>, a linha do código e a régua <code>^^^</code>.</li>
+  <li>O que fazer quando aparecem vários erros de uma vez, e por que às vezes o erro aponta a linha errada.</li>
+  <li>A diferença entre <code>warning</code> (aviso) e <code>error</code> (erro), e o <code>-Werror</code>.</li>
+  <li>As partes de um stack trace: <code>Exception in thread "main"</code>, o nome completo da exceção, as linhas <code>at</code>, o <code>Caused by</code> e o código de saída 1.</li>
+  <li>A armadilha do <strong>jar velho</strong> e como pesquisar uma mensagem na internet.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. As mensagens saem em inglês, como num computador de verdade; a aula traduz cada uma.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete do mecânico</h2>
+<p>Quando a Ana deixa o carro na oficina, o mecânico devolve um bilhete: "pneu dianteiro esquerdo careca, troquei a válvula". Ele não escreve só "deu problema": diz <strong>qual</strong> problema e <strong>em que lugar</strong> do carro. Uma mensagem de erro é esse bilhete. Parece um monte de texto, mas cada pedaço tem uma função, e a maioria das vezes a primeira linha já diz tudo.</p>
+<p>Existem dois momentos em que o programa da Ana pode dar errado, e cada um tem o seu tipo de bilhete:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th>Erro de compilação</th><th>Exceção (erro ao rodar)</th></tr>
+<tr><td>Quem avisa</td><td>O <code>kotlinc</code>, que lê o código</td><td>A JVM (o <code>java</code>), com o programa rodando</td></tr>
+<tr><td>Quando</td><td>Antes de rodar: o programa nem começa</td><td>No meio: o que vinha antes já rodou</td></tr>
+<tr><td>Como começa</td><td><code>main.kt:4:28: error: …</code></td><td><code>Exception in thread "main" …</code></td></tr>
+<tr><td>O <code>main.jar</code></td><td>Não é gerado</td><td>Existe (o erro é dele)</td></tr>
+<tr><td>Código de saída</td><td>1 (do <code>kotlinc</code>)</td><td>1 (do <code>java</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>1. A mensagem do <code>kotlinc</code></h2>
+<p>A Ana calcula o preço de 6 pães, mas escreveu <code>quantidad</code>, sem o "e" do fim:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val precoPao = 0.75
+    val quantidade = 6
+    val total = precoPao * quantidad
+    println("Total: R$ $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:4:28: error: unresolved reference 'quantidad'.
+    val total = precoPao * quantidad
+                           ^^^^^^^^^
+$ echo $?
+1
+</pre>
+
+<p>São três linhas. A primeira é a mensagem; as outras duas mostram o lugar:</p>
+
+<dl class="anatomy">
+  <dt>main.kt</dt><dd>O <strong>arquivo</strong> onde está o problema. Num projeto com vários arquivos (<a href="varios-arquivos.html">Vários Arquivos</a>), é isso que diz para onde olhar.</dd>
+  <dt>:4</dt><dd>A <strong>linha</strong> 4. A contagem começa no 1, de cima para baixo. Os editores de código mostram o número de cada linha na margem.</dd>
+  <dt>:28</dt><dd>A <strong>coluna</strong> 28: o 28º caractere da linha, contando os espaços do recuo. É onde o problema começa.</dd>
+  <dt>error:</dt><dd>A <strong>gravidade</strong>. <code>error</code> (erro) impede o programa de existir; <code>warning</code> (aviso, seção 3) não impede.</dd>
+  <dt>unresolved reference 'quantidad'.</dt><dd>A <strong>mensagem</strong>: "referência não resolvida: <code>quantidad</code>". Quer dizer "não sei o que é <code>quantidad</code>": não existe variável nem função com esse nome. Entre aspas simples vem o pedaço do seu código que causou o erro.</dd>
+  <dt>val total = …</dt><dd>A <strong>linha do código</strong>, copiada do arquivo, para você não precisar procurar.</dd>
+  <dt>^^^^^^^^^</dt><dd>A <strong>régua</strong>: os acentos circunflexos ficam embaixo do trecho exato do problema. Aqui, embaixo de <code>quantidad</code>.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>kotlinc</code> terminou com o código de saída 1 ("deu errado") e <strong>não gerou</strong> o <code>main.jar</code>.</dd>
+</dl>
+
+<p>Com a mensagem lida, o conserto é direto: na linha 4, trocar <code>quantidad</code> por <code>quantidade</code>.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: R$ 4.5">
+<p class="try-task"><strong>Missão:</strong> rode e leia a mensagem: ela diz a linha e a coluna do problema. Conserte o nome nessa linha e rode de novo.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precoPao = 0.75
+    val quantidade = 6
+    val total = precoPao * quantidad
+    println("Total: R$ $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precoPao = 0.75
+    val quantidade = 6
+    val total = precoPao * quantidade
+    println("Total: R$ $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Vários erros de uma vez</h2>
+<p>O <code>kotlinc</code> não para no primeiro erro: ele lê o arquivo inteiro e lista tudo o que achou, de cima para baixo. Este programa tem três problemas:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val nome: String = 42
+    val idade = 30
+    println("Olá, " + nme)
+    idade = 31
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:2:22: error: initializer type mismatch: expected 'String', actual 'Int'.
+    val nome: String = 42
+                     ^
+main.kt:4:23: error: unresolved reference 'nme'.
+    println("Olá, " + nme)
+                      ^^^
+main.kt:5:5: error: 'val' cannot be reassigned.
+    idade = 31
+    ^^^^^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>2:22 … type mismatch</dt><dd>"Tipo do valor inicial não combina: esperado <code>String</code>, recebido <code>Int</code>." A variável é de texto e recebeu um número (<a href="tipos.html">Tipos</a>).</dd>
+  <dt>4:23 … unresolved reference 'nme'</dt><dd>O mesmo erro da seção 1: um nome digitado errado.</dd>
+  <dt>5:5 … 'val' cannot be reassigned</dt><dd>"<code>val</code> não pode receber outro valor." A <code>idade</code> foi criada com <code>val</code>; para mudar, teria de ser <code>var</code> (<a href="val-var.html">val e var</a>).</dd>
+</dl>
+
+<p>Cada erro é um bloco de três linhas, na ordem em que aparecem no arquivo. Corrija <strong>de cima para baixo</strong> e compile de novo.</p>
+
+<h3>Quando o erro aponta a linha errada</h3>
+<p>Às vezes o problema está numa linha e o <code>kotlinc</code> só percebe mais adiante. Aqui falta fechar o parêntese da linha 3:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val quantidade = 6
+    println("Pães: " + quantidade
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:4:5: error: unresolved reference 'println' on receiver of type 'String'.
+    println("Fim")
+    ^^^^^^^
+main.kt:4:19: error: syntax error: Expecting ')'.
+    println("Fim")
+                  ^
+</pre>
+
+<p>As duas mensagens falam da linha 4, que está certa. Como o parêntese da linha 3 não fechou, o Kotlin continuou lendo a conta <code>"Pães: " + quantidade</code> dentro da linha 4, tentou entender o <code>println</code> como uma função do texto (<code>on receiver of type 'String'</code>, "num receptor do tipo String") e chegou no fim da linha 4 ainda esperando o <code>)</code>. A mensagem que diz a verdade é a segunda: <code>syntax error: Expecting ')'</code>, "erro de sintaxe: esperava <code>)</code>".</p>
+<p>Com chaves acontece o mesmo, e o erro pode ir parar no fim do arquivo. Aqui faltam as chaves que fecham o <code>if</code> e o <code>main</code>:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val quantidade = 6
+    if (quantidade &gt; 5) {
+        println("Muitos pães")
+
+fun dobro(x: Int): Int {
+    return x * 2
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:8:2: error: syntax error: Expecting '}'.
+}
+ ^
+</pre>
+
+<p>A linha 8 é a última do arquivo: o Kotlin só descobriu que faltava um <code>}</code> quando o arquivo acabou. Duas regras práticas:</p>
+<ul>
+  <li>Se há uma mensagem com <code>syntax error</code> (parêntese, chave ou aspas faltando), conserte essa primeiro e compile de novo: as outras mensagens costumam sumir junto.</li>
+  <li>Se a linha apontada parece certa, olhe a linha de <strong>cima</strong>. Num <code>Expecting '}'</code> no fim do arquivo, procure o bloco que não fechou (o recuo de 4 espaços ajuda a achar).</li>
+</ul>
+
+<hr>
+
+<h2>3. <code>warning</code> × <code>error</code></h2>
+<p>Um <strong>aviso</strong> (<code>warning</code>) é o <code>kotlinc</code> dizendo "isto funciona, mas parece engano". O programa compila e roda:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println(nome!!.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:3:17: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println(nome!!.length)
+                ^^
+$ echo $?
+0
+$ java -jar main.jar
+3
+</pre>
+
+<p>O formato é o mesmo do erro, com <code>warning:</code> no lugar de <code>error:</code>: "afirmação de não nulo (<code>!!</code>) desnecessária num receptor não nulo do tipo <code>String</code>". O <code>nome</code> nunca é nulo, então o <code>!!</code> (de <a href="nao-nulo.html">O Operador !!</a>) não serve para nada. O <code>kotlinc</code> terminou com 0 e o programa mostrou <code>3</code> (as letras de "Ana").</p>
+<p>Não ignore os avisos: muitos apontam um engano de verdade (o <code>tailrec</code> que não vale, em <a href="recursao.html">Recursão</a>; o <code>readLine()</code> antigo, em <a href="readln.html">readln</a>). Em projetos sérios, muita gente compila com <code>-Werror</code> (<em>warnings as errors</em>, "avisos como erros"), que faz o <code>kotlinc</code> recusar o programa se houver qualquer aviso:</p>
+
+<pre class="term">$ kotlinc -Werror main.kt -include-runtime -d main.jar
+error: warnings found and -Werror specified
+main.kt:3:17: warning: unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+    println(nome!!.length)
+                ^^
+$ echo $?
+1
+</pre>
+
+<p>"Avisos encontrados e <code>-Werror</code> especificado." Essa linha de erro não tem arquivo nem linha, porque é sobre a compilação inteira. O código de saída virou 1 e o jar não foi gerado.</p>
+
+<p>E quando há um erro de verdade junto? A Ana pôs uma linha com <code>idade</code>, que não existe:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println(nome!!.length)
+    println(idade)
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:4:13: error: unresolved reference 'idade'.
+    println(idade)
+            ^^^^^
+$ echo $?
+1
+</pre>
+
+<p>Só o erro apareceu; o aviso do <code>!!</code>, que estava lá antes, não. Com erro, o programa não existe e o <code>kotlinc</code> mostrou só o que impede a compilação. Depois de consertar os erros, compile de novo para ver os avisos.</p>
+
+<hr>
+
+<h2>4. O stack trace da JVM</h2>
+<p>Agora o programa compila, mas para no meio. A Ana divide a conta da mesa entre as pessoas. Na segunda mesa, alguém digitou 0 pessoas:</p>
+
+<pre class="file" data-file="main.kt">fun precoPorPessoa(total: Int, pessoas: Int): Int {
+    return total / pessoas
+}
+
+fun dividirConta(total: Int, pessoas: Int) {
+    println("Cada um paga R$ ${precoPorPessoa(total, pessoas)}")
+}
+
+fun main() {
+    dividirConta(60, 3)
+    dividirConta(60, 0)
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Cada um paga R$ 20
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at MainKt.precoPorPessoa(main.kt:2)
+	at MainKt.dividirConta(main.kt:6)
+	at MainKt.main(main.kt:11)
+	at MainKt.main(main.kt)
+$ echo $?
+1
+</pre>
+
+<p>O <code>kotlinc</code> não viu problema nenhum: a divisão por zero só acontece com o número 0, que chegou com o programa rodando. A primeira mesa foi atendida (<code>Cada um paga R$ 20</code>); na segunda, o programa parou e o <code>Fim</code> nunca apareceu. Esse bloco de texto é o <strong>stack trace</strong> ("rastro da pilha"): a JVM conta o que aconteceu e por qual caminho o programa chegou lá.</p>
+
+<dl class="anatomy">
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução <code>main</code>." Uma <strong>exceção</strong> é um erro que acontece com o programa rodando. Ninguém a tratou (isso se aprende em <a href="excecoes.html">Exceções</a>), então o programa parou.</dd>
+  <dt>java.lang.ArithmeticException</dt><dd>O <strong>nome completo</strong> da exceção: o pacote (<code>java.lang</code>, a parte básica do Java) e o nome (<code>ArithmeticException</code>, "exceção aritmética"). Só pelo nome já dá para saber o tipo do problema: uma conta.</dd>
+  <dt>: / by zero</dt><dd>A <strong>mensagem</strong>, depois dos dois-pontos: "divisão por zero".</dd>
+  <dt>at MainKt.precoPorPessoa(main.kt:2)</dt><dd>A primeira linha <code>at</code> ("em") é <strong>onde a exceção aconteceu</strong>: na função <code>precoPorPessoa</code>, linha 2 do <code>main.kt</code>, a do <code>total / pessoas</code>. O <code>MainKt</code> é o nome que o Kotlin dá às funções soltas do arquivo <code>main.kt</code>.</dd>
+  <dt>at MainKt.dividirConta(main.kt:6)</dt><dd>Quem chamou a <code>precoPorPessoa</code>: a <code>dividirConta</code>, na linha 6.</dd>
+  <dt>at MainKt.main(main.kt:11)</dt><dd>Quem chamou a <code>dividirConta</code>: o <code>main</code>, na linha 11, a do <code>dividirConta(60, 0)</code>. É aqui que está o 0.</dd>
+  <dt>at MainKt.main(main.kt)</dt><dd>A última linha, sem número, é um <code>main</code> de ligação que o Kotlin gera sozinho (a JVM espera um <code>main</code> com <code>args</code>, e ele chama o seu). Pode ignorar.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>java</code> terminou com o código de saída 1.</dd>
+</dl>
+
+<p>As linhas <code>at</code> são a <strong>pilha de chamadas</strong> (<a href="recursao.html">Recursão</a> fala dela): a de cima é onde o programa estava; cada linha de baixo é quem chamou a de cima. Lida de baixo para cima, é a história: o <code>main</code> chamou a <code>dividirConta</code>, que chamou a <code>precoPorPessoa</code>, que dividiu por zero.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e confira o stack trace. Depois troque o <code>0</code> da segunda mesa por <code>4</code> e veja o <code>Fim</code> aparecer.</p>
+<pre class="script" data-file="main.kt">fun precoPorPessoa(total: Int, pessoas: Int): Int {
+    return total / pessoas
+}
+
+fun dividirConta(total: Int, pessoas: Int) {
+    println("Cada um paga R$ ${precoPorPessoa(total, pessoas)}")
+}
+
+fun main() {
+    dividirConta(60, 3)
+    dividirConta(60, 0)
+    println("Fim")
+}
+</pre>
+</div>
+
+<h3>Quando o erro nasce dentro da biblioteca</h3>
+<p>Muitas vezes as primeiras linhas <code>at</code> não são do seu código, e sim das funções prontas que ele usou. A Ana leu a quantidade de um pedido escrito por extenso:</p>
+
+<pre class="file" data-file="main.kt">fun lerQuantidade(texto: String): Int {
+    return texto.toInt()
+}
+
+fun main() {
+    println("Lendo o pedido...")
+    val quantidade = lerQuantidade("dez")
+    println("Quantidade: $quantidade")
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Lendo o pedido...
+Exception in thread "main" java.lang.NumberFormatException: For input string: "dez"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at MainKt.lerQuantidade(main.kt:2)
+	at MainKt.main(main.kt:7)
+	at MainKt.main(main.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>NumberFormatException</dt><dd>"Exceção de formato de número": o texto não tem forma de número. A mensagem completa diz qual texto: <code>For input string: "dez"</code>, "para o texto de entrada <code>"dez"</code>" (<a href="conversao.html">Conversão de Tipos</a>).</dd>
+  <dt>at java.base/…</dt><dd>As três primeiras linhas são de dentro do Java (<code>java.base</code> é o módulo básico da JVM): o <code>toInt()</code> do Kotlin usa o <code>Integer.parseInt</code> do Java, e foi lá dentro que o problema foi descoberto. O erro não é do Java: ele só recebeu um texto que não dava para converter.</dd>
+  <dt>at MainKt.lerQuantidade(main.kt:2)</dt><dd>A <strong>primeira linha do seu arquivo</strong>, contando de cima. Comece a investigar por ela: a linha 2 chamou o <code>toInt()</code>. Logo abaixo, a linha 7 do <code>main</code> mostra de onde veio o <code>"dez"</code>.</dd>
+</dl>
+
+<p>A regra: pule as linhas de <code>java.base/…</code> e <code>kotlin.…</code> e procure a primeira com <code>main.kt</code> (ou o nome do seu arquivo).</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Quantidade: 10">
+<p class="try-task"><strong>Missão:</strong> rode e leia o stack trace. A primeira linha <code>at</code> do seu arquivo mostra onde o <code>toInt()</code> falhou, e a linha de baixo mostra quem mandou o texto errado. Troque o pedido <code>"dez"</code> por <code>"10"</code> nessa linha.</p>
+<pre class="script" data-file="main.kt">fun lerQuantidade(texto: String): Int {
+    return texto.toInt()
+}
+
+fun main() {
+    println("Lendo o pedido...")
+    val quantidade = lerQuantidade("dez")
+    println("Quantidade: $quantidade")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun lerQuantidade(texto: String): Int {
+    return texto.toInt()
+}
+
+fun main() {
+    println("Lendo o pedido...")
+    val quantidade = lerQuantidade("10")
+    println("Quantidade: $quantidade")
+}
+</pre>
+</div>
+
+<h3><code>Caused by</code>: uma exceção dentro da outra</h3>
+<p>Às vezes uma exceção causa outra, e o stack trace mostra as duas. A Ana guardou as configurações da padaria num <code>object</code> (<a href="object.html">object</a>), com um erro na conversão:</p>
+
+<pre class="file" data-file="main.kt">object Config {
+    val pessoasPorMesa = "quatro".toInt()
+}
+
+fun main() {
+    println("Abrindo a padaria")
+    println(Config.pessoasPorMesa)
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Abrindo a padaria
+Exception in thread "main" java.lang.ExceptionInInitializerError
+	at MainKt.main(main.kt:7)
+	at MainKt.main(main.kt)
+Caused by: java.lang.NumberFormatException: For input string: "quatro"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Config.&lt;clinit&gt;(main.kt:2)
+	... 2 more
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>ExceptionInInitializerError</dt><dd>"Erro na inicialização": o <code>object Config</code> é preparado na primeira vez que alguém o usa (linha 7), e a preparação falhou. Essa é a exceção de fora, a consequência.</dd>
+  <dt>Caused by:</dt><dd>"Causada por": a exceção de dentro, a <strong>causa</strong>. O <code>"quatro".toInt()</code> lançou uma <code>NumberFormatException</code>.</dd>
+  <dt>at Config.&lt;clinit&gt;(main.kt:2)</dt><dd>Onde a causa aconteceu: na preparação do <code>Config</code> (<code>&lt;clinit&gt;</code> é o nome que a JVM dá ao código que prepara uma classe), linha 2.</dd>
+  <dt>... 2 more</dt><dd>"Mais 2": as duas últimas linhas da causa são iguais às duas linhas <code>at</code> da exceção de fora (<code>main.kt:7</code> e o <code>main</code> de ligação), e a JVM não repete.</dd>
+</dl>
+
+<p>Com <code>Caused by</code>, a pista principal costuma estar no <strong>último</strong> <code>Caused by</code>: é a causa original. Você vai criar exceções com causa em <a href="excecoes-proprias.html">Exceções Próprias</a>.</p>
+
+<hr>
+
+<h2>5. Como pesquisar uma mensagem</h2>
+<p>Quando a mensagem não basta, alguém já teve o mesmo problema e perguntou na internet. Para a busca achar, tire o que é só do seu programa e deixe o que é do Kotlin ou do Java:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>A mensagem</th><th>O que pesquisar</th></tr>
+<tr><td><code>main.kt:4:28: error: unresolved reference 'quantidad'.</code></td><td><code>kotlin unresolved reference</code></td></tr>
+<tr><td><code>main.kt:5:5: error: 'val' cannot be reassigned.</code></td><td><code>kotlin val cannot be reassigned</code></td></tr>
+<tr><td><code>java.lang.NumberFormatException: For input string: "dez"</code></td><td><code>kotlin NumberFormatException For input string</code></td></tr>
+<tr><td><code>java.io.FileNotFoundException: estoque.txt (Arquivo ou diretório inexistente)</code></td><td><code>kotlin FileNotFoundException</code></td></tr>
+</table>
+</div>
+
+<ul>
+  <li><strong>Tire</strong> o nome do arquivo, os números de linha e coluna e os nomes que você inventou (<code>quantidad</code>, <code>"dez"</code>, <code>estoque.txt</code>): ninguém mais tem esses.</li>
+  <li><strong>Deixe</strong> a parte fixa da mensagem, em inglês, e ponha <code>kotlin</code> no começo.</li>
+  <li><strong>Para exceções</strong>, o nome curto da exceção (<code>NumberFormatException</code>) já é uma ótima busca. A documentação oficial do Kotlin fica em <code>kotlinlang.org</code>; a das exceções do Java, em <code>docs.oracle.com</code>.</li>
+  <li><strong>Não cole</strong> na internet senhas, nomes de clientes nem caminhos com o seu nome: a mensagem inteira raramente é necessária.</li>
+</ul>
+
+<p>Cuidado com mensagens que misturam idiomas. Esta veio de um programa que tenta ler um arquivo que não existe:</p>
+
+<pre class="file" data-file="main.kt">import java.io.File
+
+fun main() {
+    val texto = File("estoque.txt").readText()
+    println(texto)
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.io.FileNotFoundException: estoque.txt (Arquivo ou diretório inexistente)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:185)
+	at java.base/java.io.FileInputStream.&lt;init&gt;(FileInputStream.java:139)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText(FileReadWrite.kt:135)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText$default(FileReadWrite.kt:135)
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+</pre>
+
+<p>O trecho entre parênteses, <code>(Arquivo ou diretório inexistente)</code>, vem do sistema operacional, no idioma do computador (o da Ana está em português). Num computador em inglês, o mesmo erro diz <code>(No such file or directory)</code> (ilustrativo: não rodamos num sistema em inglês). Pesquise pelo nome da exceção. Repare também na regra da seção 4: cinco linhas de biblioteca (<code>java.base/…</code> e <code>kotlin.io…</code>) e depois a linha 4 do <code>main.kt</code>, a do <code>readText()</code>. Ler arquivos tem aula própria: <a href="arquivos.html">Arquivos</a>.</p>
+
+<p>Uma lista das mensagens que mais aparecem, com o significado de cada uma, está em <a href="ref-erros.html">Mensagens de Erro Comuns</a>.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O jar velho roda escondido</strong>
+<p>A Ana compilou e rodou a versão 1 do programa:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    println("Versão 1")
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Versão 1
+</pre>
+<p>Depois mudou o texto para a versão 2 e esqueceu de fechar o parêntese:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    println("Versão 2"
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:2:23: error: syntax error: Expecting ')'.
+    println("Versão 2"
+                      ^
+$ java -jar main.jar
+Versão 1
+</pre>
+<p>A primeira compilação (da versão 1) deu certo. A segunda falhou, mas o <code>main.jar</code> da primeira continuou na pasta, e o <code>java -jar</code> rodou o programa <strong>antigo</strong>. A Ana achou que a mudança "não funcionou", quando na verdade ela nem foi compilada. <strong>Como evitar:</strong> sempre olhe se o <code>kotlinc</code> mostrou algum <code>error:</code> antes de rodar, ou junte os dois comandos com <code>&amp;&amp;</code>, que só roda o segundo se o primeiro der certo: <code>kotlinc main.kt -include-runtime -d main.jar &amp;&amp; java -jar main.jar</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma mensagem que não é nem do Kotlin nem exceção</strong>
+<pre class="file" data-file="main.kt">fun Main() {
+    println("Bom dia!")
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ echo $?
+0
+$ java -jar main.jar
+nenhum atributo de manifesto principal em main.jar
+$ echo $?
+1
+</pre>
+<p>A função se chama <code>Main</code>, com M maiúsculo, e o Kotlin diferencia maiúsculas de minúsculas. Para o <code>kotlinc</code>, é só mais uma função: compilou sem erro (código 0). Mas sem um <code>fun main</code>, o jar não tem por onde começar, e o <code>java</code> respondeu (em português, porque é uma mensagem do próprio <code>java</code>) que o jar não tem "atributo de manifesto principal", isto é, não diz qual é o <code>main</code>. <strong>Como consertar:</strong> <code>fun main()</code>, tudo minúsculo.</p>
+</div>
+
+<div class="cenario">
+<strong>Ler só a última linha</strong>
+<p>No stack trace, a última linha (<code>at MainKt.main(main.kt)</code>) é a menos útil: é o <code>main</code> de ligação. As informações importantes estão no <strong>começo</strong>: o nome da exceção, a mensagem e a primeira linha <code>at</code> com o seu arquivo. Duas exceções que você vai ver muito, e onde ler cada uma:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    val nomes = listOf("Bia", "Caio")
+    println(nomes[2])
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2
+	at java.base/java.util.Arrays$ArrayList.get(Arrays.java:4225)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+</pre>
+<p>"Índice 2 fora dos limites para tamanho 2": a lista tem as posições 0 e 1 (<a href="listas.html">Listas</a>). O problema está na linha 3, a primeira do seu arquivo.</p>
+<pre class="file" data-file="main.kt">fun main() {
+    val apelido: String? = null
+    println(apelido!!.length)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.NullPointerException
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+</pre>
+<p>Esta não tem mensagem depois do nome: só <code>NullPointerException</code> ("exceção de ponteiro nulo"). Nesse caso, a linha <code>at</code> é toda a pista: na linha 3, um valor era <code>null</code>, e o <code>!!</code> mandou usar mesmo assim (<a href="nao-nulo.html">O Operador !!</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Trecho</th><th>O que quer dizer</th></tr>
+<tr><td><code>main.kt:4:28:</code></td><td>Arquivo, linha 4, coluna 28</td></tr>
+<tr><td><code>error:</code></td><td>Erro: o <code>kotlinc</code> não gera o jar (código 1)</td></tr>
+<tr><td><code>warning:</code></td><td>Aviso: compila e roda, mas confira</td></tr>
+<tr><td><code>^^^^^</code></td><td>A régua, embaixo do trecho do problema</td></tr>
+<tr><td><code>syntax error: Expecting ')'</code></td><td>Parêntese (ou chave, aspas) faltando; olhe também a linha de cima</td></tr>
+<tr><td><code>-Werror</code></td><td>Opção do <code>kotlinc</code>: aviso vira erro</td></tr>
+<tr><td><code>Exception in thread "main"</code></td><td>Exceção não tratada: o programa parou (código 1)</td></tr>
+<tr><td><code>java.lang.NumberFormatException</code></td><td>Nome completo: pacote + nome da exceção</td></tr>
+<tr><td><code>: For input string: "dez"</code></td><td>A mensagem da exceção (pode não existir)</td></tr>
+<tr><td><code>at MainKt.f(main.kt:2)</code></td><td>Uma chamada na pilha: função, arquivo e linha. A de cima é onde aconteceu</td></tr>
+<tr><td><code>at java.base/…</code>, <code>at kotlin.…</code></td><td>Dentro da biblioteca: pule até o seu arquivo</td></tr>
+<tr><td><code>Caused by:</code></td><td>A causa; o último <code>Caused by</code> é a original</td></tr>
+<tr><td><code>... 2 more</code></td><td>Linhas iguais às de cima, que a JVM não repete</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual linha?</h3>
+<p>O <code>kotlinc</code> mostrou <code>main.kt:7:15: error: unresolved reference 'preco'.</code> Em que linha está o problema?</p>
+<div class="ex-code">Linha <input data-answer="7" aria-label="número da linha"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Por onde começar</h3>
+<p>Neste stack trace, qual é o número da linha do <code>main.kt</code> onde você deve olhar primeiro?</p>
+<pre class="term">Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at MainKt.lerIdade(main.kt:5)
+	at MainKt.main(main.kt:12)
+	at MainKt.main(main.kt)
+</pre>
+<div class="ex-code">Linha <input data-answer="5" aria-label="número da linha"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O código de saída</h3>
+<p>Um programa parou com <code>Exception in thread "main"</code>. Com que código de saída o <code>java</code> terminou?</p>
+<div class="ex-code">echo $? mostra <input data-answer="1" aria-label="código de saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O <code>kotlinc</code> mostrou só uma mensagem com <code>warning:</code>. O que acontece?</p>
+<label><input type="radio" name="q4"> O jar não é gerado.</label>
+<label><input type="radio" name="q4"> O jar é gerado e o programa roda; o aviso aponta algo que parece engano.</label>
+<label><input type="radio" name="q4"> O programa roda, mas para com uma exceção.</label>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> termina com o código 1.</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. O <code>kotlinc</code> deu erro, mas o <code>java -jar main.jar</code> rodou e mostrou a saída de antes. Por quê?</p>
+<label><input type="radio" name="q5"> O erro era só um aviso.</label>
+<label><input type="radio" name="q5"> O <code>java</code> conserta os erros sozinho.</label>
+<label><input type="radio" name="q5"> O <code>main.jar</code> antigo, de uma compilação que deu certo, ainda estava na pasta.</label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> gera o jar mesmo com erro.</label>
+</div>
+
+<h3>Missão final: três erros num programa só</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Olá, Ana! Você tem 31 anos.">
+<p class="try-task"><strong>Missão:</strong> rode e leia as três mensagens do <code>kotlinc</code>, de cima para baixo. Conserte cada uma: o <code>nome</code> deve ser o texto <code>"Ana"</code>, a <code>idade</code> precisa poder mudar (<code>var</code>) e o nome digitado errado na última linha precisa ser o da variável.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome: String = 42
+    val idade = 30
+    idade = 31
+    println("Olá, " + nme + "! Você tem $idade anos.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nome: String = "Ana"
+    var idade = 30
+    idade = 31
+    println("Olá, " + nome + "! Você tem $idade anos.")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><strong>Erro de compilação</strong> (do <code>kotlinc</code>): o programa não roda e o jar não é gerado. A mensagem tem arquivo, linha e coluna (<code>main.kt:4:28:</code>), a gravidade, o texto, a linha do código e a régua <code>^^^</code>.</li>
+  <li>O <code>kotlinc</code> lista todos os erros que achou: corrija de cima para baixo, comece pelos <code>syntax error</code>, e olhe a linha de cima quando a apontada parecer certa.</li>
+  <li><code>warning</code> não impede o programa, mas merece atenção; com <code>-Werror</code>, vira erro.</li>
+  <li><strong>Exceção</strong> (da JVM): o programa para no meio, com <code>Exception in thread "main"</code>, o nome completo da exceção, a mensagem e as linhas <code>at</code>. Procure a primeira linha <code>at</code> do seu arquivo; o <code>Caused by</code> mostra a causa. O <code>java</code> termina com 1.</li>
+  <li>Se o <code>kotlinc</code> falhou, o <code>java -jar</code> roda o jar velho: confira as mensagens ou use <code>&amp;&amp;</code>.</li>
+  <li>Para pesquisar: <code>kotlin</code> + a parte fixa da mensagem, sem os seus nomes e números.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
