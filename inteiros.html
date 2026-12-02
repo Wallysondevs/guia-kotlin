@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Números Inteiros (Int e Long) — contando sem casas decimais | Guia Kotlin</title>
+<meta name="description" content="Os números inteiros do Kotlin para quem nunca programou: Int, Long, Byte e Short, os limites MIN_VALUE e MAX_VALUE, o estouro real (2147483647 + 1 dá -2147483648, sem erro nem aviso), o L do Long, 1_000_000, hexadecimal 0xFF e binário 0b1010, Math.addExact e os erros reais do kotlinc 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Números Inteiros (Int e Long)</span></h1>
+
+<p class="intro">Quantos pães há no cesto, quantos alunos tem a turma, quantas visitas teve o site da lojinha: tudo isso se conta com <strong>números inteiros</strong>, os números sem casas decimais (0, 1, 2, −5…). O Kotlin tem quatro tipos para eles, de tamanhos diferentes. O mais usado é o <code>Int</code>; quando o número fica grande demais, entra o <code>Long</code>. Nesta aula você vai ver até onde cada um vai e o que acontece quando um número <strong>passa do limite</strong>: ele não dá erro, ele vira outro número.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Os quatro tipos inteiros: <code>Byte</code>, <code>Short</code>, <code>Int</code> e <code>Long</code>, e quando usar cada um.</li>
+  <li>Os limites de cada tipo, com <code>MIN_VALUE</code> e <code>MAX_VALUE</code>.</li>
+  <li>Como escrever números no código: o <code>L</code> do <code>Long</code>, o separador <code>1_000_000</code>, hexadecimal (<code>0xFF</code>) e binário (<code>0b1010</code>).</li>
+  <li>O <strong>estouro</strong> (<em>overflow</em>): por que <code>2147483647 + 1</code> dá <code>-2147483648</code>, e como evitar.</li>
+  <li>Como fazer o Java avisar do estouro com <code>Math.addExact</code>.</li>
+  <li>Os erros reais do <code>kotlinc</code> com números inteiros.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o contador da catraca</h2>
+<p>Pense no contador mecânico de uma catraca de ônibus, com quatro rodinhas de 0 a 9. Ele conta 0001, 0002… até 9999. E depois? Não existe uma quinta rodinha: o contador <strong>volta para 0000</strong>, e ninguém é avisado.</p>
+<p>Os números inteiros do computador funcionam do mesmo jeito. Cada tipo tem um número fixo de "rodinhas" (bits, os zeros e uns da memória). O <code>Int</code> tem 32 bits, o que dá para contar até 2.147.483.647. Passando disso, ele dá a volta, para o lado <strong>negativo</strong>. Tipos com mais bits, como o <code>Long</code> (64 bits), vão muito mais longe antes de dar a volta.</p>
+
+<hr>
+
+<h2>1. Os quatro tipos inteiros e seus limites</h2>
+<p>Cada tipo inteiro sabe dizer o seu menor e o seu maior valor: <code>MIN_VALUE</code> e <code>MAX_VALUE</code>.</p>
+
+<pre class="file" data-file="limites.kt">fun main() {
+    println(Byte.MIN_VALUE)
+    println(Byte.MAX_VALUE)
+    println(Short.MIN_VALUE)
+    println(Short.MAX_VALUE)
+    println(Int.MIN_VALUE)
+    println(Int.MAX_VALUE)
+    println(Long.MIN_VALUE)
+    println(Long.MAX_VALUE)
+}
+</pre>
+
+<pre class="term">$ kotlinc limites.kt -include-runtime -d limites.jar
+$ java -jar limites.jar
+-128
+127
+-32768
+32767
+-2147483648
+2147483647
+-9223372036854775808
+9223372036854775807
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Bits</th><th>Menor valor</th><th>Maior valor</th><th>Por extenso</th></tr>
+<tr><td><code>Byte</code></td><td>8</td><td>−128</td><td>127</td><td>pouco mais de cem</td></tr>
+<tr><td><code>Short</code></td><td>16</td><td>−32.768</td><td>32.767</td><td>uns 32 mil</td></tr>
+<tr><td><code>Int</code></td><td>32</td><td>−2.147.483.648</td><td>2.147.483.647</td><td>uns 2,1 bilhões</td></tr>
+<tr><td><code>Long</code></td><td>64</td><td>−9.223.372.036.854.775.808</td><td>9.223.372.036.854.775.807</td><td>uns 9,2 quintilhões</td></tr>
+</table>
+</div>
+
+<dl class="anatomy">
+  <dt>Int.MAX_VALUE</dt><dd>Lê-se "o <code>MAX_VALUE</code> do tipo <code>Int</code>": o maior <code>Int</code> que existe. O ponto liga o tipo ao valor que pertence a ele.</dd>
+  <dt>Por que o negativo vai um a mais?</dt><dd>Repare: <code>Byte</code> vai de −128 a 127. Dos 256 valores possíveis com 8 bits, um deles é o zero, e ele ocupa um lugar do lado "positivo". Por isso sobra um a mais para os negativos.</dd>
+</dl>
+
+<p>Na prática: use <strong><code>Int</code></strong> para quase tudo (é o tipo que a inferência escolhe), e <strong><code>Long</code></strong> quando o número pode passar de 2 bilhões (população do mundo, milissegundos, centavos de um faturamento grande).</p>
+
+<div class="note">
+<strong>E os números sem sinal?</strong>
+<p>O Kotlin também tem versões que só guardam números de zero para cima (<code>UByte</code>, <code>UShort</code>, <code>UInt</code>, <code>ULong</code>, com <code>U</code> de <em>unsigned</em>, "sem sinal"). Elas são usadas em casos bem específicos e este guia não precisa delas.</p>
+</div>
+
+<hr>
+
+<h2>2. <code>Byte</code> e <code>Short</code>: os pequenos</h2>
+<p>Para guardar um número num <code>Byte</code> ou num <code>Short</code>, você precisa escrever o tipo: a inferência nunca escolhe esses dois.</p>
+
+<pre class="file" data-file="bytes.kt">fun main() {
+    val idade: Byte = 30
+    val ano: Short = 2026
+    println(idade)
+    println(ano)
+    println(idade::class.simpleName)
+    println(ano::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc bytes.kt -include-runtime -d bytes.jar
+$ java -jar bytes.jar
+30
+2026
+Byte
+Short
+</pre>
+
+<p>(O <code>::class.simpleName</code> mostra o nome do tipo, como em <a href="tipos.html">Os Tipos Básicos</a>.) Se o número não cabe, o <code>kotlinc</code> recusa:</p>
+
+<pre class="file" data-file="errbyte.kt">fun main() {
+    val idade: Byte = 200
+    println(idade)
+}
+</pre>
+
+<pre class="term">$ kotlinc errbyte.kt -include-runtime -d errbyte.jar
+errbyte.kt:2:21: error: initializer type mismatch: expected 'Byte', actual 'Int'.
+    val idade: Byte = 200
+                    ^
+</pre>
+
+<p>"Esperado <code>Byte</code>, veio <code>Int</code>." Como 200 passa do limite de 127, o Kotlin não consegue tratar o <code>200</code> como <code>Byte</code> e o considera um <code>Int</code>, que não cabe na variável.</p>
+
+<p>Um detalhe que surpreende: a <strong>conta</strong> com dois <code>Byte</code> dá um <code>Int</code>.</p>
+
+<pre class="file" data-file="byteconta.kt">fun main() {
+    val a: Byte = 100
+    val b: Byte = 100
+    val soma = a + b
+    println(soma)
+    println(soma::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc byteconta.kt -include-runtime -d byteconta.jar
+$ java -jar byteconta.jar
+200
+Int
+</pre>
+
+<p>O <code>+</code> de <code>Byte</code> e de <code>Short</code> sempre devolve um <code>Int</code>, justamente para a soma não estourar o tipo pequeno. Por isso, e porque economizar uns bytes quase nunca importa, o conselho é: <strong>use <code>Int</code></strong>, e deixe <code>Byte</code> e <code>Short</code> para quando um programa ou arquivo exigir esses tamanhos.</p>
+
+<hr>
+
+<h2>3. Escrevendo números: <code>L</code>, <code>_</code>, <code>0x</code> e <code>0b</code></h2>
+
+<pre class="file" data-file="literais.kt">fun main() {
+    val populacao = 8_000_000_000
+    val visitas = 5L
+    val milhao = 1_000_000
+    val cor = 0xFF
+    val bits = 0b1010
+    val grande = 0x7FFF_FFFF
+    println(populacao)
+    println(visitas)
+    println(milhao)
+    println(cor)
+    println(bits)
+    println(grande)
+    println(populacao::class.simpleName)
+    println(visitas::class.simpleName)
+    println(milhao::class.simpleName)
+}
+</pre>
+
+<pre class="term">$ kotlinc literais.kt -include-runtime -d literais.jar
+$ java -jar literais.jar
+8000000000
+5
+1000000
+255
+10
+2147483647
+Long
+Long
+Int
+</pre>
+
+<dl class="anatomy">
+  <dt>8_000_000_000</dt><dd>O <strong>sublinhado</strong> (<code>_</code>) separa os milhares, como o ponto em "8.000.000.000". Ele só serve para <strong>você</strong> ler melhor: o Kotlin ignora, e o <code>println</code> mostra <code>8000000000</code>. (O ponto e a vírgula não servem para isso no código, porque o ponto é o separador decimal.)</dd>
+  <dt>8_000_000_000 → Long</dt><dd>Oito bilhões não cabem num <code>Int</code>, então a inferência escolhe <code>Long</code> sozinha.</dd>
+  <dt>5L → Long</dt><dd>O <code>L</code> no fim pede um <code>Long</code> mesmo para um número pequeno. Use <strong>sempre maiúsculo</strong>: o <code>l</code> minúsculo é proibido (parece o número 1; veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>1_000_000 → Int</dt><dd>Um milhão cabe no <code>Int</code>: continua <code>Int</code>.</dd>
+  <dt>0xFF → 255</dt><dd>O <code>0x</code> na frente quer dizer <strong>hexadecimal</strong> (base 16, com os "algarismos" 0–9 e A–F). <code>FF</code> = 15×16 + 15 = 255. Aparece em cores (<code>#FF8800</code>) e endereços de memória.</dd>
+  <dt>0b1010 → 10</dt><dd>O <code>0b</code> quer dizer <strong>binário</strong> (base 2, só 0 e 1). <code>1010</code> = 8 + 2 = 10.</dd>
+  <dt>0x7FFF_FFFF → 2147483647</dt><dd>O sublinhado também vale em hexadecimal e binário. Este é o <code>Int.MAX_VALUE</code> escrito em hexadecimal.</dd>
+</dl>
+
+<p>O <code>println</code> mostra sempre em decimal, sem separadores: o <code>0xFF</code> aparece como <code>255</code>.</p>
+
+<hr>
+
+<h2>4. O estouro: quando o número passa do limite</h2>
+<p>Agora o contador da catraca. O que acontece se você somar 1 ao maior <code>Int</code>?</p>
+
+<pre class="file" data-file="estouro.kt">fun main() {
+    val maior = Int.MAX_VALUE
+    val depois = maior + 1
+    println(maior)
+    println(depois)
+}
+</pre>
+
+<pre class="term">$ kotlinc estouro.kt -include-runtime -d estouro.jar
+$ java -jar estouro.jar
+2147483647
+-2147483648
+</pre>
+
+<p>Nenhum erro, nenhum aviso do <code>kotlinc</code>, e o programa terminou normalmente. O resultado simplesmente <strong>deu a volta</strong>: passou do maior <code>Int</code> e caiu no menor, <code>-2147483648</code> (o <code>Int.MIN_VALUE</code>). Isso se chama <strong>estouro</strong> (em inglês, <em>overflow</em>, "transbordar").</p>
+
+<p>O perigo é o estouro acontecer no meio de uma conta que parece inocente. Quantos segundos há em 100 anos?</p>
+
+<pre class="file" data-file="segundos.kt">fun main() {
+    val segundos = 365 * 24 * 60 * 60 * 100
+    println(segundos)
+    val segundosLong = 365L * 24 * 60 * 60 * 100
+    println(segundosLong)
+}
+</pre>
+
+<pre class="term">$ kotlinc segundos.kt -include-runtime -d segundos.jar
+$ java -jar segundos.jar
+-1141367296
+3153600000
+</pre>
+
+<dl class="anatomy">
+  <dt>365 * 24 * 60 * 60 * 100</dt><dd>Todos os números são <code>Int</code>, então a conta é feita em <code>Int</code>. O resultado certo, 3.153.600.000, passa de 2.147.483.647: estourou e saiu <strong>negativo</strong>. Um número de segundos negativo não faz sentido, mas o programa não reclamou.</dd>
+  <dt>365L * 24 * 60 * 60 * 100</dt><dd>Com o <code>L</code> no primeiro número, a conta passa a ser feita em <code>Long</code> (uma conta entre <code>Long</code> e <code>Int</code> dá <code>Long</code>). Aí cabe: <code>3153600000</code>.</dd>
+</dl>
+
+<div class="warning">
+<strong>Estouro não avisa</strong>
+<p>O <code>kotlinc</code> 2.5 não mostrou aviso nem com <code>Int.MAX_VALUE + 1</code> escrito direto no código. Se uma conta com <code>Int</code> pode passar de 2 bilhões, use <code>Long</code> desde o começo. Um número negativo onde só poderia haver positivos (estoque, segundos, visitas) é o sinal clássico de estouro.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Segundos em 100 anos: 3153600000;;semerro">
+<p class="try-task"><strong>Missão:</strong> o programa mostra um número de segundos negativo, porque a conta estourou o <code>Int</code>. Acrescente um <code>L</code> ao primeiro número para a conta ser feita em <code>Long</code>, até aparecer <code>3153600000</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segundos = 365 * 24 * 60 * 60 * 100
+    println("Segundos em 100 anos: $segundos")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val segundos = 365L * 24 * 60 * 60 * 100
+    println("Segundos em 100 anos: $segundos")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou <code>Segundos em 100 anos: -1141367296</code>, e a solução, <code>Segundos em 100 anos: 3153600000</code>.</p>
+
+<hr>
+
+<h2>5. Fazendo o estouro dar erro: <code>Math.addExact</code></h2>
+<p>Às vezes é melhor o programa <strong>parar</strong> do que seguir com um número errado (num caixa, por exemplo). O Java, que roda por baixo do Kotlin (veja <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>), tem funções de conta "exata", que lançam uma exceção em vez de dar a volta: <code>Math.addExact</code> (somar), <code>Math.subtractExact</code> (subtrair) e <code>Math.multiplyExact</code> (multiplicar).</p>
+
+<pre class="file" data-file="exato.kt">fun main() {
+    val vendas = Int.MAX_VALUE
+    val total = Math.addExact(vendas, 1)
+    println(total)
+}
+</pre>
+
+<pre class="term">$ kotlinc exato.kt -include-runtime -d exato.jar
+$ java -jar exato.jar
+Exception in thread "main" java.lang.ArithmeticException: integer overflow
+	at java.base/java.lang.Math.addExact(Math.java:915)
+	at ExatoKt.main(exato.kt:3)
+	at ExatoKt.main(exato.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução principal": o programa parou no meio. Repare que compilou sem erro; o problema só apareceu ao rodar.</dd>
+  <dt>java.lang.ArithmeticException: integer overflow</dt><dd>"Exceção de aritmética: estouro de inteiro." O <code>addExact</code> percebeu que a soma não cabia no <code>Int</code>.</dd>
+  <dt>at java.base/java.lang.Math.addExact(Math.java:915)</dt><dd>Onde a exceção nasceu: dentro do próprio Java (linha 915 do arquivo do Java, não do seu).</dd>
+  <dt>at ExatoKt.main(exato.kt:3)</dt><dd>Onde está no <strong>seu</strong> código: <code>exato.kt</code>, linha 3. O <code>kotlinc</code> transforma o arquivo <code>exato.kt</code> numa classe chamada <code>ExatoKt</code>.</dd>
+  <dt>echo $? → 1</dt><dd>Com uma exceção não tratada, o <code>java</code> termina com código 1.</dd>
+</dl>
+<p>O <code>println(total)</code> nunca rodou. Como tratar exceções, para o programa não parar, fica para a aula <a href="excecoes.html">Exceções</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo <code>Long</code>, de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val visitas = 5L              // o L escolhe Long (preferido para números pequenos)
+val visitas: Long = 5         // o tipo escrito escolhe Long
+val visitas = 5_000_000_000   // grande demais para Int: a inferência já dá Long
+</pre>
+<p>(São alternativas: num programa, escolha uma.)</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Contar coisas do dia a dia (pães, alunos, idade)</td><td><code>Int</code>, sem escrever nada: <code>val alunos = 32</code></td></tr>
+<tr><td>Número que pode passar de 2 bilhões</td><td><code>Long</code>: <code>5L</code> ou <code>: Long</code></td></tr>
+<tr><td>Conta que pode estourar no meio</td><td>Ponha <code>L</code> no primeiro número (<code>365L * …</code>)</td></tr>
+<tr><td>Número grande no código</td><td>Separe com <code>_</code>: <code>1_000_000</code></td></tr>
+<tr><td>Estouro tem de parar o programa</td><td><code>Math.addExact</code>, <code>Math.multiplyExact</code></td></tr>
+<tr><td>Formato exigido por arquivo ou rede</td><td><code>Byte</code> ou <code>Short</code>, com o tipo escrito</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um número grande demais num <code>Int</code></strong>
+<pre class="file" data-file="errint.kt">fun main() {
+    val populacao: Int = 8000000000
+    println(populacao)
+}
+</pre>
+<pre class="term">$ kotlinc errint.kt -include-runtime -d errint.jar
+errint.kt:2:24: error: initializer type mismatch: expected 'Int', actual 'Long'.
+    val populacao: Int = 8000000000
+                       ^
+</pre>
+<p>"Esperado <code>Int</code>, veio <code>Long</code>." Escrito direto no código, um número maior que o <code>Int</code> já é um <code>Long</code>, e um <code>Long</code> não entra numa variável <code>Int</code>. Repare na diferença: aqui o <code>kotlinc</code> pega o problema, porque o número está escrito no código; numa <strong>conta</strong> (seção 4), ele não pega. <strong>Como consertar:</strong> <code>val populacao: Long = 8_000_000_000</code>, ou só <code>val populacao = 8_000_000_000</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>l</code> minúsculo</strong>
+<pre class="file" data-file="errl.kt">fun main() {
+    val visitas = 5l
+    println(visitas)
+}
+</pre>
+<pre class="term">$ kotlinc errl.kt -include-runtime -d errl.jar
+errl.kt:2:20: error: use 'L' instead of 'l'.
+    val visitas = 5l
+                   ^
+</pre>
+<p>"Use <code>L</code> em vez de <code>l</code>." Em muitas fontes de letra, <code>5l</code> parece <code>51</code>. O Kotlin proíbe o minúsculo para evitar a confusão. <strong>Como consertar:</strong> <code>5L</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um zero na frente</strong>
+<pre class="file" data-file="erroctal.kt">fun main() {
+    val x = 010
+    println(x)
+}
+</pre>
+<pre class="term">$ kotlinc erroctal.kt -include-runtime -d erroctal.jar
+erroctal.kt:2:13: error: leading zeros are not allowed in integer literals.
+    val x = 010
+            ^^^
+</pre>
+<p>"Zeros à esquerda não são permitidos em números inteiros escritos no código." Em linguagens como Java e C, <code>010</code> quer dizer 8 (base 8, octal), o que confunde muita gente. O Kotlin preferiu proibir. <strong>Como consertar:</strong> escreva <code>10</code>. Se o zero na frente é parte de um código (CEP, matrícula <code>0042</code>), guarde como texto: <code>val matricula = "0042"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um número que não cabe nem no <code>Long</code></strong>
+<pre class="file" data-file="errgrande.kt">fun main() {
+    val x = 99999999999999999999
+    println(x)
+}
+</pre>
+<pre class="term">$ kotlinc errgrande.kt -include-runtime -d errgrande.jar
+errgrande.kt:2:13: error: value out of range.
+    val x = 99999999999999999999
+            ^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Valor fora do intervalo." Vinte noves passam do <code>Long.MAX_VALUE</code> (19 algarismos). Não existe tipo inteiro básico maior que o <code>Long</code>. Para números gigantes, o Java tem a classe <code>java.math.BigInteger</code>, que este guia não usa.</p>
+</div>
+
+<div class="cenario">
+<strong>Sublinhado no lugar errado</strong>
+<pre class="file" data-file="errsub.kt">fun main() {
+    val x = 1__000
+    val y = 1000_
+    println(x)
+}
+</pre>
+<pre class="term">$ kotlinc errsub.kt -include-runtime -d errsub.jar
+errsub.kt:3:13: error: incorrect usage of underscore in numeric literal.
+    val y = 1000_
+            ^^^^^
+</pre>
+<p>"Uso incorreto do sublinhado no número." O <code>_</code> pode aparecer <strong>entre</strong> algarismos (até mais de um seguido: o <code>1__000</code> da linha 2 foi aceito), mas não no fim do número. <strong>Como consertar:</strong> <code>val y = 1000</code>, ou <code>1_000</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que é</th></tr>
+<tr><td><code>42</code></td><td><code>Int</code></td></tr>
+<tr><td><code>42L</code>, <code>val n: Long = 42</code></td><td><code>Long</code></td></tr>
+<tr><td><code>val b: Byte = 42</code>, <code>val s: Short = 42</code></td><td><code>Byte</code>, <code>Short</code> (só com o tipo escrito)</td></tr>
+<tr><td><code>1_000_000</code></td><td>Um milhão, com separador</td></tr>
+<tr><td><code>0xFF</code>, <code>0b1010</code></td><td>Hexadecimal (255) e binário (10)</td></tr>
+<tr><td><code>Int.MIN_VALUE</code>, <code>Int.MAX_VALUE</code></td><td>−2147483648 e 2147483647</td></tr>
+<tr><td><code>Long.MIN_VALUE</code>, <code>Long.MAX_VALUE</code></td><td>−9223372036854775808 e 9223372036854775807</td></tr>
+<tr><td><code>Int.MAX_VALUE + 1</code></td><td><code>-2147483648</code> (estouro, sem erro)</td></tr>
+<tr><td><code>Math.addExact(a, b)</code></td><td>Soma que lança <code>ArithmeticException: integer overflow</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td>Número negativo onde só pode haver positivo</td><td>Estouro do <code>Int</code>: use <code>Long</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Int', actual 'Long'.</code></td><td>Número escrito maior que o <code>Int</code></td></tr>
+<tr><td><code>initializer type mismatch: expected 'Byte', actual 'Int'.</code></td><td>Número fora de −128 a 127</td></tr>
+<tr><td><code>use 'L' instead of 'l'.</code></td><td><code>5l</code>: escreva <code>5L</code></td></tr>
+<tr><td><code>leading zeros are not allowed in integer literals.</code></td><td><code>010</code>: tire o zero (ou use texto)</td></tr>
+<tr><td><code>value out of range.</code></td><td>Maior que o <code>Long</code></td></tr>
+<tr><td><code>incorrect usage of underscore in numeric literal.</code></td><td><code>_</code> no começo ou no fim do número</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para a variável ser um <code>Long</code> sem escrever o tipo:</p>
+<div class="ex-code">val visitas = 5<input data-answer="L" aria-label="sufixo do Long"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Quanto vale?</h3>
+<p>Que número o <code>println(0b1111)</code> mostra?</p>
+<div class="ex-code"><input data-answer="15" aria-label="valor em decimal"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. O que <code>println(Int.MAX_VALUE + 1)</code> mostra?</p>
+<label><input type="radio" name="q3"> <code>2147483648</code></label>
+<label><input type="radio" name="q3"> Um erro de compilação</label>
+<label><input type="radio" name="q3"> <code>-2147483648</code></label>
+<label><input type="radio" name="q3"> Uma <code>ArithmeticException</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Qual destas linhas o <code>kotlinc</code> aceita?</p>
+<label><input type="radio" name="q4"> <code>val n: Byte = 200</code></label>
+<label><input type="radio" name="q4"> <code>val n = 2_000_000</code></label>
+<label><input type="radio" name="q4"> <code>val n = 5l</code></label>
+<label><input type="radio" name="q4"> <code>val n = 007</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual o tipo de <code>val total = 1_500_000 * 2000L</code>?</p>
+<label><input type="radio" name="q5"> <code>Int</code></label>
+<label><input type="radio" name="q5"> <code>Short</code></label>
+<label><input type="radio" name="q5"> Dá erro: não se mistura <code>Int</code> com <code>Long</code></label>
+<label><input type="radio" name="q5"> <code>Long</code></label>
+</div>
+
+<h3>Missão final: as visitas do site da lojinha</h3>
+
+<div class="trykotlin" data-goal="out:Visitas: 3000000000;;src:1_500_000">
+<p class="try-task"><strong>Missão:</strong> o site da lojinha recebe 1,5 milhão de visitas por dia. Em 2000 dias, quantas visitas? O programa mostra um número negativo: a conta estourou o <code>Int</code>. Escreva o número de visitas por dia com separadores (<code>1_500_000</code>) e faça a conta ser em <code>Long</code>, até aparecer <code>Visitas: 3000000000</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val visitasPorDia = 1500000
+    val dias = 2000
+    val total = visitasPorDia * dias
+    println("Visitas: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val visitasPorDia = 1_500_000L
+    val dias = 2000
+    val total = visitasPorDia * dias
+    println("Visitas: $total")
+}
+</pre>
+</div>
+
+<p>No lab, o programa original mostrou:</p>
+<pre class="term">$ kotlinc visitas.kt -include-runtime -d visitas.jar
+$ java -jar visitas.jar
+Visitas: -1294967296
+</pre>
+<p>E a solução, com uma linha a mais no fim (<code>println(total::class.simpleName)</code>, para ver o tipo do total):</p>
+<pre class="term">$ kotlinc visitas.kt -include-runtime -d visitas.jar
+$ java -jar visitas.jar
+Visitas: 3000000000
+Long
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Inteiros são números sem casas decimais. Use <code>Int</code> para quase tudo e <code>Long</code> para o que pode passar de 2 bilhões.</li>
+  <li><code>Byte</code> (até 127) e <code>Short</code> (até 32767) só aparecem com o tipo escrito; a conta com eles dá <code>Int</code>.</li>
+  <li><code>MIN_VALUE</code> e <code>MAX_VALUE</code> dão os limites de cada tipo.</li>
+  <li><code>5L</code> é <code>Long</code> (nunca <code>5l</code>); <code>1_000_000</code> separa os milhares; <code>0xFF</code> é hexadecimal e <code>0b1010</code>, binário.</li>
+  <li>Passou do limite, o número <strong>dá a volta</strong> (estouro), sem erro e sem aviso: <code>Int.MAX_VALUE + 1</code> é <code>-2147483648</code>.</li>
+  <li>Para evitar: <code>Long</code> desde o começo (<code>365L * …</code>). Para o estouro parar o programa: <code>Math.addExact</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
