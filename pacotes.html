@@ -281,7 +281,7 @@ Bem-vinda à Lojinha da Ana!
 <dl class="anatomy">
   <dt>package loja</dt><dd>"Tudo o que está neste arquivo pertence ao pacote <code>loja</code>." O endereço completo do <code>main</code> passa a ser <code>loja.main</code>.</dd>
   <dt>primeira linha</dt><dd>O <code>package</code> vem antes de tudo, até dos <code>import</code>.</dd>
-  <dt>só minúsculas</dt><dd>Pela convenção do Kotlin, nomes de pacote vão em minúsculas, sem <code>_</code>: <code>loja</code>, <code>loja.precos</code>. Um nome com várias palavras fica colado (<code>loja.formasdepagamento</code>), ou vira vários níveis.</dd>
+  <dt>minúsculas</dt><dd>Pela convenção do Kotlin, nomes de pacote vão em minúsculas, sem <code>_</code>: <code>loja</code>, <code>loja.precos</code>. Evite nomes de várias palavras; se precisar, junte-as (<code>loja.formaspagamento</code>) ou use camelCase (<code>loja.formasPagamento</code>).</dd>
 </dl>
 
 <h3>A classe <code>loja.MainKt</code></h3>
@@ -433,7 +433,7 @@ apelido2.kt:4:13: error: unresolved reference 'sqrt'.
 
 <div class="cenario">
 <strong>Sem erro nenhum, mas fora do combinado</strong>
-<p>Dois descuidos que o <code>kotlinc</code> aceita calado. Um <code>import</code> que nunca é usado (<code>import kotlin.math.sqrt</code> num programa que só faz <code>println("Oi")</code>) compilou e rodou sem aviso nenhum. E um pacote com maiúsculas (<code>package Loja.Vendas</code>) também compilou e rodou. Os dois funcionam, mas deixam o código confuso: apague o <code>import</code> que sobrou e escreva os pacotes em minúsculas (<code>package loja.vendas</code>).</p>
+<p>Dois descuidos que o <code>kotlinc</code> aceita calado. Um <code>import</code> que nunca é usado (<code>import kotlin.math.sqrt</code> num programa que só faz <code>println("Oi")</code>) compilou e rodou sem aviso nenhum. E um pacote com maiúsculas (<code>package Loja.Vendas</code>) também compilou e rodou. Os dois funcionam, mas deixam o código confuso (pela convenção, o nome do pacote começa com minúscula, e um nome com maiúscula na frente parece o de uma classe): apague o <code>import</code> que sobrou e escreva <code>package loja.vendas</code>.</p>
 </div>
 
 <hr>

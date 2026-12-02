@@ -247,8 +247,8 @@ $ echo $?
 </pre>
 
 <dl class="anatomy">
-  <dt>at ProdutoKt.precoComDesconto(produto.kt:4)</dt><dd>Onde a exceção nasceu: na função <code>precoComDesconto</code>, que está na classe <code>ProdutoKt</code>, linha 4 do <strong>produto.kt</strong> (a do <code>require</code>).</dd>
-  <dt>at MainKt.main(main.kt:3)</dt><dd>Quem chamou: o <code>main</code>, na linha 3 do <strong>main.kt</strong>. Lendo de baixo para cima, você segue o caminho de um arquivo para o outro (mais em <a href="erros.html">Lendo uma Mensagem de Erro</a>).</dd>
+  <dt>(produto.kt:4)</dt><dd>A primeira linha <code>at</code> diz onde a exceção nasceu: na função <code>precoComDesconto</code>, que está na classe <code>ProdutoKt</code>, linha 4 do <strong>produto.kt</strong> (a do <code>require</code>).</dd>
+  <dt>(main.kt:3)</dt><dd>A segunda diz quem chamou: o <code>main</code>, na linha 3 do <strong>main.kt</strong>. Lendo de baixo para cima, você segue o caminho de um arquivo para o outro (mais em <a href="erros.html">Lendo uma Mensagem de Erro</a>).</dd>
 </dl>
 
 <h3>Outro nome para a classe do arquivo: <code>@file:JvmName</code></h3>
