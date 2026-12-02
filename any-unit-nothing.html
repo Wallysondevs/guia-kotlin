@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Any, Unit e Nothing — o topo, o "nada útil" e o "nunca volta" | Guia Kotlin</title>
+<meta name="description" content="Any, Unit e Nothing do Kotlin para quem nunca programou: Any como o tipo de qualquer coisa e Any? no topo de todos os tipos, Unit como a resposta das funções que não devolvem nada (e a diferença para o void do Java), Nothing nas funções que nunca voltam (throw, TODO()) e a NotImplementedError real, com os erros do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Any, Unit e Nothing</span></h1>
+
+<p class="intro">Todo valor do Kotlin tem um tipo: <code>Int</code>, <code>String</code>, <code>Double</code>, as suas classes. Três tipos especiais aparecem o tempo todo nas mensagens do compilador e na documentação, e vale conhecer cada um: <code>Any</code> ("qualquer"), o tipo que aceita <strong>qualquer valor</strong>; <code>Unit</code> ("unidade"), a resposta das funções que <strong>não têm nada útil</strong> para devolver; e <code>Nothing</code> ("nada"), o tipo das funções que <strong>nunca voltam</strong>, porque sempre lançam uma exceção. Nesta aula você vê os três rodando, com as saídas e os erros reais.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>Any</code>: a "caixa" que guarda qualquer valor, e o <code>is</code> para descobrir o que tem dentro.</li>
+  <li>Por que <code>Any</code> não aceita <code>null</code> e <code>Any?</code> aceita: o <code>Any?</code> fica no topo de todos os tipos.</li>
+  <li><code>Unit</code>: o que uma função sem retorno devolve de verdade (<code>kotlin.Unit</code>) e a diferença para o <code>void</code> do Java.</li>
+  <li><code>Nothing</code>: as funções que sempre lançam exceção, o <code>throw</code> dentro de um <code>when</code> ou de um Elvis, e o <code>TODO()</code>.</li>
+  <li>A <code>NotImplementedError</code> real do <code>TODO()</code> e os erros do <code>kotlinc</code> com esses tipos.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a caixa de achados, o recibo em branco e a porta sem volta</h2>
+<ul>
+  <li><strong>Any</strong> é a caixa de achados e perdidos da padaria: cabe um guarda-chuva, uma carteira, uma chave. Tudo cabe, mas quem abre a caixa precisa olhar o que pegou antes de usar ("isto é uma chave? então abre a porta").</li>
+  <li><strong>Unit</strong> é o recibo que diz só "serviço feito". A Ana pede "varra a calçada"; quando termina, não há nada para entregar, só o aviso de que acabou.</li>
+  <li><strong>Nothing</strong> é uma porta que nunca devolve ninguém. Quem entra por ela não volta para o corredor: o programa sai por outro caminho (uma exceção).</li>
+</ul>
+
+<hr>
+
+<h2>1. <code>Any</code>: o tipo de qualquer valor</h2>
+<p>Em Kotlin, todo tipo que não aceita <code>null</code> é, também, um <code>Any</code>. Um <code>Int</code> é um <code>Any</code>, uma <code>String</code> é um <code>Any</code>, uma <a href="classes.html">classe</a> sua também. Por isso, uma lista de <code>Any</code> pode misturar tudo:</p>
+
+<pre class="file" data-file="any.kt">fun descrever(coisa: Any): String {
+    return when (coisa) {
+        is Int -&gt; "o número inteiro $coisa"
+        is Double -&gt; "o número decimal $coisa"
+        is String -&gt; "o texto \"$coisa\", com ${coisa.length} letras"
+        is Boolean -&gt; "o valor lógico $coisa"
+        else -&gt; "outra coisa: $coisa"
+    }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf(12, "pão", 4.5, true, 'A')
+    for (coisa in caixa) {
+        println(descrever(coisa))
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc any.kt -include-runtime -d any.jar
+$ java -jar any.jar
+o número inteiro 12
+o texto "pão", com 3 letras
+o número decimal 4.5
+o valor lógico true
+outra coisa: A
+</pre>
+
+<dl class="anatomy">
+  <dt>coisa: Any</dt><dd>O parâmetro aceita qualquer valor que não seja <code>null</code>: número, texto, letra, verdadeiro ou falso.</dd>
+  <dt>List&lt;Any&gt;</dt><dd>Uma <a href="listas.html">lista</a> em que cada item pode ser de um tipo diferente.</dd>
+  <dt>is String -&gt; … coisa.length</dt><dd>O <code>is</code> pergunta "é um texto?". Dentro desse ramo, o Kotlin já trata <code>coisa</code> como <code>String</code> (o <strong>smart cast</strong> de <a href="is-as.html">is, as e Smart Cast</a>), e o <code>.length</code> funciona.</dd>
+  <dt>else -&gt; "outra coisa: A"</dt><dd>O <code>'A'</code> é um <code>Char</code>, e nenhum ramo pergunta por ele: caiu no <code>else</code>.</dd>
+</dl>
+
+<h3>O que todo <code>Any</code> sabe fazer</h3>
+<p>Como tudo é <code>Any</code>, tudo tem as três funções que o <code>Any</code> define: <code>toString()</code> (virar texto), <code>equals()</code> (o <code>==</code>) e <code>hashCode()</code> (um número que resume o valor, usado pelos <a href="maps.html">mapas</a> e <a href="sets.html">conjuntos</a>):</p>
+
+<pre class="file" data-file="metodos.kt">fun main() {
+    val a: Any = "pão"
+    val b: Any = 42
+    println(a.toString())
+    println(b.toString())
+    println(a == "pão")
+    println(b == 42)
+    println(a.hashCode())
+    println(b.hashCode())
+}
+</pre>
+
+<pre class="term">$ kotlinc metodos.kt -include-runtime -d metodos.jar
+$ java -jar metodos.jar
+pão
+42
+true
+true
+114780
+42
+</pre>
+
+<p>O <code>hashCode()</code> de um texto é uma conta feita com as letras (sempre o mesmo número para o mesmo texto); o de um <code>Int</code> é o próprio número. Nas suas classes, você pode reescrever essas três funções: é o assunto de <a href="tostring-equals.html">toString, equals e hashCode</a>.</p>
+
+<p>Mas o <code>Any</code> <strong>só</strong> sabe essas três coisas. Para usar o que é de texto (o <code>.length</code>) ou de número (a conta), primeiro pergunte com <code>is</code>. Sem isso, o compilador recusa (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<div class="trykotlin" data-goal="out:a letra A">
+<p class="try-task"><strong>Missão:</strong> a letra <code>'A'</code> está caindo no <code>else</code>. Acrescente um ramo <code>is Char -&gt; "a letra $coisa"</code> no <code>when</code>, antes do <code>else</code>, para a última linha sair <code>a letra A</code>.</p>
+<pre class="script" data-file="main.kt">fun descrever(coisa: Any): String {
+    return when (coisa) {
+        is Int -&gt; "o número inteiro $coisa"
+        is String -&gt; "o texto \"$coisa\""
+        else -&gt; "outra coisa: $coisa"
+    }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf(12, "pão", 'A')
+    for (coisa in caixa) {
+        println(descrever(coisa))
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun descrever(coisa: Any): String {
+    return when (coisa) {
+        is Int -&gt; "o número inteiro $coisa"
+        is String -&gt; "o texto \"$coisa\""
+        is Char -&gt; "a letra $coisa"
+        else -&gt; "outra coisa: $coisa"
+    }
+}
+
+fun main() {
+    val caixa: List&lt;Any&gt; = listOf(12, "pão", 'A')
+    for (coisa in caixa) {
+        println(descrever(coisa))
+    }
+}
+</pre>
+</div>
+
+<h3><code>Any?</code>: o topo de todos os tipos</h3>
+<p>O <code>Any</code> não aceita <code>null</code>, como todo tipo sem <code>?</code> (lembre de <a href="tipos-anulaveis.html">Tipos Anuláveis</a>). Para aceitar qualquer coisa <strong>e também</strong> o <code>null</code>, use <code>Any?</code>:</p>
+
+<pre class="file" data-file="anynulo.kt">fun mostrar(valor: Any?) {
+    if (valor == null) {
+        println("(vazio)")
+    } else {
+        println("Valor: $valor")
+    }
+}
+
+fun main() {
+    mostrar("bolo")
+    mostrar(3)
+    mostrar(null)
+}
+</pre>
+
+<pre class="term">$ kotlinc anynulo.kt -include-runtime -d anynulo.jar
+$ java -jar anynulo.jar
+Valor: bolo
+Valor: 3
+(vazio)
+</pre>
+
+<p>Pense nos tipos como uma árvore de família. Lá no alto, acima de todos, está o <code>Any?</code>: qualquer valor do Kotlin, nulo ou não, cabe num <code>Any?</code>. Logo abaixo vem o <code>Any</code> (tudo menos o <code>null</code>), e abaixo dele <code>Int</code>, <code>String</code>, <code>Unit</code> e as suas classes. A função <code>println</code> recebe um <code>Any?</code>: é por isso que ela aceita qualquer coisa, até <code>null</code>.</p>
+
+<pre class="file" data-file="arvore.txt">              Any?
+            /      \
+         Any       null
+      /   |   \
+   Int String Unit Pessoa ...
+</pre>
+<p>No alto, o <code>Any?</code>; na linha de baixo, o <code>Any</code> e o <code>null</code>; embaixo do <code>Any</code>, todos os tipos sem <code>?</code>.</p>
+
+<p>Mesmo o <code>Unit</code> (que você vai ver agora) é um <code>Any</code>. O <code>is Any</code> confirma, e o compilador avisa que a pergunta nem precisava ser feita:</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val x: Any = 10
+    println(x is Any)
+    println("pão" is Any)
+    println(Unit is Any)
+    println(x::class)
+    println(Unit::class)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+tipos.kt:3:13: warning: check for instance is always 'true'.
+    println(x is Any)
+            ^^^^^^^^
+tipos.kt:4:13: warning: check for instance is always 'true'.
+    println("pão" is Any)
+            ^^^^^^^^^^^^
+tipos.kt:5:13: warning: check for instance is always 'true'.
+    println(Unit is Any)
+            ^^^^^^^^^^^
+$ java -jar tipos.jar
+true
+true
+true
+class kotlin.Int
+class kotlin.Unit
+</pre>
+
+<p>Os três avisos dizem "a verificação de tipo é sempre <code>'true'</code>". O programa roda. O <code>x::class</code> mostra a classe <strong>de verdade</strong> do valor guardado: a variável é <code>Any</code>, mas o que está dentro é um <code>Int</code>.</p>
+
+<hr>
+
+<h2>2. <code>Unit</code>: "terminei, e não tenho nada para entregar"</h2>
+<p>Uma função como <code>saudar</code> só escreve na tela: não devolve nenhum resultado. Mesmo assim, em Kotlin, <strong>toda</strong> chamada de função é uma expressão e tem um valor. O valor de quem "não devolve nada" é o <code>Unit</code>:</p>
+
+<pre class="file" data-file="unit.kt">fun saudar(nome: String) {
+    println("Bom dia, $nome!")
+}
+
+fun main() {
+    val resposta = saudar("Ana")
+    println(resposta)
+    println(resposta == Unit)
+}
+</pre>
+
+<pre class="term">$ kotlinc unit.kt -include-runtime -d unit.jar
+$ java -jar unit.jar
+Bom dia, Ana!
+kotlin.Unit
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>fun saudar(nome: String) {</dt><dd>Nenhum tipo de retorno escrito. Quando você não escreve, o Kotlin entende <code>: Unit</code>.</dd>
+  <dt>val resposta = saudar("Ana")</dt><dd>Guardar o resultado é permitido (não é comum, aqui é só para ver). A linha <code>Bom dia, Ana!</code> aparece agora, durante a chamada.</dd>
+  <dt>println(resposta) → kotlin.Unit</dt><dd>O valor guardado é o <code>Unit</code>, um objeto que existe e se escreve como <code>kotlin.Unit</code> (o nome completo, com o pacote <code>kotlin</code>).</dd>
+  <dt>resposta == Unit → true</dt><dd>Só existe <strong>um</strong> <code>Unit</code> no programa inteiro (é um <a href="object.html"><code>object</code></a>). Toda função sem retorno devolve esse mesmo.</dd>
+</dl>
+
+<h3>As formas de escrever</h3>
+<p>As três funções abaixo são equivalentes no que devolvem. A primeira forma (sem escrever nada) é a recomendada pelas convenções do Kotlin; as outras aparecem em código de outras pessoas:</p>
+
+<pre class="file" data-file="unit2.kt">fun saudar(nome: String): Unit {
+    println("Bom dia, $nome!")
+    return Unit
+}
+
+fun avisar(nome: String): Unit = println("Atenção, $nome!")
+
+fun main() {
+    saudar("Bia")
+    avisar("Caio")
+    val acoes: List&lt;() -&gt; Unit&gt; = listOf({ println("abrir a loja") }, { println("ligar o forno") })
+    for (acao in acoes) {
+        acao()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc unit2.kt -include-runtime -d unit2.jar
+$ java -jar unit2.jar
+Bom dia, Bia!
+Atenção, Caio!
+abrir a loja
+ligar o forno
+</pre>
+
+<dl class="anatomy">
+  <dt>: Unit e return Unit</dt><dd>Escrever o tipo e o <code>return Unit</code> funciona, mas sobra: as convenções pedem para omitir os dois.</dd>
+  <dt>= println(…)</dt><dd>A <a href="funcao-expressao.html">função de uma expressão</a> devolve o que o <code>println</code> devolve, e o <code>println</code> devolve <code>Unit</code>.</dd>
+  <dt>() -&gt; Unit</dt><dd>Onde o <code>Unit</code> aparece de verdade: no tipo de uma <a href="lambdas.html">lambda</a> que "faz algo e não devolve nada". Aqui, uma lista de tarefas para abrir a padaria.</dd>
+</dl>
+
+<div class="tip">
+<strong><code>Unit</code> × <code>void</code> do Java</strong>
+<p>No Java (e no C), uma função sem resultado é <code>void</code>, que quer dizer "vazio": não existe valor nenhum, e não dá para guardar o "resultado" numa variável. O <code>Unit</code> do Kotlin é um valor de verdade (você viu o <code>kotlin.Unit</code> na tela). Isso deixa as coisas mais uniformes: toda função devolve algo, e um tipo genérico como <code>List&lt;() -&gt; Unit&gt;</code> funciona sem exceção à regra. Quando o Kotlin roda na JVM, o compilador transforma as funções que devolvem <code>Unit</code> em métodos <code>void</code>, para o Java chamar normalmente (veja <a href="java-interop.html">Usando Classes do Java</a>).</p>
+</div>
+
+<hr>
+
+<h2>3. <code>Nothing</code>: a função que nunca volta</h2>
+<p>Algumas funções nunca terminam do jeito normal: elas <strong>sempre</strong> lançam uma exceção (<a href="throw.html">Lançando Exceções</a>). O tipo de retorno delas é <code>Nothing</code>, que quer dizer "não existe valor nenhum deste tipo, porque esta função nunca chega a devolver". Na lojinha, a Ana tem uma função para parar o programa com uma explicação:</p>
+
+<pre class="file" data-file="nothing.kt">fun falhar(mensagem: String): Nothing {
+    throw IllegalStateException(mensagem)
+}
+
+fun precoDe(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; falhar("Produto desconhecido: $produto")
+    }
+}
+
+fun main() {
+    println(precoDe("pão"))
+    println(precoDe("café"))
+    println(precoDe("pizza"))
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc nothing.kt -include-runtime -d nothing.jar
+$ java -jar nothing.jar
+0.75
+4.5
+Exception in thread "main" java.lang.IllegalStateException: Produto desconhecido: pizza
+	at NothingKt.falhar(nothing.kt:2)
+	at NothingKt.precoDe(nothing.kt:9)
+	at NothingKt.main(nothing.kt:16)
+	at NothingKt.main(nothing.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>fun falhar(…): Nothing</dt><dd>A promessa: "esta função nunca devolve". O corpo cumpre: a única coisa que ela faz é um <code>throw</code>.</dd>
+  <dt>else -&gt; falhar(…)</dt><dd>O <code>when</code> precisa dar um <code>Double</code> em todos os ramos. Os dois primeiros dão; o <code>else</code> dá <code>Nothing</code>. O Kotlin aceita, porque <code>Nothing</code> "cabe" em qualquer tipo: ele fica <strong>embaixo</strong> de todos na árvore, o contrário do <code>Any?</code>. Um valor que nunca existe pode fingir ser qualquer coisa.</dd>
+  <dt>0.75 e 4.5</dt><dd>As duas primeiras chamadas voltaram com o preço.</dd>
+  <dt>Exception … Produto desconhecido: pizza</dt><dd>A terceira entrou na "porta sem volta": a exceção subiu de <code>falhar</code> (linha 2) para <code>precoDe</code> (linha 9) e para o <code>main</code> (linha 16). O <code>Fim.</code> nunca apareceu, e o código de saída foi 1.</dd>
+</dl>
+
+<h3>Você já usou <code>Nothing</code> sem saber</h3>
+<p>O próprio <code>throw</code> é uma expressão do tipo <code>Nothing</code>. É por isso que ele pode ficar do lado direito de um <a href="elvis.html">Elvis</a> e o resultado continua <code>Int</code>:</p>
+
+<pre class="file" data-file="elvisnothing.kt">fun main() {
+    val digitado = "dez"
+    val quantidade: Int = digitado.toIntOrNull() ?: throw IllegalArgumentException("Não é número: $digitado")
+    println(quantidade)
+}
+</pre>
+
+<pre class="term">$ kotlinc elvisnothing.kt -include-runtime -d elvisnothing.jar
+$ java -jar elvisnothing.jar
+Exception in thread "main" java.lang.IllegalArgumentException: Não é número: dez
+	at ElvisnothingKt.main(elvisnothing.kt:3)
+	at ElvisnothingKt.main(elvisnothing.kt)
+</pre>
+
+<p>O lado esquerdo é <code>Int?</code> e o direito é <code>Nothing</code>. "Um <code>Int</code> ou nada" é um <code>Int</code>, e o compilador aceita o <code>val quantidade: Int</code>. As funções <code>error()</code> e <code>TODO()</code> da biblioteca do Kotlin também devolvem <code>Nothing</code> (<a href="require-check.html">require, check e error</a>).</p>
+
+<p>E o <code>null</code> sozinho? <code>val nada = null</code> tem o tipo <code>Nothing?</code>: "um valor que só pode ser <code>null</code>". Uma lista vazia de <code>Nothing</code> serve como lista vazia de qualquer coisa:</p>
+
+<pre class="file" data-file="nulonothing.kt">fun main() {
+    val nada = null
+    val lista = listOf&lt;Nothing&gt;()
+    println(nada)
+    println(lista)
+    val nomes: List&lt;String&gt; = lista
+    println(nomes.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc nulonothing.kt -include-runtime -d nulonothing.jar
+$ java -jar nulonothing.jar
+null
+[]
+0
+</pre>
+
+<p>Na prática, você quase nunca escreve <code>Nothing</code> à mão, mas ele aparece nas mensagens do compilador (<code>Nothing?</code>, <code>List&lt;Nothing&gt;</code>), e agora você sabe ler.</p>
+
+<hr>
+
+<h2>4. <code>TODO()</code>: "ainda vou fazer esta parte"</h2>
+<p>A Ana está escrevendo o sistema de pedidos e ainda não sabe calcular o frete. Ela quer que o resto do programa já compile. Para isso existe o <code>TODO()</code> (do inglês <em>to do</em>, "a fazer"): ele marca o lugar e, se o programa passar por ali, para com uma exceção que diz o que falta:</p>
+
+<pre class="file" data-file="todo.kt">fun calcularFrete(bairro: String): Double {
+    TODO("calcular o frete por bairro")
+}
+
+fun main() {
+    println("Pedido da Ana")
+    val frete = calcularFrete("Centro")
+    println("Frete: $frete")
+}
+</pre>
+
+<pre class="term">$ kotlinc todo.kt -include-runtime -d todo.jar
+$ java -jar todo.jar
+Pedido da Ana
+Exception in thread "main" kotlin.NotImplementedError: An operation is not implemented: calcular o frete por bairro
+	at TodoKt.calcularFrete(todo.kt:2)
+	at TodoKt.main(todo.kt:7)
+	at TodoKt.main(todo.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>TODO("…") numa função que promete Double</dt><dd>Compila sem reclamar de "falta o return": o <code>TODO()</code> devolve <code>Nothing</code>, e o compilador sabe que depois dele a função não continua.</dd>
+  <dt>kotlin.NotImplementedError</dt><dd>"Erro: não implementado". Repare no pacote: <code>kotlin.</code>, não <code>java.lang.</code>. É um erro da biblioteca do Kotlin.</dd>
+  <dt>An operation is not implemented: calcular o frete por bairro</dt><dd>"Uma operação não foi implementada:" e o texto que a Ana passou. Quando ela voltar ao código, sabe exatamente o que falta.</dd>
+  <dt>at TodoKt.calcularFrete(todo.kt:2)</dt><dd>A linha do <code>TODO()</code>.</dd>
+</dl>
+
+<p>Sem texto, <code>TODO()</code> dá a mensagem curta. Com uma <a href="funcao-expressao.html">função de uma expressão</a>:</p>
+
+<pre class="file" data-file="todo2.kt">fun desconto(): Double = TODO()
+
+fun main() {
+    println(desconto())
+}
+</pre>
+
+<pre class="term">$ kotlinc todo2.kt -include-runtime -d todo2.jar
+$ java -jar todo2.jar
+Exception in thread "main" kotlin.NotImplementedError: An operation is not implemented.
+	at Todo2Kt.desconto(todo2.kt:1)
+	at Todo2Kt.main(todo2.kt:4)
+	at Todo2Kt.main(todo2.kt)
+</pre>
+
+<div class="warning">
+<strong>Cuidado:</strong> o <code>TODO()</code> é para o tempo em que você está escrevendo. Um programa entregue para a cliente não deve ter nenhum: procure por <code>TODO(</code> antes de terminar. E repare que a <code>NotImplementedError</code> é um <code>Error</code>, não uma <code>Exception</code>: um <code>catch (e: Exception)</code> não a pega (veja <a href="excecoes.html">Exceções</a>).
+</div>
+
+<hr>
+
+<h2>Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Tipo</th></tr>
+<tr><td>Um parâmetro ou lista que aceita valores de tipos diferentes</td><td><code>Any</code> (e o <code>is</code> antes de usar). Se der para usar um tipo mais preciso, use: <code>Any</code> faz você perder as funções do tipo de verdade.</td></tr>
+<tr><td>O mesmo, mas aceitando <code>null</code></td><td><code>Any?</code></td></tr>
+<tr><td>Uma função que só faz algo (escreve, grava) e não devolve resultado</td><td><code>Unit</code>, sem escrever (o padrão)</td></tr>
+<tr><td>O tipo de uma lambda que não devolve nada</td><td><code>() -&gt; Unit</code>, <code>(String) -&gt; Unit</code></td></tr>
+<tr><td>Uma função que sempre lança exceção</td><td><code>Nothing</code></td></tr>
+<tr><td>Uma parte que você ainda vai escrever</td><td><code>TODO("o que falta")</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>null</code> num <code>Any</code></strong>
+<pre class="file" data-file="anyerro.kt">fun main() {
+    val coisa: Any = null
+    println(coisa)
+}
+</pre>
+<pre class="term">$ kotlinc anyerro.kt -include-runtime -d anyerro.jar
+anyerro.kt:2:22: error: null cannot be a value of a non-null type 'Any'.
+    val coisa: Any = null
+                     ^^^^
+$ echo $?
+1
+</pre>
+<p>"<code>null</code> não pode ser o valor de um tipo não nulo <code>'Any'</code>." O <code>Any</code> aceita qualquer coisa, menos o <code>null</code>. <strong>Como consertar:</strong> <code>val coisa: Any? = null</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou uma função de texto num <code>Any</code></strong>
+<pre class="file" data-file="anylen.kt">fun main() {
+    val coisa: Any = "pão"
+    println(coisa.length)
+}
+</pre>
+<pre class="term">$ kotlinc anylen.kt -include-runtime -d anylen.jar
+anylen.kt:3:19: error: unresolved reference 'length' on receiver of type 'Any'.
+    println(coisa.length)
+                  ^^^^^^
+</pre>
+<p>"Referência não encontrada: <code>'length'</code> num receptor do tipo <code>'Any'</code>." Você sabe que dentro está um texto, mas a variável diz <code>Any</code>, e o <code>Any</code> não tem <code>length</code>. <strong>Como consertar:</strong> pergunte antes, <code>if (coisa is String) println(coisa.length)</code>, ou declare a variável como <code>String</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou o <code>Unit</code> numa <code>String</code></strong>
+<pre class="file" data-file="uniterro.kt">fun saudar(nome: String) {
+    println("Bom dia, $nome!")
+}
+
+fun main() {
+    val texto: String = saudar("Ana")
+    println(texto)
+}
+</pre>
+<pre class="term">$ kotlinc uniterro.kt -include-runtime -d uniterro.jar
+uniterro.kt:6:25: error: initializer type mismatch: expected 'String', actual 'Unit'.
+    val texto: String = saudar("Ana")
+                        ^^^^^^
+</pre>
+<p>"O valor inicial não combina: esperado <code>'String'</code>, veio <code>'Unit'</code>." A <code>saudar</code> escreve na tela, mas não <strong>devolve</strong> o texto. É a confusão mais comum entre "mostrar" e "devolver". <strong>Como consertar:</strong> faça a função devolver o texto (<code>fun saudacao(nome: String): String = "Bom dia, $nome!"</code>) e mostre com <code>println(saudacao("Ana"))</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Prometeu <code>Nothing</code> e voltou</strong>
+<pre class="file" data-file="nothingerro.kt">fun falhar(mensagem: String): Nothing {
+    println(mensagem)
+}
+
+fun main() {
+    falhar("ops")
+}
+</pre>
+<pre class="term">$ kotlinc nothingerro.kt -include-runtime -d nothingerro.jar
+nothingerro.kt:3:1: error: missing return statement.
+}
+^
+</pre>
+<p>"Falta o comando de retorno." O erro aponta a chave que fecha a função (linha 3, coluna 1): o programa chegaria ao fim dela e voltaria, e quem promete <code>Nothing</code> não pode voltar. Também não há <code>return</code> possível, porque não existe valor do tipo <code>Nothing</code>. <strong>Como consertar:</strong> termine com um <code>throw</code> (<code>throw IllegalStateException(mensagem)</code>), ou, se a função deve voltar, tire o <code>: Nothing</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Quais valores tem</th><th>Onde aparece</th></tr>
+<tr><td><code>Any?</code></td><td>Todos, inclusive <code>null</code></td><td>O topo da árvore; o parâmetro do <code>println</code></td></tr>
+<tr><td><code>Any</code></td><td>Todos, menos <code>null</code></td><td>Listas misturadas; tem <code>toString()</code>, <code>equals()</code>, <code>hashCode()</code></td></tr>
+<tr><td><code>Unit</code></td><td>Um só: <code>Unit</code> (escrito <code>kotlin.Unit</code>)</td><td>Funções sem retorno; <code>() -&gt; Unit</code></td></tr>
+<tr><td><code>Nothing</code></td><td>Nenhum</td><td><code>throw</code>, <code>TODO()</code>, <code>error()</code>, funções que sempre lançam exceção</td></tr>
+<tr><td><code>Nothing?</code></td><td>Só <code>null</code></td><td>O tipo de <code>val nada = null</code></td></tr>
+<tr><td><code>TODO("…")</code></td><td>—</td><td>Lança <code>kotlin.NotImplementedError: An operation is not implemented: …</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O que aparece?</h3>
+<pre class="file" data-file="ex1.kt">fun lavar() {
+    println("lavando")
+}
+
+fun main() {
+    println(lavar())
+}
+</pre>
+<p>A primeira linha é <code>lavando</code>. E a segunda?</p>
+<div class="ex-code">Mostra <input data-answer="kotlin.Unit" aria-label="segunda linha da saída"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual tipo aceita <code>null</code>?</h3>
+<p>Complete para a variável aceitar qualquer valor, até <code>null</code>:</p>
+<div class="ex-code">val coisa: <input data-answer="Any?" aria-label="tipo"> = null</div>
+</div>
+
+<div class="exercise">
+<h3>3. O tipo da função</h3>
+<p>Complete o tipo de retorno de uma função que sempre lança exceção:</p>
+<div class="ex-code">fun parar(motivo: String): <input data-answer="Nothing" aria-label="tipo de retorno"> = throw IllegalStateException(motivo)</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que acontece ao rodar um programa que passa por <code>TODO("cadastro")</code>?</p>
+<label><input type="radio" name="q4"> Nada: o <code>TODO()</code> é só um comentário</label>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> não compila</label>
+<label><input type="radio" name="q4"> Lança <code>kotlin.NotImplementedError: An operation is not implemented: cadastro</code></label>
+<label><input type="radio" name="q4"> Devolve <code>null</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Por que <code>else -&gt; throw IllegalStateException("…")</code> é aceito num <code>when</code> que deve dar <code>Double</code>?</p>
+<label><input type="radio" name="q5"> Porque o <code>throw</code> devolve <code>0.0</code></label>
+<label><input type="radio" name="q5"> Porque o <code>throw</code> é do tipo <code>Nothing</code>, que cabe em qualquer tipo</label>
+<label><input type="radio" name="q5"> Porque o <code>when</code> ignora o <code>else</code></label>
+<label><input type="radio" name="q5"> Porque <code>IllegalStateException</code> é um <code>Double</code></label>
+</div>
+
+<h3>Missão final: a tabela de preços</h3>
+
+<div class="trykotlin" data-goal="out:0.75;;out:4.5;;erro:Produto desconhecido: pizza">
+<p class="try-task"><strong>Missão:</strong> a função <code>precoDe</code> ainda está com <code>TODO(…)</code>, e o programa para com <code>NotImplementedError</code>. Troque o <code>TODO(…)</code> por um <code>when</code>: <code>"pão"</code> vale <code>0.75</code>, <code>"café"</code> vale <code>4.5</code> e qualquer outro produto chama <code>falhar("Produto desconhecido: $produto")</code>. O programa deve mostrar os dois preços e parar na pizza.</p>
+<pre class="script" data-file="main.kt">fun falhar(mensagem: String): Nothing {
+    throw IllegalStateException(mensagem)
+}
+
+fun precoDe(produto: String): Double {
+    TODO("tabela de preços")
+}
+
+fun main() {
+    println(precoDe("pão"))
+    println(precoDe("café"))
+    println(precoDe("pizza"))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun falhar(mensagem: String): Nothing {
+    throw IllegalStateException(mensagem)
+}
+
+fun precoDe(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; falhar("Produto desconhecido: $produto")
+    }
+}
+
+fun main() {
+    println(precoDe("pão"))
+    println(precoDe("café"))
+    println(precoDe("pizza"))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>Any</code> aceita qualquer valor menos <code>null</code>, e só sabe <code>toString()</code>, <code>equals()</code> e <code>hashCode()</code>; para o resto, pergunte com <code>is</code>.</li>
+  <li><code>Any?</code> está no topo de todos os tipos: aceita tudo, até <code>null</code>.</li>
+  <li><code>Unit</code> é o que devolve uma função sem retorno: um valor de verdade (<code>kotlin.Unit</code>), ao contrário do <code>void</code> do Java. Não precisa escrever <code>: Unit</code>.</li>
+  <li><code>Nothing</code> é o tipo de quem nunca volta: <code>throw</code>, <code>TODO()</code>, <code>error()</code> e as suas funções que sempre lançam exceção. Ele cabe em qualquer tipo, por isso funciona num <code>when</code> ou depois de um <code>?:</code>.</li>
+  <li><code>TODO("…")</code> deixa o programa compilar e, se for executado, lança <code>kotlin.NotImplementedError: An operation is not implemented: …</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
