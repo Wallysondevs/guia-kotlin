@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Variância (in e out) — quando uma caixa de String serve como caixa de Any | Guia Kotlin</title>
+<meta name="description" content="Variância no Kotlin para quem nunca programou: por que List&lt;String&gt; serve como List&lt;Any&gt; e MutableList&lt;String&gt; não serve como MutableList&lt;Any&gt; (o erro real e o ClassCastException), out para quem produz, in para quem consome, Comparator&lt;in T&gt;, as projeções MutableList&lt;out Number&gt; e a projeção estrela List&lt;*&gt;, com os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Variância (in e out)</span></h1>
+
+<p class="intro">Todo <code>String</code> é um <code>Any</code>: um texto é "alguma coisa". Então uma lista de textos é uma lista de "alguma coisa"? Para a <code>List</code>, sim. Para a <code>MutableList</code>, o Kotlin diz <strong>não</strong>, e recusa o programa. Essa diferença tem nome: <strong>variância</strong>, a regra que diz quando uma <code>Caixa&lt;String&gt;</code> pode ser usada no lugar de uma <code>Caixa&lt;Any&gt;</code>. Nesta aula você vai ver o porquê, com o erro real, e as duas palavras que resolvem: <code>out</code> ("para fora") e <code>in</code> ("para dentro").</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Por que <code>List&lt;String&gt;</code> serve como <code>List&lt;Any&gt;</code>, e <code>MutableList&lt;String&gt;</code> não serve como <code>MutableList&lt;Any&gt;</code>.</li>
+  <li><code>out T</code>: a classe só <strong>entrega</strong> <code>T</code> (produtora).</li>
+  <li><code>in T</code>: a classe só <strong>recebe</strong> <code>T</code> (consumidora).</li>
+  <li>A variância que já vem na biblioteca: <code>List&lt;out E&gt;</code>, <code>Comparator&lt;in T&gt;</code>.</li>
+  <li>As projeções no uso: <code>MutableList&lt;out Number&gt;</code>, <code>MutableList&lt;in Int&gt;</code> e a estrela <code>List&lt;*&gt;</code>.</li>
+  <li>Os erros reais do <code>kotlinc</code> sobre <code>in</code> e <code>out</code>.</li>
+</ul>
+</div>
+
+<p>Esta aula continua <a href="genericos.html">Genéricos</a> e <a href="genericos-classes.html">Classes e Funções Genéricas</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a vitrine e a caixa de doações</h2>
+<p>Na padaria há duas coisas com etiqueta:</p>
+<ul>
+  <li>a <strong>vitrine de doces</strong>: dela só <strong>sai</strong> coisa (a cliente olha e pega). Se alguém pede "uma vitrine de comida", a vitrine de doces serve: tudo o que sair dela é comida. Isso é o <code>out</code>.</li>
+  <li>a <strong>caixa de doações</strong> "aceito qualquer coisa": nela só <strong>entra</strong> coisa. Se alguém precisa de "uma caixa que aceite roupas", a caixa de qualquer coisa serve: aceita roupas também. Isso é o <code>in</code>.</li>
+</ul>
+<p>E um <strong>pote</strong> de onde sai e onde entra (o pote de açúcar)? Aí não dá para trocar: um pote "de comida qualquer" no lugar do pote de açúcar deixaria entrar sal. A <code>MutableList</code> é um pote.</p>
+
+<hr>
+
+<h2>1. O problema: <code>List</code> sim, <code>MutableList</code> não</h2>
+<p>Uma função que mostra "qualquer coisa" aceita uma lista de textos e uma de números:</p>
+
+<pre class="file" data-file="v1.kt">fun mostrarTodos(itens: List&lt;Any&gt;) {
+    for (item in itens) {
+        println("- $item")
+    }
+}
+
+fun main() {
+    val nomes: List&lt;String&gt; = listOf("Ana", "Bia")
+    val notas: List&lt;Int&gt; = listOf(8, 10)
+    mostrarTodos(nomes)
+    mostrarTodos(notas)
+}
+</pre>
+
+<pre class="term">$ kotlinc v1.kt -include-runtime -d v1.jar
+$ java -jar v1.jar
+- Ana
+- Bia
+- 8
+- 10
+</pre>
+
+<p>Agora uma função que <strong>acrescenta</strong> numa lista de "qualquer coisa":</p>
+
+<pre class="file" data-file="v2.kt">fun acrescentar(itens: MutableList&lt;Any&gt;) {
+    itens.add(42)
+}
+
+fun main() {
+    val nomes: MutableList&lt;String&gt; = mutableListOf("Ana", "Bia")
+    acrescentar(nomes)
+    println(nomes)
+}
+</pre>
+
+<pre class="term">$ kotlinc v2.kt -include-runtime -d v2.jar
+v2.kt:7:17: error: argument type mismatch: actual type is 'MutableList&lt;String&gt;', but 'MutableList&lt;Any&gt;' was expected.
+    acrescentar(nomes)
+                ^^^^^
+</pre>
+
+<p>"Veio <code>'MutableList&lt;String&gt;'</code>, esperava <code>'MutableList&lt;Any&gt;'</code>." O Kotlin recusou, e com razão: a função <code>acrescentar</code> põe o número <code>42</code> na lista. Se ela aceitasse a lista de nomes, a lista de <strong>textos</strong> ficaria com um <strong>número</strong> dentro.</p>
+
+<h3>O que aconteceria (forçando)</h3>
+<p>Dá para enganar o Kotlin com um <code>as</code>. Ele avisa, compila, e o problema aparece rodando:</p>
+
+<pre class="file" data-file="v16.kt">fun main() {
+    val nomes: MutableList&lt;String&gt; = mutableListOf("Ana", "Bia")
+    val qualquer = nomes as MutableList&lt;Any&gt;
+    qualquer.add(42)
+    println(nomes)
+    val ultimo: String = nomes[2]
+    println(ultimo.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc v16.kt -include-runtime -d v16.jar
+v16.kt:3:26: warning: unchecked cast of 'MutableList&lt;String&gt;' to 'MutableList&lt;Any&gt;'.
+    val qualquer = nomes as MutableList&lt;Any&gt;
+                         ^^^^^^^^^^^^^^^^^^^
+$ java -jar v16.jar
+[Ana, Bia, 42]
+Exception in thread "main" java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+	at V16Kt.main(v16.kt:6)
+	at V16Kt.main(v16.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>warning: unchecked cast</dt><dd>"Conversão não conferida": o Kotlin avisa que não tem como garantir esse <code>as</code> (a etiqueta é apagada na JVM, como você viu em <a href="genericos.html">Genéricos</a>).</dd>
+  <dt>[Ana, Bia, 42]</dt><dd>A "lista de textos" agora tem um número. As duas variáveis apontam para a <strong>mesma</strong> lista.</dd>
+  <dt>ClassCastException … at V16Kt.main(v16.kt:6)</dt><dd>Na linha 6, o Kotlin tirou o item 2 de uma lista que dizia "só textos" e recebeu um <code>Integer</code>. Foi exatamente isso que o erro do <code>v2.kt</code> evitou.</dd>
+</dl>
+
+<p>E por que a <code>List</code> pode? Porque a <code>List</code> do Kotlin é só de leitura: ela não tem <code>add</code>. De uma lista de textos só <strong>saem</strong> textos, e todo texto é um <code>Any</code>. É a vitrine. A <code>MutableList</code> tem <code>add</code>: é o pote.</p>
+
+<hr>
+
+<h2>2. <code>out</code>: a classe que só entrega</h2>
+<p>Com as suas classes genéricas, o Kotlin começa desconfiado: uma <code>Vitrine&lt;String&gt;</code> não serve como <code>Vitrine&lt;Any&gt;</code>, mesmo que a vitrine só mostre:</p>
+
+<pre class="file" data-file="v4.kt">class Vitrine&lt;T&gt;(private val item: T) {
+    fun ver(): T = item
+}
+
+fun main() {
+    val doces: Vitrine&lt;String&gt; = Vitrine("sonho")
+    val qualquer: Vitrine&lt;Any&gt; = doces
+    println(qualquer.ver())
+}
+</pre>
+
+<pre class="term">$ kotlinc v4.kt -include-runtime -d v4.jar
+v4.kt:7:34: error: initializer type mismatch: expected 'Vitrine&lt;Any&gt;', actual 'Vitrine&lt;String&gt;'.
+    val qualquer: Vitrine&lt;Any&gt; = doces
+                                 ^^^^^
+</pre>
+
+<p>Você promete que a vitrine só entrega <code>T</code>, nunca recebe, escrevendo <code>out</code> antes do <code>T</code>:</p>
+
+<pre class="file" data-file="v5.kt">class Vitrine&lt;out T&gt;(private val item: T) {
+    fun ver(): T = item
+}
+
+fun mostrar(v: Vitrine&lt;Any&gt;) {
+    println("Na vitrine: ${v.ver()}")
+}
+
+fun main() {
+    val doces: Vitrine&lt;String&gt; = Vitrine("sonho")
+    val qualquer: Vitrine&lt;Any&gt; = doces
+    println(qualquer.ver())
+    mostrar(doces)
+    mostrar(Vitrine(12.5))
+}
+</pre>
+
+<pre class="term">$ kotlinc v5.kt -include-runtime -d v5.jar
+$ java -jar v5.jar
+sonho
+Na vitrine: sonho
+Na vitrine: 12.5
+</pre>
+
+<dl class="anatomy">
+  <dt>class Vitrine&lt;out T&gt;</dt><dd>"<code>T</code> só sai desta classe." Com essa promessa, uma <code>Vitrine&lt;String&gt;</code> <strong>é</strong> uma <code>Vitrine&lt;Any&gt;</code>: a ordem "<code>String</code> é <code>Any</code>" passa para as vitrines. O nome técnico é <strong>covariância</strong> ("variar junto").</dd>
+  <dt>private val item: T</dt><dd>O item fica escondido (<code>private</code>, de <a href="visibilidade.html">Visibilidade</a>) e só sai pela função <code>ver()</code>.</dd>
+  <dt>fun ver(): T</dt><dd><code>T</code> como <strong>retorno</strong>: uma posição "de saída". Permitido com <code>out</code>.</dd>
+  <dt>mostrar(Vitrine(12.5))</dt><dd>Uma <code>Vitrine&lt;Double&gt;</code> também serve onde se pede <code>Vitrine&lt;Any&gt;</code>.</dd>
+</dl>
+
+<h3>O Kotlin cobra a promessa</h3>
+<p>Uma função que <strong>recebe</strong> um <code>T</code> quebraria a promessa, e o <code>kotlinc</code> confere:</p>
+
+<pre class="file" data-file="v6.kt">class Vitrine&lt;out T&gt;(private var item: T) {
+    fun ver(): T = item
+    fun trocar(novo: T) {
+        item = novo
+    }
+}
+
+fun main() {
+    println(Vitrine("sonho").ver())
+}
+</pre>
+
+<pre class="term">$ kotlinc v6.kt -include-runtime -d v6.jar
+v6.kt:3:22: error: type parameter 'T' is declared as 'out' but occurs in 'in' position in type 'T (of class Vitrine&lt;out T&gt;)'.
+    fun trocar(novo: T) {
+                     ^
+</pre>
+
+<p>"O parâmetro de tipo <code>'T'</code> foi declarado como <code>out</code>, mas aparece numa posição <code>in</code>." Um parâmetro de função é uma porta de <strong>entrada</strong>. Se a vitrine de doces aceitasse <code>trocar</code>, alguém com a "vitrine de qualquer coisa" poderia pôr um número na vitrine de doces: o mesmo problema da <code>MutableList</code>.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Na vitrine: sonho;;src:&lt;out T&gt;">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a <code>Vitrine&lt;String&gt;</code> não serve onde a função pede <code>Vitrine&lt;Any&gt;</code>. Como a vitrine só entrega o item, prometa isso: troque <code>class Vitrine&lt;T&gt;</code> por <code>class Vitrine&lt;out T&gt;</code>. A saída deve ser <code>Na vitrine: sonho</code>.</p>
+<pre class="script" data-file="main.kt">class Vitrine&lt;T&gt;(private val item: T) {
+    fun ver(): T = item
+}
+
+fun mostrar(v: Vitrine&lt;Any&gt;) {
+    println("Na vitrine: ${v.ver()}")
+}
+
+fun main() {
+    val doces: Vitrine&lt;String&gt; = Vitrine("sonho")
+    mostrar(doces)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Vitrine&lt;out T&gt;(private val item: T) {
+    fun ver(): T = item
+}
+
+fun mostrar(v: Vitrine&lt;Any&gt;) {
+    println("Na vitrine: ${v.ver()}")
+}
+
+fun main() {
+    val doces: Vitrine&lt;String&gt; = Vitrine("sonho")
+    mostrar(doces)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>in</code>: a classe que só recebe</h2>
+<p>O contrário da vitrine: uma lixeira (ou a caixa de doações) em que só <strong>entra</strong> coisa. Uma lixeira que aceita qualquer coisa serve onde se pede uma lixeira de papel:</p>
+
+<pre class="file" data-file="v7.kt">class Lixeira&lt;in T&gt; {
+    fun jogar(item: T) {
+        println("Jogou fora: $item")
+    }
+}
+
+fun limparTextos(lixeira: Lixeira&lt;String&gt;) {
+    lixeira.jogar("papel de bala")
+    lixeira.jogar("nota fiscal")
+}
+
+fun main() {
+    val geral: Lixeira&lt;Any&gt; = Lixeira()
+    limparTextos(geral)
+    geral.jogar(42)
+    val deTexto: Lixeira&lt;String&gt; = geral
+    deTexto.jogar("guardanapo")
+}
+</pre>
+
+<pre class="term">$ kotlinc v7.kt -include-runtime -d v7.jar
+$ java -jar v7.jar
+Jogou fora: papel de bala
+Jogou fora: nota fiscal
+Jogou fora: 42
+Jogou fora: guardanapo
+</pre>
+
+<dl class="anatomy">
+  <dt>class Lixeira&lt;in T&gt;</dt><dd>"<code>T</code> só entra nesta classe." Com essa promessa, uma <code>Lixeira&lt;Any&gt;</code> <strong>é</strong> uma <code>Lixeira&lt;String&gt;</code>: a ordem fica <strong>ao contrário</strong> da dos tipos (<code>String</code> é <code>Any</code>, mas <code>Lixeira&lt;Any&gt;</code> é <code>Lixeira&lt;String&gt;</code>). O nome técnico é <strong>contravariância</strong>.</dd>
+  <dt>fun jogar(item: T)</dt><dd><code>T</code> como <strong>parâmetro</strong>: uma posição "de entrada". Permitido com <code>in</code>.</dd>
+  <dt>limparTextos(geral)</dt><dd>A função pede uma lixeira de textos; a lixeira geral aceita textos (e tudo o mais), então serve.</dd>
+</dl>
+
+<p>A recíproca não vale: uma lixeira <strong>só de textos</strong> não serve onde se pede uma que aceite qualquer coisa (alguém jogaria o <code>42</code> nela):</p>
+
+<pre class="file" data-file="v8.kt">class Lixeira&lt;in T&gt; {
+    fun jogar(item: T) {
+        println("Jogou fora: $item")
+    }
+}
+
+fun main() {
+    val deTexto: Lixeira&lt;String&gt; = Lixeira()
+    val geral: Lixeira&lt;Any&gt; = deTexto
+}
+</pre>
+
+<pre class="term">$ kotlinc v8.kt -include-runtime -d v8.jar
+v8.kt:9:31: error: initializer type mismatch: expected 'Lixeira&lt;Any&gt;', actual 'Lixeira&lt;String&gt;'.
+    val geral: Lixeira&lt;Any&gt; = deTexto
+                              ^^^^^^^
+</pre>
+
+<p>E, como no <code>out</code>, o Kotlin cobra a promessa: uma classe <code>in T</code> que tenta <strong>devolver</strong> um <code>T</code> é recusada.</p>
+
+<pre class="file" data-file="v9.kt">class Lixeira&lt;in T&gt; {
+    private val itens = mutableListOf&lt;T&gt;()
+    fun jogar(item: T) {
+        itens.add(item)
+    }
+    fun ultimo(): T = itens.last()
+}
+
+fun main() {
+    Lixeira&lt;String&gt;().jogar("papel")
+}
+</pre>
+
+<pre class="term">$ kotlinc v9.kt -include-runtime -d v9.jar
+v9.kt:6:19: error: type parameter 'T' is declared as 'in' but occurs in 'out' position in type 'T (of class Lixeira&lt;in T&gt;)'.
+    fun ultimo(): T = itens.last()
+                  ^
+</pre>
+
+<p>"Declarado como <code>in</code>, mas aparece numa posição <code>out</code>": o retorno de <code>ultimo()</code> é uma saída.</p>
+
+<div class="tip">
+<strong>Para lembrar: quem produz, <code>out</code>; quem consome, <code>in</code></strong>
+<p>A documentação do Kotlin resume assim: <em>"Consumer in, Producer out!"</em> ("consumidor, <code>in</code>; produtor, <code>out</code>"). Se o <code>T</code> só aparece como <strong>retorno</strong>, a classe produz: <code>out</code>. Se só aparece como <strong>parâmetro</strong>, ela consome: <code>in</code>. Se aparece nos dois, nenhum dos dois (o tipo fica <strong>invariante</strong>, como a <code>MutableList</code>).</p>
+</div>
+
+<hr>
+
+<h2>4. A variância que já vem pronta</h2>
+<p>A biblioteca do Kotlin já declara a variância dos tipos dela. Na documentação, a <code>List</code> aparece como <code>interface List&lt;out E&gt;</code>, e o <code>Comparator</code> (a "régua" que diz qual de dois vem antes, usada por <code>sortedWith</code>) como <code>Comparator&lt;in T&gt;</code>:</p>
+
+<pre class="file" data-file="v15.kt">fun main() {
+    val nomes: MutableList&lt;String&gt; = mutableListOf("Ana", "Bia")
+    val leitura: List&lt;Any&gt; = nomes
+    println(leitura)
+    val porTamanho: Comparator&lt;Any&gt; = compareBy { it.toString().length }
+    val doces = listOf("sonho", "bolo", "pudim de leite", "pé")
+    println(doces.sortedWith(porTamanho))
+    val numeros = listOf(1000, 7, 42)
+    println(numeros.sortedWith(porTamanho))
+}
+</pre>
+
+<pre class="term">$ kotlinc v15.kt -include-runtime -d v15.jar
+$ java -jar v15.jar
+[Ana, Bia]
+[pé, bolo, sonho, pudim de leite]
+[7, 42, 1000]
+</pre>
+
+<dl class="anatomy">
+  <dt>val leitura: List&lt;Any&gt; = nomes</dt><dd>A <code>MutableList&lt;String&gt;</code> virou uma <code>List&lt;Any&gt;</code> só de leitura: pela variável <code>leitura</code> não há <code>add</code>, então é seguro.</dd>
+  <dt>Comparator&lt;Any&gt;</dt><dd>Uma régua que sabe comparar <strong>qualquer coisa</strong> (pelo tamanho do texto, com <code>compareBy</code>, de <a href="ordenar.html">Ordenando</a>).</dd>
+  <dt>doces.sortedWith(porTamanho)</dt><dd>Para ordenar textos, o <code>sortedWith</code> pede um <code>Comparator&lt;String&gt;</code>. Como o <code>Comparator</code> é <code>in</code>, a régua de <code>Any</code> serve. E a mesma régua ordenou os números.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Variância na hora de usar: projeções</h2>
+<p>A <code>MutableList</code> é invariante, porque tem <code>add</code> (entrada) e <code>get</code> (saída). Mas uma <strong>função</strong> pode dizer que, naquele lugar, só vai usar um dos lados. Isso se chama <strong>projeção</strong>, e se escreve no tipo do parâmetro:</p>
+
+<pre class="file" data-file="v10.kt">fun somar(numeros: MutableList&lt;out Number&gt;): Double {
+    var total = 0.0
+    for (n in numeros) {
+        total += n.toDouble()
+    }
+    return total
+}
+
+fun preencher(destino: MutableList&lt;in Int&gt;) {
+    destino.add(1)
+    destino.add(2)
+}
+
+fun main() {
+    val inteiros: MutableList&lt;Int&gt; = mutableListOf(3, 4)
+    val decimais: MutableList&lt;Double&gt; = mutableListOf(0.5, 1.5)
+    println(somar(inteiros))
+    println(somar(decimais))
+    val qualquer: MutableList&lt;Any&gt; = mutableListOf("início")
+    preencher(qualquer)
+    println(qualquer)
+}
+</pre>
+
+<pre class="term">$ kotlinc v10.kt -include-runtime -d v10.jar
+$ java -jar v10.jar
+7.0
+2.0
+[início, 1, 2]
+</pre>
+
+<dl class="anatomy">
+  <dt>MutableList&lt;out Number&gt;</dt><dd>"Uma lista mutável de algum tipo de número, de onde eu só vou <strong>ler</strong>." Aceita <code>MutableList&lt;Int&gt;</code> e <code>MutableList&lt;Double&gt;</code>. Cada item sai como <code>Number</code>, e <code>toDouble()</code> funciona.</dd>
+  <dt>MutableList&lt;in Int&gt;</dt><dd>"Uma lista mutável em que cabe <code>Int</code>, onde eu só vou <strong>pôr</strong>." Aceita <code>MutableList&lt;Int&gt;</code>, <code>MutableList&lt;Number&gt;</code> e <code>MutableList&lt;Any&gt;</code>.</dd>
+</dl>
+
+<p>Dentro da <code>somar</code>, o Kotlin proíbe o <code>add</code>:</p>
+
+<pre class="file" data-file="v11.kt">fun somar(numeros: MutableList&lt;out Number&gt;): Double {
+    numeros.add(10)
+    return 0.0
+}
+
+fun main() {
+    println(somar(mutableListOf(1, 2)))
+}
+</pre>
+
+<pre class="term">$ kotlinc v11.kt -include-runtime -d v11.jar
+v11.kt:2:17: error: receiver type 'MutableList&lt;out Number&gt;' contains out projection which prohibits the use of 'fun add(element: E): Boolean'.
+    numeros.add(10)
+                ^^
+</pre>
+
+<p>"O tipo <code>'MutableList&lt;out Number&gt;'</code> tem uma projeção <code>out</code>, que proíbe usar o <code>add</code>." Faz sentido: a lista podia ser de <code>Double</code>, e o <code>10</code> é <code>Int</code>.</p>
+
+<p>A projeção também funciona com as suas classes. A <code>Vitrine&lt;T&gt;</code> sem <code>out</code> na declaração (a do <code>v4.kt</code>, que deu erro) é aceita se a variável pedir <code>Vitrine&lt;out Any&gt;</code>:</p>
+
+<pre class="file" data-file="v17.kt">class Vitrine&lt;T&gt;(private val item: T) {
+    fun ver(): T = item
+}
+
+fun main() {
+    val doces: Vitrine&lt;String&gt; = Vitrine("sonho")
+    val qualquer: Vitrine&lt;out Any&gt; = doces
+    println(qualquer.ver())
+}
+</pre>
+
+<pre class="term">$ kotlinc v17.kt -include-runtime -d v17.jar
+$ java -jar v17.jar
+sonho
+</pre>
+
+<h3>A projeção estrela: <code>List&lt;*&gt;</code></h3>
+<p>Quando não importa o tipo dos itens, só a lista em si (quantos itens, se está vazia), use <code>*</code>, a <strong>projeção estrela</strong>: "uma lista de algum tipo que eu não sei qual é":</p>
+
+<pre class="file" data-file="v12.kt">fun descrever(lista: List&lt;*&gt;) {
+    println("${lista.size} itens; o primeiro é ${lista.firstOrNull()}")
+}
+
+fun main() {
+    descrever(listOf("pão", "café"))
+    descrever(listOf(8, 7, 10))
+    descrever(listOf&lt;Double&gt;())
+    val qualquer: List&lt;*&gt; = listOf("Ana", 3)
+    val primeiro: Any? = qualquer[0]
+    println(primeiro)
+}
+</pre>
+
+<pre class="term">$ kotlinc v12.kt -include-runtime -d v12.jar
+$ java -jar v12.jar
+2 itens; o primeiro é pão
+3 itens; o primeiro é 8
+0 itens; o primeiro é null
+Ana
+</pre>
+
+<dl class="anatomy">
+  <dt>List&lt;*&gt;</dt><dd>Aceita lista de qualquer tipo. É o mesmo que <code>List&lt;out Any?&gt;</code>: dá para ler, e o que sai é <code>Any?</code>.</dd>
+  <dt>val primeiro: Any? = qualquer[0]</dt><dd>O item sai como <code>Any?</code> ("qualquer coisa, talvez nula"): o Kotlin não sabe mais que isso.</dd>
+</dl>
+
+<p>Com <code>*</code>, ler é permitido, mas não dá para usar o item como texto (ele é <code>Any?</code>) nem pôr nada numa <code>MutableList&lt;*&gt;</code>: veja os dois erros em <a href="#errado">Quando dá errado</a>.</p>
+
+<hr>
+
+<h2 id="formas">Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Como o <code>T</code> é usado</th><th>Declare</th><th>Uma <code>X&lt;String&gt;</code> serve como <code>X&lt;Any&gt;</code>?</th><th>Exemplo da biblioteca</th></tr>
+<tr><td>Só sai (retornos)</td><td><code>class X&lt;out T&gt;</code></td><td>Sim</td><td><code>List&lt;out E&gt;</code>, <code>Pair&lt;out A, out B&gt;</code></td></tr>
+<tr><td>Só entra (parâmetros)</td><td><code>class X&lt;in T&gt;</code></td><td>Não; o contrário: <code>X&lt;Any&gt;</code> serve como <code>X&lt;String&gt;</code></td><td><code>Comparator&lt;in T&gt;</code></td></tr>
+<tr><td>Entra e sai</td><td><code>class X&lt;T&gt;</code></td><td>Não (invariante)</td><td><code>MutableList&lt;E&gt;</code></td></tr>
+<tr><td>Uma função só lê de uma <code>MutableList</code></td><td><code>MutableList&lt;out Number&gt;</code></td><td colspan="2">Aceita listas de <code>Int</code>, <code>Double</code>…; proíbe <code>add</code></td></tr>
+<tr><td>Uma função só põe numa <code>MutableList</code></td><td><code>MutableList&lt;in Int&gt;</code></td><td colspan="2">Aceita listas de <code>Int</code>, <code>Number</code>, <code>Any</code></td></tr>
+<tr><td>O tipo dos itens não importa</td><td><code>List&lt;*&gt;</code></td><td colspan="2">Lê como <code>Any?</code>; nada entra</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Lista mutável de um tipo no lugar de outra</strong>
+<pre class="file" data-file="v3.kt">fun main() {
+    val nomes: MutableList&lt;String&gt; = mutableListOf("Ana", "Bia")
+    val qualquer: MutableList&lt;Any&gt; = nomes
+    println(qualquer)
+}
+</pre>
+<pre class="term">$ kotlinc v3.kt -include-runtime -d v3.jar
+v3.kt:3:38: error: initializer type mismatch: expected 'MutableList&lt;Any&gt;', actual 'MutableList&lt;String&gt;'.
+    val qualquer: MutableList&lt;Any&gt; = nomes
+                                     ^^^^^
+</pre>
+<p>A <code>MutableList</code> é invariante: <code>MutableList&lt;String&gt;</code> e <code>MutableList&lt;Any&gt;</code> não se trocam. <strong>Como consertar:</strong> se você só vai ler, use <code>List&lt;Any&gt;</code> (seção 4) ou <code>MutableList&lt;out Any&gt;</code> (seção 5); se precisa de uma lista de "qualquer coisa" de verdade, crie uma nova: <code>val qualquer: MutableList&lt;Any&gt; = nomes.toMutableList()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>out</code> com o <code>T</code> entrando, <code>in</code> com o <code>T</code> saindo</strong>
+<p>São os erros das seções 2 e 3: <code>type parameter 'T' is declared as 'out' but occurs in 'in' position</code> (uma função recebe <code>T</code> numa classe <code>out T</code>) e <code>type parameter 'T' is declared as 'in' but occurs in 'out' position</code> (uma função devolve <code>T</code> numa classe <code>in T</code>). <strong>Como consertar:</strong> tire a função que quebra a promessa, ou tire o <code>out</code>/<code>in</code> e deixe o tipo invariante.</p>
+</div>
+
+<div class="cenario">
+<strong>Pôr item numa lista com estrela</strong>
+<pre class="file" data-file="v13.kt">fun main() {
+    val lista: MutableList&lt;*&gt; = mutableListOf("Ana", "Bia")
+    lista.add("Caio")
+}
+</pre>
+<pre class="term">$ kotlinc v13.kt -include-runtime -d v13.jar
+v13.kt:3:15: error: receiver type 'MutableList&lt;*&gt;' contains star projection which prohibits the use of 'fun add(element: E): Boolean'.
+    lista.add("Caio")
+              ^^^^^^
+</pre>
+<p>"O tipo tem uma projeção estrela, que proíbe o <code>add</code>." Se o Kotlin não sabe de que tipo é a lista, não pode deixar entrar nada. <strong>Como consertar:</strong> use o tipo de verdade, <code>MutableList&lt;String&gt;</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Usar o item de uma <code>List&lt;*&gt;</code> como texto</strong>
+<pre class="file" data-file="v14.kt">fun main() {
+    val lista: List&lt;*&gt; = listOf("Ana", "Bia")
+    println(lista[0].length)
+}
+</pre>
+<pre class="term">$ kotlinc v14.kt -include-runtime -d v14.jar
+v14.kt:3:22: error: unresolved reference 'length' on receiver of type 'Any?'.
+    println(lista[0].length)
+                     ^^^^^^
+</pre>
+<p>O item sai como <code>Any?</code>, que não tem <code>length</code>. <strong>Como consertar:</strong> confira o tipo antes, com um smart cast: <code>val p = lista[0]; if (p is String) println(p.length)</code> (<a href="is-as.html">is, as e Smart Cast</a>), ou use o tipo certo na variável.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>class X&lt;out T&gt;</code></td><td><code>T</code> só sai; <code>X&lt;String&gt;</code> serve como <code>X&lt;Any&gt;</code> (covariante)</td></tr>
+<tr><td><code>class X&lt;in T&gt;</code></td><td><code>T</code> só entra; <code>X&lt;Any&gt;</code> serve como <code>X&lt;String&gt;</code> (contravariante)</td></tr>
+<tr><td><code>class X&lt;T&gt;</code></td><td>Sem troca nenhuma (invariante)</td></tr>
+<tr><td><code>MutableList&lt;out Number&gt;</code></td><td>Projeção: só leitura, aceita lista de qualquer número</td></tr>
+<tr><td><code>MutableList&lt;in Int&gt;</code></td><td>Projeção: só escrita de <code>Int</code></td></tr>
+<tr><td><code>List&lt;*&gt;</code></td><td>Projeção estrela: lista de algum tipo; lê <code>Any?</code></td></tr>
+<tr><td><code>List&lt;out E&gt;</code>, <code>Comparator&lt;in T&gt;</code>, <code>MutableList&lt;E&gt;</code></td><td>A variância de alguns tipos da biblioteca</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Quem só entrega</h3>
+<p>Complete a classe que só devolve <code>T</code>:</p>
+<div class="ex-code">class Forno&lt;<input data-answer="out" aria-label="modificador"> T&gt;(private val fornada: T) { fun tirar(): T = fornada }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quem só recebe</h3>
+<p>Complete a classe que só recebe <code>T</code>:</p>
+<div class="ex-code">class Balanca&lt;<input data-answer="in" aria-label="modificador"> T&gt; { fun pesar(item: T) { println("Pesando $item") } }</div>
+</div>
+
+<div class="exercise">
+<h3>3. Compila?</h3>
+<p><code>val qualquer: List&lt;Any&gt; = listOf("Ana", "Bia")</code> compila? (Responda <code>sim</code> ou <code>não</code>.)</p>
+<div class="ex-code"><input data-answer="sim|Sim" aria-label="sim ou não"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Por que <code>MutableList&lt;String&gt;</code> não serve como <code>MutableList&lt;Any&gt;</code>?</p>
+<label><input type="radio" name="q4"> Porque <code>String</code> não é <code>Any</code></label>
+<label><input type="radio" name="q4"> Porque a <code>MutableList</code> não tem <code>get</code></label>
+<label><input type="radio" name="q4"> Porque pela <code>MutableList&lt;Any&gt;</code> daria para pôr um número na lista de textos</label>
+<label><input type="radio" name="q4"> Porque o Kotlin não aceita listas mutáveis em funções</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Numa função com o parâmetro <code>lista: List&lt;*&gt;</code>, qual é o tipo de <code>lista[0]</code>?</p>
+<label><input type="radio" name="q5"> <code>String</code></label>
+<label><input type="radio" name="q5"> <code>Any?</code></label>
+<label><input type="radio" name="q5"> <code>Nothing</code></label>
+<label><input type="radio" name="q5"> <code>*</code></label>
+</div>
+
+<h3>Missão final: a lixeira que aceita tudo</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Jogou fora: guardanapo;;src:&lt;in T&gt;">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a <code>Lixeira&lt;Any&gt;</code> não serve onde se pede <code>Lixeira&lt;String&gt;</code>. Como a lixeira só recebe itens, prometa isso: troque <code>class Lixeira&lt;T&gt;</code> por <code>class Lixeira&lt;in T&gt;</code>. A saída deve terminar com <code>Jogou fora: guardanapo</code>.</p>
+<pre class="script" data-file="main.kt">class Lixeira&lt;T&gt; {
+    fun jogar(item: T) {
+        println("Jogou fora: $item")
+    }
+}
+
+fun limparTextos(lixeira: Lixeira&lt;String&gt;) {
+    lixeira.jogar("guardanapo")
+}
+
+fun main() {
+    val geral: Lixeira&lt;Any&gt; = Lixeira()
+    geral.jogar(42)
+    limparTextos(geral)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Lixeira&lt;in T&gt; {
+    fun jogar(item: T) {
+        println("Jogou fora: $item")
+    }
+}
+
+fun limparTextos(lixeira: Lixeira&lt;String&gt;) {
+    lixeira.jogar("guardanapo")
+}
+
+fun main() {
+    val geral: Lixeira&lt;Any&gt; = Lixeira()
+    geral.jogar(42)
+    limparTextos(geral)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Variância é a regra que diz se <code>X&lt;String&gt;</code> serve onde se pede <code>X&lt;Any&gt;</code>.</li>
+  <li><code>out T</code>: a classe só entrega <code>T</code>, e <code>X&lt;String&gt;</code> serve como <code>X&lt;Any&gt;</code>. A <code>List</code> é assim.</li>
+  <li><code>in T</code>: a classe só recebe <code>T</code>, e <code>X&lt;Any&gt;</code> serve como <code>X&lt;String&gt;</code>. O <code>Comparator</code> é assim.</li>
+  <li>Sem <code>in</code> nem <code>out</code>, o tipo é invariante, como a <code>MutableList</code>: deixar trocar permitiria pôr um número numa lista de textos (<code>ClassCastException</code>).</li>
+  <li>O Kotlin cobra a promessa: <code>T</code> de <code>out</code> não entra, <code>T</code> de <code>in</code> não sai.</li>
+  <li>Projeções no uso: <code>MutableList&lt;out Number&gt;</code> (só ler), <code>MutableList&lt;in Int&gt;</code> (só pôr), <code>List&lt;*&gt;</code> (tipo desconhecido, lê <code>Any?</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
