@@ -102,7 +102,7 @@ fun main() {
 
 <p>Antes de pôr a dependência no build, a Ana tentou rodar:</p>
 
-<pre class="term">$ ./gradlew run
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run
 Reusing configuration cache.
 
 &gt; Task :app:compileKotlin FAILED
@@ -151,7 +151,7 @@ Configuration cache entry reused.
 }
 </pre>
 
-<pre class="term">$ ./gradlew run
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run
 Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
 
 &gt; Task :app:run
@@ -199,7 +199,7 @@ Configuration cache entry stored.
 <h2>4. A árvore de dependências</h2>
 <p>Bibliotecas usam outras bibliotecas. Quando a Ana pede a <code>kotlinx-datetime</code>, vem junto o que ela precisa para funcionar: as <strong>dependências transitivas</strong> ("de tabela"). A tarefa <code>dependencies</code> mostra a árvore inteira. Como as dependências são do subprojeto <code>app</code>, o nome da tarefa vai com <code>:app:</code> na frente; <code>--configuration runtimeClasspath</code> pede só o que vai junto quando o programa roda:</p>
 
-<pre class="term">$ ./gradlew :app:dependencies --configuration runtimeClasspath
+<pre class="term" data-cwd="~/padaria">$ ./gradlew :app:dependencies --configuration runtimeClasspath
 Calculating task graph as no cached configuration is available for tasks: :app:dependencies --configuration runtimeClasspath
 
 &gt; Task :app:dependencies
@@ -240,7 +240,7 @@ Configuration cache entry stored.
 
 <p>O Gradle baixa cada biblioteca uma vez só e guarda numa pasta da Ana, que serve para todos os projetos dela:</p>
 
-<pre class="term">$ ls ~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx
+<pre class="term" data-cwd="~/padaria">$ ls ~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx
 kotlinx-coroutines-bom       kotlinx-datetime
 kotlinx-coroutines-core-jvm  kotlinx-datetime-jvm
 </pre>
@@ -269,7 +269,7 @@ guava = { module = "com.google.guava:guava", version.ref = "guava" }
 }
 </pre>
 
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 Pedido feito em 2026-12-02
 Faltam 23 dias para o Natal
 O boleto vence em 2027-01-01
@@ -300,7 +300,7 @@ O boleto vence em 2027-01-01
 <p>A Ana digitou <code>0.9.9</code> em vez de <code>0.8.0</code>:</p>
 <pre class="file" data-file="app/build.gradle.kts">    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.9")
 </pre>
-<pre class="term">$ ./gradlew run
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run
 Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
 
 1 problem was found storing the configuration cache.
@@ -343,7 +343,7 @@ Configuration cache entry discarded due to serialization error.
 <div class="cenario">
 <strong>Sem o bloco <code>repositories</code></strong>
 <p>A Ana apagou, sem querer, o bloco <code>repositories { mavenCentral() }</code>:</p>
-<pre class="term">$ ./gradlew run
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run
 Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
 
 1 problem was found storing the configuration cache.
@@ -379,7 +379,7 @@ Configuration cache entry discarded due to serialization error.
 
 <div class="cenario">
 <strong><code>dependencies</code> na pasta de cima</strong>
-<pre class="term">$ ./gradlew dependencies --configuration runtimeClasspath
+<pre class="term" data-cwd="~/padaria">$ ./gradlew dependencies --configuration runtimeClasspath
 Calculating task graph as no cached configuration is available for tasks: dependencies --configuration runtimeClasspath
 
 FAILURE: Build failed with an exception.

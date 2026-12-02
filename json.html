@@ -169,7 +169,7 @@ fun main() {
 }
 </pre>
 
-<pre class="term">$ ./gradlew run
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run
 Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
 
 &gt; Task :app:run
@@ -221,7 +221,7 @@ fun main() {
 }
 </pre>
 
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 Gravei 2 produtos em estoque.json
 Pão francês: 120 unidades
 Sonho: 12 unidades
@@ -270,7 +270,7 @@ fun main() {
 }
 </pre>
 
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 Produto(nome=Sonho, preco=3.5, estoque=0)
 </pre>
 
@@ -300,7 +300,7 @@ Produto(nome=Sonho, preco=3.5, estoque=0)
 <strong>JSON quebrado: faltou o <code>}</code></strong>
 <pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"estoque":12""")
 </pre>
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 {"nome":"Pão francês","preco":0.75,"estoque":120}
 Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Expected end of the object '}', but had 'EOF' instead at path: $
 JSON input: {"nome":"Sonho","preco":3.5,"estoque":12
@@ -334,7 +334,7 @@ BUILD FAILED in 1s
 <strong>Uma chave que a classe não tem</strong>
 <pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"estoque":12,"sabor":"creme"}""")
 </pre>
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 {"nome":"Pão francês","preco":0.75,"estoque":120}
 Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Unexpected JSON token at offset 42: Encountered an unknown key 'sabor' at path: $
 Use 'ignoreUnknownKeys = true' in 'Json {}' builder or '@JsonIgnoreUnknownKeys' annotation to ignore unknown keys.
@@ -352,7 +352,7 @@ JSON input: {"nome":"Sonho","preco":3.5,"estoque":12,"sabor":"creme"}
 <strong>Faltaram campos</strong>
 <pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho"}""")
 </pre>
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 {"nome":"Pão francês","preco":0.75,"estoque":120}
 Exception in thread "main" kotlinx.serialization.MissingFieldException: Fields [preco, estoque] are required for type with serial name 'org.example.Produto', but they were missing at path: $
         at kotlinx.serialization.MissingFieldException.withNewMessageInternal$org_jetbrains_kotlinx_kotlinx_serialization_core(SerializationExceptions.kt:147)
@@ -371,7 +371,7 @@ Caused by: kotlinx.serialization.MissingFieldException: Fields [preco, estoque] 
 <strong>Texto onde devia vir número</strong>
 <pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":"três reais","estoque":12}""")
 </pre>
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 {"nome":"Pão francês","preco":0.75,"estoque":120}
 Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Unexpected JSON token at offset 36: Failed to parse type 'double' for input 'três reais' at path: $.preco
 JSON input: {"nome":"Sonho","preco":"três reais","estoque":12}
@@ -383,7 +383,7 @@ JSON input: {"nome":"Sonho","preco":"três reais","estoque":12}
 <div class="cenario">
 <strong>A classe sem <code>@Serializable</code> (ou o projeto sem o plugin)</strong>
 <p>A Ana esqueceu a linha <code>@Serializable</code> em cima do <code>data class Produto</code>:</p>
-<pre class="term">$ ./gradlew run -q
+<pre class="term" data-cwd="~/padaria">$ ./gradlew run -q
 Exception in thread "main" kotlinx.serialization.SerializationException: Serializer for class 'Produto' is not found.
 Please ensure that class is marked as '@Serializable' and that the serialization compiler plugin is applied.
 
