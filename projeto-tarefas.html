@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto Kotlin: Lista de Tarefas — passo a passo | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem está começando: uma lista de tarefas no terminal com mutableListOf, um menu com while, when e readln, uma data class Tarefa com copy, removeAll e um arquivo de texto para guardar as tarefas, com as sessões reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Projeto: <span class="hl">Lista de Tarefas</span></h1>
+
+<p class="intro">A Ana vive esquecendo coisas da padaria: comprar farinha, ligar para o fornecedor, pagar a conta de luz. Neste projeto ela escreve a própria lista de tarefas no terminal: adicionar, marcar como feita, limpar as feitas e, o mais importante, não perder nada quando fechar o programa. São quatro versões, e cada uma usa uma parte do Kotlin que você já estudou.</p>
+
+<div class="note">
+<strong>Você vai usar</strong>
+<ul>
+  <li><code>mutableListOf</code>, <code>add</code>, <code>removeAt</code> e <code>removeAll</code> (<a href="listas.html">Listas</a> e <a href="listas-metodos.html">Métodos de Lista</a>).</li>
+  <li>Um menu com <code>while (true)</code>, <code>when</code> e <code>readln</code> (<a href="while.html">while</a>, <a href="when.html">when</a> e <a href="readln.html">Lendo o Teclado</a>).</li>
+  <li><code>toIntOrNull</code> e o <code>null</code> para não quebrar com o que a pessoa digita (<a href="conversao.html">Conversão de Tipos</a>).</li>
+  <li>Uma <code>data class Tarefa</code> com <code>copy</code> (<a href="data-class.html">Data Classes</a>).</li>
+  <li><code>File</code>, <code>readLines</code> e <code>writeText</code> para guardar as tarefas num arquivo (<a href="arquivos.html">Lendo e Escrevendo Arquivos</a>).</li>
+</ul>
+</div>
+
+<p>As sessões rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, numa pasta <code>tarefas</code>. O que ela digitou aparece logo depois de cada pergunta (<code>Escolha: 2</code>). Nas caixas "Experimente", as respostas "digitadas" já vêm prontas.</p>
+
+<h2>O plano</h2>
+<ol class="passo">
+  <li><strong>Versão 1:</strong> uma lista de textos: adicionar, mostrar numerada, remover.</li>
+  <li><strong>Versão 2:</strong> um menu que repete até a pessoa sair.</li>
+  <li><strong>Versão 3:</strong> uma <code>data class Tarefa</code> que sabe se está feita: <code>[x]</code> ou <code>[ ]</code>.</li>
+  <li><strong>Versão 4:</strong> salvar num arquivo e carregar de volta ao abrir.</li>
+</ol>
+
+<hr>
+
+<h2>Versão 1: uma lista de textos</h2>
+
+<pre class="file" data-file="tarefas1.kt">fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    tarefas.add("Comprar farinha")
+    tarefas.add("Ligar para o fornecedor")
+    tarefas.add("Pagar a conta de luz")
+    println("Tarefas da Ana:")
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+    val feita = tarefas.removeAt(1)
+    println("Feita: $feita")
+    println("Faltam ${tarefas.size}:")
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/tarefas">$ kotlinc tarefas1.kt -include-runtime -d tarefas1.jar
+$ java -jar tarefas1.jar
+Tarefas da Ana:
+1. Comprar farinha
+2. Ligar para o fornecedor
+3. Pagar a conta de luz
+Feita: Ligar para o fornecedor
+Faltam 2:
+1. Comprar farinha
+2. Pagar a conta de luz
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf&lt;String&gt;()</dt><dd>Uma lista vazia de textos, que pode mudar. O <code>val</code> quer dizer que a variável <code>tarefas</code> aponta sempre para a mesma lista; o conteúdo da lista muda à vontade.</dd>
+  <dt>tarefas.add("…")</dt><dd>Põe uma tarefa no fim da lista.</dd>
+  <dt>for (i in tarefas.indices)</dt><dd>O <code>indices</code> ("índices") são as posições da lista: 0, 1 e 2. Precisamos do número <code>i</code> para mostrar a numeração.</dd>
+  <dt>"${i + 1}. ${tarefas[i]}"</dt><dd>As posições começam em 0, mas as pessoas contam a partir de 1: por isso o <code>i + 1</code>.</dd>
+  <dt>tarefas.removeAt(1)</dt><dd>Tira a tarefa da posição 1 (a <strong>segunda</strong>) e a devolve; por isso dá para guardá-la em <code>feita</code>. As tarefas seguintes "sobem" uma posição.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:4. Fazer o pão de queijo">
+<p class="try-task"><strong>Missão:</strong> acrescente uma quarta tarefa, <code>Fazer o pão de queijo</code>, antes de a lista ser mostrada. Ela tem de aparecer como <code>4. Fazer o pão de queijo</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    tarefas.add("Comprar farinha")
+    tarefas.add("Ligar para o fornecedor")
+    tarefas.add("Pagar a conta de luz")
+    println("Tarefas da Ana:")
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    tarefas.add("Comprar farinha")
+    tarefas.add("Ligar para o fornecedor")
+    tarefas.add("Pagar a conta de luz")
+    tarefas.add("Fazer o pão de queijo")
+    println("Tarefas da Ana:")
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 2: o menu</h2>
+<p>Tarefas escritas no código não servem para a Ana: ela quer digitá-las. A versão 2 mostra um menu, lê a escolha e repete até a pessoa digitar 0. A parte de mostrar a lista virou uma <a href="funcoes.html">função</a>, porque é usada em dois lugares.</p>
+
+<pre class="file" data-file="tarefas2.kt">fun mostrar(tarefas: List&lt;String&gt;) {
+    if (tarefas.isEmpty()) {
+        println("Nenhuma tarefa.")
+        return
+    }
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    while (true) {
+        println()
+        println("[1] listar  [2] adicionar  [3] remover  [0] sair")
+        print("Escolha: ")
+        val opcao = readln()
+        when (opcao) {
+            "1" -&gt; mostrar(tarefas)
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                val titulo = readln().trim()
+                if (titulo.isEmpty()) {
+                    println("Tarefa vazia, nada adicionado.")
+                } else {
+                    tarefas.add(titulo)
+                    println("Adicionada: $titulo")
+                }
+            }
+            "3" -&gt; {
+                mostrar(tarefas)
+                print("Número da tarefa: ")
+                val n = readln().toIntOrNull()
+                if (n == null || n !in 1..tarefas.size) {
+                    println("Número inválido.")
+                } else {
+                    val removida = tarefas.removeAt(n - 1)
+                    println("Removida: $removida")
+                }
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+            else -&gt; println("Opção inválida: $opcao")
+        }
+    }
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>fun mostrar(tarefas: List&lt;String&gt;)</dt><dd>A função recebe uma <code>List</code> (só de leitura): ela só mostra, não muda nada. Uma <code>MutableList</code> pode ser passada onde se pede uma <code>List</code>.</dd>
+  <dt>if (tarefas.isEmpty()) { … return }</dt><dd>Lista vazia: avisa e sai da função logo, sem chegar ao <code>for</code>.</dd>
+  <dt>while (true)</dt><dd>O menu volta "para sempre". Quem encerra é o <code>return</code> da opção <code>"0"</code>, que sai do <code>main</code> e, com ele, do programa.</dd>
+  <dt>print("Escolha: ")</dt><dd>O <code>print</code>, sem o <em>ln</em>, não pula linha: o que a Ana digita aparece na mesma linha da pergunta.</dd>
+  <dt>when (opcao)</dt><dd>Compara a escolha com cada ramo. A opção fica como texto (<code>"1"</code>), sem converter: se a pessoa digitar <code>abc</code>, cai no <code>else</code> em vez de quebrar o programa.</dd>
+  <dt>readln().trim()</dt><dd>Lê a linha e tira os espaços das pontas, para que uma tarefa feita só de espaços conte como vazia.</dd>
+  <dt>readln().toIntOrNull()</dt><dd>Converte o texto em número, ou dá <code>null</code> se não for número (veja o que o <code>toInt()</code> faria em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>n == null || n !in 1..tarefas.size</dt><dd>O número tem de existir e estar entre 1 e o tamanho da lista. O <code>!in</code> é "não está em". Depois do <code>n == null ||</code>, o Kotlin já sabe que <code>n</code> não é <code>null</code> (o <a href="is-as.html">smart cast</a>), e a conta <code>n - 1</code> compila.</dd>
+  <dt>removeAt(n - 1)</dt><dd>A pessoa digita 1 para a primeira tarefa, que está na posição 0.</dd>
+</dl>
+
+<pre class="term" data-cwd="~/tarefas">$ kotlinc tarefas2.kt -include-runtime -d tarefas2.jar
+$ java -jar tarefas2.jar
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 1
+Nenhuma tarefa.
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 2
+Nova tarefa: Comprar farinha
+Adicionada: Comprar farinha
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 2
+Nova tarefa: Pagar a conta de luz
+Adicionada: Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 2
+Nova tarefa:
+Tarefa vazia, nada adicionado.
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 1
+1. Comprar farinha
+2. Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 3
+1. Comprar farinha
+2. Pagar a conta de luz
+Número da tarefa: 7
+Número inválido.
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 3
+1. Comprar farinha
+2. Pagar a conta de luz
+Número da tarefa: 1
+Removida: Comprar farinha
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 1
+1. Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 9
+Opção inválida: 9
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: 0
+Até logo!
+</pre>
+
+<p>A Ana testou também o que pode dar errado: uma tarefa vazia (só Enter), o número 7 numa lista de 2 e a opção 9, que não existe. Nada quebrou.</p>
+
+<div class="trykotlin" data-stdin="2\nComprar ovos\n1\n0" data-goal="out:Total: 1 tarefa(s)">
+<p class="try-task"><strong>Missão:</strong> na opção 1, depois de mostrar a lista, mostre também o total: <code>Total: 1 tarefa(s)</code> (use <code>tarefas.size</code>). As escolhas digitadas são: <code>2</code>, <code>Comprar ovos</code>, <code>1</code> e <code>0</code>.</p>
+<pre class="script" data-file="main.kt">fun mostrar(tarefas: List&lt;String&gt;) {
+    if (tarefas.isEmpty()) {
+        println("Nenhuma tarefa.")
+        return
+    }
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    while (true) {
+        println()
+        println("[1] listar  [2] adicionar  [0] sair")
+        print("Escolha: ")
+        val opcao = readln()
+        when (opcao) {
+            "1" -&gt; mostrar(tarefas)
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                val titulo = readln().trim()
+                if (titulo.isNotEmpty()) {
+                    tarefas.add(titulo)
+                }
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+            else -&gt; println("Opção inválida: $opcao")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun mostrar(tarefas: List&lt;String&gt;) {
+    if (tarefas.isEmpty()) {
+        println("Nenhuma tarefa.")
+        return
+    }
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;String&gt;()
+    while (true) {
+        println()
+        println("[1] listar  [2] adicionar  [0] sair")
+        print("Escolha: ")
+        val opcao = readln()
+        when (opcao) {
+            "1" -&gt; {
+                mostrar(tarefas)
+                println("Total: ${tarefas.size} tarefa(s)")
+            }
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                val titulo = readln().trim()
+                if (titulo.isNotEmpty()) {
+                    tarefas.add(titulo)
+                }
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+            else -&gt; println("Opção inválida: $opcao")
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 3: a <code>data class Tarefa</code></h2>
+<p>Na versão 2, "fazer" uma tarefa era apagá-la. Mas a Ana gosta de ver o que já fez no dia, marcado. Para isso, cada tarefa precisa guardar duas informações: o título e se está feita. É o trabalho de uma <a href="data-class.html">data class</a>:</p>
+
+<pre class="file" data-file="tarefas3.kt">data class Tarefa(val titulo: String, val feita: Boolean = false) {
+    override fun toString() = "[${if (feita) "x" else " "}] $titulo"
+}
+
+fun mostrar(tarefas: List&lt;Tarefa&gt;) {
+    if (tarefas.isEmpty()) {
+        println("Nenhuma tarefa.")
+        return
+    }
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+
+fun lerPosicao(tarefas: List&lt;Tarefa&gt;): Int? {
+    print("Número da tarefa: ")
+    val n = readln().toIntOrNull()
+    if (n == null || n !in 1..tarefas.size) {
+        println("Número inválido.")
+        return null
+    }
+    return n - 1
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    while (true) {
+        println()
+        println("[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair")
+        print("Escolha: ")
+        when (readln()) {
+            "1" -&gt; mostrar(tarefas)
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                val titulo = readln().trim()
+                if (titulo.isNotEmpty()) {
+                    tarefas.add(Tarefa(titulo))
+                }
+            }
+            "3" -&gt; {
+                mostrar(tarefas)
+                val i = lerPosicao(tarefas)
+                if (i != null) {
+                    val tarefa = tarefas[i]
+                    tarefas[i] = tarefa.copy(feita = !tarefa.feita)
+                    println(tarefas[i])
+                }
+            }
+            "4" -&gt; {
+                val antes = tarefas.size
+                tarefas.removeAll { it.feita }
+                println("Removidas: ${antes - tarefas.size}")
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+            else -&gt; println("Opção inválida.")
+        }
+    }
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Tarefa(val titulo: String, val feita: Boolean = false)</dt><dd>Uma tarefa tem um título e um "feita?". O <code>= false</code> é um <a href="argumentos-nomeados.html">valor padrão</a>: <code>Tarefa("Comprar farinha")</code> já nasce não feita. Os dois são <code>val</code>: uma tarefa não muda depois de criada (o porquê está logo abaixo, no <code>copy</code>).</dd>
+  <dt>override fun toString() = …</dt><dd>Diz como a tarefa aparece num <code>println</code> ou num template: <code>[x] Ligar…</code> se feita, <code>[ ] Ligar…</code> se não. Sem isso, a data class mostraria <code>Tarefa(titulo=Ligar…, feita=true)</code>.</dd>
+  <dt>if (feita) "x" else " "</dt><dd>Um <a href="if-expressao.html">if como expressão</a>, dentro do <code>${ }</code>: dá um <code>x</code> ou um espaço.</dd>
+  <dt>fun lerPosicao(…): Int?</dt><dd>Lê o número e devolve a <strong>posição</strong> na lista, ou <code>null</code> se o número for inválido. O <code>?</code> no tipo avisa quem chama: "confira o <code>null</code>". Ela é usada na opção 3 e, na versão 4, continua igual.</dd>
+  <dt>when (readln())</dt><dd>Desta vez a escolha vai direto para o <code>when</code>, sem uma variável: o <code>else</code> não precisa mais mostrar o que foi digitado.</dd>
+  <dt>tarefa.copy(feita = !tarefa.feita)</dt><dd>O <code>copy</code> da data class cria uma tarefa <strong>nova</strong>, igual à antiga, menos o que você passar: aqui, o <code>feita</code> invertido (<code>!</code> = "não"). Marcar duas vezes desmarca.</dd>
+  <dt>tarefas[i] = …</dt><dd>A tarefa nova toma o lugar da antiga na lista.</dd>
+  <dt>tarefas.removeAll { it.feita }</dt><dd>"Remova todas": apaga, de uma vez, as tarefas para as quais a lambda dá <code>true</code>, as feitas. A diferença de tamanho conta quantas saíram.</dd>
+</dl>
+
+<pre class="term" data-cwd="~/tarefas">$ kotlinc tarefas3.kt -include-runtime -d tarefas3.jar
+$ java -jar tarefas3.jar
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 2
+Nova tarefa: Comprar farinha
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 2
+Nova tarefa: Ligar para o fornecedor
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 2
+Nova tarefa: Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 3
+1. [ ] Comprar farinha
+2. [ ] Ligar para o fornecedor
+3. [ ] Pagar a conta de luz
+Número da tarefa: 2
+[x] Ligar para o fornecedor
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 1
+1. [ ] Comprar farinha
+2. [x] Ligar para o fornecedor
+3. [ ] Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 4
+Removidas: 1
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 1
+1. [ ] Comprar farinha
+2. [ ] Pagar a conta de luz
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 0
+Até logo!
+</pre>
+
+<div class="trykotlin" data-stdin="2\nComprar farinha\n2\nPagar a luz\n3\n1\n4\n1\n0" data-goal="out:Removidas: 1;;out:1. [ ] Pagar a luz">
+<p class="try-task"><strong>Missão:</strong> a opção 4 ainda não faz nada. Faça-a apagar as tarefas feitas com <code>removeAll</code> e mostrar quantas saíram (<code>Removidas: 1</code>). As escolhas digitadas adicionam duas tarefas, marcam a primeira, limpam as feitas e listam.</p>
+<pre class="script" data-file="main.kt">data class Tarefa(val titulo: String, val feita: Boolean = false) {
+    override fun toString() = "[${if (feita) "x" else " "}] $titulo"
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    while (true) {
+        print("Escolha: ")
+        when (readln()) {
+            "1" -&gt; for (i in tarefas.indices) {
+                println("${i + 1}. ${tarefas[i]}")
+            }
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                tarefas.add(Tarefa(readln()))
+            }
+            "3" -&gt; {
+                print("Número da tarefa: ")
+                val i = readln().toInt() - 1
+                tarefas[i] = tarefas[i].copy(feita = !tarefas[i].feita)
+            }
+            "4" -&gt; println("Ainda não fiz esta opção.")
+            "0" -&gt; return
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Tarefa(val titulo: String, val feita: Boolean = false) {
+    override fun toString() = "[${if (feita) "x" else " "}] $titulo"
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    while (true) {
+        print("Escolha: ")
+        when (readln()) {
+            "1" -&gt; for (i in tarefas.indices) {
+                println("${i + 1}. ${tarefas[i]}")
+            }
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                tarefas.add(Tarefa(readln()))
+            }
+            "3" -&gt; {
+                print("Número da tarefa: ")
+                val i = readln().toInt() - 1
+                tarefas[i] = tarefas[i].copy(feita = !tarefas[i].feita)
+            }
+            "4" -&gt; {
+                val antes = tarefas.size
+                tarefas.removeAll { it.feita }
+                println("Removidas: ${antes - tarefas.size}")
+            }
+            "0" -&gt; return
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 4: salvar num arquivo</h2>
+<p>Até aqui, fechar o programa apagava tudo: a lista morava só na memória. A versão 4 grava as tarefas num arquivo de texto, <code>tarefas.txt</code>, a cada mudança, e lê esse arquivo quando o programa abre. Cada linha do arquivo é uma tarefa: <code>x</code> na frente se está feita, <code>-</code> se não. As funções <code>mostrar</code> e <code>lerPosicao</code> são as mesmas da versão 3; as novas são <code>carregar</code> e <code>salvar</code>.</p>
+
+<pre class="file" data-file="tarefas4.kt">import java.io.File
+
+const val ARQUIVO = "tarefas.txt"
+
+data class Tarefa(val titulo: String, val feita: Boolean = false) {
+    override fun toString() = "[${if (feita) "x" else " "}] $titulo"
+}
+
+fun carregar(): MutableList&lt;Tarefa&gt; {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    val arquivo = File(ARQUIVO)
+    if (!arquivo.exists()) {
+        return tarefas
+    }
+    for (linha in arquivo.readLines()) {
+        if (linha.length &gt;= 3) {
+            tarefas.add(Tarefa(linha.substring(2), feita = linha.startsWith("x")))
+        }
+    }
+    return tarefas
+}
+
+fun salvar(tarefas: List&lt;Tarefa&gt;) {
+    val texto = buildString {
+        for (t in tarefas) {
+            val marca = if (t.feita) "x" else "-"
+            appendLine("$marca ${t.titulo}")
+        }
+    }
+    File(ARQUIVO).writeText(texto)
+}
+
+fun mostrar(tarefas: List&lt;Tarefa&gt;) {
+    if (tarefas.isEmpty()) {
+        println("Nenhuma tarefa.")
+        return
+    }
+    for (i in tarefas.indices) {
+        println("${i + 1}. ${tarefas[i]}")
+    }
+}
+
+fun lerPosicao(tarefas: List&lt;Tarefa&gt;): Int? {
+    print("Número da tarefa: ")
+    val n = readln().toIntOrNull()
+    if (n == null || n !in 1..tarefas.size) {
+        println("Número inválido.")
+        return null
+    }
+    return n - 1
+}
+
+fun main() {
+    val tarefas = carregar()
+    println("${tarefas.size} tarefa(s) carregada(s) de $ARQUIVO.")
+    while (true) {
+        println()
+        println("[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair")
+        print("Escolha: ")
+        when (readln()) {
+            "1" -&gt; mostrar(tarefas)
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                val titulo = readln().trim()
+                if (titulo.isNotEmpty()) {
+                    tarefas.add(Tarefa(titulo))
+                    salvar(tarefas)
+                }
+            }
+            "3" -&gt; {
+                mostrar(tarefas)
+                val i = lerPosicao(tarefas)
+                if (i != null) {
+                    val tarefa = tarefas[i]
+                    tarefas[i] = tarefa.copy(feita = !tarefa.feita)
+                    salvar(tarefas)
+                    println(tarefas[i])
+                }
+            }
+            "4" -&gt; {
+                val antes = tarefas.size
+                tarefas.removeAll { it.feita }
+                salvar(tarefas)
+                println("Removidas: ${antes - tarefas.size}")
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+            else -&gt; println("Opção inválida.")
+        }
+    }
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>import java.io.File</dt><dd>A classe do Java que representa um arquivo. Sem o <code>import</code>, o <code>File</code> dá <code>unresolved reference</code>.</dd>
+  <dt>const val ARQUIVO = "tarefas.txt"</dt><dd>O nome do arquivo numa <a href="const-val.html">constante</a>, usada em três lugares. Trocar o nome é mudar uma linha só.</dd>
+  <dt>if (!arquivo.exists()) { return tarefas }</dt><dd>Na primeira vez, o arquivo ainda não existe: começa com a lista vazia, em vez de quebrar com <code>FileNotFoundException</code>.</dd>
+  <dt>arquivo.readLines()</dt><dd>Lê o arquivo inteiro e devolve uma lista com as linhas, uma por item.</dd>
+  <dt>linha.substring(2)</dt><dd>O título é o que vem depois dos dois primeiros caracteres (a marca e o espaço): de <code>x Comprar farinha</code> sobra <code>Comprar farinha</code>. O <code>if (linha.length &gt;= 3)</code> pula linhas vazias ou curtas demais.</dd>
+  <dt>feita = linha.startsWith("x")</dt><dd>Um argumento nomeado: a tarefa está feita se a linha começa com <code>x</code>.</dd>
+  <dt>buildString { … appendLine(…) }</dt><dd>Monta o texto do arquivo, uma linha por tarefa (<a href="build-string.html">buildString</a>). O <code>appendLine</code> põe a quebra de linha no fim de cada uma.</dd>
+  <dt>File(ARQUIVO).writeText(texto)</dt><dd>Grava o texto no arquivo. Se ele já existia, o conteúdo antigo é <strong>substituído</strong> pelo novo, e é isso que queremos: o arquivo sempre igual à lista.</dd>
+  <dt>salvar(tarefas) depois de cada mudança</dt><dd>Nas opções 2, 3 e 4. Se faltar energia no meio do dia, o arquivo já tem tudo até a última mudança.</dd>
+</dl>
+
+<p>Primeira vez: o arquivo não existe, a Ana adiciona duas tarefas e marca uma:</p>
+
+<pre class="term" data-cwd="~/tarefas">$ kotlinc tarefas4.kt -include-runtime -d tarefas4.jar
+$ java -jar tarefas4.jar
+0 tarefa(s) carregada(s) de tarefas.txt.
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 2
+Nova tarefa: Comprar farinha
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 2
+Nova tarefa: Encomendar ovos
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 3
+1. [ ] Comprar farinha
+2. [ ] Encomendar ovos
+Número da tarefa: 1
+[x] Comprar farinha
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 0
+Até logo!
+$ cat tarefas.txt
+x Comprar farinha
+- Encomendar ovos
+</pre>
+
+<p>O <code>cat</code> mostra o arquivo que o programa gravou: texto simples, que dá para abrir em qualquer editor. Agora o teste de verdade, abrindo o programa de novo:</p>
+
+<pre class="term" data-cwd="~/tarefas">$ java -jar tarefas4.jar
+2 tarefa(s) carregada(s) de tarefas.txt.
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 1
+1. [x] Comprar farinha
+2. [ ] Encomendar ovos
+
+[1] listar  [2] adicionar  [3] marcar  [4] limpar feitas  [0] sair
+Escolha: 0
+Até logo!
+</pre>
+
+<p>As tarefas voltaram, inclusive a marcação. A lista da Ana sobrevive ao fim do programa.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>A entrada acaba no meio do menu</strong>
+<p>O <code>readln()</code> espera uma linha. Se a entrada acabar antes (o Ctrl+D no terminal, ou um arquivo vazio no lugar do teclado, como o <code>&lt; /dev/null</code> abaixo), não há o que ler:</p>
+<pre class="term" data-cwd="~/tarefas">$ java -jar tarefas2.jar &lt; /dev/null
+
+[1] listar  [2] adicionar  [3] remover  [0] sair
+Escolha: Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at Tarefas2Kt.main(tarefas2.kt:17)
+	at Tarefas2Kt.main(tarefas2.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>ReadAfterEOFException</dt><dd>"Exceção de leitura depois do fim do arquivo." EOF (<em>end of file</em>) é o "fim da entrada".</dd>
+  <dt>EOF has already been reached</dt><dd>"O fim da entrada já foi alcançado."</dd>
+  <dt>(tarefas2.kt:17)</dt><dd>A linha 17 é a do <code>val opcao = readln()</code>.</dd>
+</dl>
+<p><strong>Como consertar:</strong> o <code>readlnOrNull()</code> devolve <code>null</code> no fim da entrada, em vez de lançar a exceção. Com o Elvis, o fim da entrada vira a opção de sair:</p>
+<pre class="file" data-file="fim.kt">fun main() {
+    while (true) {
+        print("Escolha: ")
+        val opcao = readlnOrNull() ?: "0"
+        if (opcao == "0") {
+            println("Até logo!")
+            return
+        }
+        println("Você escolheu $opcao")
+    }
+}
+</pre>
+<pre class="term" data-cwd="~/tarefas">$ kotlinc fim.kt -include-runtime -d fim.jar
+$ java -jar fim.jar &lt; /dev/null
+Escolha: Até logo!
+$ echo $?
+0
+</pre>
+<p>A entrada acabou, o <code>readlnOrNull()</code> deu <code>null</code>, o Elvis trocou por <code>"0"</code>, e o programa terminou normalmente, com o código 0.</p>
+</div>
+
+<div class="cenario">
+<strong><code>toInt()</code> com um texto que não é número</strong>
+<pre class="file" data-file="numero.kt">fun main() {
+    print("Número da tarefa: ")
+    val n = readln().toInt()
+    println("Você escolheu a tarefa $n")
+}
+</pre>
+<pre class="term" data-cwd="~/tarefas">$ kotlinc numero.kt -include-runtime -d numero.jar
+$ java -jar numero.jar
+Número da tarefa: abc
+Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at NumeroKt.main(numero.kt:3)
+	at NumeroKt.main(numero.kt)
+$ echo $?
+1
+</pre>
+<p>"Exceção de formato de número: para o texto de entrada "abc"." O <code>toInt()</code> não sabe o que fazer com <code>abc</code> e para o programa; a linha <code>numero.kt:3</code> é a do <code>toInt()</code>. É por isso que as versões 2, 3 e 4 usam <code>toIntOrNull()</code>, que dá <code>null</code>, e conferem o <code>null</code> antes de usar o número.</p>
+</div>
+
+<div class="cenario">
+<strong>Remover uma posição que não existe</strong>
+<pre class="file" data-file="fora.kt">fun main() {
+    val tarefas = mutableListOf("Comprar farinha", "Encomendar ovos", "Pagar a luz")
+    tarefas.removeAt(3)
+}
+</pre>
+<pre class="term" data-cwd="~/tarefas">$ kotlinc fora.kt -include-runtime -d fora.jar
+$ java -jar fora.jar
+Exception in thread "main" java.lang.IndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:365)
+	at java.base/java.util.ArrayList.remove(ArrayList.java:552)
+	at ForaKt.main(fora.kt:3)
+	at ForaKt.main(fora.kt)
+$ echo $?
+1
+</pre>
+<p>"Índice 3 fora dos limites para o tamanho 3." A lista tem 3 tarefas, nas posições 0, 1 e 2: a "tarefa 3" da pessoa é a posição 2. As cinco primeiras linhas <code>at</code> são de dentro do Java; a <code>fora.kt:3</code> é a nossa. <strong>Como consertar:</strong> converta o número da pessoa com <code>- 1</code> e confira a faixa antes, como o <code>n !in 1..tarefas.size</code> da versão 2.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentar mudar o <code>feita</code> direto</strong>
+<pre class="file" data-file="e_val.kt">data class Tarefa(val titulo: String, val feita: Boolean = false)
+
+fun main() {
+    val tarefas = mutableListOf(Tarefa("Comprar farinha"))
+    tarefas[0].feita = true
+}
+</pre>
+<pre class="term" data-cwd="~/tarefas">$ kotlinc e_val.kt -include-runtime -d e_val.jar
+e_val.kt:5:16: error: 'val' cannot be reassigned.
+    tarefas[0].feita = true
+               ^^^^^
+$ echo $?
+1
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." O <code>feita</code> foi declarado com <code>val</code>. <strong>Como consertar:</strong> o jeito da versão 3, <code>tarefas[0] = tarefas[0].copy(feita = true)</code>. Também funcionaria declarar <code>var feita</code>, mas com <code>val</code> uma tarefa nunca muda "por baixo" de quem a guardou: quem quer outra tarefa cria uma com o <code>copy</code>.</p>
+</div>
+
+<hr>
+
+<h2>Ideias para continuar</h2>
+<ul>
+  <li>Uma opção <code>[5] editar</code>, que troca o título de uma tarefa (dica: <code>copy(titulo = novo)</code>).</li>
+  <li>Mostrar no fim da opção 1 quantas estão feitas: <code>tarefas.count { it.feita }</code> (<a href="colecoes-consultas.html">sum, count, any, all, first e find</a>).</li>
+  <li>Listar as que faltam primeiro: <code>tarefas.sortedBy { it.feita }</code> (<a href="ordenar.html">Ordenando</a>).</li>
+  <li>Usar o <code>readlnOrNull()</code> do primeiro cenário no menu da versão 4, para que o fim da entrada encerre o programa sem exceção.</li>
+</ul>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A posição</h3>
+<p>A pessoa digitou 3 para escolher a terceira tarefa. Qual posição da lista é essa?</p>
+<div class="ex-code">tarefas.removeAt(<input data-answer="2" aria-label="posição na lista">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete o método</h3>
+<p>Complete para apagar todas as tarefas feitas de uma vez:</p>
+<div class="ex-code">tarefas.<input data-answer="removeAll" aria-label="nome do método"> { it.feita }</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Por que a opção 3 usa <code>tarefa.copy(feita = !tarefa.feita)</code> em vez de <code>tarefa.feita = true</code>?</p>
+<label><input type="radio" name="q3"> Porque o <code>copy</code> é mais rápido</label>
+<label><input type="radio" name="q3"> Porque uma <code>Boolean</code> não pode mudar</label>
+<label><input type="radio" name="q3"> Porque <code>feita</code> é <code>val</code>: o <code>copy</code> cria uma tarefa nova com o valor trocado</label>
+<label><input type="radio" name="q3"> Porque o arquivo exige</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que <code>"abc".toIntOrNull()</code> devolve?</p>
+<label><input type="radio" name="q4"> <code>0</code></label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> Lança <code>NumberFormatException</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O que <code>File("tarefas.txt").writeText(texto)</code> faz se o arquivo já existir?</p>
+<label><input type="radio" name="q5"> Substitui o conteúdo antigo pelo novo</label>
+<label><input type="radio" name="q5"> Acrescenta no fim</label>
+<label><input type="radio" name="q5"> Lança uma exceção</label>
+<label><input type="radio" name="q5"> Não faz nada</label>
+</div>
+
+<h3>Missão final: gravar no arquivo</h3>
+
+<div class="trykotlin" data-stdin="2\nComprar ovos\n2\nPagar a luz\n0" data-goal="arquivo:tarefas.txt~- Comprar ovos;;arquivo:tarefas.txt~- Pagar a luz">
+<p class="try-task"><strong>Missão:</strong> a função <code>salvar</code> está vazia, e nada é gravado. Escreva-a: uma linha por tarefa, com <code>x</code> ou <code>-</code>, um espaço e o título, e grave em <code>tarefas.txt</code> com <code>writeText</code>. As escolhas digitadas adicionam <code>Comprar ovos</code> e <code>Pagar a luz</code> e saem.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+const val ARQUIVO = "tarefas.txt"
+
+data class Tarefa(val titulo: String, val feita: Boolean = false)
+
+fun salvar(tarefas: List&lt;Tarefa&gt;) {
+    println("(o salvar ainda não grava nada)")
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    while (true) {
+        print("Escolha: ")
+        when (readln()) {
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                tarefas.add(Tarefa(readln()))
+                salvar(tarefas)
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+const val ARQUIVO = "tarefas.txt"
+
+data class Tarefa(val titulo: String, val feita: Boolean = false)
+
+fun salvar(tarefas: List&lt;Tarefa&gt;) {
+    val texto = buildString {
+        for (t in tarefas) {
+            val marca = if (t.feita) "x" else "-"
+            appendLine("$marca ${t.titulo}")
+        }
+    }
+    File(ARQUIVO).writeText(texto)
+}
+
+fun main() {
+    val tarefas = mutableListOf&lt;Tarefa&gt;()
+    while (true) {
+        print("Escolha: ")
+        when (readln()) {
+            "2" -&gt; {
+                print("Nova tarefa: ")
+                tarefas.add(Tarefa(readln()))
+                salvar(tarefas)
+            }
+            "0" -&gt; {
+                println("Até logo!")
+                return
+            }
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <code>mutableListOf</code> guarda as tarefas; <code>add</code> põe, <code>removeAt(n - 1)</code> tira pela posição, e <code>removeAll { }</code> tira todas que cumprem uma condição.</li>
+  <li>Um menu é um <code>while (true)</code> com um <code>when</code> sobre o texto do <code>readln()</code>; o <code>return</code> sai do <code>main</code>.</li>
+  <li>O que a pessoa digita precisa ser conferido: <code>toIntOrNull()</code> e a faixa <code>1..tarefas.size</code> evitam a <code>NumberFormatException</code> e a <code>IndexOutOfBoundsException</code>.</li>
+  <li>A <code>data class Tarefa</code> com <code>val</code> não muda; o <code>copy(feita = …)</code> cria a tarefa nova que toma o lugar da antiga.</li>
+  <li><code>readLines()</code> e <code>writeText()</code> guardam a lista num arquivo de texto e a trazem de volta quando o programa abre.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
