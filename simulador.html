@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin O Editor do Guia — as caixas Experimente | Guia Kotlin</title>
+<meta name="description" content="Como funcionam as caixas Experimente do Guia Kotlin: o Kotlin do editor rodando no navegador, as partes da caixa (Rodar, ■ Parar, Restaurar, Ver solução, o terminal e o código de saída), atalhos do teclado, cada Rodar começando do zero, readln() digitado ou pelo campo Entrada, abas com vários arquivos, Argumentos, avisos e erros do kotlinc, exceções, o que o editor não faz, as missões e as diferenças para o kotlinc e o java do terminal.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">O Editor do Guia</span></h1>
+
+<p class="intro">Em toda aula deste guia aparecem caixas <strong>Experimente</strong>. Você escreve um programa em Kotlin, clica em <strong>Rodar</strong> e vê, logo embaixo, o que o programa escreveu. Não precisa instalar nada: o editor roda o programa dentro do seu navegador. Nesta página você conhece cada parte do editor e aprende a responder quando o programa pergunta alguma coisa. Também vê como parar um programa que não termina, como o editor mostra os avisos e os erros, e o que muda quando você roda o mesmo programa no terminal.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>As partes de uma caixa Experimente: o código, <strong>Rodar</strong>, o terminal da caixa, <strong>Restaurar</strong> e <strong>Ver solução</strong>, e os atalhos do teclado.</li>
+  <li>Por que cada Rodar começa do zero.</li>
+  <li>Como responder ao <code>readln()</code>: digitando no terminal da caixa ou pelo campo <strong>Entrada</strong>.</li>
+  <li>Como funcionam as <strong>abas</strong> (vários arquivos) e o campo <strong>Argumentos</strong>.</li>
+  <li>Como aparecem os avisos e os erros do <code>kotlinc</code>, as exceções, e como parar um programa que não termina.</li>
+  <li>O que o editor <strong>não</strong> faz, como funcionam as <strong>missões</strong>, e as diferenças para o <code>kotlinc</code> e o <code>java</code> do terminal.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>A ideia: uma bancada de treino dentro da página</h2>
+<p>Pense numa escola de culinária. O professor explica a receita no quadro, mas a aula só vale a pena quando cada aluno vai para a sua bancada e faz o bolo com as próprias mãos. Se o bolo desanda, tudo bem: a bancada é de treino, e no dia seguinte ela está limpa de novo.</p>
+<p>O editor do guia é essa bancada. A receita é o seu programa. Cada vez que você clica em <strong>Rodar</strong>, o editor:</p>
+<ol class="passo">
+  <li>prepara uma pasta nova, a <code>/home/ana</code> (a pasta pessoal da Ana, a usuária das aulas), só com os arquivos da caixa;</li>
+  <li>grava o seu código num arquivo, o <code>main.kt</code>;</li>
+  <li>confere o programa, como quem digita <code>kotlinc main.kt -include-runtime -d main.jar</code> no terminal (aula <a href="compilar-executar.html">Compilando e Rodando</a>);</li>
+  <li>se o programa está certo, roda, como quem digita <code>java -jar main.jar</code>;</li>
+  <li>mostra tudo o que o programa escreveu e, no fim, o <strong>código de saída</strong> (0 quer dizer "terminou bem").</li>
+</ol>
+<p>Por dentro, o editor é um <strong>tradutor de Kotlin para JavaScript</strong>, a linguagem que os navegadores sabem executar, feito para este guia. Ele imita o Kotlin 2.5.0 com o Java 25 (as versões das aulas): as mesmas mensagens de erro do <code>kotlinc</code>, as mesmas saídas do <code>println</code>, as mesmas exceções do Java e os mesmos códigos de saída. Tudo acontece no seu computador, dentro do navegador: o seu código não é enviado para lugar nenhum. E o programa roda separado da página, então, mesmo que ele trave, a página continua funcionando.</p>
+
+<div class="warning">
+<strong>O editor não é o Kotlin oficial</strong>
+<p>Os programas que aparecem nos quadros pretos das aulas (os que começam com <code>$ kotlinc</code> e <code>$ java -jar</code>) foram rodados com o <strong>Kotlin oficial</strong> e o Java de verdade, na máquina da Ana. O editor imita esse Kotlin muito de perto, mas não em tudo: as diferenças estão no fim desta página. Quando o editor e o terminal discordarem, quem vale é o terminal.</p>
+</div>
+
+<hr>
+
+<h2>As partes da caixa</h2>
+<p>Esta é uma caixa livre, sem missão. Clique em <strong>▶ Rodar</strong>:</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println("Olá, $nome!")
+    println("Bem-vinda ao Kotlin.")
+}
+</pre>
+</div>
+
+<p>Na primeira vez, o editor avisa <strong>"Carregando o Kotlin do editor (…, só na primeira vez)…"</strong>, com uma barrinha de progresso: o navegador está baixando o editor, uns 500 KB (menos que uma foto). Isso leva um instante e só acontece uma vez por página. Depois, cada Rodar leva uma fração de segundo. Em seguida aparece o <strong>terminal da caixa</strong>, com a resposta. Repare nas partes:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>Parte</th><th>O que faz</th></tr></thead>
+<tbody>
+<tr><td><code>main.kt</code></td><td>A aba com o nome do arquivo. Os programas em Kotlin ficam em arquivos que terminam em <code>.kt</code>.</td></tr>
+<tr><td>O código</td><td>A área onde você digita, com o número de cada linha do lado. Pode apagar, mudar e escrever o que quiser.</td></tr>
+<tr><td><strong>▶ Rodar</strong></td><td>Confere e roda o programa. Enquanto ele roda, o botão vira <strong>■ Parar</strong>.</td></tr>
+<tr><td><strong>Restaurar</strong></td><td>Volta ao código original da caixa (todas as abas). Use quando se perder.</td></tr>
+<tr><td><strong>Ver solução</strong></td><td>Só aparece nas missões. Pergunta antes ("Trocar o seu código pela solução?") e, se você clicar em <strong>Sim, mostrar</strong>, põe a resposta no editor. <strong>Cancelar</strong> deixa tudo como estava.</td></tr>
+<tr><td><code>ana@notebook:~$ kotlinc main.kt -include-runtime -d main.jar</code></td><td>A primeira linha do terminal: o comando que <strong>compila</strong> este programa num computador de verdade (a usuária <code>ana</code>, no computador <code>notebook</code>). Os avisos e os erros do <code>kotlinc</code> aparecem logo embaixo dela.</td></tr>
+<tr><td><code>ana@notebook:~$ java -jar main.jar</code></td><td>A segunda linha: o comando que <strong>roda</strong> o programa. Ela só aparece se o <code>kotlinc</code> aceitou o código.</td></tr>
+<tr><td><code>Olá, Ana!</code></td><td>O que o programa escreveu com o <code>println</code>.</td></tr>
+<tr><td><code>[código de saída: 0]</code></td><td>Como o programa terminou: <strong>0</strong> = tudo certo; <strong>1</strong> = deu errado (o <code>kotlinc</code> recusou o programa, ou o programa parou no meio com uma exceção). Mais sobre isso em <a href="#errado">Quando dá errado</a>.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Atalhos do teclado</h3>
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>Tecla</th><th>O que faz</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Roda o programa, igual ao botão Rodar (no Mac, <kbd>⌘</kbd>+<kbd>Enter</kbd>).</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>Nova linha, já com o mesmo recuo da linha de cima. Depois de uma linha que termina em <code>{</code>, <code>(</code> ou <code>[</code>, o editor recua mais 4 espaços sozinho, o recuo que o Kotlin recomenda (aula <a href="sintaxe.html">Instruções, Blocos e Chaves</a>). A chave que fecha, você escreve.</td></tr>
+<tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Põe / tira 4 espaços de recuo (com várias linhas selecionadas, o <kbd>Tab</kbd> recua todas).</td></tr>
+<tr><td><kbd>Backspace</kbd> no recuo</td><td>Apaga os 4 espaços de uma vez.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Sai do editor (o <kbd>Tab</kbd> volta a andar pela página).</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Experimente agora na caixa de cima: troque <code>"Ana"</code> pelo seu nome e aperte <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Depois clique em <strong>Restaurar</strong>.</p>
+
+<hr>
+
+<h2>Cada Rodar começa do zero</h2>
+<p>O programa abaixo olha se o arquivo <code>diario.txt</code> existe. Se existe, avisa; senão, diz que o diário é novo. Depois, acrescenta uma linha ao diário e mostra tudo o que tem nele. Rode duas ou três vezes:</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    val diario = File("diario.txt")
+    if (diario.exists()) {
+        println("O diário já existia!")
+    } else {
+        println("Diário novo.")
+    }
+    diario.appendText("Hoje estudei Kotlin.\n")
+    for (linha in diario.readLines()) {
+        println("No diário: $linha")
+    }
+}
+</pre>
+</div>
+
+<p>Todas as vezes ele responde <strong>Diário novo.</strong> e uma linha só no diário. No computador da Ana, a segunda vez é diferente, porque o arquivo fica gravado no disco (o mesmo programa, salvo como <code>diario.kt</code>; o <code>kotlinc</code> roda uma vez e o <code>java</code>, duas):</p>
+
+<pre class="term" data-cwd="~/treino">$ kotlinc diario.kt -include-runtime -d diario.jar
+$ java -jar diario.jar
+Diário novo.
+No diário: Hoje estudei Kotlin.
+$ java -jar diario.jar
+O diário já existia!                               « o arquivo ficou no disco
+No diário: Hoje estudei Kotlin.
+No diário: Hoje estudei Kotlin.
+</pre>
+
+<p>No editor, cada Rodar é um <code>kotlinc</code> e um <code>java -jar main.jar</code> novinhos: memória nova, variáveis zeradas e a pasta só com os arquivos das abas da caixa. O que o programa cria existe até o fim daquele Rodar e some no próximo. Não se preocupe com o <code>File</code> agora; ele tem aula própria: <a href="arquivos.html">Lendo e Escrevendo Arquivos</a>.</p>
+
+<div class="tip">
+<strong>Por que isso é bom</strong>
+<p>Você pode criar, mudar e apagar arquivos à vontade: nada "estraga" os exemplos das outras aulas, e o resultado é sempre o que o texto da aula descreve. A contrapartida é que nada fica guardado entre um Rodar e outro: o programa que grava e o que lê precisam estar <strong>no mesmo Rodar</strong>.</p>
+</div>
+
+<hr>
+
+<h2>Quando o programa pergunta: o <code>readln()</code></h2>
+<p>O <code>readln()</code> ("read line", ler uma linha) faz o programa <strong>parar e esperar</strong> você digitar uma resposta (aula <a href="readln.html">Lendo o Teclado</a>). Rode a caixa abaixo: o terminal mostra a pergunta e, do lado, um campo para você digitar. Escreva o seu nome e tecle <kbd>Enter</kbd>:</p>
+
+<div class="trykotlin" data-digitar="Ana">
+<pre class="script" data-file="main.kt">fun main() {
+    print("Qual é o seu nome? ")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<p>O que você digitou aparece no terminal, como num terminal de verdade, e o programa continua. O <code>print</code> (sem o "ln") escreve a pergunta sem pular de linha, por isso a resposta fica do lado dela.</p>
+<p>Se, em vez de responder, você teclar <kbd>Ctrl</kbd>+<kbd>D</kbd> ("fim da entrada"), não sobra nada para ler, e o <code>readln()</code> lança uma exceção: o programa para com <code>kotlin.io.ReadAfterEOFException: EOF has already been reached</code> ("já chegou ao fim da entrada") e o código de saída 1. No terminal da Ana acontece o mesmo quando a entrada vem vazia (o <code>&lt; /dev/null</code> manda "nada" para o programa):</p>
+
+<pre class="term" data-cwd="~/treino">$ java -jar nome.jar &lt; /dev/null
+Qual é o seu nome? Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at NomeKt.main(nome.kt:3)
+	at NomeKt.main(nome.kt)
+</pre>
+
+<p>O <kbd>Ctrl</kbd>+<kbd>C</kbd> no campo para o programa, como o ■ Parar.</p>
+
+<div class="note">
+<strong>Por dentro</strong>
+<p>O editor não consegue "pausar" o programa no meio. Então, a cada linha que você digita, ele roda o programa <strong>de novo desde o começo</strong>, já com as respostas que você deu, e mostra só o que ainda não estava na tela. Para você, parece um programa só. A diferença só aparece num programa que sorteia números com <code>Random</code> ou usa a hora antes de perguntar: os sorteios do editor ficam iguais entre as repetições, mas a hora anda.</p>
+</div>
+
+<h3>Caixas com o campo Entrada</h3>
+<p>Algumas caixas já trazem as respostas prontas num campo <strong>Entrada</strong>, embaixo do código: cada linha do campo é uma resposta, como se alguém tivesse digitado e teclado <kbd>Enter</kbd>. O terminal mostra o que foi lido, e você pode mudar o campo antes de rodar:</p>
+
+<div class="trykotlin" data-stdin="Bia\n30">
+<pre class="script" data-file="main.kt">fun main() {
+    print("Nome: ")
+    val nome = readln()
+    print("Idade: ")
+    val idade = readln().toInt()
+    println("$nome faz ${idade + 1} anos no ano que vem.")
+}
+</pre>
+</div>
+
+<p>Troque <code>30</code> por <code>trinta</code> no campo Entrada e rode: o <code>toInt()</code> não entende o texto, e o programa para com <code>java.lang.NumberFormatException: For input string: "trinta"</code> (aula <a href="conversao.html">Conversão de Tipos</a>).</p>
+
+<hr>
+
+<h2>Vários arquivos: as abas</h2>
+<p>Algumas caixas têm mais de uma aba. Cada aba é um arquivo da pasta da Ana. Todas as abas <code>.kt</code> são compiladas juntas, e a primeira linha do terminal mostra isso: <code>kotlinc main.kt Contas.kt -include-runtime -d main.jar</code>. Uma função escrita em <code>Contas.kt</code> pode ser usada em <code>main.kt</code> sem nenhum <code>import</code>, porque as duas estão no mesmo pacote (aula <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>). As abas que não são <code>.kt</code>, como um <code>.txt</code>, são arquivos de dados que o programa pode ler:</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    val precos = File("precos.txt").readLines().map { it.toDouble() }
+    println("Itens: $precos")
+    println("Total: R$ " + "%.2f".format(somar(precos)))
+}
+</pre>
+<pre class="script" data-file="Contas.kt">fun somar(valores: List&lt;Double&gt;): Double {
+    var total = 0.0
+    for (v in valores) {
+        total += v
+    }
+    return total
+}
+</pre>
+<pre class="script" data-file="precos.txt">1.50
+9.50
+4.25
+</pre>
+</div>
+
+<p>Clique nas abas para ver cada arquivo. Mude um preço em <code>precos.txt</code> e rode de novo. Repare que o total sai com vírgula (<code>15,25</code>) e a lista sai com ponto (<code>[1.5, 9.5, 4.25]</code>): o <code>"%.2f".format</code> usa o jeito brasileiro de escrever números, e o <code>println</code> de um número, não (aula <a href="format.html">Formatando Números</a>). Se você trocar o nome da função em <code>Contas.kt</code> para <code>soma</code>, o <code>kotlinc</code> não acha mais a <code>somar</code>: <code>main.kt:6:42: error: unresolved reference 'somar'.</code></p>
+
+<h3>O campo Argumentos</h3>
+<p>Um programa pode receber palavras na linha de comando, os <strong>argumentos</strong> (aula <a href="argumentos.html">Argumentos da Linha de Comando</a>). Nas caixas com o campo <strong>Argumentos</strong>, o que você escreve ali chega no <code>args</code> do <code>fun main(args: Array&lt;String&gt;)</code>, e aparece também no comando do <code>java -jar main.jar</code> no terminal. Palavras entre aspas viram um argumento só:</p>
+
+<div class="trykotlin" data-args="pão leite 'queijo minas'">
+<pre class="script" data-file="main.kt">fun main(args: Array&lt;String&gt;) {
+    println("Recebi ${args.size} argumento(s): ${args.toList()}")
+}
+</pre>
+</div>
+
+<p>No terminal da Ana, o mesmo programa (salvo como <code>args.kt</code>) responde igual:</p>
+
+<pre class="term" data-cwd="~/treino">$ kotlinc args.kt -include-runtime -d args.jar
+$ java -jar args.jar pão leite 'queijo minas'
+Recebi 3 argumento(s): [pão, leite, queijo minas]
+</pre>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Errar faz parte, e as mensagens são as do Kotlin e do Java, em inglês. O editor mostra em <strong>vermelho</strong> e, no fim, o código de saída. São dois tipos de erro, mais os avisos.</p>
+
+<h3>Erro de compilação (código 1, do <code>kotlinc</code>)</h3>
+<p>Antes de rodar, o <code>kotlinc</code> confere o programa inteiro. Se achar um erro, ele <strong>nem cria o <code>main.jar</code></strong>: mostra onde está o problema e termina com o código 1. A linha do <code>java -jar main.jar</code> nem aparece.</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    Println("Olá!")
+}
+</pre>
+</div>
+
+<div class="cenario">
+<p>No terminal da Ana, o mesmo erro (o programa salvo como <code>erro.kt</code>):</p>
+<pre class="term" data-cwd="~/treino">$ kotlinc erro.kt -include-runtime -d erro.jar
+erro.kt:2:5: error: unresolved reference 'Println'.
+    Println("Olá!")
+    ^^^^^^^
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt><code>erro.kt:2:5</code></dt><dd>O arquivo, a <strong>linha 2</strong> e a <strong>coluna 5</strong> (a 5ª letra da linha, depois dos 4 espaços de recuo), onde o <code>kotlinc</code> achou o problema.</dd>
+  <dt><code>error:</code></dt><dd>É um erro: o programa não foi compilado.</dd>
+  <dt><code>unresolved reference 'Println'.</code></dt><dd>"Referência não resolvida": o <code>kotlinc</code> não conhece nada com o nome <code>Println</code>. O Kotlin diferencia maiúsculas de minúsculas: a função se chama <code>println</code>, com p minúsculo.</dd>
+  <dt>A linha do código e o <code>^^^^^^^</code></dt><dd>A linha com o erro e, embaixo, setinhas apontando o trecho exato.</dd>
+  <dt><code>1</code></dt><dd>O código de saída do <code>kotlinc</code> quando ele recusa o programa.</dd>
+</dl>
+<p>Para ler mensagens de erro com calma, veja a aula <a href="erros.html">Lendo uma Mensagem de Erro</a>.</p>
+</div>
+
+<h3>Aviso (o programa roda)</h3>
+<p>Às vezes o <code>kotlinc</code> acha algo estranho, mas não errado. Ele escreve um <strong>aviso</strong> (<code>warning:</code>), compila assim mesmo, e o programa roda. Aqui, o <code>?:</code> (aula <a href="elvis.html">O Operador Elvis</a>) não serve para nada, porque <code>nome</code> nunca é <code>null</code>:</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    val nome: String = "Ana"
+    println(nome ?: "sem nome")
+}
+</pre>
+</div>
+
+<p>O terminal mostra o aviso logo depois do <code>kotlinc</code> e, em seguida, o <code>java -jar main.jar</code> e o <code>Ana</code>, com o código de saída 0. No terminal da Ana, a mesma coisa (salvo como <code>aviso.kt</code>):</p>
+
+<pre class="term" data-cwd="~/treino">$ kotlinc aviso.kt -include-runtime -d aviso.jar
+aviso.kt:3:18: warning: elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+    println(nome ?: "sem nome")
+                 ^^^^^^^^^^^^^
+$ java -jar aviso.jar
+Ana
+</pre>
+
+<p>Aviso não impede nada, mas quase sempre aponta um descuido. Vale ler e consertar.</p>
+
+<h3>Exceção (código 1, do <code>java</code>)</h3>
+<p>Às vezes o programa está escrito certo e o <code>kotlinc</code> aceita, mas algo dá errado <strong>enquanto ele roda</strong>: o programa para no meio com uma <strong>exceção</strong> e o <code>java</code> termina com o código 1.</p>
+
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    val idade = "dez".toInt()
+    println(idade)
+}
+</pre>
+</div>
+
+<div class="cenario">
+<p>No terminal da Ana (o programa salvo como <code>conta.kt</code>):</p>
+<pre class="term" data-cwd="~/treino">$ kotlinc conta.kt -include-runtime -d conta.jar
+$ java -jar conta.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "dez"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at ContaKt.main(conta.kt:2)
+	at ContaKt.main(conta.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt><code>Exception in thread "main"</code></dt><dd>"Exceção na linha de execução main": o programa parou no meio, e ninguém cuidou do problema (aula <a href="excecoes.html">Exceções</a>).</dd>
+  <dt><code>java.lang.NumberFormatException</code></dt><dd>O tipo do problema: um texto que não é um número.</dd>
+  <dt><code>For input string: "dez"</code></dt><dd>A explicação: o texto que o <code>toInt()</code> não entendeu.</dd>
+  <dt><code>at ContaKt.main(conta.kt:2)</code></dt><dd>O <strong>stack trace</strong> ("rastro da pilha"): o caminho até o erro. Procure a linha com o <strong>seu</strong> arquivo: <code>conta.kt</code>, linha 2. As linhas com <code>java.base/</code> são de dentro do Java. O <code>ContaKt</code> é o nome que o Kotlin dá ao arquivo <code>conta.kt</code> lá dentro; no editor, que usa <code>main.kt</code>, aparece <code>MainKt</code>.</dd>
+</dl>
+</div>
+
+<h3>Um programa que não termina</h3>
+<p>Um laço que nunca acaba deixa o programa rodando para sempre. No editor, o botão vira <strong>■ Parar</strong>: clique nele. O terminal mostra <code>^C</code> e <code>[programa interrompido]</code>. Se você não clicar, o editor para o programa sozinho depois de <strong>10 segundos</strong> e avisa: <code>(o editor parou o programa: ele rodou mais de 10 segundos sem terminar — laço infinito?)</code>. Rode e pare:</p>
+
+<div class="trykotlin" data-sem-fim>
+<pre class="script" data-file="main.kt">fun main() {
+    var voltas = 0
+    while (true) {
+        voltas++
+    }
+}
+</pre>
+</div>
+
+<p>No terminal, o equivalente ao ■ Parar é o <kbd>Ctrl</kbd>+<kbd>C</kbd>. Só um programa roda de cada vez na página: se você clicar em Rodar numa caixa enquanto outra ainda roda (ou espera você digitar), a primeira para e avisa <code>(outro programa foi iniciado nesta página)</code>.</p>
+
+<hr>
+
+<h2>O que o editor não faz</h2>
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>No editor</th><th>Por quê, e onde fazer</th></tr></thead>
+<tbody>
+<tr><td>Nada fica salvo entre um Rodar e outro</td><td>Cada Rodar ganha uma pasta nova. Para guardar arquivos de verdade, rode no seu computador.</td></tr>
+<tr><td>Sem bibliotecas de fora: <code>kotlinx.serialization</code> (JSON), <code>kotlin.test</code> e as outras do Maven Central dão <code>unresolved reference</code></td><td>O editor não baixa bibliotecas. Elas ficam para o Gradle, no terminal (aulas <a href="gradle.html">Projetos com Gradle</a> e <a href="dependencias.html">Dependências</a>). A exceção são as <strong>coroutines</strong>: o editor já traz o <code>kotlinx.coroutines</code> pronto (aula <a href="coroutines.html">Coroutines</a>).</td></tr>
+<tr><td>Algumas classes do Java não existem: <code>LocalDateTime</code>, <code>DateTimeFormatter</code>, <code>BigDecimal</code>, <code>BigInteger</code>…</td><td>O editor avisa <code>o editor do guia ainda não tem '…'</code>: não é erro do seu programa. Rode no terminal.</td></tr>
+<tr><td>Sem threads de verdade: <code>thread { }</code>, <code>Dispatchers.Default</code> e <code>Dispatchers.IO</code> rodam tudo numa linha de execução só</td><td>O navegador dá ao editor uma linha de execução só. A ordem das mensagens entre threads, no terminal, muda a cada execução.</td></tr>
+<tr><td>O <code>delay</code> das coroutines não espera de verdade</td><td>O relógio do editor "pula" para o fim da espera; a ordem das mensagens é a mesma do terminal, mas o programa termina na hora.</td></tr>
+<tr><td>Sem outros programas nem internet</td><td>Dentro do navegador não existe um sistema com outros programas.</td></tr>
+<tr><td>Sem IntelliJ IDEA nem Android</td><td>O editor só tem o terminal (aulas <a href="intellij.html">Kotlin no IntelliJ IDEA</a> e <a href="android.html">Kotlin e Android</a>).</td></tr>
+<tr><td>Alguns erros de escrita que puxam outros (uma "cascata" de mensagens): mostra só as primeiras</td><td>O <code>kotlinc</code> do terminal mostra todas. Nos dois casos, conserte a primeira e rode de novo.</td></tr>
+<tr><td>Programa que roda mais de 10 segundos é parado; saída com mais de 2 milhões de caracteres também</td><td>Para a página não travar. Nenhum exemplo do guia chega perto disso.</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2>As missões</h2>
+<p>Muitas caixas têm uma <strong>Missão</strong>: uma tarefa escrita em cima do código. Embaixo da caixa fica uma linha de status que confere a sua resposta a cada Rodar:</p>
+<ul>
+  <li><strong>Missão em andamento…</strong> enquanto ainda não está certo, com uma pista entre parênteses (por exemplo, "a saída ainda não é a esperada" ou "o programa ainda termina com erro");</li>
+  <li><strong>✔ Missão cumprida!</strong>, quando você acerta. Depois de cumprida, ela fica cumprida.</li>
+</ul>
+<p>O guia não compara o seu código letra por letra com a resposta: ele <strong>roda</strong> o seu programa e confere o que ele escreveu. Por isso, quase sempre existe mais de um jeito certo. Às vezes a missão também pede um recurso (como "use um <code>for</code>"), ou um arquivo criado pelo programa, ou até um erro de propósito, para você aprender a reconhecê-lo. Faça a primeira:</p>
+
+<div class="trykotlin" data-goal="out:Total: R$ 23,50;;semerro">
+<p class="try-task"><strong>Missão:</strong> a Ana comprou 3 pães de R$ 1,50 e 2 litros de leite de R$ 9,50. O programa tem um erro: rode, leia a mensagem (a linha, a coluna e o nome entre aspas) e conserte. A saída deve ser <code>Total: R$ 23,50</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 3 * 1.50
+    val leite = 2 * 9.50
+    val total = paes + leites
+    println("Total: R$ " + "%.2f".format(total))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val paes = 3 * 1.50
+    val leite = 2 * 9.50
+    val total = paes + leite
+    println("Total: R$ " + "%.2f".format(total))
+}
+</pre>
+</div>
+
+<p>Rodou antes de consertar? Então viu <code>main.kt:4:24: error: unresolved reference 'leites'.</code>: a variável se chama <code>leite</code>, sem o "s", e ninguém criou uma <code>leites</code>. (O <code>"%.2f".format(total)</code> escreve o número com duas casas decimais e vírgula: aula <a href="format.html">Formatando Números</a>.) As missões são feitas para você errar, ler a mensagem e consertar. Se travar de vez, use <strong>Ver solução</strong>; mas tente antes, e depois de ver a solução, digite-a você mesmo.</p>
+
+<hr>
+
+<h2 id="terminal">O mesmo programa no terminal</h2>
+<p>O editor é ótimo para aprender, mas no dia a dia o Kotlin roda no seu computador, com o <code>kotlinc</code> e o <code>java</code> no <strong>terminal</strong>. A aula <a href="instalar.html">Instalar o JDK e o Kotlin</a> mostra como instalar, e <a href="compilar-executar.html">Compilando e Rodando</a> ensina o caminho completo. O mesmo programa dá as mesmas mensagens nos dois lugares. O que muda:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<thead><tr><th>O que muda</th><th>No editor</th><th>No terminal</th></tr></thead>
+<tbody>
+<tr><td>Compilar</td><td>Uma fração de segundo</td><td>O <code>kotlinc</code> leva uns 4 a 6 segundos (depois, o <code>java -jar</code> roda o <code>.jar</code> quantas vezes você quiser)</td></tr>
+<tr><td>Arquivos</td><td>Somem no próximo Rodar</td><td>Ficam gravados no disco</td></tr>
+<tr><td>A data e a hora (<code>LocalDate.now()</code>)</td><td>As do seu computador</td><td>As do computador onde o programa roda</td></tr>
+<tr><td>Sorteios com <code>Random</code> sem semente</td><td>Mudam a cada Rodar</td><td>Mudam a cada execução (com semente, <code>Random(42)</code>, os números são os mesmos nos dois)</td></tr>
+<tr><td>Detalhes internos</td><td>As linhas de dentro do Java e do Kotlin no stack trace (<code>at java.base/…</code>, <code>at kotlin.…</code>) podem sair diferentes ou faltar; o número de <code>Pessoa@1b6d3586</code> muda</td><td>As linhas e os números reais</td></tr>
+<tr><td>Velocidade</td><td>Mais lento em contas muito pesadas</td><td>O Java, bem mais rápido</td></tr>
+<tr><td>Bibliotecas, Gradle, threads</td><td>Só as coroutines, numa linha de execução só</td><td>Tudo (<code>gradle</code>, Maven Central, várias threads)</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A tecla</h3>
+<p>Qual tecla, junto com <kbd>Ctrl</kbd>, roda o programa da caixa?</p>
+<div class="ex-code">Ctrl + <input data-answer="Enter|enter" aria-label="tecla"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O código de saída</h3>
+<p>Que código de saída aparece quando o <code>kotlinc</code> recusa o programa por um erro de compilação?</p>
+<div class="ex-code">[código de saída: <input data-answer="1" aria-label="código">]</div>
+</div>
+
+<div class="exercise">
+<h3>3. O nome do arquivo</h3>
+<p>Com que nome o editor grava o código da primeira aba?</p>
+<div class="ex-code"><input data-answer="main.kt" aria-label="nome do arquivo"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Um programa cria o arquivo <code>lista.txt</code> no editor. Você clica em Rodar de novo. O que acontece com o arquivo?</p>
+<label><input type="radio" name="q4"> Continua lá, com o conteúdo da vez anterior.</label>
+<label><input type="radio" name="q4"> É salvo no seu computador, na pasta Downloads.</label>
+<label><input type="radio" name="q4"> Sumiu: cada Rodar começa com uma pasta nova, só com os arquivos das abas.</label>
+<label><input type="radio" name="q4"> O editor dá erro, porque o arquivo já existe.</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. A caixa mostrou <code>Qual é o seu nome?</code> e um campo para digitar. O que fazer?</p>
+<label><input type="radio" name="q5"> Clicar em Rodar de novo.</label>
+<label><input type="radio" name="q5"> Digitar a resposta no campo e teclar <kbd>Enter</kbd>.</label>
+<label><input type="radio" name="q5"> Escrever a resposta dentro do código.</label>
+<label><input type="radio" name="q5"> Esperar 10 segundos.</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">6. O terminal da caixa mostrou as duas linhas, <code>kotlinc …</code> e <code>java -jar main.jar</code>, depois <code>Exception in thread "main" …</code> e <code>[código de saída: 1]</code>. O que isso quer dizer?</p>
+<label><input type="radio" name="q6"> O <code>kotlinc</code> recusou o programa antes de rodar.</label>
+<label><input type="radio" name="q6"> O editor está quebrado.</label>
+<label><input type="radio" name="q6"> O programa terminou bem.</label>
+<label><input type="radio" name="q6"> O programa começou a rodar e parou no meio com uma exceção.</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">7. Logo depois da linha do <code>kotlinc</code> apareceu uma mensagem com <code>warning:</code>. O que acontece com o programa?</p>
+<label><input type="radio" name="q7"> Não roda: é um erro de compilação.</label>
+<label><input type="radio" name="q7"> Roda normalmente: o aviso aponta um descuido, mas não impede a compilação.</label>
+<label><input type="radio" name="q7"> Roda só metade.</label>
+<label><input type="radio" name="q7"> O editor apaga a linha do aviso.</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">8. Um laço não para nunca. O que o editor faz?</p>
+<label><input type="radio" name="q8"> Você pode clicar em <strong>■ Parar</strong>; se não clicar, ele para sozinho depois de 10 segundos.</label>
+<label><input type="radio" name="q8"> A página trava, e é preciso fechar o navegador.</label>
+<label><input type="radio" name="q8"> O laço roda para sempre, escondido.</label>
+<label><input type="radio" name="q8"> O editor apaga o seu código.</label>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>As caixas Experimente rodam o programa dentro do seu navegador, com um editor que imita o <strong>Kotlin 2.5.0</strong> e o Java 25 (baixado uma vez, uns 500 KB). O seu código não sai do seu computador. As saídas das aulas vêm do Kotlin oficial, no terminal.</li>
+  <li>Cada <strong>Rodar</strong> é um <code>kotlinc main.kt -include-runtime -d main.jar</code> e um <code>java -jar main.jar</code> novos, numa pasta <code>/home/ana</code> nova, só com os arquivos das abas. O terminal da caixa mostra os dois comandos, a saída, os avisos, os erros em vermelho e o <strong>código de saída</strong>: 0 (tudo certo) ou 1 (erro de compilação ou exceção).</li>
+  <li><strong>Restaurar</strong> volta ao código original; <strong>Ver solução</strong> (nas missões) pergunta antes de trocar o seu código. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> roda; o <kbd>Enter</kbd> recua 4 espaços depois de <code>{</code>.</li>
+  <li>O <code>readln()</code> espera você digitar no terminal da caixa (<kbd>Ctrl</kbd>+<kbd>D</kbd> = fim da entrada, e ele lança <code>ReadAfterEOFException</code>), ou lê do campo <strong>Entrada</strong>. O campo <strong>Argumentos</strong> vira o <code>args</code> do <code>main</code>. As abas <code>.kt</code> são compiladas juntas.</li>
+  <li>Um laço sem fim para com <strong>■ Parar</strong> ou sozinho, em 10 segundos.</li>
+  <li>O editor não tem bibliotecas de fora (só as coroutines), Gradle, threads de verdade, internet nem outros programas; isso fica para o terminal.</li>
+  <li>As missões rodam o seu programa e conferem a saída: <strong>✔ Missão cumprida!</strong> quando dá certo.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
