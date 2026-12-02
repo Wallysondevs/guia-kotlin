@@ -470,6 +470,10 @@
     d.corpo.forEach(function (m) {
       if (m.k !== "prop") return;
       var srcP = self.arqAtual.src;
+      if (m.mut && m.deleg && m.deleg.k === "chamada" && m.deleg.cal.k === "id" && m.deleg.cal.nome === "lazy" && m.tipo) {
+        var kb = srcP.lastIndexOf("by", m.deleg.p);
+        self.erro("type 'Lazy<" + K.nomeT(self.tipoDecl(m.tipo)) + ">' has no method 'setValue(" + info.nome + ", KMutableProperty1<*, *>, " + K.nomeT(self.tipoDecl(m.tipo)) + ")', so it cannot serve as a delegate for var (read-write property).", kb >= 0 ? kb : m.deleg.p, (kb >= 0 ? kb : m.deleg.p) + 2);
+      }
       if (m.mods && m.mods["const"] && !info.objeto) { var kq = srcP.indexOf("const", m.p); if (kq >= 0 && kq < m.pn) self.erro("const 'val' is only allowed on top level, in named objects, in companion objects or companion blocks.", kq, kq + 5); }
       if (info.kind === "interface" && m.init) self.erro("property initializers in interfaces are prohibited.", m.init.p, m.init.f);
       if (m.set && !m.mut) self.erro("a 'val' property cannot have a setter.", m.set.p, m.set.fcab || m.set.p + 3);
@@ -496,7 +500,8 @@
       var srcL = self.arqAtual.src, kl = srcL.indexOf("lateinit", m.p);
       if (kl < 0 || kl > m.pn) return;
       var tl = self.tipoDecl(m.tipo);
-      if (!m.mut) self.erro("'lateinit' modifier is allowed only on mutable properties.", kl, kl + 8);
+      if (m.init) self.erro("'lateinit' modifier is not allowed on properties with initializer.", kl, kl + 8);
+      else if (!m.mut) self.erro("'lateinit' modifier is allowed only on mutable properties.", kl, kl + 8);
       else if (tl && K.PRIMITIVOS[tl.n] && tl.n !== "String" && !tl.nul) self.erro("'lateinit' modifier is not allowed on properties of primitive types.", kl, kl + 8);
       else if (tl && tl.nul) self.erro("'lateinit' modifier is not allowed on properties of a type with nullable upper bound.", kl, kl + 8);
     });

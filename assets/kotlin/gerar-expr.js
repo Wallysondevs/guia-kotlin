@@ -505,6 +505,10 @@
     // Classe.membro (companion, enum, objeto, aninhada)
     var est = this.membroEstatico(e, esc);
     if (est) return est;
+    if (e.nome === "isInitialized" && e.e.k === "ref" && e.e.recv && e.e.recv.k !== "this") {
+      var tr0 = this.tipoExpr(e.e.recv, esc), ir0 = tr0 && this.classes[tr0.n], mr0 = ir0 ? this.membro(ir0, e.e.nome) : null;
+      if (mr0 && mr0.k === "prop" && !this.dentroDaClasse(esc, mr0.dono)) { var tq = this.tipoDecl(mr0.d.tipo); this.erro("backing field of '" + (mr0.d.mut ? "var " : "val ") + e.e.nome + (tq ? ": " + K.nomeT(tq) : "") + "' is not accessible at this point.", e.pn, e.f); }
+    }
     var r = this.expr(e.e, esc);
     var t = r.t;
     if (t && t.n === "$erro") { this.erro("unresolved reference '" + e.nome + "'.", e.pn, e.f); return R("null", T("$erro")); }
