@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin break, continue e Rótulos (@) — sair e pular voltas de um laço | Guia Kotlin</title>
+<meta name="description" content="break, continue e rótulos do Kotlin para quem nunca programou: parar o laço quando achar o que procura, pular uma volta, break e continue dentro de when, laços dentro de laços com procura@ e break@procura, continue@fila, return@forEach e o rótulo de uma lambda, o return que sai do main, o break e o continue que atravessam um forEach dentro de um for (Kotlin 2.2), e os erros reais do Kotlin 2.5 (rótulo que não existe, rótulo no estilo do Java, continue no forEach, break@forEach).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">break, continue e Rótulos (@)</span></h1>
+
+<p class="intro">Um laço normal vai do começo ao fim: todas as voltas, todos os itens. Mas às vezes você quer <strong>parar no meio</strong> ("achei o pão de queijo, não preciso olhar o resto da vitrine") ou <strong>pular uma volta</strong> ("essa nota é inválida, passe para a próxima"). O Kotlin tem duas palavras para isso: <code>break</code> ("quebrar"), que sai do laço, e <code>continue</code> ("continuar"), que pula para a próxima volta. Com laços dentro de laços, os <strong>rótulos</strong> (<code>procura@</code>) dizem de qual laço você está falando. E dentro de um <code>forEach</code>, o papel do <code>continue</code> fica com o <code>return@forEach</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>break</code>: sair do laço na hora.</li>
+  <li><code>continue</code>: pular o resto desta volta e ir para a próxima.</li>
+  <li><code>break</code> e <code>continue</code> dentro de um <code>when</code> que está num laço.</li>
+  <li>Laços dentro de laços: o <code>break</code> só sai do laço de dentro; com um rótulo (<code>procura@ for</code>, <code>break@procura</code>, <code>continue@fila</code>) você escolhe qual.</li>
+  <li>Em lambdas (<code>forEach</code>, <code>repeat</code>): <code>return@forEach</code>, os rótulos próprios (<code>nota@{ … }</code>) e o <code>return</code> sem rótulo, que sai do <code>main</code>.</li>
+  <li>O <code>break</code> e o <code>continue</code> que atravessam um <code>forEach</code> dentro de um <code>for</code> <span class="versao">Kotlin 2.2</span>.</li>
+  <li>Os erros reais: rótulo que não existe, rótulo no estilo do Java, <code>continue</code> no <code>forEach</code>, <code>break@forEach</code>, e o código depois do <code>break</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: procurando na vitrine</h2>
+<p>A Ana entra na padaria querendo um pão de queijo. Ela olha a vitrine da esquerda para a direita: sonho, bolo… pão de queijo! Ela <strong>para de olhar</strong>: não faz sentido conferir o resto. Isso é o <code>break</code>. Agora imagine que ela está conferindo as notas da turma e encontra uma folha rasgada, sem nota. Ela não para tudo: <strong>pula essa folha</strong> e passa para a próxima. Isso é o <code>continue</code>.</p>
+
+<hr>
+
+<h2>1. <code>break</code>: parar quando achar</h2>
+
+<pre class="file" data-file="procurar.kt">fun main() {
+    val vitrine = listOf("sonho", "bolo", "pão de queijo", "broa", "pão de queijo")
+    for (item in vitrine) {
+        println("Olhando: $item")
+        if (item == "pão de queijo") {
+            println("Achei!")
+            break
+        }
+    }
+    println("Fim da procura")
+}
+</pre>
+
+<pre class="term">$ kotlinc procurar.kt -include-runtime -d procurar.jar
+$ java -jar procurar.jar
+Olhando: sonho
+Olhando: bolo
+Olhando: pão de queijo
+Achei!
+Fim da procura
+</pre>
+
+<dl class="anatomy">
+  <dt>if (item == "pão de queijo") { … }</dt><dd>A pergunta que decide se é hora de parar.</dd>
+  <dt>break</dt><dd>Sai do laço <strong>na hora</strong>: o resto do corpo e as voltas que faltavam (a broa e o segundo pão de queijo) não acontecem.</dd>
+  <dt>Fim da procura</dt><dd>Depois do <code>break</code>, o programa continua na primeira linha <strong>depois</strong> do laço.</dd>
+</dl>
+
+<p>O <code>break</code> funciona igual no <a href="while.html">while e do-while</a>; o <code>while (true) { … if (…) break }</code> daquela aula é exatamente isso.</p>
+
+<div class="trykotlin" data-goal="outre:^Conferindo 8\nConferindo 4\nAchei uma nota vermelha: 4\n?$">
+<p class="try-task"><strong>Missão:</strong> a professora só quer saber se existe <strong>alguma</strong> nota vermelha (abaixo de 5). Achou uma, pode parar. Acrescente um <code>break</code> logo depois do <code>println("Achei…")</code>, para o <code>Conferindo 9</code> não aparecer.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = listOf(8, 4, 9)
+    for (nota in notas) {
+        println("Conferindo $nota")
+        if (nota &lt; 5) {
+            println("Achei uma nota vermelha: $nota")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas = listOf(8, 4, 9)
+    for (nota in notas) {
+        println("Conferindo $nota")
+        if (nota &lt; 5) {
+            println("Achei uma nota vermelha: $nota")
+            break
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>continue</code>: pular esta volta</h2>
+
+<pre class="file" data-file="pularnotas.kt">fun main() {
+    val notas = listOf(8, -1, 7, 11, 9)
+    var soma = 0
+    var validas = 0
+    for (nota in notas) {
+        if (nota !in 0..10) {
+            println("Nota $nota ignorada")
+            continue
+        }
+        soma += nota
+        validas++
+    }
+    println("Média: ${soma / validas}")
+}
+</pre>
+
+<pre class="term">$ kotlinc pularnotas.kt -include-runtime -d pularnotas.jar
+$ java -jar pularnotas.jar
+Nota -1 ignorada
+Nota 11 ignorada
+Média: 8
+</pre>
+
+<dl class="anatomy">
+  <dt>if (nota !in 0..10)</dt><dd>"Se a nota não estiver entre 0 e 10" (o <code>!in</code> de <a href="intervalos.html">Intervalos</a>). -1 e 11 são erros de digitação.</dd>
+  <dt>continue</dt><dd>Pula o <strong>resto do corpo</strong> desta volta (o <code>soma += nota</code> e o <code>validas++</code>) e vai direto para a próxima nota. O laço <strong>não</strong> termina.</dd>
+  <dt>Média: 8</dt><dd>Só as notas válidas entraram: (8 + 7 + 9) / 3 = 8. Como <code>soma</code> e <code>validas</code> são <code>Int</code>, a divisão é inteira (<a href="operadores-aritmeticos.html">Operadores Aritméticos</a>).</dd>
+</dl>
+
+<p>O <code>continue</code> evita um <code>if</code> em volta do resto do corpo: você descarta o caso ruim no começo, e as linhas de baixo tratam só o caso bom.</p>
+
+<div class="trykotlin" data-goal="outre:^Na vitrine: sonho\nNa vitrine: bolo\nNa vitrine: torta\n?$;;src:continue">
+<p class="try-task"><strong>Missão:</strong> na lista da vitrine, <code>"-"</code> marca uma bandeja vazia. Pule essas bandejas com <code>if (produto == "-") continue</code> no começo do corpo, para só aparecerem sonho, bolo e torta.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val vitrine = listOf("sonho", "-", "bolo", "-", "torta")
+    for (produto in vitrine) {
+        println("Na vitrine: $produto")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val vitrine = listOf("sonho", "-", "bolo", "-", "torta")
+    for (produto in vitrine) {
+        if (produto == "-") continue
+        println("Na vitrine: $produto")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Dentro de um <code>when</code></h2>
+<p>Num laço, o <code>break</code> e o <code>continue</code> também podem ser o resultado de um ramo do <a href="when.html">when</a>. Eles valem para o <strong>laço</strong> (o <code>when</code> não é um laço):</p>
+
+<pre class="file" data-file="whenbreak.kt">fun main() {
+    val pedidos = listOf("pão", "cancelado", "bolo", "fim", "sonho")
+    for (pedido in pedidos) {
+        when (pedido) {
+            "cancelado" -&gt; continue
+            "fim" -&gt; break
+            else -&gt; println("Preparando: $pedido")
+        }
+    }
+    println("Caixa fechado")
+}
+</pre>
+
+<pre class="term">$ kotlinc whenbreak.kt -include-runtime -d whenbreak.jar
+$ java -jar whenbreak.jar
+Preparando: pão
+Preparando: bolo
+Caixa fechado
+</pre>
+
+<p>O pedido cancelado foi pulado (<code>continue</code>), e o <code>"fim"</code> fechou o caixa (<code>break</code>): o sonho, que vinha depois, nunca foi preparado.</p>
+
+<hr>
+
+<h2>4. Laços dentro de laços e os rótulos</h2>
+<p>Com um laço dentro de outro, o <code>break</code> e o <code>continue</code> valem para o laço <strong>mais de dentro</strong>, aquele onde eles estão:</p>
+
+<pre class="file" data-file="semrotulo.kt">fun main() {
+    for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            if (cadeira == 3) break
+            print("[$fila-$cadeira] ")
+        }
+        println()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc semrotulo.kt -include-runtime -d semrotulo.jar
+$ java -jar semrotulo.jar
+[1-1] [1-2] 
+[2-1] [2-2] 
+[3-1] [3-2] 
+</pre>
+
+<p>Em cada fila, a cadeira 3 fez o <code>break</code>, que saiu só do laço das cadeiras. O laço das filas continuou: fila 2, fila 3.</p>
+
+<h3>O rótulo: dar nome a um laço</h3>
+<p>A Ana quer o <strong>primeiro</strong> lugar livre do teatro. Quando achar, os <strong>dois</strong> laços têm de parar. Para isso, dê um nome ao laço de fora, um <strong>rótulo</strong>, e diga no <code>break</code> qual laço quer quebrar:</p>
+
+<pre class="file" data-file="rotulo.kt">fun main() {
+    val ocupadas = listOf("1-1", "1-2", "1-3", "1-4", "2-1", "2-2")
+    procura@ for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            val lugar = "$fila-$cadeira"
+            if (lugar in ocupadas) continue
+            println("Primeiro lugar livre: $lugar")
+            break@procura
+        }
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc rotulo.kt -include-runtime -d rotulo.jar
+$ java -jar rotulo.jar
+Primeiro lugar livre: 2-3
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>procura@ for (…)</dt><dd>O rótulo: um nome qualquer seguido de <code>@</code>, colado, logo antes do laço. Ele não muda nada no laço; só dá um nome a ele.</dd>
+  <dt>continue</dt><dd>Sem rótulo, vale para o laço de dentro: "lugar ocupado, tente a próxima cadeira".</dd>
+  <dt>break@procura</dt><dd>"Quebre o laço chamado <code>procura</code>": sai do laço das filas e, junto, do das cadeiras. Aqui o <code>@</code> vem <strong>antes</strong> do nome e colado no <code>break</code>.</dd>
+  <dt>2-3</dt><dd>A fila 1 estava cheia, e na fila 2 as cadeiras 1 e 2 estavam ocupadas. Sem o rótulo, o <code>break</code> sairia só das cadeiras, e o programa mostraria também um lugar livre da fila 3 (é a missão final).</dd>
+</dl>
+
+<h3><code>continue</code> com rótulo</h3>
+<p>O <code>continue</code> também aceita rótulo: "pule para a próxima volta <strong>daquele</strong> laço". Na fila 2 há uma cadeira quebrada, e a Ana desiste do resto dessa fila:</p>
+
+<pre class="file" data-file="continuerotulo.kt">fun main() {
+    fila@ for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            if (fila == 2 &amp;&amp; cadeira == 2) {
+                println("(cadeira quebrada: pulando o resto da fila 2)")
+                continue@fila
+            }
+            print("[$fila-$cadeira] ")
+        }
+        println()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc continuerotulo.kt -include-runtime -d continuerotulo.jar
+$ java -jar continuerotulo.jar
+[1-1] [1-2] [1-3] [1-4] 
+[2-1] (cadeira quebrada: pulando o resto da fila 2)
+[3-1] [3-2] [3-3] [3-4] 
+</pre>
+
+<p>O <code>continue@fila</code> pulou as cadeiras 3 e 4 da fila 2 <strong>e</strong> o <code>println()</code> do fim da fila (que também é parte da volta do laço de fora); o programa foi direto para a fila 3. O rótulo pode ter o mesmo nome da variável (<code>fila@ for (fila in …)</code>): são coisas diferentes, e o Kotlin não confunde.</p>
+
+<hr>
+
+<h2>5. Em lambdas: <code>forEach</code> e <code>repeat</code></h2>
+<p>O <code>forEach</code> ("para cada") das listas (<a href="map-filter.html">map, filter e forEach</a>) e o <a href="repeat.html">repeat</a> parecem laços, mas são <strong>funções</strong> que recebem um bloco (uma <a href="lambdas.html">lambda</a>). Sozinhos, eles não aceitam <code>break</code> nem <code>continue</code>. Para pular um item, use <code>return@forEach</code>: "termine aqui o bloco deste item":</p>
+
+<pre class="file" data-file="foreach.kt">fun main() {
+    val notas = listOf(8, -1, 7)
+    notas.forEach {
+        if (it &lt; 0) return@forEach
+        println("Nota: $it")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc foreach.kt -include-runtime -d foreach.jar
+$ java -jar foreach.jar
+Nota: 8
+Nota: 7
+Fim
+</pre>
+
+<p>O <code>@forEach</code> é um rótulo que o Kotlin cria sozinho, com o nome da função. Ele funciona como o <code>continue</code>: a nota -1 foi pulada, e o <code>forEach</code> seguiu com o 7. Se preferir, dê um rótulo seu ao bloco, colado antes da chave:</p>
+
+<pre class="file" data-file="rotulolambda.kt">fun main() {
+    val notas = listOf(8, -1, 7)
+    notas.forEach nota@{
+        if (it &lt; 0) return@nota
+        println("Nota: $it")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc rotulolambda.kt -include-runtime -d rotulolambda.jar
+$ java -jar rotulolambda.jar
+Nota: 8
+Nota: 7
+Fim
+</pre>
+
+<h3>Cuidado: o <code>return</code> sem rótulo sai do <code>main</code></h3>
+
+<pre class="file" data-file="foreachreturn.kt">fun main() {
+    val notas = listOf(8, -1, 7)
+    notas.forEach {
+        if (it &lt; 0) return
+        println("Nota: $it")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc foreachreturn.kt -include-runtime -d foreachreturn.jar
+$ java -jar foreachreturn.jar
+Nota: 8
+</pre>
+
+<p>Sem o <code>@forEach</code>, o <code>return</code> não termina só o bloco: termina a <strong>função inteira</strong> onde o <code>forEach</code> está, o <code>main</code>. O 7 e o <code>Fim</code> nunca apareceram, e não houve erro nenhum. Com o <code>repeat</code> acontece o mesmo: <code>repeat(5) { if (it == 2) return; … }</code> mostrou só as voltas 0 e 1 e terminou o programa antes do <code>Fim</code>.</p>
+
+<h3>O <code>break</code> e o <code>continue</code> que atravessam a lambda <span class="versao">Kotlin 2.2</span></h3>
+<p>Quando o <code>forEach</code> ou o <code>repeat</code> está <strong>dentro de um laço de verdade</strong> (<code>for</code>, <code>while</code>), o <code>break</code> e o <code>continue</code> escritos no bloco valem para esse laço de fora. Isso é novo: ficou estável no Kotlin 2.2, e o 2.5 do lab aceita sem opção nenhuma.</p>
+
+<pre class="file" data-file="naolocal2.kt">fun main() {
+    val fornadas = listOf("pão", "pão", "queimado", "pão")
+    for (dia in 1..2) {
+        fornadas.forEach {
+            if (it == "queimado") continue
+            println("Dia $dia: $it")
+        }
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc naolocal2.kt -include-runtime -d naolocal2.jar
+$ java -jar naolocal2.jar
+Dia 1: pão
+Dia 1: pão
+Dia 2: pão
+Dia 2: pão
+</pre>
+
+<p>Repare: o <code>continue</code> não pulou só o pão queimado; pulou para o <strong>próximo dia</strong> do <code>for</code>. O último pão da lista nunca apareceu. É fácil confundir, por isso, dentro de um <code>forEach</code>, prefira deixar claro: <code>return@forEach</code> para pular o item, ou um <code>for</code> comum no lugar do <code>forEach</code>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A procura da seção 1 pode ser escrita sem <code>break</code>, com uma variável que diz se já achou. Os dois trechos param de procurar no primeiro pão de queijo:</p>
+
+<pre class="file" data-file="formas.kt">for (item in vitrine) {
+    if (item == "pão de queijo") break
+}
+
+var achou = false
+var i = 0
+while (!achou &amp;&amp; i &lt; vitrine.size) {
+    if (vitrine[i] == "pão de queijo") achou = true
+    i++
+}
+</pre>
+<p>(São trechos, para ler.) A versão com <code>break</code> é mais curta e diz a intenção direto. Para "achar o primeiro" numa lista, o Kotlin tem ainda funções prontas, como <code>vitrine.indexOf("pão de queijo")</code> e <code>first { … }</code> (<a href="colecoes-consultas.html">sum, count, any, all, first e find</a>).</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Parar o laço quando achar o que procura</td><td><code>break</code></td></tr>
+<tr><td>Ignorar um item e seguir com os outros</td><td><code>continue</code></td></tr>
+<tr><td>Parar os dois laços de uma vez</td><td><code>nome@ for (…)</code> e <code>break@nome</code></td></tr>
+<tr><td>Pular para a próxima volta do laço de fora</td><td><code>continue@nome</code></td></tr>
+<tr><td>Pular um item num <code>forEach</code></td><td><code>return@forEach</code></td></tr>
+<tr><td>Pular uma volta num <code>repeat</code></td><td><code>return@repeat</code></td></tr>
+<tr><td>Parar um <code>forEach</code> no meio</td><td>Troque por um <code>for</code> com <code>break</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Um rótulo que não existe</strong>
+<pre class="file" data-file="rotuloinexistente.kt">fun main() {
+    for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            if (cadeira == 2) break@fila
+            println("$fila-$cadeira")
+        }
+    }
+}
+</pre>
+<pre class="term">$ kotlinc rotuloinexistente.kt -include-runtime -d rotuloinexistente.jar
+rotuloinexistente.kt:4:31: error: label does not denote a reachable loop.
+            if (cadeira == 2) break@fila
+                              ^^^^^^^^^^
+</pre>
+<p>"O rótulo não indica um laço alcançável." Existe uma <strong>variável</strong> chamada <code>fila</code>, mas nenhum laço com o <strong>rótulo</strong> <code>fila@</code>. <strong>Como consertar:</strong> ponha o rótulo no laço de fora: <code>fila@ for (fila in 1..3)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O rótulo do Java: <code>fila:</code></strong>
+<pre class="file" data-file="rotulojava.kt">fun main() {
+    fila: for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            if (cadeira == 2) break fila
+        }
+    }
+}
+</pre>
+<pre class="term">$ kotlinc rotulojava.kt -include-runtime -d rotulojava.jar
+rotulojava.kt:2:5: error: unresolved reference 'fila'.
+    fila: for (fila in 1..3) {
+    ^^^^
+rotulojava.kt:2:9: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    fila: for (fila in 1..3) {
+        ^^^^^^^^^^^^^^^^^^^^
+rotulojava.kt:4:37: error: unresolved reference 'fila' on receiver of type 'Nothing'.
+            if (cadeira == 2) break fila
+                                    ^^^^
+rotulojava.kt:4:41: error: syntax error: Expecting an element.
+            if (cadeira == 2) break fila
+                                        ^
+</pre>
+<p>No Java, o rótulo é <code>fila:</code> e o <code>break</code> é <code>break fila</code>, com espaço. O Kotlin não reconhece nada disso: entende <code>fila</code> como uma variável solta (<code>unresolved reference</code>) e o resto como sobra. <strong>Como consertar:</strong> o <code>@</code>, sempre colado: <code>fila@ for (…)</code> e <code>break@fila</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Espaço entre o nome e o <code>@</code></strong>
+<pre class="file" data-file="rotuloespaco.kt">fun main() {
+    fila @ for (fila in 1..3) {
+        if (fila == 2) break@fila
+        println(fila)
+    }
+}
+</pre>
+<pre class="term">$ kotlinc rotuloespaco.kt -include-runtime -d rotuloespaco.jar
+rotuloespaco.kt:2:5: error: unresolved reference 'fila'.
+    fila @ for (fila in 1..3) {
+    ^^^^
+rotuloespaco.kt:2:10: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    fila @ for (fila in 1..3) {
+         ^^^^^^^^^^^^^^^^^^^^
+rotuloespaco.kt:3:13: error: unresolved reference 'fila'.
+        if (fila == 2) break@fila
+            ^^^^
+rotuloespaco.kt:3:24: error: 'break' and 'continue' are only allowed inside loops.
+        if (fila == 2) break@fila
+                       ^^^^^^^^^^
+rotuloespaco.kt:4:17: error: unresolved reference 'fila'.
+        println(fila)
+                ^^^^
+</pre>
+<p>Com o espaço em <code>fila @</code>, o rótulo deixa de existir, e a linha inteira vira lixo para o compilador: o laço nem é reconhecido (daí o <code>'break' and 'continue' are only allowed inside loops</code> na linha 3). <strong>Como consertar:</strong> <code>fila@ for</code>, com o nome e o <code>@</code> juntos.</p>
+</div>
+
+<div class="cenario">
+<strong><code>continue</code> num <code>forEach</code> sozinho</strong>
+<pre class="file" data-file="continueforeach.kt">fun main() {
+    val notas = listOf(8, -1, 7)
+    notas.forEach {
+        if (it &lt; 0) continue
+        println("Nota: $it")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc continueforeach.kt -include-runtime -d continueforeach.jar
+continueforeach.kt:4:21: error: 'break' and 'continue' are only allowed inside loops.
+        if (it &lt; 0) continue
+                    ^^^^^^^^
+</pre>
+<p>"<code>break</code> e <code>continue</code> só são permitidos dentro de laços." O <code>forEach</code> é uma função, não um laço, e aqui não há nenhum <code>for</code> ou <code>while</code> em volta. <strong>Como consertar:</strong> <code>return@forEach</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>break@forEach</code></strong>
+<pre class="file" data-file="breakforeach.kt">fun main() {
+    for (dia in 1..2) {
+        listOf(1, 2, 3).forEach {
+            if (it == 2) break@forEach
+            println(it)
+        }
+    }
+}
+</pre>
+<pre class="term">$ kotlinc breakforeach.kt -include-runtime -d breakforeach.jar
+breakforeach.kt:4:26: error: label does not denote a reachable loop.
+            if (it == 2) break@forEach
+                         ^^^^^^^^^^^^^
+</pre>
+<p>O rótulo <code>@forEach</code> é de uma lambda, não de um laço, e o <code>break</code> só quebra laços: "o rótulo não indica um laço alcançável". Não existe um jeito de "quebrar" um <code>forEach</code> e continuar depois dele. <strong>Como consertar:</strong> troque o <code>forEach</code> por <code>for (n in listOf(1, 2, 3)) { if (n == 2) break; … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Código depois do <code>break</code> (sem erro nenhum)</strong>
+<pre class="file" data-file="depoisbreak.kt">fun main() {
+    for (i in 1..3) {
+        break
+        println("Volta $i")
+    }
+    println("Fim")
+}
+</pre>
+<pre class="term">$ kotlinc depoisbreak.kt -include-runtime -d depoisbreak.jar
+$ java -jar depoisbreak.jar
+Fim
+</pre>
+<p>Compilou sem aviso, mas o <code>println("Volta $i")</code> nunca roda: o <code>break</code> vem antes dele, sem nenhum <code>if</code>, e o laço termina na primeira volta. Um <code>break</code> ou <code>continue</code> quase sempre fica dentro de um <code>if</code> (ou de um ramo de <code>when</code>). <strong>Como consertar:</strong> <code>if (condição) break</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>break</code></td><td>Sai do laço mais de dentro; o programa segue depois dele</td></tr>
+<tr><td><code>continue</code></td><td>Pula o resto desta volta e vai para a próxima</td></tr>
+<tr><td><code>nome@ for (…)</code></td><td>Dá o rótulo <code>nome</code> ao laço (também vale com <code>while</code> e <code>do</code>)</td></tr>
+<tr><td><code>break@nome</code></td><td>Sai do laço <code>nome</code> (e de todos os de dentro dele)</td></tr>
+<tr><td><code>continue@nome</code></td><td>Vai para a próxima volta do laço <code>nome</code></td></tr>
+<tr><td><code>return@forEach</code>, <code>return@repeat</code></td><td>Termina o bloco deste item ou desta volta (como um <code>continue</code>)</td></tr>
+<tr><td><code>lista.forEach nome@{ … return@nome }</code></td><td>O mesmo, com um rótulo seu</td></tr>
+<tr><td><code>return</code> dentro de <code>forEach</code>/<code>repeat</code></td><td>Sai da função inteira (do <code>main</code>)</td></tr>
+<tr><td><code>break</code>/<code>continue</code> num <code>forEach</code> dentro de um <code>for</code></td><td>Valem para o <code>for</code> de fora (Kotlin 2.2+)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Parar ou pular?</h3>
+<p>Que palavra pula o resto desta volta e continua o laço?</p>
+<div class="ex-code"><input data-answer="continue" aria-label="palavra que pula a volta"></div>
+</div>
+
+<div class="exercise">
+<h3>2. O rótulo</h3>
+<p>Complete para sair dos dois laços:</p>
+<div class="ex-code">busca@ for (fila in 1..3) {<br>&nbsp;&nbsp;&nbsp;&nbsp;for (cadeira in 1..4) {<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if (livre) <input data-answer="break@busca" aria-label="break com rótulo"><br>&nbsp;&nbsp;&nbsp;&nbsp;}<br>}</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            if (cadeira == 3) break
+            print("[$fila-$cadeira] ")
+        }
+        println()
+    }
+}
+</pre>
+<p>Quantas linhas com cadeiras aparecem?</p>
+<div class="ex-code"><input data-answer="3" aria-label="número de linhas"> linhas</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Num <code>notas.forEach { … }</code> (sem laço em volta), como pular a nota atual e continuar com as outras?</p>
+<label><input type="radio" name="q4"> <code>continue</code></label>
+<label><input type="radio" name="q4"> <code>break</code></label>
+<label><input type="radio" name="q4"> <code>return@forEach</code></label>
+<label><input type="radio" name="q4"> <code>return</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que acontece com um <code>return</code> (sem rótulo) dentro do <code>forEach</code> que está no <code>main</code>?</p>
+<label><input type="radio" name="q5"> Pula só o item atual</label>
+<label><input type="radio" name="q5"> Termina o <code>main</code>: nada depois do <code>forEach</code> roda</label>
+<label><input type="radio" name="q5"> Dá erro de compilação</label>
+<label><input type="radio" name="q5"> Volta para o primeiro item</label>
+</div>
+
+<h3>Missão final: o primeiro lugar livre</h3>
+
+<div class="trykotlin" data-goal="outre:^Lugar livre: 2-2\n?$;;src:break@">
+<p class="try-task"><strong>Missão:</strong> o programa deveria mostrar só o <strong>primeiro</strong> lugar livre, mas mostra um por fila, porque o <code>break</code> sai só do laço das cadeiras. Dê um rótulo ao laço das filas (<code>procura@ for</code>) e troque o <code>break</code> por <code>break@procura</code>. A saída deve ser só <code>Lugar livre: 2-2</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val ocupadas = listOf("1-1", "1-2", "1-3", "1-4", "2-1")
+    for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            val lugar = "$fila-$cadeira"
+            if (lugar in ocupadas) continue
+            println("Lugar livre: $lugar")
+            break
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val ocupadas = listOf("1-1", "1-2", "1-3", "1-4", "2-1")
+    procura@ for (fila in 1..3) {
+        for (cadeira in 1..4) {
+            val lugar = "$fila-$cadeira"
+            if (lugar in ocupadas) continue
+            println("Lugar livre: $lugar")
+            break@procura
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>break</code> sai do laço na hora; <code>continue</code> pula o resto da volta e segue com a próxima. Os dois valem para o laço mais de dentro, e funcionam em <code>for</code>, <code>while</code> e <code>do-while</code> (também dentro de um <code>when</code>).</li>
+  <li>Um rótulo (<code>nome@ for</code>) dá nome a um laço; <code>break@nome</code> e <code>continue@nome</code> escolhem o laço de fora.</li>
+  <li><code>forEach</code> e <code>repeat</code> são funções com lambda: para pular um item, <code>return@forEach</code> (ou <code>return@repeat</code>). Um <code>return</code> sem rótulo sai do <code>main</code> inteiro.</li>
+  <li>Desde o Kotlin 2.2, <code>break</code> e <code>continue</code> dentro de um <code>forEach</code> que está num <code>for</code> valem para o <code>for</code> de fora.</li>
+  <li>O <code>@</code> vai sempre colado: <code>fila@ for</code>, <code>break@fila</code>. O <code>fila:</code> e o <code>break fila</code> do Java não existem.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
