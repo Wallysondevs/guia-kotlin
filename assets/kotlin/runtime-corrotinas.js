@@ -32,7 +32,7 @@
     var timers = [], seqT = 0;        // ordenados por (t, s)
     var atual = null;                 // fio (corrotina) em execução
     var LIMITE_VIRTUAL = 10000;       // o limite do editor (10 s): passou disso, o programa "travou"
-    function agendar(fio, v, e, canc) { fila.push({ fio: fio, v: v, e: e, canc: canc }); }
+    function agendar(fio, v, e, canc, s) { fila.push({ fio: fio, v: v, e: e, canc: canc, s: s || null }); }
     function agora() { return R.relogioVirtual; }
     function timer(t, fn) {
       var o = { t: agora() + Math.max(0, t), s: ++seqT, fn: fn, morto: false };
@@ -55,7 +55,7 @@
         if (cab < fila.length) {
           var it = fila[cab++];
           if (cab > 512 && cab * 2 > fila.length) { fila = fila.slice(cab); cab = 0; }
-          passo(it.fio, it.v, it.e, it.canc);
+          passo(it.fio, it.v, it.e, it.canc, it.s);
           continue;
         }
         var t = proxTimer();
@@ -73,7 +73,7 @@
       this.quadros = []; this.susp = null; this.fim = false; this.iniciado = false; this.thread = "main";
     }
     Fio.prototype.jobAtual = function () { return this.jobs[this.jobs.length - 1]; };
-    function passo(fio, v, e, canc) {
+    function passo(fio, v, e, canc, s) {
       if (fio.fim) return;
       var job = fio.jobAtual();
       if (!fio.iniciado) {
@@ -81,9 +81,15 @@
         if (job.cancelando) { fio.fim = true; job.corpoAcabou(undefined, job.excCancel); return; }
         var bloco = fio.bloco, rec = fio.rec;
         fio.gen = (function* () { return yield* aw(bloco(rec)); })();
-      } else if (!e && canc && job.cancelando) e = job.excCancel;
+        fio.$r0 = -1;
+      } else {
+        if (!e && canc && job.cancelando) e = s && s.trocarExc ? s.trocarExc(job.excCancel) : job.excCancel;
+        fio.$r0 = fio.quadros.length - 1;
+      }
+      fio.$porTimer = !!(s && s.timer);
       var anterior = atual; atual = fio;
       var pilha = R.pilha, base = pilha.length;
+      fio.$base = base;
       for (var i = 0; i < fio.quadros.length; i++) pilha.push(fio.quadros[i]);
       fio.quadros = [];
       var r, exc = null, erro = false;
@@ -105,7 +111,7 @@
     function suspender(fio, s) {
       var feito = false;
       fio.susp = s;
-      s.retomar = function (v, e) { if (feito) return; feito = true; if (fio.susp === s) fio.susp = null; agendar(fio, v, e, s.canc); };
+      s.retomar = function (v, e) { if (feito) return; feito = true; if (fio.susp === s) fio.susp = null; agendar(fio, v, e, s.canc, s); };
       s.desfazer = s.reg(s.retomar) || null;
     }
     // ponto de suspensão: reg(retomar) registra quem acorda; devolve como desfazer
@@ -114,8 +120,35 @@
       var s = fio.susp;
       if (!s || !s.canc) return;
       if (s.desfazer) s.desfazer();
-      s.retomar(undefined, exc);
+      s.retomar(undefined, s.trocarExc ? s.trocarExc(exc) : exc);
     }
+    // a pilha (stack trace) de uma exceção criada dentro de corrotina, como a da JVM: só os quadros
+    // desde a última retomada (os de baixo estão suspensos), a continuação, o laço do kotlinx e o main
+    var NAT_INICIO = ["kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith|ContinuationImpl.kt|34", "kotlinx.coroutines.DispatchedTask.run|DispatchedTask.kt|100"];
+    var NAT_TIMER = ["kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith|ContinuationImpl.kt|34", "kotlinx.coroutines.DispatchedTaskKt.resume|DispatchedTask.kt|233", "kotlinx.coroutines.DispatchedTaskKt.dispatch|DispatchedTask.kt|152",
+      "kotlinx.coroutines.CancellableContinuationImpl.dispatchResume|CancellableContinuationImpl.kt|470", "kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core|CancellableContinuationImpl.kt|504",
+      "kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core$default|CancellableContinuationImpl.kt|493", "kotlinx.coroutines.CancellableContinuationImpl.resumeUndispatched|CancellableContinuationImpl.kt|596",
+      "kotlinx.coroutines.EventLoopImplBase$DelayedResumeTask.run|EventLoop.common.kt|490"];
+    var NAT_LACO = ["kotlinx.coroutines.EventLoopImplBase.processNextEvent|EventLoop.common.kt|256", "kotlinx.coroutines.BlockingCoroutine.joinBlocking|Builders.kt|54", "kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl|Builders.kt|30",
+      "kotlinx.coroutines.BuildersKt.runBlockingImpl|Unknown Source|0", "kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK|Builders.concurrent.kt|172", "kotlinx.coroutines.BuildersKt.runBlockingK|Unknown Source|0",
+      "kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default|Builders.concurrent.kt|157", "kotlinx.coroutines.BuildersKt.runBlockingK$default|Unknown Source|0"];
+    var NAT_TIMEOUT = ["kotlinx.coroutines.TimeoutKt.TimeoutCancellationException|Timeout.kt|281", "kotlinx.coroutines.TimeoutCoroutine.run|Timeout.kt|243", "kotlinx.coroutines.EventLoopImplBase$DelayedRunnableTask.run|EventLoop.common.kt|498",
+      "kotlinx.coroutines.EventLoopImplBase.processNextEvent|EventLoop.common.kt|256", "kotlinx.coroutines.DefaultExecutor.run|DefaultExecutor.kt|105", "java.base/java.lang.Thread.run|Thread.java|1474"];
+    function nat(l) { var p = l.split("|"); return { n: p[0], a: p[1], l: +p[2] }; }
+    var fotoTimeout = false;
+    R.coFoto = function () {
+      if (fotoTimeout) return NAT_TIMEOUT.map(nat);
+      if (!atual || atual.$base === undefined) return null;
+      var fio = atual, pilha = R.pilha, base = fio.$base, topo = pilha.length - 1;
+      if (topo < base) return null;
+      var r0 = fio.$r0, rc = r0 < 0 ? 0 : Math.min(r0, topo - base);
+      var out = [], i;
+      for (i = topo; i >= base + rc; i--) out.push({ n: pilha[i].n, a: pilha[i].a, l: pilha[i].l });
+      if (r0 >= 0) { var fr = pilha[base + rc]; if (!/\.invokeSuspend$/.test(fr.n)) out.push({ n: fr.n.replace(/\.([^.]*)$/, function (m, x) { return "$" + x + "$1"; }) + ".invokeSuspend", a: fr.a, l: 0 }); }
+      (fio.$porTimer ? NAT_TIMER : NAT_INICIO).concat(NAT_LACO).forEach(function (l) { out.push(nat(l)); });
+      for (i = base - 1; i >= 0; i--) out.push({ n: pilha[i].n, a: pilha[i].a, l: pilha[i].l });
+      return out;
+    };
     function verificarCancel() {
       if (!atual) return;
       var j = atual.jobAtual();
@@ -233,7 +266,9 @@
     };
     Job.prototype.m_await = function* () {
       if (this.preguicoso && !this.comecou) this.m_start();
-      if (this.estado !== "concluido") yield esperarJob(this);
+      var self = this;
+      // como o AwaitContinuation do kotlinx: cancelado porque este filho falhou, recebe a exceção do filho
+      if (this.estado !== "concluido") { var sp = esperarJob(this); sp.trocarExc = function (e) { return self.causaFalha || self.excFinal || e; }; yield sp; }
       else verificarCancel();
       if (this.excFinal) throw this.excFinal;
       return this.resultado;
@@ -385,7 +420,9 @@
       verificarCancel();
       var n = ms(t);
       if (!(n > 0)) return Unit;
-      yield susp(function (ret) { var tm = timer(n, function () { ret(Unit); }); return function () { tm.morto = true; }; });
+      var sp = susp(function (ret) { var tm = timer(n, function () { ret(Unit); }); return function () { tm.morto = true; }; });
+      sp.timer = true;
+      yield sp;
       return Unit;
     };
     B["yield"] = B.yield_ = function* () {
@@ -434,7 +471,7 @@
           aoCriar: function (j) {
             meu = j;
             if (n <= 0) { j.cancelar(novaExc("TimeoutCancellationException", "Timed out immediately")); return; }
-            tm = timer(n, function () { if (j.estado !== "concluido") j.cancelar(novaExc("TimeoutCancellationException", "Timed out waiting for " + n + " ms")); });
+            tm = timer(n, function () { if (j.estado !== "concluido") { fotoTimeout = true; var ex; try { ex = novaExc("TimeoutCancellationException", "Timed out waiting for " + n + " ms"); } finally { fotoTimeout = false; } j.cancelar(ex); } });
           },
           aoFim: function () { if (tm) tm.morto = true; }
         });
@@ -470,7 +507,7 @@
       // fora de corrotina (main): corrotinas de outras threads (GlobalScope) rodam enquanto main dorme
       while (true) {
         R.passo();
-        if (cab < fila.length) { var it = fila[cab++]; passo(it.fio, it.v, it.e, it.canc); continue; }
+        if (cab < fila.length) { var it = fila[cab++]; passo(it.fio, it.v, it.e, it.canc, it.s); continue; }
         while (timers.length && timers[0].morto) timers.shift();
         if (!timers.length || timers[0].t > alvo) break;
         var tm = timers.shift();

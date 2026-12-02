@@ -599,6 +599,16 @@
       if (e.$susp) { susp = true; inl = true; }
     }
     var fctx = this.novoFctx(esc.fn ? esc.fn.nome : "lambda", susp, { lambda: true, label: e.label || dica.label || null, ret: dica.ret || null });
+    // nome da classe da lambda na JVM (MainKt$main$1$1): só as lambdas suspend viram classe; as inline herdam o nome de fora
+    var paiJvm = esc.fn ? (esc.fn.nomeJvm || esc.fn.nome.replace(/\.([^.]*)$/, "$$$1")) : "MainKt";
+    fctx.nomeJvm = paiJvm;
+    if (dica.quadro) {
+      var pref = paiJvm + (dica.nomeVar ? "$" + dica.nomeVar : "");
+      this.contLambda = this.contLambda || {};
+      var nl = (this.contLambda[pref] || 0) + 1; this.contLambda[pref] = nl;
+      fctx.nomeJvm = pref + "$" + nl;
+      fctx.quadro = fctx.nomeJvm + ".invokeSuspend";
+    }
     fctx.temps = [];
     var esc2 = new Escopo(esc);
     esc2.fn = fctx; esc2.fnAqui = fctx;

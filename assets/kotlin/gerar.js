@@ -264,7 +264,8 @@
     var f = fctx.lambda ? "" : "var $f = $R.ent(" + q(fctx.nome) + ", " + q(fctx.arq) + ");\n";
     var miolo = corpo;
     if (fctx.precisaRet) miolo = "try {\n" + miolo + "\n} catch ($e) { if ($e instanceof $R.Ret && $e.id === " + fctx.id + ") return $e.v; throw $e; }";
-    if (fctx.lambda) return s + miolo;
+    if (fctx.lambda && !fctx.quadro) return s + miolo;
+    if (fctx.quadro) f = "var $f = $R.ent(" + q(fctx.quadro) + ", " + q(fctx.arq) + ");\n";
     return s + f + "try {\n" + miolo + "\n} finally { $R.sai($f); }";
   };
 

@@ -22,11 +22,12 @@
   };
   Object.keys(K.MEMBROS_ESCOPO).forEach(function (k) { var o = {}; K.MEMBROS_ESCOPO[k].split(" ").forEach(function (n) { o[n] = 1; }); K.MEMBROS_ESCOPO[k] = o; });
   // dica para a lambda de um construtor de corrotina (launch, flow, sequence…)
-  G.dicaConstrutor = function (nome, dica) {
+  var COM_QUADRO = { runBlocking: 1, launch: 1, async: 1, coroutineScope: 1, supervisorScope: 1, withContext: 1, withTimeout: 1, withTimeoutOrNull: 1, flow: 1, produce: 1, channelFlow: 1 };
+  G.dicaConstrutor = function (nome, dica, e) {
     if (SUSPENSAS[nome]) dica.susp = true;
-    if (REC_TIPO[nome]) dica.rec = T(REC_TIPO[nome]);
-    if (nome === "transform") dica.params = [null];
-    if (nome === "onCompletion" || nome === "catch") dica.params = [null];
+    if (REC_TIPO[nome]) { dica.rec = T(REC_TIPO[nome]); dica.semIt = true; }
+    if (COM_QUADRO[nome]) { dica.quadro = true; if (e && this.$varInit && this.$varInit.e === e) dica.nomeVar = this.$varInit.nome; }
+    if (nome === "transform" || nome === "onCompletion" || nome === "catch") { dica.params = [null]; dica.semIt = false; }
     dica.label = dica.label || nome;
     return dica;
   };
@@ -130,7 +131,7 @@
     if (v && v.k === "classe") return this.construir(v.info, e, esc);
     if (v && v.k === "dinamico") {
       // receptor sem tipo conhecido (apply/with/buildString…): tenta nele, depois as funções de fora
-      var args = this.argsSimples(e, esc, null, this.dicaConstrutor(nome, {}));
+      var args = this.argsSimples(e, esc, null, this.dicaConstrutor(nome, {}, e));
       var fora = this.funcs[nome] ? (this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js) : (K.GLOBAIS.indexOf(nome) >= 0 ? "$B." + (nome === "yield" ? "yield_" : nome) : "null");
       var ehSusp = esc.fn && esc.fn.susp;
       if (ehSusp && args.inl) return R("(yield* $R.coInlDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + "))", null);
@@ -163,7 +164,7 @@
     var dica = {};
     var susp = !!SUSPENSAS[nome];
     if (COM_RECEPTOR[nome]) dica.rec = "din";
-    this.dicaConstrutor(nome, dica);
+    this.dicaConstrutor(nome, dica, e);
     if (nome === "with" && e.args.length) {
       var w = this.expr(e.args[0].e, esc);
       var lam = e.lambda || (e.args[1] && e.args[1].e.k === "lambda" ? e.args[1].e : null);
@@ -196,11 +197,18 @@
     } else j = "$B." + nomeB + "(" + args.join(", ") + ")";
     if (this.ehSuspGlobal(nome) && esc.fn && esc.fn.susp) j = "(yield* $R.esperarSusp(" + j + "))";
     else if (this.ehSuspGlobal(nome) && !(esc.fn && esc.fn.susp) && /^(delay|yield|awaitAll|joinAll|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope)$/.test(nome)) {
-      this.erro("suspend function '" + nome + "' should be called only from a coroutine or another suspend function.", e.cal.p, e.cal.f);
+      this.erro("suspend function '" + (ASSIN_SUSP[nome] || "suspend fun " + nome + "()") + "' can only be called from a coroutine or another suspend function.", e.cal.p, e.cal.f);
     }
     var t = RET_GLOBAIS[nome] || null;
     if (!t) t = this.tipoGlobal(nome, e, esc);
     return R(j, t);
+  };
+  var ASSIN_SUSP = {
+    delay: "suspend fun delay(timeMillis: Long): Unit", "yield": "suspend fun yield(): Unit",
+    coroutineScope: "suspend fun <R> coroutineScope(block: suspend CoroutineScope.() -> R): R", supervisorScope: "suspend fun <R> supervisorScope(block: suspend CoroutineScope.() -> R): R",
+    withContext: "suspend fun <T> withContext(context: CoroutineContext, block: suspend CoroutineScope.() -> T): T",
+    withTimeout: "suspend fun <T> withTimeout(timeMillis: Long, block: suspend CoroutineScope.() -> T): T", withTimeoutOrNull: "suspend fun <T> withTimeoutOrNull(timeMillis: Long, block: suspend CoroutineScope.() -> T): T?",
+    awaitAll: "suspend fun <T> awaitAll(vararg deferreds: Deferred<T>): List<T>", joinAll: "suspend fun joinAll(vararg jobs: Job): Unit"
   };
   G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll|currentCoroutineContext)$/.test(nome); };
   G.tipoGlobal = function (nome, e, esc) {
@@ -370,7 +378,7 @@
     var jcall = alvo2 + "(" + js.join(", ") + ")";
     if (d.mods && d.mods.suspend) {
       if (esc.fn && esc.fn.susp) jcall = "(yield* " + jcall + ")";
-      else this.erro("suspend function '" + d.nome + "' should be called only from a coroutine or another suspend function.", e.cal.k === "membro" ? e.cal.pn : e.cal.p, e.cal.f);
+      else this.erro("suspend function 'suspend " + this.assinatura(d, null) + "' can only be called from a coroutine or another suspend function.", e.cal.k === "membro" ? e.cal.pn : e.cal.p, e.cal.f);
     }
     return R(jcall, ret);
   };
@@ -512,7 +520,7 @@
     if (/^(apply|run)$/.test(nome)) dica.rec = t && this.classes[t.n] ? K.semNul(t) : "din";
     if (/^(use)$/.test(nome)) dica.params = [t];
     if (nome === "forEach" && t && /Map/.test(t.n) && ((e.lambda && e.lambda.params && e.lambda.params.length === 2))) dica.params = t.args;
-    if (SUSPENSAS[nome]) this.dicaConstrutor(nome, dica);
+    if (SUSPENSAS[nome]) this.dicaConstrutor(nome, dica, e);
     if (/^(map|filter|onEach|transform|take|collect|catch|onCompletion|onStart|collectLatest)$/.test(nome) && t && /^(Flow|StateFlow|MutableStateFlow|SharedFlow)$/.test(t.n)) dica.susp = true;
     var temNomeados = e.args.some(function (a) { return a.nome; });
     var inl = false;

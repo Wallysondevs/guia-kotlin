@@ -135,6 +135,7 @@
     };
     R.sai = function (f) { var i = pilha.length - 1; if (pilha[i] === f) pilha.length = i; else { var k = pilha.lastIndexOf(f); if (k >= 0) pilha.length = k; } };
     function fotoPilha() {
+      if (R.coFoto) { var rc = R.coFoto(); if (rc) return rc; }
       var r = [];
       for (var i = pilha.length - 1; i >= 0; i--) r.push({ n: pilha[i].n, a: pilha[i].a, l: pilha[i].l });
       return r;

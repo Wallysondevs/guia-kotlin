@@ -151,7 +151,9 @@
       esc.def(s.nome, info);
       return;
     }
-    var r = this.exprTipada(e, esc, tp);
+    var antesVar = this.$varInit; this.$varInit = { nome: s.nome, e: e };
+    var r;
+    try { r = this.exprTipada(e, esc, tp); } finally { this.$varInit = antesVar; }
     if (tp) this.conferirTipo(r.t, tp, e, "initializer");
     info.t = tp || r.t;
     if (r.t && r.t.n === "Null" && !tp) info.t = T("Nothing", [], true);
