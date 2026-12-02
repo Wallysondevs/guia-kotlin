@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin when — escolher entre muitos casos | Guia Kotlin</title>
+<meta name="description" content="O when do Kotlin para quem nunca programou: o lugar do switch do C e do Java, ramos com a seta -&gt;, vários valores separados por vírgula, o else, o when como comando e como expressão que devolve um valor, e os erros reais do Kotlin 2.5 (when sem else, dois-pontos no lugar da seta, switch, default, tipos incompatíveis e ramo repetido).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">when</span></h1>
+
+<p class="intro">Quando uma variável pode ter muitos valores e cada um pede uma resposta diferente (o dia da semana, a opção do cardápio, o tamanho da pizza), uma fileira de <code>if … else if</code> fica comprida e repetitiva. O Kotlin tem o <code>when</code> ("quando") para isso: ele olha o valor <strong>uma vez</strong> e vai direto para o caso certo. Quem vem do C, do Java ou do JavaScript conhece o <code>switch</code>; o <code>when</code> ocupa o lugar dele, com uma escrita mais curta e sem <code>break</code>. Nesta aula você vai ver o <code>when</code> como <strong>comando</strong> (escolher o que fazer) e como <strong>expressão</strong> (escolher um valor).</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma do <code>when</code>: o valor entre parênteses, os ramos <code>valor -&gt; ação</code> e o <code>else</code>.</li>
+  <li>Ramos com várias linhas, entre chaves.</li>
+  <li>Vários valores no mesmo ramo, separados por vírgula: <code>"sábado", "domingo" -&gt; …</code>.</li>
+  <li>O <code>when</code> como comando (o <code>else</code> é opcional) e como expressão (<code>val preco = when (…) { … }</code>, e o <code>else</code> vira obrigatório).</li>
+  <li>Quando usar <code>when</code> e quando usar <code>if</code>.</li>
+  <li>Os erros e avisos reais: <code>'when' expression must be exhaustive</code>, o <code>:</code> no lugar da seta, o <code>switch</code> e o <code>default</code> que o Kotlin não conhece, tipos que não combinam e ramo repetido.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o cardápio numerado</h2>
+<p>Na padaria, a cliente diz "o número 3", e o atendente nem pensa: olha o cardápio, acha a linha 3 e embrulha o bolo de fubá. Ele não pergunta "é o 1? não. É o 2? não. É o 3? sim" (isso seria uma fileira de <a href="if-else.html">if e else</a>). Ele <strong>compara o pedido com a lista</strong> e vai direto. E se a cliente pedir o número 99, que não existe, ele tem uma resposta pronta: "esse não temos".</p>
+<p>O <code>when</code> é esse cardápio: um valor, uma lista de casos e um caso "para todo o resto".</p>
+
+<hr>
+
+<h2>1. O primeiro <code>when</code></h2>
+
+<pre class="file" data-file="dia.kt">fun main() {
+    val dia = 3
+    when (dia) {
+        1 -&gt; println("Domingo")
+        2 -&gt; println("Segunda")
+        3 -&gt; println("Terça")
+        4 -&gt; println("Quarta")
+        else -&gt; println("Outro dia")
+    }
+    println("Fim")
+}
+</pre>
+
+<pre class="term">$ kotlinc dia.kt -include-runtime -d dia.jar
+$ java -jar dia.jar
+Terça
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>when (dia)</dt><dd>"Quando o dia for…". Entre parênteses fica o valor que vai ser comparado (o <strong>argumento</strong> do <code>when</code>).</dd>
+  <dt>{ … }</dt><dd>As chaves envolvem a lista de casos. Cada caso fica numa linha e se chama <strong>ramo</strong> (em inglês, <em>branch</em>).</dd>
+  <dt>3 -&gt; println("Terça")</dt><dd>Um ramo: à esquerda da seta, o valor que ele aceita; à direita, o que fazer. A seta <code>-&gt;</code> é um hífen seguido do sinal de maior, e se lê "então": "se for 3, então mostre Terça".</dd>
+  <dt>else -&gt; println("Outro dia")</dt><dd>"Senão": o ramo de todo o resto, que roda quando nenhum outro combinou. Fica sempre por último.</dd>
+  <dt>Terça, Fim</dt><dd>O Kotlin comparou o <code>dia</code> com 1, 2 e 3, achou o 3, rodou <strong>só</strong> esse ramo e saiu do <code>when</code>. Depois o programa seguiu para o <code>println("Fim")</code>.</dd>
+</dl>
+
+<div class="note">
+<strong>E o <code>break</code> do <code>switch</code>?</strong>
+<p>No C e no Java, cada <code>case</code> do <code>switch</code> termina com <code>break</code> ("quebrar", sair), senão o programa "cai" no caso de baixo e roda os dois. No Kotlin isso não existe: <strong>só um ramo roda</strong>, e o <code>when</code> termina sozinho. Escrever <code>break</code> num <code>when</code> fora de um laço é erro (veja <a href="#errado">Quando dá errado</a>).</p>
+</div>
+
+<h3>Ramos com várias linhas</h3>
+<p>Quando um caso precisa fazer mais de uma coisa, ponha as linhas entre chaves depois da seta:</p>
+
+<pre class="file" data-file="blocos.kt">fun main() {
+    val opcao = 2
+    when (opcao) {
+        1 -&gt; println("Pão francês: R$ 0,75")
+        2 -&gt; {
+            println("Pão de queijo: R$ 3,50")
+            println("Sai quentinho às 16h!")
+        }
+        else -&gt; println("Opção inválida: $opcao")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc blocos.kt -include-runtime -d blocos.jar
+$ java -jar blocos.jar
+Pão de queijo: R$ 3,50
+Sai quentinho às 16h!
+</pre>
+
+<p>O ramo <code>2 -&gt; { … }</code> tem um <strong>bloco</strong> com duas linhas, e as duas rodaram. O recuo de 4 espaços dentro das chaves é só para ler melhor (é o estilo oficial). Repare também no <code>R$</code>: um <code>$</code> seguido de espaço é só o caractere <code>$</code>; o Kotlin só troca por um valor quando vem um nome colado, como em <code>$opcao</code> (veja <a href="templates.html">Templates de String</a>).</p>
+
+<div class="trykotlin" data-goal="out:Pizza grande: R$ 60;;src:'G'\s*-&gt;">
+<p class="try-task"><strong>Missão:</strong> a pizzaria tem os tamanhos P, M e G, mas o <code>when</code> só conhece P e M. Rode e veja o <code>Tamanho desconhecido: G</code>. Acrescente um ramo <code>'G' -&gt; println("Pizza grande: R$ 60")</code> antes do <code>else</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val tamanho = 'G'
+    when (tamanho) {
+        'P' -&gt; println("Pizza pequena: R$ 35")
+        'M' -&gt; println("Pizza média: R$ 48")
+        else -&gt; println("Tamanho desconhecido: $tamanho")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val tamanho = 'G'
+    when (tamanho) {
+        'P' -&gt; println("Pizza pequena: R$ 35")
+        'M' -&gt; println("Pizza média: R$ 48")
+        'G' -&gt; println("Pizza grande: R$ 60")
+        else -&gt; println("Tamanho desconhecido: $tamanho")
+    }
+}
+</pre>
+</div>
+
+<p>O <code>'G'</code> entre aspas simples é um <a href="char.html">caractere (Char)</a>. O <code>when</code> funciona com números, caracteres, textos (<code>String</code>), <code>true</code>/<code>false</code> e muito mais.</p>
+
+<hr>
+
+<h2>2. Vários valores no mesmo ramo</h2>
+<p>Sábado e domingo têm o mesmo horário na padaria. Em vez de repetir o ramo, separe os valores com <strong>vírgula</strong>: o ramo aceita qualquer um deles.</p>
+
+<pre class="file" data-file="virgula.kt">fun main() {
+    val dia = "sábado"
+    when (dia) {
+        "sábado", "domingo" -&gt; println("Fim de semana: a padaria abre às 7h")
+        "segunda", "terça", "quarta", "quinta", "sexta" -&gt; println("Dia útil: a padaria abre às 6h")
+        else -&gt; println("Dia desconhecido: $dia")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc virgula.kt -include-runtime -d virgula.jar
+$ java -jar virgula.jar
+Fim de semana: a padaria abre às 7h
+</pre>
+
+<p>A vírgula aqui quer dizer "ou": <code>"sábado", "domingo" -&gt;</code> é "se for sábado <strong>ou</strong> domingo, então…". Com textos, a comparação é exata: <code>"Sábado"</code> com S maiúsculo não combinaria com <code>"sábado"</code> e cairia no <code>else</code>.</p>
+
+<h3>Sem <code>else</code>, pode não acontecer nada</h3>
+<p>Quando o <code>when</code> só <strong>faz</strong> coisas (é um comando), o <code>else</code> é opcional:</p>
+
+<pre class="file" data-file="semelse.kt">fun main() {
+    val opcao = 9
+    when (opcao) {
+        1 -&gt; println("Pão francês")
+        2 -&gt; println("Pão de queijo")
+    }
+    println("Fim do menu")
+}
+</pre>
+
+<pre class="term">$ kotlinc semelse.kt -include-runtime -d semelse.jar
+$ java -jar semelse.jar
+Fim do menu
+</pre>
+
+<p>A opção 9 não combinou com nenhum ramo e não havia <code>else</code>: o <code>when</code> não fez nada, e o programa seguiu. Num menu de verdade, quase sempre você quer um <code>else</code> que avise "opção inválida".</p>
+
+<hr>
+
+<h2>3. O <code>when</code> como expressão: escolher um valor</h2>
+<p>Muitas vezes o <code>when</code> só serve para escolher um <strong>valor</strong>: o preço do tamanho, o nome do dia. Em vez de um <code>println</code> em cada ramo, ponha o valor depois da seta e guarde o resultado do <code>when</code> inteiro numa variável:</p>
+
+<pre class="file" data-file="expr.kt">fun main() {
+    val tamanho = 'M'
+    val preco = when (tamanho) {
+        'P' -&gt; 35
+        'M' -&gt; 48
+        'G' -&gt; 60
+        else -&gt; 0
+    }
+    println("Pizza $tamanho: R$ $preco")
+}
+</pre>
+
+<pre class="term">$ kotlinc expr.kt -include-runtime -d expr.jar
+$ java -jar expr.jar
+Pizza M: R$ 48
+</pre>
+
+<dl class="anatomy">
+  <dt>val preco = when (tamanho) { … }</dt><dd>O <code>when</code> inteiro vira um valor, e esse valor vai para <code>preco</code>. Por isso se diz que ele é uma <strong>expressão</strong>: como <code>2 + 3</code>, ele dá um resultado. É a mesma ideia de <a href="if-expressao.html">if Como Expressão</a>.</dd>
+  <dt>'M' -&gt; 48</dt><dd>Depois da seta vem o valor que o <code>when</code> devolve nesse caso. O <code>preco</code> ficou com 48, e o Kotlin descobriu sozinho que ele é um <code>Int</code>.</dd>
+  <dt>else -&gt; 0</dt><dd>Aqui o <code>else</code> é <strong>obrigatório</strong>. O <code>preco</code> precisa de um valor em qualquer caso, e um tamanho como <code>'X'</code> não teria resposta sem ele. Esquecer o <code>else</code> dá erro de compilação (veja <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<h3>O valor de um ramo com bloco</h3>
+<p>Um ramo de expressão também pode ter chaves e várias linhas. O valor dele é a <strong>última linha</strong> do bloco. E o <code>when</code> pode ir direto dentro de um <code>println</code>:</p>
+
+<pre class="file" data-file="exprbloco.kt">fun main() {
+    val nota = 10
+    val recado = when (nota) {
+        10 -&gt; {
+            println("(a Ana ganhou uma estrela)")
+            "Perfeito!"
+        }
+        9, 8 -&gt; "Muito bom!"
+        else -&gt; "Continue estudando."
+    }
+    println(recado)
+    println(when (nota) {
+        10 -&gt; "Nota máxima"
+        else -&gt; "Nota $nota"
+    })
+}
+</pre>
+
+<pre class="term">$ kotlinc exprbloco.kt -include-runtime -d exprbloco.jar
+$ java -jar exprbloco.jar
+(a Ana ganhou uma estrela)
+Perfeito!
+Nota máxima
+</pre>
+
+<p>No ramo do 10, o bloco mostrou a linha da estrela e terminou com <code>"Perfeito!"</code>: esse texto é o valor que foi para <code>recado</code>. O segundo <code>when</code> está dentro dos parênteses do <code>println</code> e devolveu <code>"Nota máxima"</code>, que o <code>println</code> mostrou.</p>
+
+<h3>O valor pode ser uma conta</h3>
+<p>Depois da seta vale qualquer expressão, inclusive uma conta com a própria variável. Na padaria, um sonho custa R$ 5, dois saem por R$ 10, e de três em diante cada um sai por R$ 4:</p>
+
+<pre class="file" data-file="calc.kt">fun main() {
+    val quantidade = 3
+    val total = when (quantidade) {
+        1 -&gt; 5
+        2 -&gt; 2 * 5
+        else -&gt; quantidade * 4
+    }
+    println("Total: R$ $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc calc.kt -include-runtime -d calc.jar
+$ java -jar calc.jar
+Total: R$ 12
+</pre>
+
+<p>Com 3 sonhos, nenhum ramo de número combinou, e o <code>else</code> calculou <code>3 * 4</code> = 12. A conta só é feita no ramo que roda.</p>
+
+<div class="trykotlin" data-goal="out:Hoje é Terça;;src:=\s*when">
+<p class="try-task"><strong>Missão:</strong> este <code>when</code> repete o <code>println</code> em todo ramo. Transforme-o em expressão: escreva <code>val nome = when (dia) { … }</code>, deixe só os textos depois das setas e, no fim, mostre <code>println("Hoje é $nome")</code>. A saída deve ser <code>Hoje é Terça</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val dia = 3
+    when (dia) {
+        1 -&gt; println("Domingo")
+        2 -&gt; println("Segunda")
+        3 -&gt; println("Terça")
+        else -&gt; println("Outro dia")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val dia = 3
+    val nome = when (dia) {
+        1 -&gt; "Domingo"
+        2 -&gt; "Segunda"
+        3 -&gt; "Terça"
+        else -&gt; "Outro dia"
+    }
+    println("Hoje é $nome")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Tudo que o <code>when</code> faz, uma fileira de <code>if … else if</code> também faz. Os dois dão o mesmo resultado:</p>
+
+<pre class="file" data-file="ifelse.kt">fun main() {
+    val dia = 2
+    val comIf = if (dia == 1) "Domingo" else if (dia == 2) "Segunda" else if (dia == 3) "Terça" else "Outro dia"
+    val comWhen = when (dia) {
+        1 -&gt; "Domingo"
+        2 -&gt; "Segunda"
+        3 -&gt; "Terça"
+        else -&gt; "Outro dia"
+    }
+    println(comIf)
+    println(comWhen)
+}
+</pre>
+
+<pre class="term">$ kotlinc ifelse.kt -include-runtime -d ifelse.jar
+$ java -jar ifelse.jar
+Segunda
+Segunda
+</pre>
+
+<p>No <code>if</code>, o <code>dia ==</code> aparece em cada pergunta. No <code>when</code>, o <code>dia</code> aparece uma vez só, e cada linha mostra só o que muda. Com três casos ou mais, o <code>when</code> fica mais fácil de ler.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Uma pergunta de sim ou não (<code>idade &gt;= 18</code>)</td><td><code>if</code> e <code>else</code> (<a href="if-else.html">if e else</a>)</td></tr>
+<tr><td>Um valor que pode ser um entre vários (dia, opção, tamanho)</td><td><code>when (valor) { … }</code></td></tr>
+<tr><td>Vários valores com a mesma resposta</td><td>Um ramo com vírgula: <code>"sábado", "domingo" -&gt; …</code></td></tr>
+<tr><td>Escolher um valor para guardar numa variável</td><td><code>val x = when (…) { … else -&gt; … }</code></td></tr>
+<tr><td>Faixas de números (<code>de 7 a 10</code>), tipos ou perguntas diferentes em cada ramo</td><td>O <code>when</code> com <code>in</code>, <code>is</code> ou sem argumento: <a href="when-avancado.html">when com Intervalos, Tipos e Sem Argumento</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Expressão sem <code>else</code>: <code>'when' expression must be exhaustive</code></strong>
+<pre class="file" data-file="faltaelse.kt">fun main() {
+    val tamanho = 'G'
+    val preco = when (tamanho) {
+        'P' -&gt; 35
+        'M' -&gt; 48
+    }
+    println(preco)
+}
+</pre>
+<pre class="term">$ kotlinc faltaelse.kt -include-runtime -d faltaelse.jar
+faltaelse.kt:3:17: error: 'when' expression must be exhaustive. Add an 'else' branch.
+    val preco = when (tamanho) {
+                ^^^^
+</pre>
+<p>"A expressão <code>when</code> precisa ser <strong>exaustiva</strong> (cobrir todos os casos). Acrescente um ramo <code>else</code>." O <code>faltaelse.kt:3:17</code> diz onde: linha 3, coluna 17, bem no <code>when</code> (os <code>^^^^</code> marcam a palavra). Um <code>Char</code> pode ter milhares de valores, e o Kotlin não aceita que o <code>preco</code> fique sem valor para algum deles. <strong>Como consertar:</strong> acrescente <code>else -&gt; 0</code> (ou outro valor que faça sentido) no fim. O <code>kotlinc</code> terminou com código 1 e não gerou o <code>faltaelse.jar</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O costume do <code>switch</code>: dois-pontos no lugar da seta</strong>
+<pre class="file" data-file="doispontos.kt">fun main() {
+    val dia = 1
+    when (dia) {
+        1: println("Domingo")
+        2: println("Segunda")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc doispontos.kt -include-runtime -d doispontos.jar
+doispontos.kt:4:10: error: syntax error: Expecting '-&gt;'.
+        1: println("Domingo")
+         ^
+doispontos.kt:5:10: error: syntax error: Expecting '-&gt;'.
+        2: println("Segunda")
+         ^
+</pre>
+<p>"Erro de sintaxe: esperava <code>-&gt;</code>." No <code>switch</code> do Java, o caso termina com dois-pontos (<code>case 1:</code>); no <code>when</code>, com a seta. O <code>^</code> aponta o <code>:</code> de cada ramo. <strong>Como consertar:</strong> <code>1 -&gt; println("Domingo")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Escreveu <code>switch</code> e <code>case</code></strong>
+<pre class="file" data-file="switch.kt">fun main() {
+    val dia = 1
+    switch (dia) {
+        case 1: println("Domingo")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc switch.kt -include-runtime -d switch.jar
+switch.kt:3:5: error: unresolved reference 'switch'.
+    switch (dia) {
+    ^^^^^^
+switch.kt:4:9: error: unresolved reference 'case'.
+        case 1: println("Domingo")
+        ^^^^
+switch.kt:4:14: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+        case 1: println("Domingo")
+             ^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p><code>unresolved reference 'switch'</code> quer dizer "não sei o que é <code>switch</code>": no Kotlin, essa palavra não existe, nem <code>case</code>. O terceiro erro é a cascata (o resto da linha ficou sem sentido). <strong>Como consertar:</strong> <code>when (dia) { 1 -&gt; println("Domingo") }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>default</code> no lugar de <code>else</code></strong>
+<pre class="file" data-file="default.kt">fun main() {
+    val dia = 9
+    when (dia) {
+        1 -&gt; println("Domingo")
+        default -&gt; println("Outro dia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc default.kt -include-runtime -d default.jar
+default.kt:5:9: error: unresolved reference 'default'.
+        default -&gt; println("Outro dia")
+        ^^^^^^^
+</pre>
+<p>O caso padrão do <code>switch</code> se chama <code>default</code>; o do <code>when</code>, <code>else</code>. Como <code>default</code> não é palavra do Kotlin, o compilador procura uma variável com esse nome e não acha. <strong>Como consertar:</strong> <code>else -&gt; println("Outro dia")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>else</code> no meio</strong>
+<pre class="file" data-file="elsemeio.kt">fun main() {
+    val dia = 2
+    when (dia) {
+        1 -&gt; println("Domingo")
+        else -&gt; println("Outro dia")
+        2 -&gt; println("Segunda")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc elsemeio.kt -include-runtime -d elsemeio.jar
+elsemeio.kt:5:9: error: 'else' entry must be the last one in a 'when' expression.
+        else -&gt; println("Outro dia")
+        ^^^^
+</pre>
+<p>"O ramo <code>else</code> precisa ser o último do <code>when</code>." Faz sentido: depois de "todo o resto", não sobra nada para os ramos de baixo. <strong>Como consertar:</strong> mova o <code>else</code> para o fim.</p>
+</div>
+
+<div class="cenario">
+<strong>Valor de outro tipo: <code>incompatible types</code></strong>
+<pre class="file" data-file="tipo.kt">fun main() {
+    val dia = 1
+    when (dia) {
+        "1" -&gt; println("Domingo")
+        else -&gt; println("Outro dia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc tipo.kt -include-runtime -d tipo.jar
+tipo.kt:4:9: error: incompatible types 'Int' and 'String'.
+        "1" -&gt; println("Domingo")
+        ^^^
+</pre>
+<p>"Tipos incompatíveis: <code>'Int'</code> e <code>'String'</code>." O <code>dia</code> é o número 1, e o ramo compara com o <strong>texto</strong> <code>"1"</code>, entre aspas. Um número nunca é igual a um texto, e o Kotlin avisa antes de rodar. <strong>Como consertar:</strong> tire as aspas (<code>1 -&gt;</code>) ou, se o dia veio do teclado como texto, converta antes com <code>toInt()</code> (veja <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Aviso: o mesmo valor em dois ramos</strong>
+<pre class="file" data-file="duplicado.kt">fun main() {
+    val dia = 2
+    when (dia) {
+        1 -&gt; println("Domingo")
+        2 -&gt; println("Segunda")
+        2 -&gt; println("Terça")
+        else -&gt; println("Outro dia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc duplicado.kt -include-runtime -d duplicado.jar
+duplicado.kt:6:9: warning: duplicate branch condition in 'when'.
+        2 -&gt; println("Terça")
+        ^
+$ java -jar duplicado.jar
+Segunda
+</pre>
+<p>Um <strong>aviso</strong> (<code>warning</code>), não um erro: compilou e rodou. "Condição repetida num ramo do <code>when</code>." O Kotlin para no <strong>primeiro</strong> ramo que combina, então o segundo <code>2 -&gt;</code> nunca vai rodar: a Terça nunca aparece. Quase sempre é um erro de digitação (era para ser <code>3 -&gt;</code>). <strong>Como consertar:</strong> corrija o valor do ramo repetido.</p>
+</div>
+
+<div class="cenario">
+<strong><code>break</code> dentro do <code>when</code></strong>
+<pre class="file" data-file="break.kt">fun main() {
+    val dia = 1
+    when (dia) {
+        1 -&gt; {
+            println("Domingo")
+            break
+        }
+        else -&gt; println("Outro dia")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc break.kt -include-runtime -d break.jar
+break.kt:6:13: error: 'break' and 'continue' are only allowed inside loops.
+            break
+            ^^^^^
+</pre>
+<p>"<code>break</code> e <code>continue</code> só são permitidos dentro de laços." O <code>break</code> do Kotlin serve para sair de um laço (<a href="break-continue.html">break, continue e Rótulos</a>), não do <code>when</code>, que já termina sozinho. <strong>Como consertar:</strong> apague o <code>break</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>when (x) { 1 -&gt; … }</code></td><td>Compara <code>x</code> com o valor de cada ramo, de cima para baixo, e roda o primeiro que combinar</td></tr>
+<tr><td><code>valor -&gt; ação</code></td><td>Um ramo: "se for esse valor, então faça isso"</td></tr>
+<tr><td><code>valor -&gt; { linha1; linha2 }</code></td><td>Ramo com várias linhas (em linhas separadas, sem <code>;</code>)</td></tr>
+<tr><td><code>"sábado", "domingo" -&gt; …</code></td><td>Vários valores, o mesmo ramo ("ou")</td></tr>
+<tr><td><code>else -&gt; …</code></td><td>Todo o resto; sempre o último ramo</td></tr>
+<tr><td><code>when</code> como comando</td><td>Só faz coisas; o <code>else</code> é opcional, e pode não rodar ramo nenhum</td></tr>
+<tr><td><code>val v = when (x) { … else -&gt; … }</code></td><td>Como expressão, devolve o valor do ramo escolhido; o <code>else</code> é obrigatório</td></tr>
+<tr><td>Ramo com bloco numa expressão</td><td>O valor é a última linha do bloco</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A seta</h3>
+<p>Complete o ramo:</p>
+<div class="ex-code">1 <input data-answer="-&gt;" aria-label="símbolo entre o valor e a ação"> println("Domingo")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Dois valores, um ramo</h3>
+<p>Que símbolo separa os dois valores?</p>
+<div class="ex-code">"sábado"<input data-answer="," aria-label="separador dos valores"> "domingo" -&gt; println("Fim de semana")</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val pedidos = 3
+    val texto = when (pedidos) {
+        1 -&gt; "um"
+        2, 3 -&gt; "dois ou três"
+        else -&gt; "muitos"
+    }
+    println(texto)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="dois ou três" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Um <code>when</code> usado como comando (sem guardar valor), sem <code>else</code>, recebe um valor que não está em nenhum ramo. O que acontece?</p>
+<label><input type="radio" name="q4"> Erro de compilação: falta o <code>else</code></label>
+<label><input type="radio" name="q4"> O programa para com uma exceção</label>
+<label><input type="radio" name="q4"> Nenhum ramo roda, e o programa segue para a linha de baixo do <code>when</code></label>
+<label><input type="radio" name="q4"> Roda o último ramo</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Por que <code>val preco = when (tamanho) { 'P' -&gt; 35; 'M' -&gt; 48 }</code> não compila?</p>
+<label><input type="radio" name="q5"> Porque falta <code>break</code> nos ramos</label>
+<label><input type="radio" name="q5"> Porque, como expressão, o <code>when</code> precisa de um <code>else</code> para os outros tamanhos</label>
+<label><input type="radio" name="q5"> Porque <code>when</code> não aceita caracteres</label>
+<label><input type="radio" name="q5"> Porque falta <code>default</code></label>
+</div>
+
+<h3>Missão final: o horário da padaria</h3>
+
+<div class="trykotlin" data-goal="out:No domingo, a padaria abre às 7h;;src:else\s*-&gt;;;src:(,\s*&quot;domingo&quot;|&quot;domingo&quot;\s*,)">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: o <code>when</code> é uma expressão, só conhece os dias úteis e não tem <code>else</code>. Acrescente um ramo com <strong>vírgula</strong> para <code>"sábado", "domingo"</code> que devolva <code>"7h"</code> e um <code>else -&gt; "?"</code> no fim. A saída deve ser <code>No domingo, a padaria abre às 7h</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val dia = "domingo"
+    val abre = when (dia) {
+        "segunda", "terça", "quarta", "quinta", "sexta" -&gt; "6h"
+    }
+    println("No $dia, a padaria abre às $abre")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val dia = "domingo"
+    val abre = when (dia) {
+        "segunda", "terça", "quarta", "quinta", "sexta" -&gt; "6h"
+        "sábado", "domingo" -&gt; "7h"
+        else -&gt; "?"
+    }
+    println("No $dia, a padaria abre às $abre")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>when (x) { … }</code> ("quando") compara um valor com uma lista de ramos e roda <strong>só</strong> o primeiro que combinar. É o lugar do <code>switch</code> de outras linguagens, sem <code>case</code>, sem <code>default</code> e sem <code>break</code>.</li>
+  <li>Cada ramo é <code>valor -&gt; ação</code>; um ramo com várias linhas leva chaves.</li>
+  <li>Vários valores no mesmo ramo se separam com vírgula: <code>"sábado", "domingo" -&gt; …</code>.</li>
+  <li><code>else -&gt;</code> pega todo o resto e fica por último. Como comando, é opcional; como expressão (<code>val preco = when …</code>), é obrigatório.</li>
+  <li>Para faixas de números, tipos e perguntas livres, o <code>when</code> tem mais truques: <a href="when-avancado.html">when com Intervalos, Tipos e Sem Argumento</a>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
