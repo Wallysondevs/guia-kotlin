@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções de String — referência com exemplos e resultados | Guia Kotlin</title>
+<meta name="description" content="Referência das funções de String mais usadas no Kotlin 2.5: length, uppercase, trim, padStart, substring, take, drop, startsWith, contains, indexOf, replace, split, lines, repeat, isBlank, removePrefix, substringBefore, toInt, toIntOrNull, format, funções de Char e mais, cada uma com o resultado real e o link para a aula.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções de String</span></h1>
+
+<p class="intro">Esta é a página de consulta das <strong>funções de texto</strong> (<code>String</code>) mais usadas no Kotlin. Cada linha das tabelas tem um exemplo, o resultado que o <strong>Kotlin 2.5.0</strong> deu no computador da Ana e a aula onde a função é explicada com calma. No fim está o <a href="#programa">programa que gerou os resultados</a>.</p>
+
+<div class="note">
+<strong>Como ler as tabelas</strong>
+<ul>
+  <li>Nos exemplos, <code>s</code> vale <code>"Pão de Queijo"</code> (13 letras, contando os espaços) e <code>f</code> vale <code>"  bolo  "</code> (com dois espaços de cada lado).</li>
+  <li>Quando o resultado é um texto, ele aparece <strong>entre aspas</strong>, para você ver os espaços. Uma letra sozinha (<code>Char</code>) aparece sem aspas.</li>
+  <li>A <strong>posição</strong> (o índice) começa em <strong>0</strong>: em <code>"Pão"</code>, o <code>P</code> é a posição 0 e o <code>o</code> é a 2.</li>
+  <li>Nenhuma função muda o texto original: a <code>String</code> do Kotlin não muda nunca. Elas devolvem um texto novo, que você guarda numa variável (<code>val limpo = f.trim()</code>).</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="tamanho">Tamanho e "está vazio?"</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>length</code></td><td>quantas letras (é uma propriedade: sem parênteses)</td><td><code>s.length</code></td><td><code>13</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>isEmpty()</code></td><td>tem zero letras?</td><td><code>"".isEmpty()</code><br><code>"  ".isEmpty()</code></td><td><code>true</code><br><code>false</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>isBlank()</code></td><td>está vazio ou só tem espaços?</td><td><code>"  ".isBlank()</code></td><td><code>true</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>isNotEmpty()</code></td><td>o contrário de <code>isEmpty()</code> (também há <code>isNotBlank()</code>)</td><td><code>"oi".isNotEmpty()</code></td><td><code>true</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>ifEmpty { }</code></td><td>se estiver vazio, usa o valor do bloco</td><td><code>"".ifEmpty { "(vazio)" }</code></td><td><code>"(vazio)"</code></td><td><a href="lambdas.html">Lambdas</a></td></tr>
+</table>
+</div>
+
+<h2 id="maiusculas">Maiúsculas e minúsculas</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>uppercase()</code></td><td>tudo maiúsculo</td><td><code>s.uppercase()</code></td><td><code>"PÃO DE QUEIJO"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>lowercase()</code></td><td>tudo minúsculo</td><td><code>s.lowercase()</code></td><td><code>"pão de queijo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>replaceFirstChar { }</code></td><td>troca a primeira letra (o jeito de pôr a inicial maiúscula)</td><td><code>"ana".replaceFirstChar { it.uppercase() }</code></td><td><code>"Ana"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+</table>
+</div>
+<div class="warning">As antigas <code>toUpperCase()</code>, <code>toLowerCase()</code> e <code>capitalize()</code> ficaram obsoletas. No Kotlin 2.5, <code>"ana".toUpperCase()</code> nem compila: <code>error: 'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.</code> (veja <a href="ref-erros.html">Mensagens de Erro</a>).</div>
+
+<h2 id="espacos">Espaços e preenchimento</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>trim()</code></td><td>tira os espaços do começo e do fim</td><td><code>f.trim()</code></td><td><code>"bolo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>trimStart()</code></td><td>só do começo</td><td><code>f.trimStart()</code></td><td><code>"bolo  "</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>trimEnd()</code></td><td>só do fim</td><td><code>f.trimEnd()</code></td><td><code>"  bolo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>padStart(n, c)</code></td><td>completa à esquerda até ter <code>n</code> letras</td><td><code>"7".padStart(3, '0')</code></td><td><code>"007"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>padEnd(n, c)</code></td><td>completa à direita</td><td><code>"Ana".padEnd(6, '.')</code></td><td><code>"Ana..."</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>trimIndent()</code>, <code>trimMargin()</code></td><td>tiram o recuo de um texto de várias linhas</td><td>(veja a aula)</td><td></td><td><a href="strings-multilinha.html">Strings Multilinha</a></td></tr>
+</table>
+</div>
+
+<h2 id="pedacos">Pegar letras e pedaços</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>[i]</code></td><td>a letra da posição <code>i</code> (um <code>Char</code>)</td><td><code>s[0]</code></td><td><code>P</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>first()</code>, <code>last()</code></td><td>a primeira e a última letra</td><td><code>s.first()</code><br><code>s.last()</code></td><td><code>P</code><br><code>o</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>getOrNull(i)</code></td><td>a letra, ou <code>null</code> se a posição não existe (sem exceção)</td><td><code>s.getOrNull(50)</code></td><td><code>null</code></td><td><a href="tipos-anulaveis.html">Tipos Anuláveis</a></td></tr>
+<tr><td><code>substring(i)</code></td><td>da posição <code>i</code> até o fim</td><td><code>s.substring(4)</code></td><td><code>"de Queijo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>substring(i, j)</code></td><td>da posição <code>i</code> até antes da <code>j</code></td><td><code>s.substring(0, 3)</code></td><td><code>"Pão"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>take(n)</code></td><td>as <code>n</code> primeiras letras</td><td><code>s.take(3)</code></td><td><code>"Pão"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>takeLast(n)</code></td><td>as <code>n</code> últimas</td><td><code>s.takeLast(6)</code></td><td><code>"Queijo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>drop(n)</code></td><td>tudo menos as <code>n</code> primeiras</td><td><code>s.drop(4)</code></td><td><code>"de Queijo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>dropLast(n)</code></td><td>tudo menos as <code>n</code> últimas</td><td><code>s.dropLast(7)</code></td><td><code>"Pão de"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>substringBefore(c)</code></td><td>o que vem antes da primeira <code>c</code></td><td><code>"ana@padaria.com".substringBefore('@')</code></td><td><code>"ana"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>substringAfter(c)</code></td><td>o que vem depois da primeira <code>c</code></td><td><code>"ana@padaria.com".substringAfter('@')</code></td><td><code>"padaria.com"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>substringAfterLast(c)</code></td><td>o que vem depois da última <code>c</code></td><td><code>"a.b.txt".substringAfterLast('.')</code></td><td><code>"txt"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>removePrefix(t)</code></td><td>tira o começo, se for <code>t</code></td><td><code>"R$ 12,50".removePrefix("R$ ")</code></td><td><code>"12,50"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>removeSuffix(t)</code></td><td>tira o fim, se for <code>t</code></td><td><code>"foto.png".removeSuffix(".png")</code></td><td><code>"foto"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+</table>
+</div>
+<p>Posição que não existe lança <code>StringIndexOutOfBoundsException</code>: <code>"Ana"[5]</code> dá <code>Index 5 out of bounds for length 3</code> e <code>"Ana".substring(0, 10)</code> dá <code>Range [0, 10) out of bounds for length 3</code> (veja <a href="ref-erros.html#stringindex">Mensagens de Erro</a>). <code>take</code> e <code>drop</code> não lançam: <code>"Ana".take(10)</code> dá <code>"Ana"</code>, e <code>"Ana".drop(10)</code> dá um texto vazio.</p>
+
+<h2 id="procurar">Procurar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>startsWith(t)</code></td><td>começa com <code>t</code>?</td><td><code>s.startsWith("Pão")</code></td><td><code>true</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>endsWith(t)</code></td><td>termina com <code>t</code>? (diferencia maiúsculas)</td><td><code>s.endsWith("queijo")</code></td><td><code>false</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>ignoreCase = true</code></td><td>ignora maiúsculas (vale para várias funções)</td><td><code>s.endsWith("queijo", ignoreCase = true)</code></td><td><code>true</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>contains(t)</code> ou <code>in</code></td><td>tem <code>t</code> em algum lugar?</td><td><code>s.contains("de")</code><br><code>"de" in s</code></td><td><code>true</code><br><code>true</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>indexOf(c)</code></td><td>a posição da primeira ocorrência</td><td><code>s.indexOf('e')</code></td><td><code>5</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>lastIndexOf(c)</code></td><td>a posição da última</td><td><code>s.lastIndexOf('e')</code></td><td><code>9</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>indexOf(t)</code> sem achar</td><td>dá <code>-1</code></td><td><code>s.indexOf("x")</code></td><td><code>-1</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>count { }</code></td><td>quantas letras passam no teste</td><td><code>"banana".count { it == 'a' }</code></td><td><code>3</code></td><td><a href="lambdas.html">Lambdas</a></td></tr>
+<tr><td><code>all { }</code></td><td>todas as letras passam no teste? (também há <code>any</code> e <code>none</code>)</td><td><code>"123".all { it.isDigit() }</code></td><td><code>true</code></td><td><a href="lambdas.html">Lambdas</a></td></tr>
+</table>
+</div>
+
+<h2 id="trocar">Trocar, dividir e repetir</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>replace(a, b)</code></td><td>troca todos os <code>a</code> por <code>b</code></td><td><code>s.replace("Queijo", "Sal")</code><br><code>s.replace(' ', '_')</code></td><td><code>"Pão de Sal"</code><br><code>"Pão_de_Queijo"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>replaceFirst(a, b)</code></td><td>troca só o primeiro</td><td><code>"a-b-a".replaceFirst("a", "o")</code></td><td><code>"o-b-a"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>split(t)</code></td><td>corta em pedaços (uma <code>List&lt;String&gt;</code>)</td><td><code>"pão,leite,café".split(",")</code></td><td><code>[pão, leite, café]</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>lines()</code></td><td>corta nas quebras de linha</td><td><code>"linha 1\nlinha 2".lines()</code></td><td><code>[linha 1, linha 2]</code></td><td><a href="strings-multilinha.html">Strings Multilinha</a></td></tr>
+<tr><td><code>chunked(n)</code></td><td>corta em pedaços de <code>n</code> letras</td><td><code>"abcdefg".chunked(3)</code></td><td><code>[abc, def, g]</code></td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+<tr><td><code>filter { }</code></td><td>fica só com as letras que passam no teste</td><td><code>"a1b2c3".filter { it.isDigit() }</code></td><td><code>"123"</code></td><td><a href="map-filter.html">map e filter</a></td></tr>
+<tr><td><code>repeat(n)</code></td><td>repete o texto <code>n</code> vezes</td><td><code>"ab".repeat(3)</code></td><td><code>"ababab"</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>reversed()</code></td><td>de trás para a frente</td><td><code>"ana".reversed()</code></td><td><code>"ana"</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>toList()</code></td><td>as letras numa lista de <code>Char</code></td><td><code>"Ana".toList()</code></td><td><code>[A, n, a]</code></td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>toCharArray()</code></td><td>as letras num array de <code>Char</code></td><td><code>"oi".toCharArray().size</code></td><td><code>2</code></td><td><a href="arrays.html">Arrays</a></td></tr>
+</table>
+</div>
+
+<h2 id="comparar">Comparar e juntar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>==</code></td><td>mesmo texto? (diferencia maiúsculas)</td><td><code>"ana" == "Ana"</code></td><td><code>false</code></td><td><a href="operadores-comparacao.html">Comparação</a></td></tr>
+<tr><td><code>equals(t, ignoreCase = true)</code></td><td>mesmo texto, sem ligar para maiúsculas</td><td><code>"ANA".equals("ana", ignoreCase = true)</code></td><td><code>true</code></td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>compareTo(t)</code></td><td>ordem do dicionário: negativo (vem antes), 0 (igual) ou positivo (vem depois)</td><td><code>"Ana".compareTo("Bia")</code></td><td><code>-1</code></td><td><a href="operadores-comparacao.html">Comparação</a></td></tr>
+<tr><td><code>commonPrefixWith(t)</code></td><td>o começo que os dois têm igual</td><td><code>"ab".commonPrefixWith("ac")</code></td><td><code>"a"</code></td><td></td></tr>
+<tr><td><code>+</code> ou <code>plus(t)</code></td><td>junta textos (o da direita pode ser qualquer coisa)</td><td><code>"x".plus("y")</code><br><code>"Ana" + 1</code></td><td><code>"xy"</code><br><code>"Ana1"</code></td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>"$x"</code></td><td>põe um valor dentro do texto</td><td><code>"Olá, $nome"</code></td><td>(veja a aula)</td><td><a href="templates.html">String Templates</a></td></tr>
+<tr><td><code>buildString { }</code></td><td>monta um texto aos poucos, com <code>append</code></td><td>(veja a aula)</td><td></td><td><a href="build-string.html">buildString</a></td></tr>
+</table>
+</div>
+
+<h2 id="conversao">Converter de e para número</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
+<tr><td><code>toInt()</code></td><td>texto para <code>Int</code>; se não for número, lança <code>NumberFormatException</code></td><td><code>"42".toInt()</code></td><td><code>42</code></td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>toIntOrNull()</code></td><td>o mesmo, mas dá <code>null</code> em vez de lançar</td><td><code>"seis".toIntOrNull()</code></td><td><code>null</code></td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>toDouble()</code></td><td>texto para <code>Double</code> (com <strong>ponto</strong>)</td><td><code>"4.5".toDouble()</code></td><td><code>4.5</code></td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>toDoubleOrNull()</code></td><td>com vírgula não funciona: dá <code>null</code></td><td><code>"4,5".toDoubleOrNull()</code></td><td><code>null</code></td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>toBoolean()</code></td><td><code>"true"</code> vira <code>true</code> (com maiúsculas também: <code>"TRUE"</code>); qualquer outro texto, <code>false</code> (<code>"sim".toBoolean()</code> dá <code>false</code>)</td><td><code>"true".toBoolean()</code></td><td><code>true</code></td><td><a href="boolean.html">Booleanos</a></td></tr>
+<tr><td><code>toString()</code></td><td>qualquer valor para texto</td><td><code>42.toString()</code></td><td><code>"42"</code></td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>format(...)</code></td><td>monta um texto com um molde (<code>%d</code> inteiro, <code>%.2f</code> duas casas, <code>%5d</code> com largura 5)</td><td><code>"%.2f".format(3.14159)</code><br><code>"%5d|".format(42)</code></td><td><code>"3,14"</code><br><code>"   42|"</code></td><td><a href="format.html">Formatação</a></td></tr>
+</table>
+</div>
+<div class="note"><strong>Por que <code>3,14</code> com vírgula?</strong> O <code>format</code> usa o idioma do computador, e o da Ana é português do Brasil (Locale pt_BR). Já o <code>toDouble()</code> e o <code>println(3.14)</code> sempre usam ponto. Veja <a href="format.html">Formatação</a>.</div>
+
+<h2 id="char">Funções de uma letra (<code>Char</code>)</h2>
+<p>O que sai de <code>s[0]</code>, <code>first()</code> ou de um <code>it</code> num <code>filter</code> é um <code>Char</code>, que tem funções próprias. Aula: <a href="char.html">Caracteres (Char)</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th></tr>
+<tr><td><code>code</code></td><td>o número da letra na tabela Unicode</td><td><code>'A'.code</code></td><td><code>65</code></td></tr>
+<tr><td><code>digitToInt()</code></td><td>o algarismo como número</td><td><code>'7'.digitToInt()</code></td><td><code>7</code></td></tr>
+<tr><td><code>isDigit()</code></td><td>é um algarismo?</td><td>(usado acima em <code>filter</code> e <code>all</code>)</td><td></td></tr>
+<tr><td><code>isLetter()</code></td><td>é uma letra?</td><td><code>'a'.isLetter()</code></td><td><code>true</code></td></tr>
+<tr><td><code>uppercaseChar()</code></td><td>a letra maiúscula, como <code>Char</code></td><td><code>'a'.uppercaseChar()</code></td><td><code>A</code></td></tr>
+<tr><td><code>uppercase()</code></td><td>a letra maiúscula, como <code>String</code></td><td><code>'a'.uppercase()</code></td><td><code>A</code> (um texto)</td></tr>
+</table>
+</div>
+
+<h2>Experimente</h2>
+<p>Troque o texto e as funções e rode:</p>
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun main() {
+    val pedido = "  pão francês, leite, café  "
+    val itens = pedido.trim().split(", ")
+    println(itens)
+    println(itens.size)
+    println(pedido.trim().uppercase())
+    println("Pedido".padEnd(10, '.') + "R$ 12,50")
+}
+</pre>
+</div>
+
+<h2>Missão</h2>
+<div class="trykotlin" data-goal="out:Olá, Ana!">
+<p class="try-task"><strong>Missão:</strong> a cliente digitou o nome com espaços e em minúsculas, e o programa mostra <code>Olá,   ana  !</code>. Use <code>trim()</code> e <code>replaceFirstChar</code> para sair <code>Olá, Ana!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val digitado = "  ana  "
+    val nome = digitado
+    println("Olá, $nome!")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val digitado = "  ana  "
+    val nome = digitado.trim().replaceFirstChar { it.uppercase() }
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="programa">O programa que gerou as tabelas</h2>
+<p>A função <code>p</code> mostra o exemplo, uma seta e o resultado (com aspas quando é texto). Todas as linhas das tabelas saíram daqui:</p>
+<pre class="file" data-file="main.kt">fun p(rotulo: String, valor: Any?) {
+    val mostrado = if (valor is String) "\"$valor\"" else valor
+    println("$rotulo → $mostrado")
+}
+
+fun main() {
+    val s = "Pão de Queijo"
+    val f = "  bolo  "
+    p("s.length", s.length)
+    p("s.uppercase()", s.uppercase())
+    p("s.lowercase()", s.lowercase())
+    p("f.trim()", f.trim())
+    p("f.trimStart()", f.trimStart())
+    p("f.trimEnd()", f.trimEnd())
+    p("\"7\".padStart(3, '0')", "7".padStart(3, '0'))
+    p("\"Ana\".padEnd(6, '.')", "Ana".padEnd(6, '.'))
+    p("s[0]", s[0])
+    p("s.first()", s.first())
+    p("s.last()", s.last())
+    p("s.getOrNull(50)", s.getOrNull(50))
+    p("s.substring(4)", s.substring(4))
+    p("s.substring(0, 3)", s.substring(0, 3))
+    p("s.take(3)", s.take(3))
+    p("s.takeLast(6)", s.takeLast(6))
+    p("s.drop(4)", s.drop(4))
+    p("s.dropLast(7)", s.dropLast(7))
+    p("s.startsWith(\"Pão\")", s.startsWith("Pão"))
+    p("s.endsWith(\"queijo\")", s.endsWith("queijo"))
+    p("s.endsWith(\"queijo\", ignoreCase = true)", s.endsWith("queijo", ignoreCase = true))
+    p("s.contains(\"de\")", s.contains("de"))
+    p("\"de\" in s", "de" in s)
+    p("s.indexOf('e')", s.indexOf('e'))
+    p("s.lastIndexOf('e')", s.lastIndexOf('e'))
+    p("s.indexOf(\"x\")", s.indexOf("x"))
+    p("s.replace(\"Queijo\", \"Sal\")", s.replace("Queijo", "Sal"))
+    p("s.replace(' ', '_')", s.replace(' ', '_'))
+    p("\"a-b-a\".replaceFirst(\"a\", \"o\")", "a-b-a".replaceFirst("a", "o"))
+    p("\"pão,leite,café\".split(\",\")", "pão,leite,café".split(","))
+    p("\"linha 1\\nlinha 2\".lines()", "linha 1\nlinha 2".lines())
+    p("\"ab\".repeat(3)", "ab".repeat(3))
+    p("\"ana\".reversed()", "ana".reversed())
+    p("\"\".isEmpty()", "".isEmpty())
+    p("\"  \".isEmpty()", "  ".isEmpty())
+    p("\"  \".isBlank()", "  ".isBlank())
+    p("\"oi\".isNotEmpty()", "oi".isNotEmpty())
+    p("\"\".ifEmpty { \"(vazio)\" }", "".ifEmpty { "(vazio)" })
+    p("\"ana\".replaceFirstChar { it.uppercase() }", "ana".replaceFirstChar { it.uppercase() })
+    p("\"ANA\".equals(\"ana\", ignoreCase = true)", "ANA".equals("ana", ignoreCase = true))
+    p("\"Ana\".compareTo(\"Bia\")", "Ana".compareTo("Bia"))
+    p("\"R\$ 12,50\".removePrefix(\"R\$ \")", "R$ 12,50".removePrefix("R$ "))
+    p("\"foto.png\".removeSuffix(\".png\")", "foto.png".removeSuffix(".png"))
+    p("\"ana@padaria.com\".substringBefore('@')", "ana@padaria.com".substringBefore('@'))
+    p("\"ana@padaria.com\".substringAfter('@')", "ana@padaria.com".substringAfter('@'))
+    p("\"a.b.txt\".substringAfterLast('.')", "a.b.txt".substringAfterLast('.'))
+    p("\"banana\".count { it == 'a' }", "banana".count { it == 'a' })
+    p("\"a1b2c3\".filter { it.isDigit() }", "a1b2c3".filter { it.isDigit() })
+    p("\"123\".all { it.isDigit() }", "123".all { it.isDigit() })
+    p("\"abcdefg\".chunked(3)", "abcdefg".chunked(3))
+    p("\"Ana\".toList()", "Ana".toList())
+    p("\"42\".toInt()", "42".toInt())
+    p("\"4,5\".toDoubleOrNull()", "4,5".toDoubleOrNull())
+    p("\"4.5\".toDouble()", "4.5".toDouble())
+    p("\"seis\".toIntOrNull()", "seis".toIntOrNull())
+    p("\"true\".toBoolean()", "true".toBoolean())
+    p("42.toString()", 42.toString())
+    p("\"%.2f\".format(3.14159)", "%.2f".format(3.14159))
+    p("\"%5d|\".format(42)", "%5d|".format(42))
+    p("'A'.code", 'A'.code)
+    p("'7'.digitToInt()", '7'.digitToInt())
+    p("'a'.isLetter()", 'a'.isLetter())
+    p("'a'.uppercaseChar()", 'a'.uppercaseChar())
+    p("\"x\".plus(\"y\")", "x".plus("y"))
+    p("\"ab\".commonPrefixWith(\"ac\")", "ab".commonPrefixWith("ac"))
+    p("\"Ana\" + 1", "Ana" + 1)
+    p("\"oi\".toCharArray().size", "oi".toCharArray().size)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+s.length → 13
+s.uppercase() → "PÃO DE QUEIJO"
+s.lowercase() → "pão de queijo"
+f.trim() → "bolo"
+f.trimStart() → "bolo  "
+f.trimEnd() → "  bolo"
+"7".padStart(3, '0') → "007"
+"Ana".padEnd(6, '.') → "Ana..."
+s[0] → P
+s.first() → P
+s.last() → o
+s.getOrNull(50) → null
+s.substring(4) → "de Queijo"
+s.substring(0, 3) → "Pão"
+s.take(3) → "Pão"
+s.takeLast(6) → "Queijo"
+s.drop(4) → "de Queijo"
+s.dropLast(7) → "Pão de"
+s.startsWith("Pão") → true
+s.endsWith("queijo") → false
+s.endsWith("queijo", ignoreCase = true) → true
+s.contains("de") → true
+"de" in s → true
+s.indexOf('e') → 5
+s.lastIndexOf('e') → 9
+s.indexOf("x") → -1
+s.replace("Queijo", "Sal") → "Pão de Sal"
+s.replace(' ', '_') → "Pão_de_Queijo"
+"a-b-a".replaceFirst("a", "o") → "o-b-a"
+"pão,leite,café".split(",") → [pão, leite, café]
+"linha 1\nlinha 2".lines() → [linha 1, linha 2]
+"ab".repeat(3) → "ababab"
+"ana".reversed() → "ana"
+"".isEmpty() → true
+"  ".isEmpty() → false
+"  ".isBlank() → true
+"oi".isNotEmpty() → true
+"".ifEmpty { "(vazio)" } → "(vazio)"
+"ana".replaceFirstChar { it.uppercase() } → "Ana"
+"ANA".equals("ana", ignoreCase = true) → true
+"Ana".compareTo("Bia") → -1
+"R$ 12,50".removePrefix("R$ ") → "12,50"
+"foto.png".removeSuffix(".png") → "foto"
+"ana@padaria.com".substringBefore('@') → "ana"
+"ana@padaria.com".substringAfter('@') → "padaria.com"
+"a.b.txt".substringAfterLast('.') → "txt"
+"banana".count { it == 'a' } → 3
+"a1b2c3".filter { it.isDigit() } → "123"
+"123".all { it.isDigit() } → true
+"abcdefg".chunked(3) → [abc, def, g]
+"Ana".toList() → [A, n, a]
+"42".toInt() → 42
+"4,5".toDoubleOrNull() → null
+"4.5".toDouble() → 4.5
+"seis".toIntOrNull() → null
+"true".toBoolean() → true
+42.toString() → "42"
+"%.2f".format(3.14159) → "3,14"
+"%5d|".format(42) → "   42|"
+'A'.code → 65
+'7'.digitToInt() → 7
+'a'.isLetter() → true
+'a'.uppercaseChar() → A
+"x".plus("y") → "xy"
+"ab".commonPrefixWith("ac") → "a"
+"Ana" + 1 → "Ana1"
+"oi".toCharArray().size → 2
+</pre>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Sem espaços</h3>
+<p>Complete para tirar os espaços do começo e do fim do texto digitado:</p>
+<div class="ex-code">val limpo = digitado.<input data-answer="trim()" aria-label="função">
+</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas letras?</h3>
+<p>Quanto dá <code>"Padaria".length</code>?</p>
+<div class="ex-code">Dá <input data-answer="7" aria-label="tamanho"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Os três primeiros</h3>
+<p>Complete para pegar as três primeiras letras de <code>"Recife"</code> (o resultado é <code>"Rec"</code>):</p>
+<div class="ex-code">"Recife".<input data-answer="take(3)|substring(0, 3)|substring(0,3)" aria-label="função">
+</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que dá <code>"7,5".toDoubleOrNull()</code>?</p>
+<label><input type="radio" name="q4"> <code>7.5</code></label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> <code>7,5</code></label>
+<label><input type="radio" name="q4"> Lança <code>NumberFormatException</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Depois de <code>val nome = "ana"</code> e <code>nome.uppercase()</code>, quanto vale <code>nome</code>?</p>
+<label><input type="radio" name="q5"> <code>"ANA"</code></label>
+<label><input type="radio" name="q5"> <code>"Ana"</code></label>
+<label><input type="radio" name="q5"> <code>"ana"</code>: a String não muda, a função devolve um texto novo</label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<h2>Resumo</h2>
+<ul>
+  <li>A <code>String</code> nunca muda: as funções devolvem um texto novo.</li>
+  <li>Limpar: <code>trim</code>, <code>removePrefix</code>, <code>removeSuffix</code>; maiúsculas: <code>uppercase</code>, <code>lowercase</code>, <code>replaceFirstChar</code>.</li>
+  <li>Pedaços: <code>[i]</code>, <code>substring</code>, <code>take</code>, <code>drop</code>, <code>substringBefore</code>/<code>After</code>; as posições começam em 0.</li>
+  <li>Procurar: <code>contains</code> (ou <code>in</code>), <code>startsWith</code>, <code>endsWith</code>, <code>indexOf</code> (<code>-1</code> se não achar); <code>ignoreCase = true</code> ignora maiúsculas.</li>
+  <li>Converter: <code>toInt</code>/<code>toDouble</code> lançam exceção com texto ruim; <code>toIntOrNull</code>/<code>toDoubleOrNull</code> dão <code>null</code>. O <code>format</code> usa vírgula no Locale pt_BR.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
