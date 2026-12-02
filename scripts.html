@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Scripts Kotlin (.main.kts) — rodar um arquivo sem fun main e sem jar | Guia Kotlin</title>
+<meta name="description" content="Scripts Kotlin (.main.kts) para quem nunca programou: kotlinc -script, kotlinr e o aviso do kotlin deprecated no 2.5, código solto sem fun main, args, exitProcess, o shebang #!/usr/bin/env kotlinr com chmod +x, um script que soma as vendas de um arquivo, @file:DependsOn com bibliotecas do Maven Central e os erros reais (Expecting a top level declaration, exceção com código 3, DependsOn num .kts comum).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Scripts Kotlin (.main.kts)</span></h1>
+
+<p class="intro">Para somar as vendas do dia ou renomear umas fotos, um programa completo dá trabalho demais: <code>fun main</code>, compilar com <code>kotlinc</code>, gerar um jar, rodar com <code>java -jar</code>. Para essas tarefas pequenas, o Kotlin tem os <strong>scripts</strong> ("roteiros"): um arquivo terminado em <code>.main.kts</code>, com os comandos soltos, que você roda com <strong>um</strong> comando, sem jar nenhum. Nesta aula você vai escrever e rodar scripts, passar argumentos, transformar um script num comando do terminal e usar uma biblioteca de fora com <code>@file:DependsOn</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é um script <code>.main.kts</code> e como rodar: <code>kotlinc -script</code> e <code>kotlinr</code> (e o aviso do <code>kotlin</code> no 2.5).</li>
+  <li>Que o script roda de cima para baixo, sem <code>fun main</code>, e por que o mesmo código num <code>.kt</code> não compila.</li>
+  <li>A receber argumentos (<code>args</code>) e terminar com um código de saída (<code>exitProcess</code>).</li>
+  <li>A rodar o script como um comando, com a linha <code>#!/usr/bin/env kotlinr</code> e <code>chmod +x</code>.</li>
+  <li>A usar uma biblioteca do Maven Central com <code>@file:DependsOn</code>.</li>
+  <li>Os erros reais: código solto num <code>.kt</code>, exceção num script (código 3), <code>fun main</code> que não roda, <code>DependsOn</code> num <code>.kts</code> comum.</li>
+</ul>
+</div>
+
+<p>Todos os scripts desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), na pasta <code>~/scripts</code>.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete e o livro de receitas</h2>
+<p>Para a receita do bolo de aniversário, a Ana usa o livro de receitas: capítulos, índice, tudo organizado. Para lembrar o filho de comprar pão, ela escreve um <strong>bilhete</strong> e cola na geladeira: três linhas, lidas de cima para baixo, e pronto.</p>
+<p>O programa com <code>fun main</code>, compilado num jar, é o livro. O script é o bilhete: o Kotlin lê o arquivo de cima para baixo e faz o que está escrito, na hora.</p>
+
+<hr>
+
+<h2>1. O primeiro script</h2>
+
+<pre class="file" data-file="compras.main.kts">val compras = listOf("pão", "leite", "café")
+for (item in compras) {
+    println("- $item")
+}
+println("Total: ${compras.size} itens")
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script compras.main.kts
+- pão
+- leite
+- café
+Total: 3 itens
+$ echo $?
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>compras.main.kts</dt><dd>O nome termina em <code>.main.kts</code> (<em>Kotlin script</em>). É essa terminação que diz ao Kotlin "isto é um script", e ela liga recursos extras, como o <code>@file:DependsOn</code> (seção 5).</dd>
+  <dt>sem fun main</dt><dd>Os comandos ficam soltos no arquivo. O Kotlin roda tudo de cima para baixo, como se o arquivo inteiro fosse o corpo de um <code>main</code>.</dd>
+  <dt>kotlinc -script</dt><dd>O compilador com a opção <code>-script</code>: ele compila o arquivo na memória e já roda. Não há <code>-d</code>, e nenhum jar é criado na pasta.</dd>
+  <dt>echo $? → 0</dt><dd>O script terminou bem.</dd>
+</dl>
+
+<p>Repare na diferença: num <code>.kt</code>, você escreve, compila (uns 5 s) e depois roda o jar quantas vezes quiser. No script, cada execução compila de novo (na máquina da Ana, <code>time kotlinc -script</code> num script de uma linha deu <code>real 0m2,886s</code>), mas você só digita um comando.</p>
+
+<h3>O mesmo código num arquivo <code>.kt</code></h3>
+<p>Código solto só vale em script. Num programa comum, o <code>for</code> precisa estar dentro de uma função:</p>
+
+<pre class="file" data-file="programa.kt">val compras = listOf("pão", "leite", "café")
+for (item in compras) {
+    println("- $item")
+}
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc programa.kt -include-runtime -d programa.jar
+programa.kt:2:1: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+^^^
+programa.kt:2:5: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+    ^
+programa.kt:2:6: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+     ^^^^
+programa.kt:2:14: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+             ^^^^^^^
+programa.kt:2:21: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+                    ^
+programa.kt:2:23: error: syntax error: Expecting a top level declaration.
+for (item in compras) {
+                      ^
+programa.kt:2:23: error: function declaration must have a name.
+for (item in compras) {
+                      ^
+programa.kt:3:17: error: unresolved reference 'item'.
+    println("- $item")
+                ^^^^
+</pre>
+
+<p>"Esperava uma declaração de nível de topo." Fora de uma função, num <code>.kt</code>, só podem ficar <strong>declarações</strong>: <code>fun</code>, <code>class</code>, <code>val</code>, <code>var</code>, <code>import</code>. A primeira linha (<code>val compras = …</code>) é uma declaração e passou; o <code>for</code> é um comando, e o <code>kotlinc</code> reclama de cada pedaço dele. Os dois últimos erros são a cascata. No script, a mesma coisa é permitida.</p>
+
+<div class="trykotlin" data-goal="out:Total: 3 itens">
+<p class="try-task"><strong>Missão:</strong> o editor compila um <code>main.kt</code>, um programa comum, e este código está solto, como num script. Rode e veja o <code>Expecting a top level declaration</code>. Ponha tudo dentro de <code>fun main() { … }</code> e rode de novo. Deve sair a lista e <code>Total: 3 itens</code>.</p>
+<pre class="script" data-file="main.kt">val compras = listOf("pão", "leite", "café")
+for (item in compras) {
+    println("- $item")
+}
+println("Total: ${compras.size} itens")
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    for (item in compras) {
+        println("- $item")
+    }
+    println("Total: ${compras.size} itens")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Três comandos que rodam um script</h2>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script ola.main.kts
+Olá do script!
+Total: 5
+$ kotlinr ola.main.kts
+Olá do script!
+Total: 5
+$ kotlin ola.main.kts
+warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead to avoid ambiguity with the Kotlin toolchain's 'kotlin' command.
+Olá do script!
+Total: 5
+</pre>
+
+<p>O <code>ola.main.kts</code> tem três linhas: <code>println("Olá do script!")</code>, <code>val total = 2 + 3</code> e <code>println("Total: $total")</code>. Os três comandos rodaram o script:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando</th><th>O que é</th></tr>
+<tr><td><code>kotlinc -script arquivo.main.kts</code></td><td>O compilador, no modo script. É o jeito mais antigo, e continua valendo.</td></tr>
+<tr><td><code>kotlinr arquivo.main.kts</code></td><td>O "rodador" do Kotlin (<em>r</em> de <em>run</em>, "rodar"), o nome que o Kotlin 2.5 recomenda. Com um arquivo <code>.kts</code>, ele roda o script.</td></tr>
+<tr><td><code>kotlin arquivo.main.kts</code></td><td>O nome antigo do mesmo rodador. No 2.5 ele ainda funciona, mas avisa que está obsoleto (<em>deprecated</em>): "use <code>kotlinr</code>, para não confundir com o comando <code>kotlin</code> das ferramentas do Kotlin". Tutoriais antigos usam esse nome.</td></tr>
+</table>
+</div>
+
+<p>Um arquivo terminado só em <code>.kts</code> (sem o <code>.main</code>) também roda: <code>kotlinc -script ola.kts</code> mostrou <code>Olá do .kts</code>. A diferença aparece com o <code>@file:DependsOn</code>, que só o <code>.main.kts</code> entende (veja <a href="#errado">Quando dá errado</a>). Use sempre <code>.main.kts</code>.</p>
+
+<hr>
+
+<h2>3. Funções, classes e o script como comando</h2>
+<p>Um script pode ter funções e classes, como um programa. A Ana fez um script de boas-vindas e quer rodá-lo como qualquer comando do terminal:</p>
+
+<pre class="file" data-file="saudacao.main.kts">#!/usr/bin/env kotlinr
+
+fun saudar(nome: String) = "Bom dia, $nome!"
+
+class Pao(val tipo: String, val preco: Double)
+
+val pao = Pao("francês", 0.75)
+println(saudar("Ana"))
+println("Pão ${pao.tipo}: ${pao.preco}")
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ chmod +x saudacao.main.kts
+$ ./saudacao.main.kts
+Bom dia, Ana!
+Pão francês: 0.75
+$ echo $?
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>#!/usr/bin/env kotlinr</dt><dd>A linha <strong>shebang</strong> (de <em>hash</em> <code>#</code> e <em>bang</em> <code>!</code>). Ela não é do Kotlin: é um recado para o Linux, "rode este arquivo com o <code>kotlinr</code>". Tem de ser a <strong>primeira</strong> linha, começando exatamente com <code>#!</code>. O <code>/usr/bin/env</code> procura o <code>kotlinr</code> nas pastas de comandos.</dd>
+  <dt>fun saudar / class Pao</dt><dd>Funções e classes podem ficar em qualquer lugar do script; o código solto roda na ordem em que aparece.</dd>
+  <dt>chmod +x</dt><dd>"Muda as permissões: pode executar." Só precisa uma vez.</dd>
+  <dt>./saudacao.main.kts</dt><dd>Roda o script pelo nome, como um programa. O <code>./</code> quer dizer "o arquivo desta pasta".</dd>
+</dl>
+
+<p>Muitos exemplos da internet usam <code>#!/usr/bin/env kotlin</code>. No Kotlin 2.5 isso ainda funciona, com o aviso de sempre:</p>
+
+<pre class="term" data-cwd="~/scripts">$ ./velho.main.kts
+warning: the 'kotlin' executable is deprecated; use 'kotlinr' instead to avoid ambiguity with the Kotlin toolchain's 'kotlin' command.
+Oi do shebang antigo
+</pre>
+
+<hr>
+
+<h2>4. Argumentos e código de saída</h2>
+<p>No script, os argumentos da linha de comando já chegam prontos numa variável chamada <code>args</code> (um <code>Array&lt;String&gt;</code>, como o de <a href="argumentos.html">Argumentos da Linha de Comando</a>). Não é preciso declarar nada:</p>
+
+<pre class="file" data-file="soma.main.kts">println("Recebi ${args.size} argumentos: ${args.joinToString()}")
+val total = args.sumOf { it.toInt() }
+println("Soma: $total")
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script soma.main.kts 2 3 5
+Recebi 3 argumentos: 2, 3, 5
+Soma: 10
+$ kotlinr soma.main.kts 10 20
+Recebi 2 argumentos: 10, 20
+Soma: 30
+</pre>
+
+<p>Tudo o que vem depois do nome do script vira argumento. O <code>sumOf { it.toInt() }</code> converte cada texto em número e soma (veja <a href="lambdas.html">Lambdas</a>).</p>
+
+<p>Para um script que é usado como comando, é bom avisar quando falta argumento e terminar com um código diferente de 0, com <code>exitProcess</code> (do pacote <code>kotlin.system</code>, que precisa de <code>import</code>, como em <a href="pacotes.html">Pacotes e import</a>):</p>
+
+<pre class="file" data-file="sair.main.kts">import kotlin.system.exitProcess
+
+if (args.isEmpty()) {
+    println("Uso: sair.main.kts NOME")
+    exitProcess(2)
+}
+println("Oi, ${args[0]}")
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script sair.main.kts
+Uso: sair.main.kts NOME
+$ echo $?
+2
+$ kotlinc -script sair.main.kts Bia
+Oi, Bia
+$ echo $?
+0
+</pre>
+
+<p>O <code>import</code> vem no topo do script, como num arquivo comum. Sem argumentos, o script mostrou o jeito de usar e saiu com código 2; com <code>Bia</code>, cumprimentou e saiu com 0.</p>
+
+<div class="tip">
+<strong>Script que lê o teclado</strong>
+<p>O <code>readln()</code> funciona igual. Com a entrada vindo de outro comando, <code>echo Ana | kotlinc -script leitura.main.kts</code> (um script com <code>print("Seu nome: ")</code>, <code>readln()</code> e <code>println("Oi, $nome!")</code>) mostrou <code>Seu nome: Oi, Ana!</code>: o <code>Ana</code> não aparece na tela porque não foi digitado, veio pelo <code>|</code>.</p>
+</div>
+
+<hr>
+
+<h2>5. Um script útil: as vendas do dia</h2>
+<p>A Ana anota as vendas da padaria num arquivo de texto, uma por linha: produto, preço e quantidade, separados por <code>;</code>. Um script soma tudo:</p>
+
+<pre class="file" data-file="vendas.txt">pão;0.75;30
+bolo;18.0;2
+café;4.5;10
+</pre>
+
+<pre class="file" data-file="vendas.main.kts">import java.io.File
+
+val linhas = File("vendas.txt").readLines()
+var total = 0.0
+for (linha in linhas) {
+    val (nome, preco, qtd) = linha.split(";")
+    val subtotal = preco.toDouble() * qtd.toInt()
+    println("%-5s %8.2f".format(nome, subtotal))
+    total += subtotal
+}
+println("Total: %.2f".format(total))
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script vendas.main.kts
+pão      22,50
+bolo     36,00
+café     45,00
+Total: 103,50
+</pre>
+
+<dl class="anatomy">
+  <dt>File("vendas.txt").readLines()</dt><dd>Lê o arquivo inteiro numa lista de linhas (veja <a href="arquivos.html">Lendo e Escrevendo Arquivos</a>). O arquivo é procurado na pasta onde a Ana está no terminal.</dd>
+  <dt>val (nome, preco, qtd) = linha.split(";")</dt><dd>Quebra a linha nos <code>;</code> e guarda as três partes em três variáveis de uma vez (desestruturação).</dd>
+  <dt>"%-5s %8.2f".format(…)</dt><dd>O nome com 5 casas, alinhado à esquerda, e o valor com 8 casas e 2 decimais. A vírgula (<code>22,50</code>) vem do idioma pt_BR do Java, como em <a href="format.html">Formatando Números</a>.</dd>
+</dl>
+
+<p>É o tipo de tarefa para a qual o script foi feito: um arquivo só, que a Ana roda no fim do dia.</p>
+
+<hr>
+
+<h2>6. Bibliotecas de fora: <code>@file:DependsOn</code></h2>
+<p>Num programa comum, usar uma biblioteca de fora, como as <a href="coroutines.html">coroutines</a>, exige baixar o jar e passar no <code>-cp</code>, ou um projeto <a href="gradle.html">Gradle</a>. No <code>.main.kts</code>, basta uma linha no topo:</p>
+
+<pre class="file" data-file="dep.main.kts">@file:DependsOn("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0")
+
+import kotlinx.coroutines.*
+
+runBlocking {
+    launch {
+        delay(100)
+        println("Pão saiu do forno")
+    }
+    println("Esperando o pão...")
+}
+println("Fim")
+</pre>
+
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script dep.main.kts
+Esperando o pão...
+Pão saiu do forno
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>@file:DependsOn("…")</dt><dd>"Este arquivo depende de…": uma <strong>anotação</strong> que vale para o arquivo inteiro. O texto é o endereço da biblioteca no <a href="dependencias.html">Maven Central</a>, no formato <code>grupo:nome:versão</code>.</dd>
+  <dt>a primeira vez</dt><dd>O Kotlin baixa o jar da internet e guarda numa pasta da Ana (<code>~/.m2/repository</code>, a mesma que o Maven usa). Por isso a primeira execução demora mais e precisa de internet; as seguintes usam a cópia guardada.</dd>
+  <dt>import kotlinx.coroutines.*</dt><dd>Depois da dependência, os <code>import</code> funcionam como sempre.</dd>
+  <dt>runBlocking { launch { … } }</dt><dd>As coroutines, explicadas a partir de <a href="runblocking-launch.html">runBlocking e launch</a>. Aqui só servem de exemplo de biblioteca de fora.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Script ou programa?</h2>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Tarefa pequena, de um arquivo só (somar vendas, conferir uma pasta)</td><td>Script <code>.main.kts</code></td></tr>
+<tr><td>Usar como comando do terminal</td><td>Script com <code>#!/usr/bin/env kotlinr</code> e <code>chmod +x</code></td></tr>
+<tr><td>Uma biblioteca de fora numa tarefa rápida</td><td>Script com <code>@file:DependsOn</code></td></tr>
+<tr><td>Programa que vai rodar muitas vezes, ou depressa</td><td>Programa <code>.kt</code> compilado num jar (compila uma vez; o <code>java -jar</code> de um programa pequeno levou <code>real 0m0,040s</code>)</td></tr>
+<tr><td>Vários arquivos, testes, um projeto que cresce</td><td>Programa <code>.kt</code> (<a href="varios-arquivos.html">vários arquivos</a> ou <a href="gradle.html">Gradle</a>)</td></tr>
+</table>
+</div>
+
+<p>Você já usa scripts Kotlin sem perceber: o <code>build.gradle.kts</code> dos projetos Gradle (<a href="build-gradle-kts.html">O build.gradle.kts</a>) também é um script Kotlin, que o Gradle roda.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Erro de compilação num script</strong>
+<pre class="file" data-file="erro.main.kts">val preco: Int = "dez"
+println(preco)
+</pre>
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script erro.main.kts
+erro.main.kts:1:16: error: initializer type mismatch: expected 'Int', actual 'String'.
+val preco: Int = "dez"
+               ^
+$ echo $?
+1
+</pre>
+<p>A mensagem tem o mesmo formato dos programas: arquivo, linha 1, coluna 16. "O valor inicial não combina: esperado <code>Int</code>, veio <code>String</code>." Como o script é compilado antes de rodar, <strong>nenhuma</strong> linha rodou (nem o <code>println</code>). <strong>Como consertar:</strong> <code>val preco: Int = 10</code>, ou <code>"dez"</code> numa <code>String</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Exceção num script: outra cara e código 3</strong>
+<pre class="file" data-file="excecao.main.kts">val estoque = mapOf("pão" to 30)
+println("Começando")
+val bolos = estoque.getValue("bolo")
+println(bolos)
+</pre>
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script excecao.main.kts
+Começando
+java.util.NoSuchElementException: Key bolo is missing in the map.
+	at kotlin.collections.MapsKt__MapWithDefaultKt.getOrImplicitDefaultNullable(MapWithDefault.kt:25)
+	at kotlin.collections.MapsKt__MapsKt.getValue(Maps.kt:439)
+	at Excecao_main.&lt;init&gt;(excecao.main.kts:3)
+$ echo $?
+3
+</pre>
+<dl class="anatomy">
+  <dt>Começando</dt><dd>A linha 2 rodou: o erro só aconteceu ao rodar a linha 3.</dd>
+  <dt>NoSuchElementException: Key bolo is missing in the map.</dt><dd>"A chave <code>bolo</code> não está no mapa": o <code>getValue</code> não aceita chave que falta (veja <a href="maps.html">Maps</a>). Repare que não aparece o <code>Exception in thread "main"</code> dos programas.</dd>
+  <dt>at Excecao_main.&lt;init&gt;(excecao.main.kts:3)</dt><dd>A sua linha. O script virou uma classe chamada <code>Excecao_main</code> (do nome do arquivo), e o código solto roda na criação dela (<code>&lt;init&gt;</code>, o construtor).</dd>
+  <dt>echo $? → 3</dt><dd>Código <strong>3</strong>, e não 1 como no <code>java -jar</code>. Se o script for usado dentro de outro comando, trate qualquer código diferente de 0 como erro.</dd>
+</dl>
+<p><strong>Como consertar:</strong> <code>estoque["bolo"] ?: 0</code>, que dá 0 quando falta.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>fun main</code> no script não roda sozinho</strong>
+<pre class="file" data-file="comain.main.kts">fun main() {
+    println("Dentro do main")
+}
+println("Fora do main")
+</pre>
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script comain.main.kts
+Fora do main
+</pre>
+<p>No script, <code>main</code> é só uma função qualquer: ninguém a chamou, então o "Dentro do main" não apareceu. <strong>Como consertar:</strong> tire o código de dentro do <code>main</code>, ou chame <code>main()</code> no fim do script.</p>
+</div>
+
+<div class="cenario">
+<strong><code>@file:DependsOn</code> num <code>.kts</code> comum</strong>
+<pre class="file" data-file="dep.kts">@file:DependsOn("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0")
+println("oi")
+</pre>
+<pre class="term" data-cwd="~/scripts">$ kotlinc -script dep.kts
+dep.kts:1:7: error: unresolved reference 'DependsOn'.
+@file:DependsOn("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0")
+      ^
+$ echo $?
+1
+</pre>
+<p>"Não sei o que é <code>DependsOn</code>." A anotação existe só nos arquivos <code>.main.kts</code>. <strong>Como consertar:</strong> renomeie para <code>dep.main.kts</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Código solto num <code>.kt</code></strong>
+<p>Você viu na seção 1: num programa comum, um <code>for</code> ou um <code>println</code> fora de função dá <code>error: syntax error: Expecting a top level declaration.</code>. <strong>Como consertar:</strong> ponha o código dentro de <code>fun main() { … }</code>, ou renomeie o arquivo para <code>.main.kts</code> e rode com <code>kotlinc -script</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>kotlinc -script arq.main.kts</code></td><td>Compila na memória e roda o script (nenhum jar)</td></tr>
+<tr><td><code>kotlinr arq.main.kts</code></td><td>O mesmo, com o rodador do Kotlin 2.5</td></tr>
+<tr><td><code>kotlin arq.main.kts</code></td><td>O mesmo, com aviso de obsoleto no 2.5</td></tr>
+<tr><td><code>kotlinc -script arq.main.kts a b</code></td><td>Passa os argumentos <code>a</code> e <code>b</code> (no script: <code>args</code>)</td></tr>
+<tr><td><code>#!/usr/bin/env kotlinr</code></td><td>Primeira linha: o Linux roda o arquivo com o <code>kotlinr</code></td></tr>
+<tr><td><code>chmod +x arq.main.kts</code> e <code>./arq.main.kts</code></td><td>Deixa executável e roda como comando</td></tr>
+<tr><td><code>@file:DependsOn("grupo:nome:versão")</code></td><td>Baixa e usa uma biblioteca do Maven Central (só <code>.main.kts</code>)</td></tr>
+<tr><td><code>exitProcess(2)</code></td><td>Termina com o código 2 (<code>import kotlin.system.exitProcess</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A terminação</h3>
+<p>Complete o nome do script que aceita <code>@file:DependsOn</code>:</p>
+<div class="ex-code">relatorio<input data-answer=".main.kts" aria-label="terminação do arquivo"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Rode o script</h3>
+<p>Complete o comando que compila e roda <code>vendas.main.kts</code> com o compilador:</p>
+<div class="ex-code">kotlinc <input data-answer="-script" aria-label="opção do kotlinc"> vendas.main.kts</div>
+</div>
+
+<div class="exercise">
+<h3>3. Os argumentos</h3>
+<p>No script, qual é o nome da variável que já traz os argumentos da linha de comando?</p>
+<div class="ex-code"><input data-answer="args" aria-label="nome da variável">.size</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Um script tem <code>fun main() { println("A") }</code> e, embaixo, <code>println("B")</code>. O que aparece?</p>
+<label><input type="radio" name="q4"> A e depois B</label>
+<label><input type="radio" name="q4"> Só B</label>
+<label><input type="radio" name="q4"> Só A</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Para que serve a linha <code>#!/usr/bin/env kotlinr</code>?</p>
+<label><input type="radio" name="q5"> É um comentário do Kotlin</label>
+<label><input type="radio" name="q5"> Importa a biblioteca <code>kotlinr</code></label>
+<label><input type="radio" name="q5"> Diz ao Linux qual comando roda o arquivo quando você usa <code>./arquivo</code></label>
+<label><input type="radio" name="q5"> Faz o script rodar mais depressa</label>
+</div>
+
+<h3>Missão final: o total das vendas</h3>
+
+<div class="trykotlin" data-goal="out:Total: 103,50">
+<p class="try-task"><strong>Missão:</strong> este é o script das vendas, já transformado em programa (dentro do <code>fun main</code>), com o arquivo <code>vendas.txt</code> na outra aba. Ele mostra cada venda, mas falta o total. Crie <code>var total = 0.0</code> antes do <code>for</code>, some cada <code>subtotal</code> com <code>total += subtotal</code> e, depois do <code>for</code>, mostre <code>println("Total: %.2f".format(total))</code>. Deve sair <code>Total: 103,50</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    val linhas = File("vendas.txt").readLines()
+    for (linha in linhas) {
+        val (nome, preco, qtd) = linha.split(";")
+        val subtotal = preco.toDouble() * qtd.toInt()
+        println("%-5s %8.2f".format(nome, subtotal))
+    }
+}
+</pre>
+<pre class="script" data-file="vendas.txt">pão;0.75;30
+bolo;18.0;2
+café;4.5;10
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+fun main() {
+    val linhas = File("vendas.txt").readLines()
+    var total = 0.0
+    for (linha in linhas) {
+        val (nome, preco, qtd) = linha.split(";")
+        val subtotal = preco.toDouble() * qtd.toInt()
+        println("%-5s %8.2f".format(nome, subtotal))
+        total += subtotal
+    }
+    println("Total: %.2f".format(total))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um script é um arquivo <code>.main.kts</code> com o código solto, sem <code>fun main</code>, que o Kotlin roda de cima para baixo. Num <code>.kt</code>, código solto dá <code>Expecting a top level declaration</code>.</li>
+  <li>Rode com <code>kotlinc -script arq.main.kts</code> ou <code>kotlinr arq.main.kts</code>; o <code>kotlin</code> ainda funciona no 2.5, com aviso de obsoleto. Nenhum jar é criado, e cada execução compila de novo.</li>
+  <li>Os argumentos chegam em <code>args</code>; <code>exitProcess(N)</code> escolhe o código de saída.</li>
+  <li>Com <code>#!/usr/bin/env kotlinr</code> na primeira linha e <code>chmod +x</code>, o script vira um comando (<code>./arq.main.kts</code>).</li>
+  <li><code>@file:DependsOn("grupo:nome:versão")</code> baixa uma biblioteca do Maven Central (só em <code>.main.kts</code>). Uma exceção num script termina com código 3.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
