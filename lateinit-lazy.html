@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin lateinit e by lazy — propriedades que recebem o valor depois | Guia Kotlin</title>
+<meta name="description" content="lateinit e by lazy em Kotlin para quem nunca programou: lateinit var para o valor que chega depois, a UninitializedPropertyAccessException real, ::cliente.isInitialized, by lazy que calcula na primeira leitura e uma vez só, e os erros reais do Kotlin 2.5 (lateinit val, lateinit com Int, com String?, com valor inicial, by lazy num var, backing field not accessible).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">lateinit e by lazy</span></h1>
+
+<p class="intro">O Kotlin exige que toda propriedade tenha valor quando o objeto nasce (o erro <code>property must be initialized</code>, de <a href="classes.html">Classes</a>). Mas às vezes o valor só existe <strong>depois</strong>: o nome do cliente chega quando o pedido é aberto, o cardápio só precisa ser carregado se alguém pedir para ver. Para esses casos há duas ferramentas. <code>lateinit</code> ("late initialization", inicialização atrasada) diz "eu prometo dar o valor antes de usar". <code>by lazy</code> ("preguiçoso") diz "calcule o valor na primeira vez que alguém pedir, e guarde". Nesta aula você vê as duas, a exceção real quando a promessa do <code>lateinit</code> é quebrada, e as regras que o <code>kotlinc</code> confere.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Quando uma propriedade não tem como receber valor na criação do objeto.</li>
+  <li><code>lateinit var</code>: o valor chega depois, e você promete não ler antes.</li>
+  <li>A <code>UninitializedPropertyAccessException</code> real, quando a promessa é quebrada.</li>
+  <li><code>::cliente.isInitialized</code>: perguntar se o valor já chegou.</li>
+  <li><code>val … by lazy { … }</code>: o cálculo roda na primeira leitura, e uma vez só.</li>
+  <li>Os erros reais: <code>lateinit val</code>, <code>lateinit</code> com <code>Int</code>, com <code>String?</code> e com valor inicial, e <code>by lazy</code> num <code>var</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a comanda em branco e o forno que liga sozinho</h2>
+<p>Na padaria, a Ana tem duas situações parecidas:</p>
+<ul>
+  <li>A <strong>comanda</strong> já fica na mesa antes do cliente chegar, com o campo "nome" em branco. O garçom promete escrever o nome antes de levar a comanda ao caixa. Se esquecer, o caixa reclama na hora. É o <code>lateinit</code>.</li>
+  <li>O <strong>forno de pão de queijo</strong> só liga quando o primeiro cliente pede. Se ninguém pedir, nem liga. Depois de pronto, a fornada fica no balcão e os próximos clientes pegam dela, sem assar de novo. É o <code>by lazy</code>.</li>
+</ul>
+
+<hr>
+
+<h2>1. O problema: o valor que chega depois</h2>
+<p>O pedido é criado vazio e só depois recebe o nome do cliente, no método <code>abrir</code>:</p>
+
+<pre class="file" data-file="problema.kt">class Pedido {
+    var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.abrir("Bia")
+    println(pedido.cliente)
+}
+</pre>
+
+<pre class="term">$ kotlinc problema.kt -include-runtime -d problema.jar
+problema.kt:2:5: error: property must be initialized or be abstract.
+    var cliente: String
+    ^^^^^^^^^^^^^^^^^^^
+</pre>
+
+<p>O <code>kotlinc</code> não sabe que o <code>main</code> vai chamar <code>abrir</code> antes de ler o <code>cliente</code>. Há três saídas:</p>
+<ul>
+  <li>dar um valor "de mentira" (<code>var cliente = ""</code>), que pode passar despercebido;</li>
+  <li>deixar anulável (<code>var cliente: String? = null</code>), e tratar o <code>null</code> em todo lugar (<a href="chamada-segura.html"><code>?.</code></a>, <a href="elvis.html"><code>?:</code></a>);</li>
+  <li>usar <code>lateinit</code>, o assunto da próxima seção.</li>
+</ul>
+
+<hr>
+
+<h2>2. <code>lateinit var</code></h2>
+
+<pre class="file" data-file="tarde.kt">class Pedido {
+    lateinit var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    pedido.abrir("Bia")
+    println("Pedido de ${pedido.cliente}")
+    println(pedido.cliente.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc tarde.kt -include-runtime -d tarde.jar
+$ java -jar tarde.jar
+Pedido de Bia
+3
+</pre>
+
+<dl class="anatomy">
+  <dt>lateinit var cliente: String</dt><dd>"O <code>cliente</code> vai receber o valor mais tarde." Sem valor inicial, e o tipo é <code>String</code>, <strong>sem</strong> <code>?</code>.</dd>
+  <dt>cliente = nome</dt><dd>A promessa sendo cumprida: o valor chega no <code>abrir</code>.</dd>
+  <dt>pedido.cliente.length</dt><dd>Como o tipo não é anulável, o ponto comum funciona: nada de <code>?.</code>.</dd>
+</dl>
+
+<p>O <code>lateinit</code> também vale fora de classes, no topo do arquivo (<code>lateinit var saudacao: String</code>, com o valor dado no <code>main</code>). O uso mais comum, porém, é dentro de classes cujo valor vem de fora: um teste que prepara os dados antes de cada caso (<a href="testes.html">Testes</a>), uma tela do Android que só fica pronta depois de criada (<a href="android.html">Kotlin e Android</a>).</p>
+
+<hr>
+
+<h2>3. Leu antes da hora: <code>UninitializedPropertyAccessException</code></h2>
+<p>E se o garçom esquecer? O <code>kotlinc</code> confia na promessa e compila. O erro aparece quando o programa <strong>roda</strong>:</p>
+
+<pre class="file" data-file="cedo.kt">class Pedido {
+    lateinit var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    println("Pedido de ${pedido.cliente}")
+    pedido.abrir("Bia")
+}
+</pre>
+
+<pre class="term">$ kotlinc cedo.kt -include-runtime -d cedo.jar
+$ java -jar cedo.jar
+Exception in thread "main" kotlin.UninitializedPropertyAccessException: lateinit property cliente has not been initialized
+	at Pedido.getCliente(cedo.kt:2)
+	at CedoKt.main(cedo.kt:11)
+	at CedoKt.main(cedo.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlin.UninitializedPropertyAccessException</dt><dd>"Exceção de acesso a propriedade não inicializada", uma exceção do próprio Kotlin (o nome começa com <code>kotlin.</code>, não com <code>java.</code>).</dd>
+  <dt>lateinit property cliente has not been initialized</dt><dd>"A propriedade <code>lateinit</code> <code>cliente</code> não foi inicializada." Diz o nome da propriedade: é por onde começar a procurar.</dd>
+  <dt>at Pedido.getCliente(cedo.kt:2)</dt><dd>A exceção nasceu no <code>get</code> do <code>cliente</code> (na JVM, ele se chama <code>getCliente</code>; veja <a href="propriedades.html">Propriedades, get e set</a>), declarado na linha 2.</dd>
+  <dt>at CedoKt.main(cedo.kt:11)</dt><dd>Quem leu cedo demais: o <code>main</code>, linha 11. A linha 12, que daria o valor, nunca rodou.</dd>
+  <dt>echo $? → 1</dt><dd>O programa terminou com código 1.</dd>
+</dl>
+
+<p>Repare na troca: com <code>String?</code>, o <code>kotlinc</code> obriga você a tratar o "ainda não tem" em todo lugar; com <code>lateinit</code>, ele confia em você, e o erro, se vier, só aparece com o programa rodando. Use <code>lateinit</code> quando tiver <strong>certeza</strong> de que o valor chega antes do primeiro uso.</p>
+
+<hr>
+
+<h2>4. Perguntar antes: <code>::cliente.isInitialized</code></h2>
+<p>Dentro da classe, dá para perguntar se a propriedade já recebeu valor:</p>
+
+<pre class="file" data-file="conferir.kt">class Pedido {
+    lateinit var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+
+    fun resumo(): String {
+        return if (::cliente.isInitialized) "Pedido de $cliente" else "Pedido sem cliente"
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    println(pedido.resumo())
+    pedido.abrir("Bia")
+    println(pedido.resumo())
+}
+</pre>
+
+<pre class="term">$ kotlinc conferir.kt -include-runtime -d conferir.jar
+$ java -jar conferir.jar
+Pedido sem cliente
+Pedido de Bia
+</pre>
+
+<dl class="anatomy">
+  <dt>::cliente</dt><dd>Os dois pontos duplos na frente do nome falam <strong>da propriedade</strong>, e não do valor dela (é uma <em>referência</em> à propriedade). Ler <code>cliente</code> sozinho daria a exceção; <code>::cliente</code> não lê nada.</dd>
+  <dt>.isInitialized</dt><dd>"Está inicializada?": <code>true</code> se o valor já chegou. Só existe para propriedades <code>lateinit</code>.</dd>
+  <dt>Pedido sem cliente → Pedido de Bia</dt><dd>Antes do <code>abrir</code>, <code>false</code>; depois, <code>true</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Pedido sem cliente;;out:Pedido de Bia">
+<p class="try-task"><strong>Missão:</strong> rode e veja a <code>UninitializedPropertyAccessException</code>: o <code>resumo()</code> lê o <code>cliente</code> antes do <code>abrir</code>. Faça o <code>resumo()</code> perguntar antes, com <code>if (::cliente.isInitialized) "Pedido de $cliente" else "Pedido sem cliente"</code>. A saída deve ser <code>Pedido sem cliente</code> e depois <code>Pedido de Bia</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido {
+    lateinit var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+
+    fun resumo(): String {
+        return "Pedido de $cliente"
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    println(pedido.resumo())
+    pedido.abrir("Bia")
+    println(pedido.resumo())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido {
+    lateinit var cliente: String
+
+    fun abrir(nome: String) {
+        cliente = nome
+    }
+
+    fun resumo(): String {
+        return if (::cliente.isInitialized) "Pedido de $cliente" else "Pedido sem cliente"
+    }
+}
+
+fun main() {
+    val pedido = Pedido()
+    println(pedido.resumo())
+    pedido.abrir("Bia")
+    println(pedido.resumo())
+}
+</pre>
+</div>
+
+<p>De <strong>fora</strong> da classe, a pergunta não é permitida:</p>
+
+<pre class="file" data-file="conferirfora.kt">class Pedido {
+    lateinit var cliente: String
+}
+
+fun main() {
+    val pedido = Pedido()
+    println(pedido::cliente.isInitialized)
+}
+</pre>
+
+<pre class="term">$ kotlinc conferirfora.kt -include-runtime -d conferirfora.jar
+conferirfora.kt:7:29: error: backing field of 'var cliente: String' is not accessible at this point.
+    println(pedido::cliente.isInitialized)
+                            ^^^^^^^^^^^^^
+</pre>
+
+<p>"O <em>backing field</em> (o <code>field</code>, a caixinha de verdade) de <code>'var cliente: String'</code> não pode ser acessado aqui." Saber se a caixinha está vazia é um detalhe de dentro da classe. <strong>Como consertar:</strong> a classe oferece um método ou uma propriedade para isso, como o <code>resumo()</code> acima, ou um <code>val temCliente get() = ::cliente.isInitialized</code>.</p>
+
+<hr>
+
+<h2>5. <code>by lazy</code>: calcular na primeira vez, e só uma vez</h2>
+<p>Carregar o cardápio é demorado (num programa de verdade, ele viria de um arquivo ou da internet). A Ana quer que ele só seja carregado se alguém pedir, e uma vez só:</p>
+
+<pre class="file" data-file="preguica.kt">class Padaria(val nome: String) {
+    val cardapio: List&lt;String&gt; by lazy {
+        println("(carregando o cardápio...)")
+        listOf("Pão francês", "Sonho", "Café")
+    }
+}
+
+fun main() {
+    val padaria = Padaria("Pão Quente")
+    println("Padaria criada: ${padaria.nome}")
+    println(padaria.cardapio)
+    println(padaria.cardapio.size)
+    println(padaria.cardapio[1])
+}
+</pre>
+
+<pre class="term">$ kotlinc preguica.kt -include-runtime -d preguica.jar
+$ java -jar preguica.jar
+Padaria criada: Pão Quente
+(carregando o cardápio...)
+[Pão francês, Sonho, Café]
+3
+Sonho
+</pre>
+
+<dl class="anatomy">
+  <dt>val cardapio: List&lt;String&gt; by lazy { … }</dt><dd>O <code>by</code> ("por meio de") entrega a propriedade a um ajudante, aqui o <code>lazy</code> (mais sobre o <code>by</code> em <a href="delegacao.html">Delegação</a>). Entre chaves, uma <a href="lambdas.html">lambda</a> com o cálculo; a última linha dela é o valor.</dd>
+  <dt>Padaria criada antes de (carregando…)</dt><dd>Criar a padaria não carregou o cardápio. O cálculo esperou a primeira leitura, <code>println(padaria.cardapio)</code>.</dd>
+  <dt>(carregando…) uma vez só</dt><dd>O cardápio foi lido três vezes (<code>println</code>, <code>size</code>, <code>[1]</code>), e o cálculo rodou uma. Da segunda leitura em diante, o <code>lazy</code> devolve o valor guardado.</dd>
+</dl>
+
+<p>E se ninguém ler, o cálculo nunca roda:</p>
+
+<pre class="term">$ kotlinc nuncausado.kt -include-runtime -d nuncausado.jar
+$ java -jar nuncausado.jar
+Só o nome: Pão Quente
+</pre>
+
+<p>(Mesma classe <code>Padaria</code>, com um <code>main</code> que só mostra o nome: nenhum "carregando".) O <code>by lazy</code> também funciona numa variável local, dentro de uma função:</p>
+
+<pre class="file" data-file="local.kt">fun main() {
+    val relatorio by lazy {
+        println("(montando o relatório...)")
+        "Vendas: 42 pães"
+    }
+    println("Antes")
+    println(relatorio)
+    println(relatorio)
+}
+</pre>
+
+<pre class="term">$ kotlinc local.kt -include-runtime -d local.jar
+$ java -jar local.jar
+Antes
+(montando o relatório...)
+Vendas: 42 pães
+Vendas: 42 pães
+</pre>
+
+<div class="tip">
+<strong><code>by lazy</code> ou propriedade calculada?</strong>
+<p>As duas fazem a conta quando alguém lê. A <a href="propriedades.html">calculada</a> (<code>get() = …</code>) refaz a conta <strong>toda</strong> vez, e acompanha as mudanças das outras propriedades. O <code>lazy</code> faz <strong>uma</strong> vez e guarda: se os dados mudarem depois, ele continua com o valor antigo. Use <code>lazy</code> para o que é caro e não muda.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th><th>Exemplo</th></tr>
+<tr><td>O valor existe quando o objeto nasce</td><td>Valor inicial ou construtor</td><td><code>val nome: String</code> no construtor</td></tr>
+<tr><td>O valor chega depois, por fora, e com certeza antes do uso</td><td><code>lateinit var</code></td><td><code>lateinit var cliente: String</code></td></tr>
+<tr><td>O valor pode nunca chegar, e "não tem" é normal</td><td>Anulável</td><td><code>var apelido: String? = null</code></td></tr>
+<tr><td>O valor sai de um cálculo caro que não muda</td><td><code>val … by lazy</code></td><td><code>val cardapio by lazy { carregar() }</code></td></tr>
+<tr><td>O valor sai de uma conta que acompanha as outras propriedades</td><td>Propriedade calculada</td><td><code>val total get() = preco * quantidade</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th><code>lateinit</code></th><th><code>by lazy</code></th></tr>
+<tr><td><code>val</code> ou <code>var</code></td><td>Só <code>var</code></td><td>Só <code>val</code></td></tr>
+<tr><td>Quem dá o valor</td><td>Qualquer código, depois (<code>cliente = …</code>)</td><td>A própria lambda, na primeira leitura</td></tr>
+<tr><td>Tipos</td><td>Não pode <code>Int</code>, <code>Double</code>, <code>Boolean</code>… nem tipo com <code>?</code></td><td>Qualquer tipo</td></tr>
+<tr><td>Ler antes do valor</td><td><code>UninitializedPropertyAccessException</code></td><td>Não acontece: a leitura dispara o cálculo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>lateinit val</code></strong>
+<pre class="file" data-file="lateval.kt">class Pedido {
+    lateinit val cliente: String
+}
+
+fun main() {
+    println(Pedido())
+}
+</pre>
+<pre class="term">$ kotlinc lateval.kt -include-runtime -d lateval.jar
+lateval.kt:2:5: error: 'lateinit' modifier is allowed only on mutable properties.
+    lateinit val cliente: String
+    ^^^^^^^^
+</pre>
+<p>"O modificador <code>'lateinit'</code> só é permitido em propriedades que podem mudar." Dar o valor depois <strong>é</strong> uma mudança (de "nada" para "Bia"), e um <code>val</code> não muda. <strong>Como consertar:</strong> <code>lateinit var</code>; se o valor é calculado e fixo, <code>val … by lazy</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>lateinit</code> com <code>Int</code></strong>
+<pre class="file" data-file="lateint.kt">class Pedido {
+    lateinit var quantidade: Int
+}
+
+fun main() {
+    println(Pedido())
+}
+</pre>
+<pre class="term">$ kotlinc lateint.kt -include-runtime -d lateint.jar
+lateint.kt:2:5: error: 'lateinit' modifier is not allowed on properties of primitive types.
+    lateinit var quantidade: Int
+    ^^^^^^^^
+</pre>
+<p>"O modificador <code>'lateinit'</code> não é permitido em propriedades de tipos primitivos." Os tipos primitivos são os números, o <code>Char</code> e o <code>Boolean</code>, que a JVM guarda direto, sem espaço para um "ainda não tem". <strong>Como consertar:</strong> um valor inicial (<code>var quantidade = 0</code>) ou <code>var quantidade: Int? = null</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>lateinit</code> com tipo anulável</strong>
+<pre class="file" data-file="latenulo.kt">class Pedido {
+    lateinit var cliente: String?
+}
+
+fun main() {
+    println(Pedido())
+}
+</pre>
+<pre class="term">$ kotlinc latenulo.kt -include-runtime -d latenulo.jar
+latenulo.kt:2:5: error: 'lateinit' modifier is not allowed on properties of a type with nullable upper bound.
+    lateinit var cliente: String?
+    ^^^^^^^^
+</pre>
+<p>"Não é permitido em propriedades de um tipo que aceita <code>null</code>." Por dentro, o <code>lateinit</code> usa o <code>null</code> para saber que o valor ainda não chegou; num tipo que aceita <code>null</code>, ele não teria como diferenciar. <strong>Como consertar:</strong> escolha um dos dois: <code>lateinit var cliente: String</code> ou <code>var cliente: String? = null</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>lateinit</code> com valor inicial</strong>
+<pre class="file" data-file="latevalor.kt">class Pedido {
+    lateinit var cliente: String = "Bia"
+}
+
+fun main() {
+    println(Pedido().cliente)
+}
+</pre>
+<pre class="term">$ kotlinc latevalor.kt -include-runtime -d latevalor.jar
+latevalor.kt:2:5: error: 'lateinit' modifier is not allowed on properties with initializer.
+    lateinit var cliente: String = "Bia"
+    ^^^^^^^^
+</pre>
+<p>"Não é permitido em propriedades com valor inicial." Com valor desde o começo, não há nada para atrasar. <strong>Como consertar:</strong> apague o <code>lateinit</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>by lazy</code> num <code>var</code></strong>
+<pre class="file" data-file="lazyvar.kt">class Padaria {
+    var cardapio: List&lt;String&gt; by lazy {
+        listOf("Pão francês", "Sonho")
+    }
+}
+
+fun main() {
+    println(Padaria().cardapio)
+}
+</pre>
+<pre class="term">$ kotlinc lazyvar.kt -include-runtime -d lazyvar.jar
+lazyvar.kt:2:32: error: type 'Lazy&lt;List&lt;String&gt;&gt;' has no method 'setValue(Padaria, KMutableProperty1&lt;*, *&gt;, List&lt;String&gt;)', so it cannot serve as a delegate for var (read-write property).
+    var cardapio: List&lt;String&gt; by lazy {
+                               ^^
+$ echo $?
+1
+</pre>
+<p>A mensagem é técnica: "o tipo <code>Lazy</code> não tem o método <code>setValue</code>, então não pode cuidar de um <code>var</code> (propriedade de leitura e escrita)". Em português simples: o <code>lazy</code> sabe <strong>calcular</strong> o valor, mas não sabe <strong>receber</strong> um valor novo. <strong>Como consertar:</strong> <code>val cardapio by lazy { … }</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>lateinit var cliente: String</code></td><td>Propriedade sem valor na criação; o valor vem depois</td></tr>
+<tr><td><code>::cliente.isInitialized</code></td><td><code>true</code> se o <code>lateinit</code> já recebeu valor (só dentro da classe)</td></tr>
+<tr><td><code>UninitializedPropertyAccessException</code></td><td>A exceção de ler um <code>lateinit</code> antes do valor</td></tr>
+<tr><td><code>val cardapio by lazy { … }</code></td><td>Calcula na primeira leitura, guarda e devolve o mesmo valor depois</td></tr>
+<tr><td><code>val x by lazy { … }</code> dentro de uma função</td><td>O mesmo, numa variável local</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A palavra do valor atrasado</h3>
+<p>Complete:</p>
+<div class="ex-code"><input data-answer="lateinit" aria-label="modificador"> var cliente: String</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas vezes?</h3>
+<p>Uma propriedade <code>val cardapio by lazy { println("carregando"); listOf("Pão") }</code> é lida 4 vezes. Quantas vezes aparece <code>carregando</code>?</p>
+<div class="ex-code"><input data-answer="1" aria-label="número de vezes"> vez(es)</div>
+</div>
+
+<div class="exercise">
+<h3>3. Pode ou não pode?</h3>
+<p>Qual destas duas declarações compila: <code>lateinit var nota: Double</code> ou <code>lateinit var aluna: String</code>? Escreva o nome da propriedade.</p>
+<div class="ex-code"><input data-answer="aluna" aria-label="nome da propriedade"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que acontece ao ler um <code>lateinit var</code> antes de dar valor a ele?</p>
+<label><input type="radio" name="q4"> O <code>kotlinc</code> dá erro de compilação</label>
+<label><input type="radio" name="q4"> O programa compila e, ao rodar, lança <code>UninitializedPropertyAccessException</code></label>
+<label><input type="radio" name="q4"> Devolve <code>null</code></label>
+<label><input type="radio" name="q4"> Devolve um texto vazio</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual é a combinação certa?</p>
+<label><input type="radio" name="q5"> <code>lateinit val</code> e <code>var … by lazy</code></label>
+<label><input type="radio" name="q5"> <code>lateinit val</code> e <code>val … by lazy</code></label>
+<label><input type="radio" name="q5"> <code>lateinit var</code> e <code>var … by lazy</code></label>
+<label><input type="radio" name="q5"> <code>lateinit var</code> e <code>val … by lazy</code></label>
+</div>
+
+<h3>Missão final: a média calculada uma vez</h3>
+
+<div class="trykotlin" data-goal="out:Cálculos: 1;;src:by lazy">
+<p class="try-task"><strong>Missão:</strong> a média da turma é lida três vezes, e a conta roda as três (a saída mostra <code>Cálculos: 3</code>). As notas não mudam, então a conta pode ser feita uma vez só: troque a propriedade calculada por <code>val media: Double by lazy { … }</code>, com as duas linhas do <code>get</code> dentro das chaves (sem o <code>return</code>: a última linha da lambda é o valor). A saída deve ter <code>Cálculos: 1</code>.</p>
+<pre class="script" data-file="main.kt">class Turma(val notas: List&lt;Double&gt;) {
+    var calculos = 0
+
+    val media: Double
+        get() {
+            calculos++
+            return notas.sum() / notas.size
+        }
+}
+
+fun main() {
+    val turma = Turma(listOf(7.0, 8.5, 9.0))
+    println("Média: ${turma.media}")
+    println("Acima de 8? ${turma.media &gt; 8}")
+    println("Arredondada: ${"%.1f".format(turma.media)}")
+    println("Cálculos: ${turma.calculos}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Turma(val notas: List&lt;Double&gt;) {
+    var calculos = 0
+
+    val media: Double by lazy {
+        calculos++
+        notas.sum() / notas.size
+    }
+}
+
+fun main() {
+    val turma = Turma(listOf(7.0, 8.5, 9.0))
+    println("Média: ${turma.media}")
+    println("Acima de 8? ${turma.media &gt; 8}")
+    println("Arredondada: ${"%.1f".format(turma.media)}")
+    println("Cálculos: ${turma.calculos}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Média: 8.166666666666666</code>, <code>Acima de 8? true</code>, <code>Arredondada: 8,2</code> (com vírgula: o <code>format</code> usa o pt_BR) e <code>Cálculos: 1</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>lateinit var x: Tipo</code>: o valor chega depois; o tipo não é anulável, então não precisa de <code>?.</code>.</li>
+  <li>Ler antes do valor compila, mas quebra ao rodar: <code>UninitializedPropertyAccessException: lateinit property x has not been initialized</code>.</li>
+  <li>Dentro da classe, <code>::x.isInitialized</code> pergunta se o valor já chegou.</li>
+  <li><code>lateinit</code> só com <code>var</code>, sem valor inicial, e nunca com <code>Int</code>, <code>Double</code>, <code>Boolean</code> ou tipo com <code>?</code>.</li>
+  <li><code>val x by lazy { … }</code> calcula na primeira leitura, uma vez só, e não calcula se ninguém ler. Só com <code>val</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
