@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin JSON (kotlinx.serialization) — transformar objetos em texto e texto em objetos | Guia Kotlin</title>
+<meta name="description" content="JSON no Kotlin com a kotlinx.serialization 1.13 para quem nunca programou: o formato JSON, o plugin kotlin(&quot;plugin.serialization&quot;), @Serializable, Json.encodeToString e decodeFromString, listas, prettyPrint, gravar e ler um arquivo .json, ignoreUnknownKeys e os erros reais (JsonDecodingException, MissingFieldException e Serializer for class is not found).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">JSON (kotlinx.serialization)</span></h1>
+
+<p class="intro">A Ana quer guardar o estoque da padaria num arquivo e, no futuro, mandar os produtos para um site. Os dois casos pedem a mesma coisa: transformar os objetos do programa (um <code>Produto("Sonho", 3.5, 12)</code>) em <strong>texto</strong>, e depois o texto de volta em objetos. O formato de texto mais usado no mundo para isso é o <strong>JSON</strong>. O Kotlin tem uma biblioteca oficial para ele, a <strong>kotlinx.serialization</strong>, que entra no projeto pelo Gradle. Nesta aula, a Ana grava e lê o estoque em JSON com duas funções: <code>encodeToString</code> e <code>decodeFromString</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como é um texto JSON: objetos <code>{ }</code>, listas <code>[ ]</code>, textos, números e <code>true</code>/<code>false</code>.</li>
+  <li>Como preparar o projeto: o plugin <code>kotlin("plugin.serialization")</code> e a dependência <code>kotlinx-serialization-json</code>.</li>
+  <li>Como marcar uma classe com <code>@Serializable</code> e usar <code>Json.encodeToString</code> e <code>Json.decodeFromString</code>.</li>
+  <li>Como gravar uma lista bonita, com <code>prettyPrint</code>, num arquivo <code>.json</code>, e ler de volta.</li>
+  <li>Como aceitar campos a mais (<code>ignoreUnknownKeys</code>) e a menos (valor padrão).</li>
+  <li>Os erros reais: JSON quebrado, chave desconhecida, campo faltando, tipo errado e a classe sem <code>@Serializable</code>.</li>
+</ul>
+</div>
+
+<p>Tudo nesta aula rodou no projeto <code>padaria</code> da Ana (usuária <code>ana</code>, computador <code>notebook</code>), com o <strong>Gradle 9.9.3</strong>, o <strong>Kotlin 2.5.0</strong> e a <strong>kotlinx-serialization-json 1.13.0</strong>, a versão mais nova em dezembro de 2026. A biblioteca não vem com o Kotlin: os programas com <code>@Serializable</code> precisam do projeto Gradle (veja <a href="dependencias.html">Dependências</a>). As caixas "Experimente" desta aula praticam a parte do Kotlin que não precisa da biblioteca.</p>
+
+<hr>
+
+<h2>A ideia: a etiqueta padronizada</h2>
+<p>Quando a padaria manda pães para uma lanchonete, cada caixa vai com uma <strong>etiqueta</strong> num formato que as duas lojas combinaram: "produto: Sonho; preço: 3,50; quantidade: 12". Do lado da padaria, alguém <strong>escreve</strong> a etiqueta a partir da caixa; do lado da lanchonete, alguém <strong>lê</strong> a etiqueta e sabe exatamente o que chegou. Ninguém precisa abrir a caixa.</p>
+<p>O JSON é essa etiqueta, num formato que todos os programas do mundo entendem. Transformar um objeto em JSON é <strong>serializar</strong> (escrever a etiqueta: em inglês, <em>encode</em>, "codificar"); transformar o JSON de volta em objeto é <strong>desserializar</strong> (ler a etiqueta: <em>decode</em>, "decodificar").</p>
+
+<hr>
+
+<h2>1. Como é um JSON</h2>
+<p>Este é o arquivo de estoque que a Ana vai gravar na seção 4:</p>
+
+<pre class="file" data-file="estoque.json">[
+    {
+        "nome": "Pão francês",
+        "preco": 0.75,
+        "estoque": 120
+    },
+    {
+        "nome": "Sonho",
+        "preco": 3.5,
+        "estoque": 12
+    }
+]
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>No JSON</th><th>O que é</th><th>No Kotlin</th></tr>
+<tr><td><code>{ "chave": valor, … }</code></td><td>Um <strong>objeto</strong>: pares chave e valor, entre chaves</td><td>Um objeto de uma classe (<code>Produto</code>)</td></tr>
+<tr><td><code>[ …, … ]</code></td><td>Uma <strong>lista</strong>, entre colchetes</td><td><code>List</code></td></tr>
+<tr><td><code>"Sonho"</code></td><td>Um texto, sempre com aspas <strong>duplas</strong></td><td><code>String</code></td></tr>
+<tr><td><code>0.75</code>, <code>120</code></td><td>Números, com <strong>ponto</strong> decimal (nunca vírgula)</td><td><code>Double</code>, <code>Int</code></td></tr>
+<tr><td><code>true</code>, <code>false</code></td><td>Verdadeiro e falso</td><td><code>Boolean</code></td></tr>
+<tr><td><code>null</code></td><td>Nada</td><td><code>null</code> (num tipo anulável, como <code>String?</code>)</td></tr>
+</table>
+</div>
+
+<p>As chaves (<code>"nome"</code>, <code>"preco"</code>) também vão entre aspas duplas. Espaços e quebras de linha fora dos textos não importam: o mesmo objeto pode vir numa linha só, <code>{"nome":"Sonho","preco":3.5,"estoque":12}</code>.</p>
+
+<div class="trykotlin" data-goal="out:{&quot;nome&quot;:&quot;Sonho&quot;,&quot;preco&quot;:3.5,&quot;estoque&quot;:12}">
+<p class="try-task"><strong>Missão:</strong> dá para montar um JSON "na mão", com um <a href="templates.html">template</a>. Esta função esqueceu o estoque. Acrescente <code>,"estoque":${p.estoque}</code> antes do <code>}</code> final para sair <code>{"nome":"Sonho","preco":3.5,"estoque":12}</code>.</p>
+<pre class="script" data-file="main.kt">data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun paraJson(p: Produto): String {
+    return """{"nome":"${p.nome}","preco":${p.preco}}"""
+}
+
+fun main() {
+    val sonho = Produto("Sonho", 3.5, 12)
+    println(paraJson(sonho))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun paraJson(p: Produto): String {
+    return """{"nome":"${p.nome}","preco":${p.preco},"estoque":${p.estoque}}"""
+}
+
+fun main() {
+    val sonho = Produto("Sonho", 3.5, 12)
+    println(paraJson(sonho))
+}
+</pre>
+</div>
+
+<p>As três aspas (<code>"""…"""</code>) são uma <a href="strings-multilinha.html">string crua</a>: dentro dela, as aspas do JSON não precisam de <code>\"</code>. Funciona, mas é frágil: e se o nome tiver aspas dentro (<code>Bolo "da vovó"</code>)? E para <strong>ler</strong> um JSON, teria de separar o texto à mão. É para isso que existe a biblioteca.</p>
+
+<hr>
+
+<h2>2. Preparando o projeto</h2>
+<p>A kotlinx.serialization tem duas partes, e o projeto precisa das duas no <code>app/build.gradle.kts</code>:</p>
+
+<pre class="file" data-file="app/build.gradle.kts">plugins {
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
+    application
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    testImplementation(kotlin("test"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+application {
+    mainClass = "org.example.AppKt"
+}
+
+tasks.named&lt;JavaExec&gt;("run") {
+    standardInput = System.`in`
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlin("plugin.serialization") version "2.5.0"</dt><dd>Um <strong>plugin do compilador</strong>: na hora de compilar, ele olha as classes marcadas com <code>@Serializable</code> e escreve sozinho o código que as transforma em JSON e de volta. A versão é sempre a mesma do Kotlin (2.5.0).</dd>
+  <dt>implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")</dt><dd>A <strong>biblioteca</strong>, com o objeto <code>Json</code> e as funções <code>encodeToString</code> e <code>decodeFromString</code>. A versão dela (1.13.0) é outra conta, diferente da do Kotlin.</dd>
+</dl>
+
+<p>O resto do arquivo é o da aula <a href="build-gradle-kts.html">O build.gradle.kts</a>.</p>
+
+<hr>
+
+<h2>3. Objeto para JSON, e de volta</h2>
+
+<pre class="file" data-file="app/src/main/kotlin/org/example/App.kt">package org.example
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75, 120)
+    val texto = Json.encodeToString(pao)
+    println(texto)
+
+    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"estoque":12}""")
+    println(lido)
+    println("${lido.nome} custa ${lido.preco}")
+}
+</pre>
+
+<pre class="term">$ ./gradlew run
+Calculating task graph as configuration cache cannot be reused because file 'app/build.gradle.kts' has changed.
+
+&gt; Task :app:run
+{"nome":"Pão francês","preco":0.75,"estoque":120}
+Produto(nome=Sonho, preco=3.5, estoque=12)
+Sonho custa 3.5
+
+BUILD SUCCESSFUL in 10s
+2 actionable tasks: 2 executed
+Configuration cache entry stored.
+</pre>
+
+<dl class="anatomy">
+  <dt>@Serializable</dt><dd>Uma <strong>anotação</strong> (a marca com <code>@</code> antes da classe): "esta classe pode virar JSON". É o aviso para o plugin escrever o código de conversão dela.</dd>
+  <dt>data class Produto(…)</dt><dd>Uma <a href="data-class.html">data class</a> comum. Cada propriedade vira uma chave do JSON, com o mesmo nome.</dd>
+  <dt>Json.encodeToString(pao)</dt><dd>"Codifique para texto": o objeto vira <code>{"nome":"Pão francês","preco":0.75,"estoque":120}</code>, uma linha só, sem espaços. O acento do "Pão" vai como está.</dd>
+  <dt>Json.decodeFromString&lt;Produto&gt;(texto)</dt><dd>"Decodifique do texto": lê o JSON e cria um <code>Produto</code>. O <code>&lt;Produto&gt;</code> diz <strong>que tipo</strong> de objeto criar (é um <a href="genericos.html">genérico</a>).</dd>
+  <dt>Produto(nome=Sonho, preco=3.5, estoque=12)</dt><dd>O <code>println</code> do objeto lido: é o <code>toString</code> da data class, não JSON. Prova de que virou um objeto Kotlin de verdade: <code>lido.nome</code> funciona.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Uma lista, bonita, num arquivo</h2>
+<p>O estoque tem vários produtos: uma <code>List&lt;Produto&gt;</code>. A biblioteca converte a lista inteira, e um <code>Json</code> configurado com <code>prettyPrint</code> ("impressão bonita") escreve com recuo e uma chave por linha, mais fácil de ler. Com <a href="arquivos.html"><code>File</code></a>, a Ana grava e lê o arquivo:</p>
+
+<pre class="file" data-file="app/src/main/kotlin/org/example/App.kt">package org.example
+
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun main() {
+    val vitrine = listOf(
+        Produto("Pão francês", 0.75, 120),
+        Produto("Sonho", 3.5, 12),
+    )
+    val bonito = Json { prettyPrint = true }
+    val texto = bonito.encodeToString(vitrine)
+    File("estoque.json").writeText(texto)
+    println("Gravei ${vitrine.size} produtos em estoque.json")
+
+    val lidos = Json.decodeFromString&lt;List&lt;Produto&gt;&gt;(File("estoque.json").readText())
+    for (p in lidos) {
+        println("${p.nome}: ${p.estoque} unidades")
+    }
+}
+</pre>
+
+<pre class="term">$ ./gradlew run -q
+Gravei 2 produtos em estoque.json
+Pão francês: 120 unidades
+Sonho: 12 unidades
+$ ls app
+build  build.gradle.kts  estoque.json  src
+$ cat app/estoque.json
+[
+    {
+        "nome": "Pão francês",
+        "preco": 0.75,
+        "estoque": 120
+    },
+    {
+        "nome": "Sonho",
+        "preco": 3.5,
+        "estoque": 12
+    }
+]$
+</pre>
+
+<dl class="anatomy">
+  <dt>Json { prettyPrint = true }</dt><dd>Um <code>Json</code> novo, com um ajuste ligado. O bloco entre chaves funciona como os do <code>build.gradle.kts</code>: uma lambda onde se escrevem as configurações.</dd>
+  <dt>bonito.encodeToString(vitrine)</dt><dd>A lista vira um JSON com <code>[ ]</code> e um objeto por produto, com 4 espaços de recuo.</dd>
+  <dt>decodeFromString&lt;List&lt;Produto&gt;&gt;</dt><dd>Para ler, basta dizer o tipo: "uma lista de produtos". Para ler, o <code>Json</code> simples serve: o <code>prettyPrint</code> só muda a escrita.</dd>
+  <dt>app/estoque.json</dt><dd>Repare onde o arquivo foi parar: na pasta <code>app</code>, não em <code>padaria</code>. O <code>./gradlew run</code> roda o programa <strong>dentro da pasta do subprojeto</strong>, e o <code>File("estoque.json")</code> é relativo a ela.</dd>
+  <dt>]$</dt><dd>O <code>$</code> do terminal colado no <code>]</code>: o <code>prettyPrint</code> não põe quebra de linha no fim do texto, e o <code>writeText</code> grava exatamente o que recebe.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Campos a mais e a menos</h2>
+<p>JSON que vem de fora (de um site, de outro programa) às vezes tem chaves que a classe não tem. Por padrão, a biblioteca reclama (veja <a href="#errado">Quando dá errado</a>). O ajuste <code>ignoreUnknownKeys</code> ("ignorar chaves desconhecidas") manda pular essas chaves. E uma chave que falta no JSON é aceita se a propriedade tiver um <strong>valor padrão</strong>:</p>
+
+<pre class="file" data-file="app/src/main/kotlin/org/example/App.kt">package org.example
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Produto(val nome: String, val preco: Double, val estoque: Int = 0)
+
+fun main() {
+    val leitor = Json { ignoreUnknownKeys = true }
+    val sonho = leitor.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"sabor":"creme"}""")
+    println(sonho)
+}
+</pre>
+
+<pre class="term">$ ./gradlew run -q
+Produto(nome=Sonho, preco=3.5, estoque=0)
+</pre>
+
+<p>A chave <code>"sabor"</code> foi ignorada, e o <code>estoque</code>, que não veio, ficou com o padrão <code>0</code> (o <code>= 0</code> do construtor, como em <a href="construtores.html">Construtor Primário e init</a>).</p>
+
+<hr>
+
+<h2>Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Gravar para outro programa ler (menor)</td><td><code>Json.encodeToString(x)</code></td></tr>
+<tr><td>Gravar para uma pessoa ler</td><td><code>Json { prettyPrint = true }.encodeToString(x)</code> (crie o <code>Json</code> uma vez e guarde num <code>val</code>)</td></tr>
+<tr><td>Ler um JSON seu, que você conhece</td><td><code>Json.decodeFromString&lt;Tipo&gt;(texto)</code></td></tr>
+<tr><td>Ler um JSON de fora, que pode ter chaves a mais</td><td><code>Json { ignoreUnknownKeys = true }</code></td></tr>
+<tr><td>Uma chave que às vezes não vem</td><td>Valor padrão na classe (<code>val estoque: Int = 0</code>) ou tipo anulável (<code>val sabor: String? = null</code>)</td></tr>
+<tr><td>Um texto curto e fixo, sem ler de volta</td><td>Montar com template "na mão" serve, mas cuidado com aspas dentro dos textos</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Os erros de JSON acontecem <strong>com o programa rodando</strong>, quando o texto chega: compilar, compila. Por isso todos são exceções, com um stack trace longo, que passa pelas linhas de dentro da biblioteca. Nos casos abaixo, a linha mudada é a do <code>decodeFromString</code> do programa da seção 3, e as saídas foram encurtadas (o <code>…</code> marca o corte).</p>
+
+<div class="cenario">
+<strong>JSON quebrado: faltou o <code>}</code></strong>
+<pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"estoque":12""")
+</pre>
+<pre class="term">$ ./gradlew run -q
+{"nome":"Pão francês","preco":0.75,"estoque":120}
+Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Expected end of the object '}', but had 'EOF' instead at path: $
+JSON input: {"nome":"Sonho","preco":3.5,"estoque":12
+        at kotlinx.serialization.json.internal.JsonExceptionsKt.decodingExceptionOf(JsonExceptions.kt:48)
+        at kotlinx.serialization.json.internal.AbstractJsonLexer.fail(AbstractJsonLexer.kt:583)
+        …
+        at kotlinx.serialization.json.Json.decodeFromString(Json.kt:149)
+        at org.example.AppKt.main(App.kt:20)
+        at org.example.AppKt.main(App.kt)
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:run' (registered by plugin 'org.gradle.application').
+&gt; Process 'command '/usr/lib/jvm/temurin-25-jdk-amd64/bin/java'' finished with non-zero exit value 1
+…
+BUILD FAILED in 1s
+</pre>
+<ul>
+  <li>A primeira linha saiu: o <code>encodeToString</code> do pão funcionou. O erro é na leitura.</li>
+  <li><code>JsonDecodingException</code> — "exceção ao decodificar JSON".</li>
+  <li><code>Expected end of the object '}', but had 'EOF' instead</code> — "esperava o fim do objeto, <code>}</code>, mas veio o fim do texto (<em>EOF</em>, <em>end of file</em>)".</li>
+  <li><code>at path: $</code> — onde: o <code>$</code> é o JSON inteiro (a "raiz").</li>
+  <li><code>JSON input:</code> — o texto que a biblioteca recebeu, para você conferir.</li>
+  <li><code>at org.example.AppKt.main(App.kt:20)</code> — o seu <code>main</code>. O arquivo tem 17 linhas, e mesmo assim aparece a linha 20: o <code>decodeFromString</code> é uma função <a href="inline-reified.html">inline</a>, copiada para dentro do <code>main</code> na compilação, e as linhas copiadas ganham números depois do fim do arquivo. A linha de verdade é a do <code>decodeFromString</code> (a 14).</li>
+</ul>
+<p>Depois vem o bloco do Gradle, igual ao da aula <a href="gradle.html#errado">Projetos com Gradle</a>: o <code>java</code> terminou com código 1. <strong>Como consertar:</strong> o JSON tem de estar completo, com cada <code>{</code> e <code>[</code> fechado. Se o texto vem de fora, trate a exceção com <code>try</code>/<code>catch</code> (veja <a href="excecoes.html">Exceções</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Uma chave que a classe não tem</strong>
+<pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":3.5,"estoque":12,"sabor":"creme"}""")
+</pre>
+<pre class="term">$ ./gradlew run -q
+{"nome":"Pão francês","preco":0.75,"estoque":120}
+Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Unexpected JSON token at offset 42: Encountered an unknown key 'sabor' at path: $
+Use 'ignoreUnknownKeys = true' in 'Json {}' builder or '@JsonIgnoreUnknownKeys' annotation to ignore unknown keys.
+JSON input: {"nome":"Sonho","preco":3.5,"estoque":12,"sabor":"creme"}
+        at kotlinx.serialization.json.internal.JsonExceptionsKt.decodingExceptionOf(JsonExceptions.kt:48)
+        …
+        at org.example.AppKt.main(App.kt:20)
+        at org.example.AppKt.main(App.kt)
+…
+</pre>
+<p>"Encontrei uma chave desconhecida, <code>'sabor'</code>, na posição 42 do texto" (<em>offset</em> = quantos caracteres desde o começo). A própria mensagem dá o conserto: "use <code>ignoreUnknownKeys = true</code> no <code>Json {}</code>, ou a anotação <code>@JsonIgnoreUnknownKeys</code> na classe". <strong>Como consertar:</strong> se a chave não interessa, <code>Json { ignoreUnknownKeys = true }</code> (seção 5); se interessa, acrescente a propriedade na classe (<code>val sabor: String = ""</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Faltaram campos</strong>
+<pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho"}""")
+</pre>
+<pre class="term">$ ./gradlew run -q
+{"nome":"Pão francês","preco":0.75,"estoque":120}
+Exception in thread "main" kotlinx.serialization.MissingFieldException: Fields [preco, estoque] are required for type with serial name 'org.example.Produto', but they were missing at path: $
+        at kotlinx.serialization.MissingFieldException.withNewMessageInternal$org_jetbrains_kotlinx_kotlinx_serialization_core(SerializationExceptions.kt:147)
+        …
+        at org.example.AppKt.main(App.kt:20)
+        at org.example.AppKt.main(App.kt)
+Caused by: kotlinx.serialization.MissingFieldException: Fields [preco, estoque] are required for type with serial name 'org.example.Produto', but they were missing
+        at kotlinx.serialization.internal.PluginExceptionsKt.throwMissingFieldException(PluginExceptions.kt:20)
+        at org.example.Produto.&lt;init&gt;(App.kt:6)
+        …
+</pre>
+<p><code>MissingFieldException</code>, "campo faltando": "os campos <code>[preco, estoque]</code> são obrigatórios para o tipo <code>org.example.Produto</code>, mas não vieram". O <code>Caused by</code> ("causado por") repete a mesma exceção, de onde ela nasceu, no construtor (<code>&lt;init&gt;</code>) do <code>Produto</code>. <strong>Como consertar:</strong> mande os campos no JSON, ou dê um valor padrão às propriedades que podem faltar (seção 5).</p>
+</div>
+
+<div class="cenario">
+<strong>Texto onde devia vir número</strong>
+<pre class="file" data-file="App.kt (trecho)">    val lido = Json.decodeFromString&lt;Produto&gt;("""{"nome":"Sonho","preco":"três reais","estoque":12}""")
+</pre>
+<pre class="term">$ ./gradlew run -q
+{"nome":"Pão francês","preco":0.75,"estoque":120}
+Exception in thread "main" kotlinx.serialization.json.JsonDecodingException: Unexpected JSON token at offset 36: Failed to parse type 'double' for input 'três reais' at path: $.preco
+JSON input: {"nome":"Sonho","preco":"três reais","estoque":12}
+        …
+</pre>
+<p>"Não consegui ler um <code>double</code> a partir de <code>'três reais'</code>, em <code>$.preco</code>": o caminho agora diz a chave exata, <code>preco</code> dentro da raiz. O <code>Produto</code> diz que <code>preco</code> é <code>Double</code>, e o JSON mandou um texto. <strong>Como consertar:</strong> o valor do JSON tem de ser do tipo da propriedade (<code>"preco":3.5</code>). Lembre que, no JSON, o decimal é com ponto: <code>3,5</code> também quebraria.</p>
+</div>
+
+<div class="cenario">
+<strong>A classe sem <code>@Serializable</code> (ou o projeto sem o plugin)</strong>
+<p>A Ana esqueceu a linha <code>@Serializable</code> em cima do <code>data class Produto</code>:</p>
+<pre class="term">$ ./gradlew run -q
+Exception in thread "main" kotlinx.serialization.SerializationException: Serializer for class 'Produto' is not found.
+Please ensure that class is marked as '@Serializable' and that the serialization compiler plugin is applied.
+
+        at kotlinx.serialization.internal.Platform_commonKt.serializerNotRegistered(Platform.common.kt:90)
+        at kotlinx.serialization.SerializersKt__SerializersKt.noCompiledSerializer(Serializers.kt:412)
+        at kotlinx.serialization.SerializersKt.noCompiledSerializer(Unknown Source)
+        at org.example.AppKt.main(App.kt:18)
+        at org.example.AppKt.main(App.kt)
+…
+</pre>
+<p>"Não achei o serializador da classe <code>Produto</code>. Confira se a classe está marcada com <code>@Serializable</code> e se o plugin de serialização do compilador está aplicado." Desta vez nem a primeira linha saiu: o erro foi logo no <code>encodeToString</code>. Repare que o programa <strong>compilou</strong>: o problema só aparece ao rodar. A Ana também testou o contrário, com o <code>@Serializable</code> no lugar mas sem a linha <code>kotlin("plugin.serialization")</code> no build: a exceção foi a mesma, <code>Serializer for class 'Produto' is not found.</code>, porque sem o plugin ninguém escreve o serializador. <strong>Como consertar:</strong> as duas coisas juntas: <code>@Serializable</code> na classe e o plugin no <code>build.gradle.kts</code> (seção 2).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>kotlin("plugin.serialization") version "2.5.0"</code></td><td>O plugin do compilador (em <code>plugins { }</code>)</td></tr>
+<tr><td><code>implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")</code></td><td>A biblioteca de JSON</td></tr>
+<tr><td><code>@Serializable</code></td><td>Marca a classe para virar JSON</td></tr>
+<tr><td><code>Json.encodeToString(x)</code></td><td>Objeto (ou lista) → texto JSON</td></tr>
+<tr><td><code>Json.decodeFromString&lt;Tipo&gt;(texto)</code></td><td>Texto JSON → objeto do tipo pedido</td></tr>
+<tr><td><code>Json { prettyPrint = true }</code></td><td>Escreve com recuo, uma chave por linha</td></tr>
+<tr><td><code>Json { ignoreUnknownKeys = true }</code></td><td>Lê ignorando chaves que a classe não tem</td></tr>
+<tr><td><code>val estoque: Int = 0</code></td><td>Chave que pode faltar no JSON</td></tr>
+<tr><td><code>JsonDecodingException</code></td><td>JSON quebrado, chave desconhecida ou tipo errado</td></tr>
+<tr><td><code>MissingFieldException</code></td><td>Faltou uma chave obrigatória</td></tr>
+<tr><td><code>SerializationException: Serializer for class … is not found</code></td><td>Falta o <code>@Serializable</code> ou o plugin</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Do objeto ao texto</h3>
+<p>Qual função transforma um objeto em texto JSON? (Só o nome.)</p>
+<div class="ex-code">Json.<input data-answer="encodeToString" aria-label="nome da função">(sonho)</div>
+</div>
+
+<div class="exercise">
+<h3>2. A marca da classe</h3>
+<p>Complete a anotação que vai em cima da classe:</p>
+<div class="ex-code">@<input data-answer="Serializable" aria-label="anotação"><br>data class Produto(val nome: String)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O JSON</h3>
+<p>Com <code>@Serializable data class Cliente(val nome: String, val pontos: Int)</code>, o que mostra <code>println(Json.encodeToString(Cliente("Bia", 30)))</code>?</p>
+<div class="ex-code"><input data-answer="{&quot;nome&quot;:&quot;Bia&quot;,&quot;pontos&quot;:30}" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. O JSON tem uma chave <code>"sabor"</code> que a classe não tem. O que resolve, sem mudar a classe?</p>
+<label><input type="radio" name="q4"> <code>Json { prettyPrint = true }</code></label>
+<label><input type="radio" name="q4"> Trocar <code>decodeFromString</code> por <code>encodeToString</code></label>
+<label><input type="radio" name="q4"> Tirar o <code>@Serializable</code></label>
+<label><input type="radio" name="q4"> <code>Json { ignoreUnknownKeys = true }</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Quando aparece um erro de JSON quebrado?</p>
+<label><input type="radio" name="q5"> Na compilação, com <code>e: …</code></label>
+<label><input type="radio" name="q5"> Com o programa rodando, como uma exceção (<code>JsonDecodingException</code>)</label>
+<label><input type="radio" name="q5"> Nunca: a biblioteca conserta o texto sozinha</label>
+<label><input type="radio" name="q5"> Só no <code>./gradlew build</code></label>
+</div>
+
+<h3>Missão final: o valor do estoque</h3>
+
+<div class="trykotlin" data-goal="out:Valor do estoque: R$ 132,00;;src:sumOf">
+<p class="try-task"><strong>Missão:</strong> depois do <code>decodeFromString</code>, o programa da Ana tem uma <code>List&lt;Produto&gt;</code> comum. Aqui a lista já vem pronta (sem JSON). Calcule o valor do estoque, a soma de <code>preco * estoque</code> de cada produto, com <code>sumOf</code> (veja <a href="colecoes-consultas.html">sum, count, any…</a>), para sair <code>Valor do estoque: R$ 132,00</code>.</p>
+<pre class="script" data-file="main.kt">data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun main() {
+    val lidos = listOf(
+        Produto("Pão francês", 0.75, 120),
+        Produto("Sonho", 3.5, 12),
+    )
+    val valor = 0.0
+    println("Valor do estoque: R$ " + "%.2f".format(valor))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Produto(val nome: String, val preco: Double, val estoque: Int)
+
+fun main() {
+    val lidos = listOf(
+        Produto("Pão francês", 0.75, 120),
+        Produto("Sonho", 3.5, 12),
+    )
+    val valor = lidos.sumOf { it.preco * it.estoque }
+    println("Valor do estoque: R$ " + "%.2f".format(valor))
+}
+</pre>
+</div>
+
+<p>0,75 × 120 = 90 e 3,50 × 12 = 42: R$ 132,00. No projeto, a lista viria do <code>Json.decodeFromString&lt;List&lt;Produto&gt;&gt;(File("estoque.json").readText())</code>, e a classe teria o <code>@Serializable</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>JSON é um formato de texto: objetos <code>{ "chave": valor }</code>, listas <code>[ ]</code>, textos com aspas duplas, números com ponto.</li>
+  <li>A kotlinx.serialization precisa de duas linhas no build: o plugin <code>kotlin("plugin.serialization")</code> e a dependência <code>kotlinx-serialization-json</code>.</li>
+  <li><code>@Serializable</code> na classe; <code>Json.encodeToString(x)</code> escreve, <code>Json.decodeFromString&lt;Tipo&gt;(texto)</code> lê.</li>
+  <li><code>Json { prettyPrint = true }</code> escreve bonito; <code>Json { ignoreUnknownKeys = true }</code> aceita chaves a mais; valores padrão aceitam chaves a menos.</li>
+  <li>Os erros aparecem com o programa rodando: <code>JsonDecodingException</code>, <code>MissingFieldException</code> e <code>Serializer for class … is not found</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
