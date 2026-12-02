@@ -319,6 +319,9 @@
         this.erro("unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:", e.po, e.po + 1);
       }
     }
+    if (e && e.k === "bin" && ta && !ta.nul && NOMES_OP[op] && ((ta.n === "String" && op !== "+") || (/^(Deferred|Job)$/.test(ta.n) && (ta.n === "Job" || (ta.args && ta.args[0]))))) {
+      this.erro("unresolved reference '" + NOMES_OP[op] + "' for operator '" + op + "' on receiver of type '" + K.nomeT(ta) + "'.", e.po, e.po + 1);
+    }
     return R("$R." + NOMES_OP[op] + "(" + ra.j + ", " + rb.j + ")", tr);
   };
   G.trecho = function (n) { return this.arqAtual.src.slice(n.p, n.f); };
@@ -426,6 +429,11 @@
     }
     if (n === "step") return R("$R.step(" + a.j + ", " + b.j + ")", a.t && /Range|Progression/.test(a.t.n) ? T(a.t.n.replace("Range", "Progression")) : null);
     if (/^(and|or|xor|shl|shr|ushr)$/.test(n) && a.t && (a.t.n === "Int" || a.t.n === "Long" || a.t.n === "Boolean")) return R("$R.bit(" + q(n) + ", " + a.j + ", " + b.j + ")", a.t);
+    // a b(c) na mesma linha: o kotlinc 2.5 lê como chamada infixa e não acha o membro
+    if (a.t && /^(Unit|Int|Double|Boolean|Long|Char)$/.test(a.t.n) && !a.t.nul && !this.exts[n] && !/^(to|until|downTo|step|and|or|xor|shl|shr|ushr|compareTo|rangeTo|rangeUntil|plus|minus|times|div|rem|equals|coerceAtLeast|coerceAtMost)$/.test(n)) {
+      this.erro("unresolved reference '" + n + "' on receiver of type '" + K.nomeT(a.t) + "'.", e.pn, e.pn + n.length);
+      return R("null");
+    }
     // infixo do usuário (membro ou extensão) ou do runtime
     return this.chamarMembro({ k: "chamada", cal: { k: "membro", e: e.a, nome: n, p: e.p, f: e.fn, pn: e.pn }, args: [{ e: e.b, nome: null }], p: e.p, f: e.f }, esc, a);
   };

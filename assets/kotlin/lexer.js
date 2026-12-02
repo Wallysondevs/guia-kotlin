@@ -44,7 +44,13 @@
           if (src[i] === "\n") nl = true;
           i++;
         }
-        if (prof) throw new ErroK("unclosed comment.", p0, p0 + 2);
+        if (prof) {
+          // kotlinc 2.5: "Unclosed comment." no fim do arquivo e, se havia { aberto, "Expecting '}'" logo depois do último token
+          var chaves = 0; for (var z = 0; z < toks.length; z++) { if (toks[z].v === "{" && toks[z].t === "op") chaves++; else if (toks[z].v === "}" && toks[z].t === "op") chaves--; }
+          var fimArq = src.length;
+          if (chaves > 0 && toks.length) { var ult = toks[toks.length - 1]; throw new ErroK("syntax error: Expecting '}'.", ult.f, ult.f + 1, { mais: [{ msg: "syntax error: Unclosed comment.", p: fimArq, f: fimArq + 1 }] }); }
+          throw new ErroK("syntax error: Unclosed comment.", fimArq, fimArq + 1);
+        }
         continue;
       }
       var p = i;
@@ -130,9 +136,9 @@
       if (src[i] === "\\") { var e = escape(i); s = e.s; i += e.n; }
       else if (src[i] === "'" || src[i] === "\n" || i >= n) throw new ErroK(src[i] === "'" ? "empty character literal." : "syntax error: Incorrect character literal.", p, i + 1);
       else { var cp = src.codePointAt(i); s = String.fromCodePoint(cp); i += s.length; }
-      if (src[i] !== "'") throw new ErroK("syntax error: Too many characters in a character literal.", p, i + 1);
+      if (src[i] !== "'") throw new ErroK("too many characters in a character literal.", p, i + 1);
       i++;
-      if (s.length !== 1) throw new ErroK("syntax error: Too many characters in a character literal.", p, i);
+      if (s.length !== 1) throw new ErroK("too many characters in a character literal.", p, i);
       tok("char", s, p);
     }
 

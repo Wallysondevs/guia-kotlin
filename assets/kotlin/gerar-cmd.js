@@ -214,6 +214,13 @@
     if (tp) this.conferirTipo(r.t, tp, e, "initializer");
     info.t = tp || r.t;
     if (r.t && r.t.n === "Null" && !tp) info.t = T("Nothing", [], true);
+    var ant = Object.prototype.hasOwnProperty.call(esc.vars, s.nome) ? esc.vars[s.nome] : null;
+    if (ant && ant.k === "var" && ant.decl && ant.decl.k === "prop" && !ant.param && ant.decl !== s) {
+      var sig = function (v) { return "local " + (v.mut ? "var " : "val ") + s.nome + (v.t ? ": " + K.nomeT(v.t) : ""); };
+      var txtC = "conflicting declarations:\n" + sig(ant) + "\n" + sig(info);
+      this.erro(txtC, ant.decl.pn, ant.decl.fn);
+      this.erro(txtC, s.pn, s.fn);
+    }
     out.push((s.mut ? "let " : "const ") + nj + " = " + r.j + ";");
     esc.def(s.nome, info);
   };

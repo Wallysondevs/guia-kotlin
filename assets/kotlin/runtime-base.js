@@ -712,6 +712,12 @@
       var f = achar(tipoV(o), "$" + n);
       if (f) return f(o);
       if (o === null || o === undefined) throw novaExc("NullPointerException", null);
+      // getters do Java como propriedade: f.isDirectory → isDirectory(), x.name → getName()
+      if (typeof o === "object") {
+        if (/^is[A-Z]/.test(n) && typeof o["m_" + n] === "function") return o["m_" + n]();
+        var gt = "m_get" + n.charAt(0).toUpperCase() + n.slice(1);
+        if (typeof o[gt] === "function") return o[gt]();
+      }
       throw erroMembro(o, n);
     };
     R.sp = function (o, n, v) {

@@ -71,7 +71,12 @@
     d.arq = arq;
     if (d.k === "fun") {
       if (d.recv) { (this.exts[d.nome] = this.exts[d.nome] || []).push(d); d.js = "x_" + jsId(d.nome) + "$" + (++this.seq); }
-      else { (this.funcs[d.nome] = this.funcs[d.nome] || []).push(d); d.js = "f_" + jsId(d.nome) + (this.funcs[d.nome].length > 1 ? "$" + this.funcs[d.nome].length : ""); }
+      else {
+        (this.funcs[d.nome] = this.funcs[d.nome] || []).push(d);
+        d.js = "f_" + jsId(d.nome) + (this.funcs[d.nome].length > 1 ? "$" + this.funcs[d.nome].length : "");
+        // com overloads, "f_nome" é o despachante: o 1º vira f_nome$1
+        if (this.funcs[d.nome].length === 2) this.funcs[d.nome][0].js = "f_" + jsId(d.nome) + "$1";
+      }
     } else if (d.k === "prop") {
       if (d.recv) { (this.extProps[d.nome] = this.extProps[d.nome] || []).push(d); d.js = "xp_" + jsId(d.nome) + "$" + (++this.seq); }
       else { this.props[d.nome] = d; d.js = "g_" + jsId(d.nome); }
@@ -218,6 +223,7 @@
           } else if (d.init) {
             var e = self.exprTipada(d.init, esc, self.tipoDecl(d.tipo));
             self.conferirTipo(e.t, self.tipoDecl(d.tipo), d.init, "initializer");
+            if (d.mods && d.mods["const"] && !self.ehConstante(d.init)) self.erro("const 'val' initializer must be a constant value.", d.init.p, d.init.f);
             linhas.push(d.js + " = " + e.j + ";");
           }
           if (d.get || d.set) d.acessor = true;
@@ -566,6 +572,7 @@
     });
     // classe concreta precisa implementar os membros abstratos
     if (!info.abstrata && info.kind !== "interface") this.conferirAbstratos(info);
+    this.conferirOverrides(info);
     // fábricas
     if (info.objeto) {
       out.push("var O_" + C + " = null; function o_" + C + "() { if (!O_" + C + ") { O_" + C + " = new " + C + "(); O_" + C + ".$ini(); } return O_" + C + "; }");
@@ -628,6 +635,47 @@
     }
     d.corpo.forEach(function (m) { if (m.k === "init" || m.k === "ctor") varre(m.corpo); });
     return achou;
+  };
+  // valor que o kotlinc aceita num const val: literais, operações entre eles e outros const val
+  G.ehConstante = function (e) {
+    var self = this;
+    if (!e) return false;
+    if (/^(num|bool|char|null)$/.test(e.k)) return true;
+    if (e.k === "str") return !(e.partes || []).some(function (p) { return typeof p !== "string" && !(p && p.k === "str") && !self.ehConstante(p.e || p); });
+    if (e.k === "un") return this.ehConstante(e.e);
+    if (e.k === "bin") return this.ehConstante(e.a) && this.ehConstante(e.b);
+    if (e.k === "id") { var p = this.props[e.nome]; return !!(p && p.mods && p.mods["const"]); }
+    if (e.k === "membro") return true; // Classe.CONST, Int.MAX_VALUE…
+    return false;
+  };
+  // override faltando ou em membro final (só métodos; as mensagens do kotlinc 2.5)
+  var DE_ANY = { toString: 0, hashCode: 0, equals: 1 };
+  G.conferirOverrides = function (info) {
+    var self = this;
+    Object.keys(info.metodos).forEach(function (n) {
+      info.metodos[n].forEach(function (m) {
+        var achou = null, dono = null;
+        (function busca(i) {
+          if (!i || achou) return;
+          var ms = i.metodos[n];
+          var c = ms && ms.filter(function (x) { return x.params.length === m.params.length; })[0];
+          if (c) { achou = c; dono = i; return; }
+          busca(i.base); (i.ifaces || []).forEach(busca);
+        })(info.base);
+        if (!achou) (info.ifaces || []).forEach(function (i) { if (!achou) { var ms = i.metodos[n]; var c = ms && ms.filter(function (x) { return x.params.length === m.params.length; })[0]; if (c) { achou = c; dono = i; } } });
+        if (!achou && Object.prototype.hasOwnProperty.call(DE_ANY, n) && DE_ANY[n] === m.params.length && !m.mods.override) {
+          self.erro("'" + n + "' hides member of supertype 'Any' and needs an 'override' modifier.", m.pn, m.fn); return;
+        }
+        if (!achou) return;
+        var abrivel = !achou.mods.final && (dono.kind === "interface" || achou.mods.open || achou.mods.abstract || achou.mods.override);
+        if (!m.mods.override && abrivel) self.erro("'" + n + "' hides member of supertype '" + dono.nome + "' and needs an 'override' modifier.", m.pn, m.fn);
+        else if (m.mods.override && !abrivel) {
+          var src = self.arqAtual.src, po = src.indexOf("override", m.p);
+          if (po < 0 || po > m.pn) po = m.p;
+          self.erro("'" + n + "' in '" + dono.nome + "' is final and cannot be overridden.", po, po + 8);
+        }
+      });
+    });
   };
   G.conferirAbstratos = function (info) {
     var self = this;

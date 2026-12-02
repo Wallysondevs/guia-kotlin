@@ -143,6 +143,8 @@
       if (ehSusp && args.inl) return R("(yield* $R.coInlDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + "))", null);
       var j = "$R.chamarDin(" + v.recs + ", " + q(nome) + ", [" + args.join(", ") + "], " + fora + (ehSusp ? ", true" : "") + ")";
       if (ehSusp) j = "(yield* $R.esperarSusp(" + j + "))";
+      if (nome === "launch") return R(j, T("Job"));
+      if (nome === "async") { var tl = this.tipoUltimoLiteral(e.lambda || (e.args.length && e.args[e.args.length - 1].e.k === "lambda" ? e.args[e.args.length - 1].e : null)); return R(j, T("Deferred", tl ? [tl] : [])); }
       return R(j, null);
     }
     if (this.funcs[nome]) {
@@ -234,6 +236,17 @@
     return false;
   };
   G.ehSuspGlobal = function (nome) { return /^(delay|yield|coroutineScope|withContext|withTimeout|withTimeoutOrNull|supervisorScope|awaitAll|joinAll|yieldAll|currentCoroutineContext)$/.test(nome); };
+  // tipo da última expressão de uma lambda, só quando é um literal (async { …; 0.75 } → Double)
+  G.tipoUltimoLiteral = function (lam) {
+    var st = lam && lam.corpo, u = st && st[st.length - 1];
+    if (!u || u.k !== "expr") return null;
+    var x = u.e;
+    if (x.k === "num") return T(x.tipo || "Int");
+    if (x.k === "str") return T("String");
+    if (x.k === "bool") return T("Boolean");
+    if (x.k === "char") return T("Char");
+    return null;
+  };
   G.tipoGlobal = function (nome, e, esc) {
     var self = this;
     function el(i) { var a = e.args[i]; if (!a) return null; try { return self.tipoExpr(a.e, esc); } catch (x) { return null; } }
