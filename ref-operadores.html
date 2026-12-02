@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Operadores — referência com precedência e funções operator | Guia Kotlin</title>
+<meta name="description" content="Referência dos operadores do Kotlin 2.5: aritméticos, incremento, atribuição, comparação, igualdade, lógicos, nulos (?. ?: !!), tipos (is, as), intervalos, índice, chamada, bits, a tabela de precedência e a função operator de cada um, com os resultados reais.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Operadores</span></h1>
+
+<p class="intro">Esta é a página de consulta dos <strong>operadores</strong> do Kotlin: os símbolos que fazem contas (<code>+</code>, <code>%</code>), comparam (<code>==</code>, <code>&lt;</code>), juntam condições (<code>&amp;&amp;</code>), lidam com <code>null</code> (<code>?.</code>, <code>?:</code>, <code>!!</code>) e mais alguns. Cada tabela mostra um exemplo e o resultado que o <strong>Kotlin 2.5.0</strong> deu no computador da Ana. No fim estão a <a href="#precedencia">ordem de precedência</a> (quem é feito primeiro) e o <a href="#programa">programa que gerou os resultados</a>.</p>
+
+<div class="note">
+<strong>Como ler as tabelas</strong>
+<ul>
+  <li><strong>Resultado</strong> é o que saiu com <code>println(exemplo)</code>.</li>
+  <li>Nos exemplos, <code>a</code> vale <code>7</code> e <code>b</code> vale <code>2</code> (<code>val a = 7</code>, <code>val b = 2</code>).</li>
+  <li>A coluna <strong>Função</strong> é a função que o Kotlin chama por baixo. É ela que você escreve com <code>operator fun</code> para o operador funcionar nas suas classes (veja <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>). "—" quer dizer que o operador não pode ser trocado.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="aritmeticos">Aritméticos</h2>
+<p>Fazem contas. Aula: <a href="operadores-aritmeticos.html">Operadores Aritméticos</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>+</code></td><td>soma</td><td><code>a + b</code></td><td><code>9</code></td><td><code>a.plus(b)</code></td></tr>
+<tr><td><code>-</code></td><td>subtração</td><td><code>a - b</code></td><td><code>5</code></td><td><code>a.minus(b)</code></td></tr>
+<tr><td><code>*</code></td><td>multiplicação</td><td><code>a * b</code></td><td><code>14</code></td><td><code>a.times(b)</code></td></tr>
+<tr><td><code>/</code></td><td>divisão (entre <code>Int</code>, sem a parte decimal)</td><td><code>a / b</code></td><td><code>3</code></td><td><code>a.div(b)</code></td></tr>
+<tr><td><code>/</code></td><td>divisão com <code>Double</code></td><td><code>7.0 / 2</code></td><td><code>3.5</code></td><td><code>div</code></td></tr>
+<tr><td><code>%</code></td><td>resto da divisão</td><td><code>a % b</code></td><td><code>1</code></td><td><code>a.rem(b)</code></td></tr>
+<tr><td><code>/</code> e <code>%</code> com negativo</td><td>cortam em direção ao zero</td><td><code>-7 / 2</code> e <code>-7 % 2</code></td><td><code>-3</code> e <code>-1</code></td><td></td></tr>
+<tr><td><code>-a</code></td><td>menos unário (troca o sinal)</td><td><code>-a</code></td><td><code>-7</code></td><td><code>a.unaryMinus()</code></td></tr>
+<tr><td><code>+a</code></td><td>mais unário</td><td><code>+a</code></td><td><code>7</code></td><td><code>a.unaryPlus()</code></td></tr>
+<tr><td><code>+</code> com texto</td><td>junta textos</td><td><code>"Pão" + " de queijo"</code></td><td><code>Pão de queijo</code></td><td><code>plus</code></td></tr>
+<tr><td><code>+</code> com <code>Char</code></td><td>anda na tabela de letras</td><td><code>'a' + 1</code></td><td><code>b</code></td><td><code>plus</code></td></tr>
+</table>
+</div>
+<div class="warning"><strong>Cuidado:</strong> o <code>Int</code> tem limite. <code>Int.MAX_VALUE + 1</code> deu <code>-2147483648</code>, sem erro nem aviso: a conta "dá a volta" (veja <a href="inteiros.html">Números Inteiros</a>). E dividir um <code>Int</code> por zero lança <code>ArithmeticException: / by zero</code> (veja <a href="ref-erros.html">Mensagens de Erro</a>).</div>
+
+<h2 id="incremento">Incremento e decremento</h2>
+<p>Somam ou tiram 1 de uma <code>var</code>. A posição muda o que a expressão devolve. Aula: <a href="atribuicao.html">Operadores de Atribuição</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Com <code>var x = 5</code>, na ordem</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>x++</code></td><td>pós-incremento: devolve o valor antigo e depois soma</td><td><code>println(x++)</code>, depois <code>println(x)</code></td><td><code>5</code>, depois <code>6</code></td><td><code>x.inc()</code></td></tr>
+<tr><td><code>++x</code></td><td>pré-incremento: soma e devolve o novo</td><td><code>println(++x)</code></td><td><code>7</code></td><td><code>x.inc()</code></td></tr>
+<tr><td><code>x--</code></td><td>pós-decremento</td><td><code>println(x--)</code></td><td><code>7</code> (e <code>x</code> fica 6)</td><td><code>x.dec()</code></td></tr>
+<tr><td><code>--x</code></td><td>pré-decremento</td><td><code>println(--x)</code></td><td><code>5</code></td><td><code>x.dec()</code></td></tr>
+</table>
+</div>
+
+<h2 id="atribuicao">Atribuição</h2>
+<p>Guardam um valor numa variável. Os compostos fazem a conta e guardam de uma vez. Aula: <a href="atribuicao.html">Operadores de Atribuição</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Quer dizer</th><th>Com <code>var t = 10</code>, na ordem</th><th><code>t</code> fica</th><th>Função</th></tr>
+<tr><td><code>=</code></td><td>guarda</td><td><code>var t = 10</code></td><td><code>10</code></td><td>—</td></tr>
+<tr><td><code>+=</code></td><td><code>t = t + 5</code></td><td><code>t += 5</code></td><td><code>15</code></td><td><code>plusAssign</code> (ou <code>plus</code>)</td></tr>
+<tr><td><code>-=</code></td><td><code>t = t - 3</code></td><td><code>t -= 3</code></td><td><code>12</code></td><td><code>minusAssign</code> (ou <code>minus</code>)</td></tr>
+<tr><td><code>*=</code></td><td><code>t = t * 2</code></td><td><code>t *= 2</code></td><td><code>24</code></td><td><code>timesAssign</code> (ou <code>times</code>)</td></tr>
+<tr><td><code>/=</code></td><td><code>t = t / 4</code></td><td><code>t /= 4</code></td><td><code>6</code></td><td><code>divAssign</code> (ou <code>div</code>)</td></tr>
+<tr><td><code>%=</code></td><td><code>t = t % 4</code></td><td><code>t %= 4</code></td><td><code>2</code></td><td><code>remAssign</code> (ou <code>rem</code>)</td></tr>
+</table>
+</div>
+<p>Em <code>val</code> nenhum deles funciona: o <code>kotlinc</code> responde <code>'val' cannot be reassigned</code>. Numa lista mutável, <code>compras += "café"</code> acrescenta o item (é o <code>plusAssign</code> da lista).</p>
+
+<h2 id="comparacao">Comparação e igualdade</h2>
+<p>Comparam dois valores e dão <code>true</code> ou <code>false</code>. Aula: <a href="operadores-comparacao.html">Operadores de Comparação</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>==</code></td><td>igual (mesmo conteúdo)</td><td><code>a == 7</code></td><td><code>true</code></td><td><code>a.equals(b)</code></td></tr>
+<tr><td><code>!=</code></td><td>diferente</td><td><code>a != 7</code></td><td><code>false</code></td><td><code>!a.equals(b)</code></td></tr>
+<tr><td><code>&lt;</code></td><td>menor que</td><td><code>a &lt; b</code></td><td><code>false</code></td><td><code>a.compareTo(b) &lt; 0</code></td></tr>
+<tr><td><code>&gt;</code></td><td>maior que</td><td><code>a &gt; b</code></td><td><code>true</code></td><td><code>a.compareTo(b) &gt; 0</code></td></tr>
+<tr><td><code>&lt;=</code></td><td>menor ou igual</td><td><code>a &lt;= 7</code></td><td><code>true</code></td><td><code>a.compareTo(b) &lt;= 0</code></td></tr>
+<tr><td><code>&gt;=</code></td><td>maior ou igual</td><td><code>a &gt;= 8</code></td><td><code>false</code></td><td><code>a.compareTo(b) &gt;= 0</code></td></tr>
+<tr><td><code>&lt;</code> com texto</td><td>ordem do dicionário</td><td><code>"Ana" &lt; "Bia"</code></td><td><code>true</code></td><td><code>compareTo</code></td></tr>
+<tr><td><code>==</code> com texto</td><td>diferencia maiúsculas</td><td><code>"ana" == "Ana"</code></td><td><code>false</code></td><td><code>equals</code></td></tr>
+<tr><td><code>==</code> com listas</td><td>mesmo conteúdo</td><td><code>l1 == l2</code> (duas <code>listOf(1, 2)</code>)</td><td><code>true</code></td><td><code>equals</code></td></tr>
+<tr><td><code>===</code></td><td>o mesmo objeto (identidade)</td><td><code>l1 === l2</code></td><td><code>false</code></td><td>—</td></tr>
+<tr><td><code>!==</code></td><td>não é o mesmo objeto</td><td><code>l1 !== l2</code></td><td><code>true</code></td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="logicos">Lógicos</h2>
+<p>Juntam ou invertem condições (<code>Boolean</code>). O <code>&amp;&amp;</code> e o <code>||</code> param assim que sabem a resposta. Aula: <a href="operadores-logicos.html">Operadores Lógicos</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>&amp;&amp;</code></td><td>E (as duas precisam ser verdade)</td><td><code>true &amp;&amp; false</code></td><td><code>false</code></td><td>—</td></tr>
+<tr><td><code>||</code></td><td>OU (basta uma)</td><td><code>true || false</code></td><td><code>true</code></td><td>—</td></tr>
+<tr><td><code>!</code></td><td>NÃO (inverte)</td><td><code>!true</code></td><td><code>false</code></td><td><code>a.not()</code></td></tr>
+</table>
+</div>
+
+<h2 id="nulos">Para valores que podem ser <code>null</code></h2>
+<p>Nos exemplos, <code>nome</code> e <code>cidade</code> são <code>String?</code>: <code>nome</code> veio <code>null</code> e <code>cidade</code> veio <code>"Recife"</code>. Aulas: <a href="chamada-segura.html">Chamada Segura</a>, <a href="elvis.html">Operador Elvis</a> e <a href="nao-nulo.html">Afirmação Não-Nula</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>?.</code></td><td>chamada segura: se for <code>null</code>, dá <code>null</code></td><td><code>nome?.length</code></td><td><code>null</code></td><td>—</td></tr>
+<tr><td><code>?.</code></td><td>com valor, chama normalmente</td><td><code>cidade?.length</code></td><td><code>6</code></td><td>—</td></tr>
+<tr><td><code>?:</code></td><td>Elvis: o da esquerda, ou o da direita se for <code>null</code></td><td><code>nome ?: "sem nome"</code></td><td><code>sem nome</code></td><td>—</td></tr>
+<tr><td><code>!!</code></td><td>afirmação não-nula: "tenho certeza"; se for <code>null</code>, lança <code>NullPointerException</code></td><td><code>cidade!!.length</code></td><td><code>6</code></td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="tipos">Tipos</h2>
+<p>Nos exemplos, <code>qualquer</code> é um <code>Any</code> que guarda o texto <code>"texto"</code>. Aula: <a href="is-as.html">Verificação e Conversão de Tipo</a>.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>is</code></td><td>é deste tipo?</td><td><code>qualquer is String</code></td><td><code>true</code></td><td>—</td></tr>
+<tr><td><code>!is</code></td><td>não é deste tipo?</td><td><code>qualquer !is String</code></td><td><code>false</code></td><td>—</td></tr>
+<tr><td><code>as</code></td><td>conversão: "trate como"; se não for, lança <code>ClassCastException</code></td><td><code>qualquer as String</code></td><td><code>texto</code></td><td>—</td></tr>
+<tr><td><code>as?</code></td><td>conversão segura: se não for, dá <code>null</code></td><td><code>qualquer as? Int</code></td><td><code>null</code></td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="intervalos">Intervalos e pertence</h2>
+<p>Aula: <a href="intervalos.html">Intervalos</a>. O <code>.toList()</code> só serve para ver os números.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>..</code></td><td>intervalo com o fim</td><td><code>(1..5).toList()</code></td><td><code>[1, 2, 3, 4, 5]</code></td><td><code>rangeTo</code></td></tr>
+<tr><td><code>..</code> sozinho</td><td>o intervalo em si</td><td><code>1..5</code></td><td><code>1..5</code></td><td></td></tr>
+<tr><td><code>..&lt;</code></td><td>intervalo sem o fim</td><td><code>(1..&lt;5).toList()</code></td><td><code>[1, 2, 3, 4]</code></td><td><code>rangeUntil</code></td></tr>
+<tr><td><code>until</code></td><td>o mesmo que <code>..&lt;</code> (função infix)</td><td><code>(1 until 5).toList()</code></td><td><code>[1, 2, 3, 4]</code></td><td></td></tr>
+<tr><td><code>downTo</code></td><td>contando para trás (função infix)</td><td><code>(5 downTo 1).toList()</code></td><td><code>[5, 4, 3, 2, 1]</code></td><td></td></tr>
+<tr><td><code>step</code></td><td>de quanto em quanto (função infix)</td><td><code>(1..10 step 3).toList()</code></td><td><code>[1, 4, 7, 10]</code></td><td></td></tr>
+<tr><td><code>in</code></td><td>está dentro?</td><td><code>3 in 1..5</code></td><td><code>true</code></td><td><code>(1..5).contains(3)</code></td></tr>
+<tr><td><code>!in</code></td><td>não está dentro?</td><td><code>9 !in 1..5</code></td><td><code>true</code></td><td><code>!contains</code></td></tr>
+</table>
+</div>
+
+<h2 id="outros">Índice, chamada, referência e espalhar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Operador</th><th>Nome</th><th>Exemplo</th><th>Resultado</th><th>Função</th></tr>
+<tr><td><code>[i]</code></td><td>pega pelo índice (<a href="listas.html">listas</a>) ou pela chave (<a href="maps.html">maps</a>)</td><td><code>notas[0]</code> (em <code>[7, 8, 9]</code>)<br><code>mapa["pão"]</code></td><td><code>7</code><br><code>1.5</code></td><td><code>get(i)</code></td></tr>
+<tr><td><code>[i] =</code></td><td>troca pelo índice</td><td><code>notas[0] = 10</code></td><td><code>[10, 8, 9]</code></td><td><code>set(i, valor)</code></td></tr>
+<tr><td><code>()</code></td><td>chama uma função ou lambda (<a href="lambdas.html">Lambdas</a>)</td><td><code>dobro(4)</code></td><td><code>8</code></td><td><code>invoke</code></td></tr>
+<tr><td><code>::</code></td><td>referência a uma função ou propriedade (<a href="ordem-superior.html">Funções de Ordem Superior</a>)</td><td><code>val tamanho = String::length</code><br><code>tamanho("Ana")</code></td><td><code>3</code></td><td>—</td></tr>
+<tr><td><code>*</code> (espalhar)</td><td>passa um array para um <code>vararg</code> (<a href="vararg.html">vararg</a>)</td><td><code>soma(*intArrayOf(1, 2, 3))</code></td><td><code>6</code></td><td>—</td></tr>
+<tr><td><code>.</code></td><td>acessa um membro</td><td><code>"Ana".length</code></td><td><code>3</code></td><td>—</td></tr>
+<tr><td><code>+</code> numa classe sua</td><td>com <code>operator fun plus</code></td><td><code>Ponto(1, 2) + Ponto(3, 4)</code></td><td><code>Ponto(x=4, y=6)</code></td><td><code>plus</code></td></tr>
+</table>
+</div>
+
+<h2 id="bits">Bits (funções infix)</h2>
+<p>O Kotlin não tem os símbolos <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&lt;&lt;</code> do Java e do C. Para mexer nos bits de um número inteiro, ele tem funções que se escrevem no meio, como um operador (funções <code>infix</code>). Aparecem pouco no dia a dia.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>Nome</th><th>Exemplo</th><th>Resultado</th></tr>
+<tr><td><code>and</code></td><td>E bit a bit</td><td><code>6 and 3</code></td><td><code>2</code></td></tr>
+<tr><td><code>or</code></td><td>OU bit a bit</td><td><code>6 or 3</code></td><td><code>7</code></td></tr>
+<tr><td><code>xor</code></td><td>OU exclusivo</td><td><code>6 xor 3</code></td><td><code>5</code></td></tr>
+<tr><td><code>inv()</code></td><td>inverte os bits</td><td><code>6.inv()</code></td><td><code>-7</code></td></tr>
+<tr><td><code>shl</code></td><td>desloca para a esquerda</td><td><code>1 shl 3</code></td><td><code>8</code></td></tr>
+<tr><td><code>shr</code></td><td>desloca para a direita (guarda o sinal)</td><td><code>16 shr 2</code></td><td><code>4</code></td></tr>
+<tr><td><code>ushr</code></td><td>desloca para a direita, enchendo de zeros</td><td><code>-16 ushr 28</code></td><td><code>15</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="precedencia">Precedência: quem é feito primeiro</h2>
+<p>Numa expressão com vários operadores, o Kotlin faz primeiro os de cima desta tabela. É a mesma ideia da escola: multiplicação antes da soma. A ordem é a da gramática oficial do Kotlin (kotlinlang.org, "Grammar", seção "Operator precedence"). Na dúvida, use <strong>parênteses</strong>: eles sempre vêm primeiro e deixam o código mais fácil de ler.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Ordem</th><th>Grupo</th><th>Operadores</th></tr>
+<tr><td>1 (primeiro)</td><td>pós-fixos</td><td><code>a++</code> <code>a--</code> <code>a.b</code> <code>a?.b</code> <code>a!!</code> <code>a()</code> <code>a[i]</code></td></tr>
+<tr><td>2</td><td>prefixos</td><td><code>-a</code> <code>+a</code> <code>++a</code> <code>--a</code> <code>!a</code></td></tr>
+<tr><td>3</td><td>tipo</td><td><code>:</code> <code>as</code> <code>as?</code></td></tr>
+<tr><td>4</td><td>multiplicação</td><td><code>*</code> <code>/</code> <code>%</code></td></tr>
+<tr><td>5</td><td>soma</td><td><code>+</code> <code>-</code></td></tr>
+<tr><td>6</td><td>intervalo</td><td><code>..</code> <code>..&lt;</code></td></tr>
+<tr><td>7</td><td>funções infix</td><td><code>until</code> <code>downTo</code> <code>step</code> <code>shl</code> <code>and</code> <code>to</code> …</td></tr>
+<tr><td>8</td><td>Elvis</td><td><code>?:</code></td></tr>
+<tr><td>9</td><td>verificações com nome</td><td><code>in</code> <code>!in</code> <code>is</code> <code>!is</code></td></tr>
+<tr><td>10</td><td>comparação</td><td><code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></td></tr>
+<tr><td>11</td><td>igualdade</td><td><code>==</code> <code>!=</code> <code>===</code> <code>!==</code></td></tr>
+<tr><td>12</td><td>E</td><td><code>&amp;&amp;</code></td></tr>
+<tr><td>13</td><td>OU</td><td><code>||</code></td></tr>
+<tr><td>14</td><td>espalhar</td><td><code>*</code> (em <code>vararg</code>)</td></tr>
+<tr><td>15 (por último)</td><td>atribuição</td><td><code>=</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code></td></tr>
+</table>
+</div>
+
+<p>Exemplos que rodaram no lab:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Expressão</th><th>O Kotlin lê como</th><th>Resultado</th></tr>
+<tr><td><code>2 + 3 * 4</code></td><td><code>2 + (3 * 4)</code></td><td><code>14</code></td></tr>
+<tr><td><code>(2 + 3) * 4</code></td><td>os parênteses primeiro</td><td><code>20</code></td></tr>
+<tr><td><code>10 - 4 - 3</code></td><td><code>(10 - 4) - 3</code>, da esquerda para a direita</td><td><code>3</code></td></tr>
+<tr><td><code>-2 * -3</code></td><td><code>(-2) * (-3)</code></td><td><code>6</code></td></tr>
+<tr><td><code>1 shl 2 + 3</code></td><td><code>1 shl (2 + 3)</code>: a soma vem antes da função infix</td><td><code>32</code></td></tr>
+<tr><td><code>1 + 2 in 1..3</code></td><td><code>(1 + 2) in (1..3)</code></td><td><code>true</code></td></tr>
+<tr><td><code>5 &gt; 3 == true</code></td><td><code>(5 &gt; 3) == true</code></td><td><code>true</code></td></tr>
+<tr><td><code>true || false &amp;&amp; false</code></td><td><code>true || (false &amp;&amp; false)</code>: o E vem antes do OU</td><td><code>true</code></td></tr>
+<tr><td><code>!false &amp;&amp; false</code></td><td><code>(!false) &amp;&amp; false</code></td><td><code>false</code></td></tr>
+<tr><td><code>cinco() ?: 0 + 1</code> (com <code>cinco()</code> dando <code>5</code>)</td><td><code>cinco() ?: (0 + 1)</code>: a soma vem antes do Elvis</td><td><code>5</code></td></tr>
+</table>
+</div>
+
+<div class="tip"><strong>A pegadinha do Elvis:</strong> <code>quantidade ?: 0 + 1</code> não soma 1 à quantidade. Para isso, escreva <code>(quantidade ?: 0) + 1</code>. Teste a diferença na caixa abaixo.</div>
+
+<h2>Experimente</h2>
+<p>Mude as expressões e veja a ordem em que o Kotlin faz as contas:</p>
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun cinco(): Int? = 5
+
+fun main() {
+    println(2 + 3 * 4)
+    println((2 + 3) * 4)
+    println(cinco() ?: 0 + 1)
+    println((cinco() ?: 0) + 1)
+    println(true || false &amp;&amp; false)
+}
+</pre>
+</div>
+
+<h2>Missão</h2>
+<div class="trykotlin" data-goal="out:Média: 8;;src:\(\s*7\s*\+\s*9\s*\)">
+<p class="try-task"><strong>Missão:</strong> a Ana tirou 7 e 9 e quer a média, mas o programa mostra <code>Média: 11</code>, porque a divisão vem antes da soma. Use parênteses para sair <code>Média: 8</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val media = 7 + 9 / 2
+    println("Média: $media")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val media = (7 + 9) / 2
+    println("Média: $media")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="programa">O programa que gerou as tabelas</h2>
+<p>Todos os resultados desta página saíram deste programa (o trecho de precedência com <code>cinco()</code> saiu da caixa "Experimente" acima, rodada no lab):</p>
+<pre class="file" data-file="main.kt">data class Ponto(val x: Int, val y: Int) {
+    operator fun plus(outro: Ponto) = Ponto(x + outro.x, y + outro.y)
+}
+
+fun soma(vararg n: Int) = n.sum()
+
+fun buscar(chave: String): String? = if (chave == "cidade") "Recife" else null
+
+fun embrulhar(): Any = "texto"
+
+fun main() {
+    val a = 7
+    val b = 2
+    println(a + b)
+    println(a - b)
+    println(a * b)
+    println(a / b)
+    println(a % b)
+    println(7.0 / 2)
+    println(-7 / 2)
+    println(-7 % 2)
+    println(-a)
+    println(+a)
+    println("Pão" + " de queijo")
+    println('a' + 1)
+    println(Int.MAX_VALUE + 1)
+    var x = 5
+    println(x++)
+    println(x)
+    println(++x)
+    println(x--)
+    println(--x)
+    var t = 10
+    t += 5
+    println(t)
+    t -= 3
+    println(t)
+    t *= 2
+    println(t)
+    t /= 4
+    println(t)
+    t %= 4
+    println(t)
+    println(a == 7)
+    println(a != 7)
+    println(a &lt; b)
+    println(a &gt; b)
+    println(a &lt;= 7)
+    println(a &gt;= 8)
+    println("Ana" &lt; "Bia")
+    println("ana" == "Ana")
+    val l1 = listOf(1, 2)
+    val l2 = listOf(1, 2)
+    println(l1 == l2)
+    println(l1 === l2)
+    println(l1 !== l2)
+    println(true &amp;&amp; false)
+    println(true || false)
+    println(!true)
+    val nome = buscar("nome")
+    val cidade = buscar("cidade")
+    println(nome?.length)
+    println(cidade?.length)
+    println(nome ?: "sem nome")
+    println(cidade!!.length)
+    val qualquer = embrulhar()
+    println(qualquer is String)
+    println(qualquer !is String)
+    println(qualquer as? Int)
+    println(qualquer as String)
+    println(1..5)
+    println((1..5).toList())
+    println((1..&lt;5).toList())
+    println((5 downTo 1).toList())
+    println((1..10 step 3).toList())
+    println((1 until 5).toList())
+    println(3 in 1..5)
+    println(9 !in 1..5)
+    val notas = mutableListOf(7, 8, 9)
+    println(notas[0])
+    notas[0] = 10
+    println(notas)
+    val mapa = mapOf("pão" to 1.5)
+    println(mapa["pão"])
+    val dobro = { n: Int -&gt; n * 2 }
+    println(dobro(4))
+    val tamanho = String::length
+    println(tamanho("Ana"))
+    println(soma(*intArrayOf(1, 2, 3)))
+    println(Ponto(1, 2) + Ponto(3, 4))
+    println(6 and 3)
+    println(6 or 3)
+    println(6 xor 3)
+    println(6.inv())
+    println(1 shl 3)
+    println(16 shr 2)
+    println(-16 ushr 28)
+    println(2 + 3 * 4)
+    println((2 + 3) * 4)
+    println(10 - 4 - 3)
+    println(1 shl 2 + 3)
+    println(1 + 2 in 1..3)
+    println(true || false &amp;&amp; false)
+    println(!false &amp;&amp; false)
+    println(5 &gt; 3 == true)
+    println(-2 * -3)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+9
+5
+14
+3
+1
+3.5
+-3
+-1
+-7
+7
+Pão de queijo
+b
+-2147483648
+5
+6
+7
+7
+5
+15
+12
+24
+6
+2
+true
+false
+false
+true
+true
+false
+true
+false
+true
+false
+true
+false
+true
+false
+null
+6
+sem nome
+6
+true
+false
+null
+texto
+1..5
+[1, 2, 3, 4, 5]
+[1, 2, 3, 4]
+[5, 4, 3, 2, 1]
+[1, 4, 7, 10]
+[1, 2, 3, 4]
+true
+true
+7
+[10, 8, 9]
+1.5
+8
+3
+6
+Ponto(x=4, y=6)
+2
+7
+5
+-7
+8
+4
+15
+14
+20
+3
+32
+true
+true
+false
+true
+6
+</pre>
+<p>O <code>kotlinc</code> não mostrou nenhum aviso, nem para o <code>Int.MAX_VALUE + 1</code>.</p>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Resto</h3>
+<p>Quanto dá <code>17 % 5</code>?</p>
+<div class="ex-code">Dá <input data-answer="2" aria-label="resultado de 17 % 5"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Divisão de inteiros</h3>
+<p>Quanto dá <code>9 / 2</code>, com os dois números <code>Int</code>?</p>
+<div class="ex-code">Dá <input data-answer="4" aria-label="resultado de 9 / 2"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O operador certo</h3>
+<p>Complete para ver se a nota está entre 0 e 10:</p>
+<div class="ex-code">val valida = nota <input data-answer="in" aria-label="operador"> 0..10</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Quanto dá <code>2 + 3 * 2</code>?</p>
+<label><input type="radio" name="q4"> 10</label>
+<label><input type="radio" name="q4"> 8</label>
+<label><input type="radio" name="q4"> 7</label>
+<label><input type="radio" name="q4"> 12</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual função você escreve com <code>operator fun</code> para o <code>-</code> funcionar entre dois objetos da sua classe?</p>
+<label><input type="radio" name="q5"> <code>subtract</code></label>
+<label><input type="radio" name="q5"> <code>unaryMinus</code></label>
+<label><input type="radio" name="q5"> <code>minus</code></label>
+<label><input type="radio" name="q5"> <code>dec</code></label>
+</div>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Contas: <code>+ - * / %</code>; entre <code>Int</code>, a <code>/</code> descarta a parte decimal.</li>
+  <li><code>==</code> compara o conteúdo; <code>===</code> pergunta se é o mesmo objeto.</li>
+  <li>Nulos: <code>?.</code> (chamada segura), <code>?:</code> (Elvis, valor padrão), <code>!!</code> (afirmação, que lança exceção com <code>null</code>).</li>
+  <li>Cada operador trocável tem uma função: <code>plus</code>, <code>minus</code>, <code>times</code>, <code>div</code>, <code>rem</code>, <code>compareTo</code>, <code>equals</code>, <code>get</code>, <code>set</code>, <code>contains</code>, <code>rangeTo</code>, <code>invoke</code>…</li>
+  <li>Bits usam funções infix: <code>and</code>, <code>or</code>, <code>xor</code>, <code>shl</code>, <code>shr</code>.</li>
+  <li>Precedência: multiplicação, soma, intervalo, infix, Elvis, <code>in</code>/<code>is</code>, comparação, igualdade, <code>&amp;&amp;</code>, <code>||</code>, atribuição. Na dúvida, parênteses.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
