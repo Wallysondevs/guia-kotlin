@@ -401,7 +401,7 @@ Exception in thread "main" java.lang.IllegalArgumentException: Step must be posi
 </pre>
 <dl class="anatomy">
   <dt>IllegalArgumentException: Step must be positive, was: 0.</dt><dd>"Argumento inválido: o passo tem de ser positivo, e foi 0." O <code>kotlinc</code> compilou; o problema apareceu ao rodar.</dd>
-  <dt>at kotlin.ranges.RangesKt__RangesKt.checkStepIsPositive(Ranges.kt:332)</dt><dd>As duas primeiras linhas com <code>at</code> são de dentro da biblioteca do Kotlin (<code>kotlin.ranges</code>): a função <code>step</code> conferiu o passo (<code>checkStepIsPositive</code>, "confere se o passo é positivo") e lançou a exceção. O seu código não está ali.</dd>
+  <dt>as duas linhas at kotlin.ranges…</dt><dd>As duas primeiras linhas com <code>at</code> são de dentro da biblioteca do Kotlin (<code>kotlin.ranges</code>): a função <code>step</code> conferiu o passo (<code>checkStepIsPositive</code>, "confere se o passo é positivo") e lançou a exceção. O seu código não está ali.</dd>
   <dt>at PassozeroKt.main(passozero.kt:3)</dt><dd>A primeira linha que é <strong>sua</strong>: a linha 3, a do <code>step 0</code>. Num <em>stack trace</em>, procure a primeira linha com o nome do seu arquivo.</dd>
 </dl>
 <p>Com <code>10 downTo 1 step -2</code>, a mensagem foi a mesma, com <code>was: -2.</code> no fim: para descer, quem manda é o <code>downTo</code>; o passo continua positivo. <strong>Como consertar:</strong> <code>10 downTo 1 step 2</code>.</p>
