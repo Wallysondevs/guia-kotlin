@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Lambdas (e o it) — funções sem nome guardadas numa variável | Guia Kotlin</title>
+<meta name="description" content="Lambdas do Kotlin para quem nunca programou: { x: Int -&gt; x * 2 }, o tipo (Int) -&gt; Int, o it, a lambda fora dos parênteses (count { }, repeat(3) { }), o _ para o parâmetro que não interessa, o valor da última linha, e os erros reais do Kotlin 2.5 (explicit type is required, unresolved reference 'it', 'return' is prohibited here, too many arguments).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Lambdas (e o it)</span></h1>
+
+<p class="intro">Até aqui, toda função tinha nome: <code>fun dobro(x: Int): Int</code>. Uma <strong>lambda</strong> é uma função <strong>sem nome</strong>, escrita entre chaves, que pode ser guardada numa variável ou entregue a outra função, como quem entrega um bilhete com instruções. Você já usou lambdas sem saber: as chaves do <code>repeat(3) { … }</code> são uma. Nesta aula você vai escrever as suas, ler o tipo delas (<code>(Int) -&gt; Int</code>), conhecer o atalho <code>it</code> e ver por que o Kotlin deixa a lambda <strong>fora</strong> dos parênteses.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma de uma lambda: <code>{ x: Int -&gt; x * 2 }</code>, com os parâmetros, a seta <code>-&gt;</code> e o corpo.</li>
+  <li>Como chamar uma lambda guardada numa variável: <code>dobro(5)</code>.</li>
+  <li>O tipo de uma lambda: <code>(Int) -&gt; Int</code>, <code>(Double, Int) -&gt; Double</code>, <code>() -&gt; Unit</code>.</li>
+  <li>Que o valor da lambda é o da <strong>última linha</strong> (sem <code>return</code>).</li>
+  <li>O <code>it</code>, o nome automático do parâmetro quando ele é um só.</li>
+  <li>A lambda fora dos parênteses (<code>notas.count { it &gt;= 6.0 }</code>) e o <code>_</code> para o parâmetro que não interessa.</li>
+  <li>Os erros reais: <code>an explicit type is required</code>, <code>unresolved reference 'it'</code>, <code>'return' is prohibited here</code> e <code>too many arguments</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: um bilhete com instruções</h2>
+<p>Na padaria, a Ana deixa um bilhete para o ajudante: <em>"pegue o número de pães pedido e faça o dobro"</em>. O bilhete não tem título nem nome de autor. Tem só duas partes: <strong>o que chega</strong> (o número de pães) e <strong>o que fazer com ele</strong> (o dobro). O ajudante pode guardar o bilhete na gaveta e usá-lo quantas vezes quiser, ou passá-lo para outra pessoa.</p>
+<p>A lambda é esse bilhete:</p>
+<pre class="file" data-file="ideia.kt">{ paes: Int -&gt; paes * 2 }
+</pre>
+<p>(É só um trecho, para ler.) À esquerda da seta <code>-&gt;</code> fica o que chega; à direita, o que fazer. Uma <a href="funcoes.html">função</a> com <code>fun</code> é como uma receita com título no caderno; a lambda é o bilhete solto, que se escreve no meio do código, no lugar onde vai ser usado.</p>
+
+<div class="tip">
+<strong>Por que "lambda"?</strong>
+<p>O nome vem da letra grega λ (lambda), usada pelos matemáticos dos anos 1930 para escrever funções sem nome. A palavra pegou em quase todas as linguagens (Java, Python, C#, Kotlin). Em português também se fala "função anônima" ou "expressão lambda".</p>
+</div>
+
+<hr>
+
+<h2>1. A primeira lambda</h2>
+
+<pre class="file" data-file="dobro.kt">fun main() {
+    val dobro = { x: Int -&gt; x * 2 }
+    println(dobro(5))
+    println(dobro(21))
+}
+</pre>
+
+<pre class="term">$ kotlinc dobro.kt -include-runtime -d dobro.jar
+$ java -jar dobro.jar
+10
+42
+</pre>
+
+<dl class="anatomy">
+  <dt>{ … }</dt><dd>As chaves marcam o começo e o fim da lambda. Tudo o que está dentro é o "bilhete".</dd>
+  <dt>x: Int</dt><dd>O parâmetro: o que chega, com nome e tipo, como nos <a href="parametros.html">parâmetros</a> de uma função. Aqui não há parênteses em volta.</dd>
+  <dt>-&gt;</dt><dd>A seta ("vira", "dá"): separa os parâmetros do corpo. São dois caracteres, o hífen e o sinal de maior.</dd>
+  <dt>x * 2</dt><dd>O corpo: a conta. O resultado dela é o que a lambda devolve. Não se escreve <code>return</code>.</dd>
+  <dt>val dobro = …</dt><dd>A lambda é um <strong>valor</strong>, como um número ou um texto: pode ir para uma variável. Agora <code>dobro</code> guarda o bilhete.</dd>
+  <dt>dobro(5)</dt><dd>Para usar o bilhete, chame a variável com parênteses, como uma função comum. <code>5</code> entra no <code>x</code> e sai <code>10</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Triplo de 7: 21">
+<p class="try-task"><strong>Missão:</strong> a lambda se chama <code>triplo</code>, mas faz o dobro. Conserte o corpo para que o programa mostre <code>Triplo de 7: 21</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val triplo = { x: Int -&gt; x * 2 }
+    println("Triplo de 7: ${triplo(7)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val triplo = { x: Int -&gt; x * 3 }
+    println("Triplo de 7: ${triplo(7)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O tipo de uma lambda: <code>(Int) -&gt; Int</code></h2>
+<p>Todo valor no Kotlin tem um tipo: <code>5</code> é <code>Int</code>, <code>"Ana"</code> é <code>String</code>. Uma lambda também tem, e ele se escreve com a mesma seta: <strong>entre parênteses, os tipos do que chega; depois da seta, o tipo do que sai</strong>. Esse tipo se chama <strong>tipo função</strong>.</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val dobro: (Int) -&gt; Int = { x -&gt; x * 2 }
+    val precoTotal: (Double, Int) -&gt; Double = { preco, quantidade -&gt; preco * quantidade }
+    val bomDia: () -&gt; Unit = { println("Bom dia, padaria!") }
+    println(dobro(4))
+    println(precoTotal(0.75, 10))
+    bomDia()
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+8
+7.5
+Bom dia, padaria!
+</pre>
+
+<dl class="anatomy">
+  <dt>(Int) -&gt; Int</dt><dd>"Recebe um <code>Int</code> e devolve um <code>Int</code>." Como o tipo já está escrito na variável, a lambda não precisa repetir: <code>{ x -&gt; x * 2 }</code>, e o Kotlin sabe que <code>x</code> é <code>Int</code>.</dd>
+  <dt>(Double, Int) -&gt; Double</dt><dd>Dois parâmetros, separados por vírgula, nos dois lugares: no tipo e na lambda (<code>preco, quantidade -&gt;</code>). O primeiro valor da chamada vai para o primeiro parâmetro: <code>precoTotal(0.75, 10)</code> dá 10 pães de R$ 0,75, <code>7.5</code>.</dd>
+  <dt>() -&gt; Unit</dt><dd>Parênteses vazios: não recebe nada. <code>Unit</code> quer dizer "não devolve nada que interesse" (é o tipo das funções que só fazem alguma coisa, como mostrar um texto). Sem parâmetros, a lambda nem tem seta: <code>{ println("…") }</code>.</dd>
+  <dt>bomDia()</dt><dd>Mesmo sem parâmetros, a chamada precisa dos parênteses vazios. Sem eles, você fala <strong>do</strong> bilhete, não o usa (veja <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Lê-se</th><th>Uma lambda desse tipo</th></tr>
+<tr><td><code>(Int) -&gt; Int</code></td><td>recebe um Int, devolve um Int</td><td><code>{ x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>(String) -&gt; Int</code></td><td>recebe um texto, devolve um Int</td><td><code>{ s -&gt; s.length }</code></td></tr>
+<tr><td><code>(Double, Int) -&gt; Double</code></td><td>recebe um Double e um Int, devolve um Double</td><td><code>{ p, q -&gt; p * q }</code></td></tr>
+<tr><td><code>(Int) -&gt; Boolean</code></td><td>recebe um Int, responde sim ou não</td><td><code>{ n -&gt; n &gt; 10 }</code></td></tr>
+<tr><td><code>() -&gt; Unit</code></td><td>não recebe nada, não devolve nada</td><td><code>{ println("Oi") }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>3. O valor é o da última linha</h2>
+<p>O corpo de uma lambda pode ter várias linhas. Elas rodam em ordem, e o valor da <strong>última</strong> é o que a lambda devolve. A Ana calcula o troco e, antes, mostra o que recebeu:</p>
+
+<pre class="file" data-file="troco.kt">fun main() {
+    val troco = { pago: Double, total: Double -&gt;
+        println("Pago: $pago, total: $total")
+        val resto = pago - total
+        resto
+    }
+    val t = troco(20.0, 12.5)
+    println("Troco: $t")
+    val aviso = { println("Pão saindo!") }
+    val r = aviso()
+    println(r)
+}
+</pre>
+
+<pre class="term">$ kotlinc troco.kt -include-runtime -d troco.jar
+$ java -jar troco.jar
+Pago: 20.0, total: 12.5
+Troco: 7.5
+Pão saindo!
+kotlin.Unit
+</pre>
+
+<dl class="anatomy">
+  <dt>{ pago: Double, total: Double -&gt;</dt><dd>Os parâmetros ficam na primeira linha, logo depois da chave. O corpo vem nas linhas de baixo, com 4 espaços de recuo.</dd>
+  <dt>resto</dt><dd>A última linha. É só o nome da variável, sem <code>return</code>: o valor dela (<code>7.5</code>) é o resultado da lambda, que foi para <code>t</code>.</dd>
+  <dt>val aviso = { println("Pão saindo!") }</dt><dd>Aqui a última linha é um <code>println</code>, que não devolve nada. A lambda devolve <code>Unit</code>.</dd>
+  <dt>kotlin.Unit</dt><dd>Mostrar o <code>r</code> escreve o nome completo do <code>Unit</code>. Na prática ninguém guarda esse valor; ele só aparece aqui para você ver que "nada" também é um valor no Kotlin.</dd>
+</dl>
+
+<div class="warning">
+<strong>Nada de <code>return</code> numa lambda</strong>
+<p>Numa função com <code>fun</code>, o <code>return</code> diz o que sai. Numa lambda, <strong>não</strong>: o valor sai sozinho, pela última linha. Um <code>return</code> solto dentro da lambda dá erro de compilação (o erro real está em <a href="#errado">Quando dá errado</a>).</p>
+</div>
+
+<hr>
+
+<h2>4. O <code>it</code>: o nome automático</h2>
+<p>Quando a lambda tem <strong>um parâmetro só</strong>, você pode pular o nome e a seta. O Kotlin chama esse parâmetro de <code>it</code> ("ele", em inglês): <code>{ it * 2 }</code> lê-se "ele vezes dois".</p>
+
+<pre class="file" data-file="it.kt">fun main() {
+    val dobro: (Int) -&gt; Int = { it * 2 }
+    val gritar: (String) -&gt; String = { it.uppercase() + "!" }
+    println(dobro(8))
+    println(gritar("pão quente"))
+}
+</pre>
+
+<pre class="term">$ kotlinc it.kt -include-runtime -d it.jar
+$ java -jar it.jar
+16
+PÃO QUENTE!
+</pre>
+
+<dl class="anatomy">
+  <dt>{ it * 2 }</dt><dd>É o mesmo que <code>{ x -&gt; x * 2 }</code>. Sem a parte <code>x -&gt;</code>, o valor que chegou se chama <code>it</code>.</dd>
+  <dt>(Int) -&gt; Int</dt><dd>Com o <code>it</code>, o tipo precisa vir de algum lugar: aqui, da variável. Sem ele, o Kotlin não sabe se o <code>it</code> é um número ou um texto.</dd>
+  <dt>it.uppercase()</dt><dd>O <code>it</code> é um valor como outro qualquer: aqui, um <code>String</code>, com todos os <a href="strings-metodos.html">métodos de String</a>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Quando usar o <code>it</code></strong>
+<p>O <code>it</code> é bom em lambdas curtas, de uma linha, em que o significado é óbvio: <code>{ it * 2 }</code>. Em lambdas longas, ou quando uma lambda fica dentro da outra, um nome de verdade (<code>{ preco -&gt; … }</code>) ajuda quem lê. É o que recomendam as convenções oficiais do Kotlin.</p>
+</div>
+
+<div class="trykotlin" data-goal="src:\{\s*it\.uppercase;;out:PÃO QUENTE!">
+<p class="try-task"><strong>Missão:</strong> a lambda <code>gritar</code> dá um nome ao parâmetro (<code>texto -&gt;</code>). Reescreva-a com o <code>it</code>: apague <code>texto -&gt;</code> e troque <code>texto</code> por <code>it</code>. A saída deve continuar <code>PÃO QUENTE!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val gritar: (String) -&gt; String = { texto -&gt; texto.uppercase() + "!" }
+    println(gritar("pão quente"))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val gritar: (String) -&gt; String = { it.uppercase() + "!" }
+    println(gritar("pão quente"))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Entregando a lambda para uma função</h2>
+<p>O uso mais comum de uma lambda não é guardar numa variável, e sim <strong>entregar</strong> para uma função da biblioteca do Kotlin, que decide quando usá-la. A função <code>count</code> ("contar") conta os itens que cumprem uma regra, e a regra é uma lambda que responde <code>true</code> ou <code>false</code>. A Ana conta quantos alunos passaram (nota 6 ou mais). As notas estão numa <a href="listas.html">lista</a> (<code>listOf</code>), assunto do próximo grupo de aulas:</p>
+
+<pre class="file" data-file="notas.kt">fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    val a1 = notas.count({ nota -&gt; nota &gt;= 6.0 })
+    val a2 = notas.count() { nota -&gt; nota &gt;= 6.0 }
+    val a3 = notas.count { nota -&gt; nota &gt;= 6.0 }
+    val a4 = notas.count { it &gt;= 6.0 }
+    println("$a1 $a2 $a3 $a4")
+    repeat(3) { volta -&gt; println("Volta $volta") }
+}
+</pre>
+
+<pre class="term">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+3 3 3 3
+Volta 0
+Volta 1
+Volta 2
+</pre>
+
+<p>As quatro formas dão o mesmo <code>3</code> (7.5, 9.0 e 8.0). Do jeito "comprido" ao jeito do dia a dia:</p>
+
+<dl class="anatomy">
+  <dt>notas.count({ nota -&gt; nota &gt;= 6.0 })</dt><dd>A lambda vai dentro dos parênteses, como qualquer argumento. Funciona, mas tem parênteses e chaves demais.</dd>
+  <dt>notas.count() { nota -&gt; nota &gt;= 6.0 }</dt><dd>A regra do Kotlin: quando a lambda é o <strong>último</strong> argumento, ela pode sair dos parênteses e ficar depois deles (em inglês, <em>trailing lambda</em>, "lambda no fim").</dd>
+  <dt>notas.count { nota -&gt; nota &gt;= 6.0 }</dt><dd>Se não sobrou nenhum outro argumento, os parênteses vazios podem sumir. É a forma recomendada.</dd>
+  <dt>notas.count { it &gt;= 6.0 }</dt><dd>E, com um parâmetro só, o <code>it</code>. Aqui o tipo do <code>it</code> (<code>Double</code>) vem do próprio <code>count</code>, que sabe que a lista é de <code>Double</code>: não precisa escrever tipo nenhum.</dd>
+  <dt>repeat(3) { volta -&gt; … }</dt><dd>O <a href="repeat.html">repeat</a> é a mesma coisa: uma função que recebe o número de vezes e, por último, uma lambda. O parâmetro da lambda é o número da volta, começando do 0.</dd>
+</dl>
+
+<p>Funções que recebem lambdas, como o <code>count</code>, são o assunto da próxima aula, <a href="ordem-superior.html">Funções de Ordem Superior</a>. As da lista (<code>map</code>, <code>filter</code>, <code>forEach</code>) aparecem em <a href="map-filter.html">map, filter e forEach</a>.</p>
+
+<h3>O <code>_</code>: o parâmetro que não interessa</h3>
+<p>Algumas funções entregam <strong>dois</strong> valores para a lambda. O <code>forEachIndexed</code> ("para cada um, com o índice") entrega a posição e o item. Quando você só quer um deles, escreva <code>_</code> (sublinhado) no lugar do nome do outro:</p>
+
+<pre class="file" data-file="indices.kt">fun main() {
+    val notas = listOf(7.5, 4.0, 9.0)
+    notas.forEachIndexed { indice, nota -&gt; println("Aluno ${indice + 1}: $nota") }
+    notas.forEachIndexed { _, nota -&gt; println("Nota: $nota") }
+}
+</pre>
+
+<pre class="term">$ kotlinc indices.kt -include-runtime -d indices.jar
+$ java -jar indices.jar
+Aluno 1: 7.5
+Aluno 2: 4.0
+Aluno 3: 9.0
+Nota: 7.5
+Nota: 4.0
+Nota: 9.0
+</pre>
+
+<dl class="anatomy">
+  <dt>{ indice, nota -&gt; … }</dt><dd>Dois parâmetros: a posição (0, 1, 2) e a nota. Com dois parâmetros, o <code>it</code> não existe: é preciso dar os nomes.</dd>
+  <dt>{ _, nota -&gt; … }</dt><dd>O <code>_</code> diz "chega um valor aqui, mas não vou usar". Quem lê entende na hora que a posição foi ignorada de propósito.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>A mesma regra ("o dobro") pode ser uma função com <code>fun</code> ou uma lambda, de vários jeitos:</p>
+
+<pre class="file" data-file="formas.kt">fun dobroFun(x: Int): Int = x * 2
+
+fun main() {
+    val dobro1 = { x: Int -&gt; x * 2 }
+    val dobro2: (Int) -&gt; Int = { x -&gt; x * 2 }
+    val dobro3: (Int) -&gt; Int = { it * 2 }
+    println(dobroFun(5))
+    println(dobro1(5))
+    println(dobro2(5))
+    println(dobro3(5))
+    println(dobro1.invoke(5))
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+10
+10
+10
+10
+10
+</pre>
+
+<p>O <code>invoke</code> ("chamar") é o nome de verdade da chamada: <code>dobro1(5)</code> é um atalho para <code>dobro1.invoke(5)</code>. Ele aparece em mensagens de erro (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>A regra tem nome, é usada em vários lugares do programa</td><td><code>fun dobro(x: Int): Int</code> (<a href="funcoes.html">Funções</a>)</td></tr>
+<tr><td>Guardar uma regra numa variável, com o tipo no parâmetro</td><td><code>val dobro = { x: Int -&gt; x * 2 }</code></td></tr>
+<tr><td>Guardar uma regra numa variável, com o tipo na variável</td><td><code>val dobro: (Int) -&gt; Int = { x -&gt; x * 2 }</code></td></tr>
+<tr><td>Regra curta, um parâmetro, significado óbvio</td><td><code>{ it * 2 }</code></td></tr>
+<tr><td>Regra longa, ou lambda dentro de lambda</td><td>Dê um nome: <code>{ preco -&gt; … }</code></td></tr>
+<tr><td>Entregar a regra para uma função</td><td>Fora dos parênteses: <code>notas.count { it &gt;= 6.0 }</code></td></tr>
+<tr><td>Um dos parâmetros não interessa</td><td><code>{ _, nota -&gt; … }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Lambda sem tipo nenhum: <code>an explicit type is required</code></strong>
+<pre class="file" data-file="semtipo.kt">fun main() {
+    val dobro = { x -&gt; x * 2 }
+    println(dobro(5))
+}
+</pre>
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+semtipo.kt:2:19: error: an explicit type is required on a value parameter.
+    val dobro = { x -&gt; x * 2 }
+                  ^
+</pre>
+<p>"É preciso um tipo explícito no parâmetro." A variável não tem tipo e o <code>x</code> também não: o Kotlin não tem de onde tirar o que é o <code>x</code> (um número? um texto?). O <code>^</code> aponta para o <code>x</code>, na coluna 19. <strong>Como consertar:</strong> ponha o tipo em um dos dois lugares: <code>{ x: Int -&gt; x * 2 }</code> ou <code>val dobro: (Int) -&gt; Int = { x -&gt; x * 2 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>it</code> com dois parâmetros: <code>unresolved reference 'it'</code></strong>
+<pre class="file" data-file="itdois.kt">fun main() {
+    val soma: (Int, Int) -&gt; Int = { it + it }
+    println(soma(2, 3))
+}
+</pre>
+<pre class="term">$ kotlinc itdois.kt -include-runtime -d itdois.jar
+itdois.kt:2:33: error: initializer type mismatch: expected '(Int, Int) -&gt; Int', actual '() -&gt; Int'.
+    val soma: (Int, Int) -&gt; Int = { it + it }
+                                ^
+itdois.kt:2:37: error: unresolved reference 'it'.
+    val soma: (Int, Int) -&gt; Int = { it + it }
+                                    ^^
+itdois.kt:2:42: error: unresolved reference 'it'.
+    val soma: (Int, Int) -&gt; Int = { it + it }
+                                         ^^
+</pre>
+<p>Três erros de uma vez:</p>
+<ul>
+  <li><strong>Linha 1 da mensagem:</strong> "tipo não combina: esperado <code>(Int, Int) -&gt; Int</code>, veio <code>() -&gt; Int</code>". Sem seta, a lambda foi lida como "não recebe nada", e a variável pede dois parâmetros.</li>
+  <li><strong>As outras duas:</strong> "referência não resolvida: <code>it</code>", uma para cada <code>it</code>. O <code>it</code> só existe quando há <strong>exatamente um</strong> parâmetro.</li>
+</ul>
+<p><strong>Como consertar:</strong> dê nome aos dois: <code>{ a, b -&gt; a + b }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Parâmetros demais na lambda</strong>
+<pre class="file" data-file="doisparam.kt">fun main() {
+    val f: (Int) -&gt; Int = { a, b -&gt; a + b }
+    println(f(1))
+}
+</pre>
+<pre class="term">$ kotlinc doisparam.kt -include-runtime -d doisparam.jar
+doisparam.kt:2:25: error: initializer type mismatch: expected '(Int) -&gt; Int', actual '(Int, ??? (Unknown type for value parameter b)) -&gt; Int'.
+    val f: (Int) -&gt; Int = { a, b -&gt; a + b }
+                        ^
+doisparam.kt:2:32: error: cannot infer type for value parameter 'b'. Specify it explicitly.
+    val f: (Int) -&gt; Int = { a, b -&gt; a + b }
+                               ^
+</pre>
+<p>O contrário do anterior. O tipo promete <strong>um</strong> parâmetro e a lambda tem dois. O Kotlin conseguiu dar o tipo <code>Int</code> ao <code>a</code> (o primeiro do tipo), mas o <code>b</code> ficou com "tipo desconhecido" (<code>???</code>). A segunda mensagem: "não consigo descobrir o tipo do parâmetro <code>b</code>; escreva-o". <strong>Como consertar:</strong> o número de parâmetros da lambda tem de ser o mesmo do tipo.</p>
+</div>
+
+<div class="cenario">
+<strong><code>return</code> dentro da lambda: <code>'return' is prohibited here</code></strong>
+<pre class="file" data-file="retorno.kt">fun main() {
+    val dobro = { x: Int -&gt; return x * 2 }
+    println(dobro(3))
+}
+</pre>
+<pre class="term">$ kotlinc retorno.kt -include-runtime -d retorno.jar
+retorno.kt:2:29: error: 'return' is prohibited here.
+    val dobro = { x: Int -&gt; return x * 2 }
+                            ^^^^^^
+retorno.kt:2:36: error: return type mismatch: expected 'Unit', actual 'Int'.
+    val dobro = { x: Int -&gt; return x * 2 }
+                                   ^^^^^
+retorno.kt:3:5: error: overload resolution ambiguity between candidates:
+fun println(message: Any?): Unit
+fun println(message: Int): Unit
+fun println(message: Long): Unit
+fun println(message: Byte): Unit
+fun println(message: Short): Unit
+fun println(message: Char): Unit
+fun println(message: Boolean): Unit
+fun println(message: Float): Unit
+fun println(message: Double): Unit
+fun println(message: CharArray): Unit
+    println(dobro(3))
+    ^^^^^^^
+</pre>
+<p>A primeira mensagem é a que importa: "<code>return</code> é proibido aqui". Um <code>return</code> sem rótulo quer dizer "saia da <strong>função</strong> <code>main</code>", e a lambda guardada na variável pode ser chamada depois, em qualquer lugar, quando a <code>main</code> já nem está mais rodando. As outras duas são a cascata: o <code>return</code> tentou sair da <code>main</code> (que devolve <code>Unit</code>) com um <code>Int</code>, e o tipo da lambda ficou confuso, então o Kotlin não soube qual dos <code>println</code> usar. <strong>Como consertar:</strong> apague o <code>return</code>; a última linha já é o resultado: <code>{ x: Int -&gt; x * 2 }</code>. (Dentro do <code>forEach</code> e do <code>repeat</code>, o <code>return</code> é aceito e tem outro sentido: veja <a href="break-continue.html">break, continue e Rótulos</a> e <a href="inline-reified.html">inline e reified</a>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou com o tipo errado ou com argumentos demais</strong>
+<pre class="file" data-file="tipoerrado.kt">fun main() {
+    val dobro = { x: Int -&gt; x * 2 }
+    println(dobro("5"))
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:3:19: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    println(dobro("5"))
+                  ^^^
+</pre>
+<p>"O argumento não combina: veio <code>String</code>, era esperado <code>Int</code>." O <code>"5"</code> entre aspas é um texto. A lambda é tão exigente com os tipos quanto uma função com <code>fun</code>. <strong>Como consertar:</strong> <code>dobro(5)</code>, ou <code>dobro("5".toInt())</code> se o texto veio do teclado.</p>
+<pre class="file" data-file="demais.kt">fun main() {
+    val dobro = { x: Int -&gt; x * 2 }
+    println(dobro(1, 2))
+}
+</pre>
+<pre class="term">$ kotlinc demais.kt -include-runtime -d demais.jar
+demais.kt:3:22: error: too many arguments for 'fun invoke(p1: Int): Int'.
+    println(dobro(1, 2))
+                     ^
+</pre>
+<p>"Argumentos demais para <code>fun invoke(p1: Int): Int</code>." Aqui aparece o <code>invoke</code>: o Kotlin conta a chamada <code>dobro(1, 2)</code> como <code>dobro.invoke(1, 2)</code>, e o <code>invoke</code> dessa lambda só aceita um <code>Int</code> (que ele chama de <code>p1</code>, "parâmetro 1"). O <code>^</code> aponta para o argumento que sobrou.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses (compila, mas mostra uma coisa estranha)</strong>
+<pre class="file" data-file="semparenteses.kt">fun main() {
+    val dobro = { x: Int -&gt; x * 2 }
+    println(dobro)
+}
+</pre>
+<pre class="term">$ kotlinc semparenteses.kt -include-runtime -d semparenteses.jar
+$ java -jar semparenteses.jar
+SemparentesesKt$$Lambda/0x000000000f040620@70dea4e
+$ java -jar semparenteses.jar
+SemparentesesKt$$Lambda/0x0000000060040620@70dea4e
+</pre>
+<p>Sem erro e sem aviso. <code>println(dobro)</code> não chama a lambda: mostra <strong>o bilhete</strong>, não o resultado. O que sai é o nome interno que a JVM deu à lambda (<code>SemparentesesKt$$Lambda/…</code>, uma classe criada para o arquivo <code>semparenteses.kt</code>) seguido de números internos da JVM, que podem mudar de uma execução para outra (repare no número depois da barra, diferente nas duas rodadas). <strong>Como consertar:</strong> chame com o valor: <code>println(dobro(5))</code>. Se aparecer um <code>$$Lambda</code> na sua tela, procure a lambda que ficou sem os parênteses.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que é</th></tr>
+<tr><td><code>{ x: Int -&gt; x * 2 }</code></td><td>Lambda com um parâmetro (com tipo) e o corpo</td></tr>
+<tr><td><code>{ a: Int, b: Int -&gt; a + b }</code></td><td>Dois parâmetros, separados por vírgula</td></tr>
+<tr><td><code>{ println("Oi") }</code></td><td>Sem parâmetros (e sem seta)</td></tr>
+<tr><td><code>{ it * 2 }</code></td><td>Um parâmetro, chamado <code>it</code></td></tr>
+<tr><td><code>{ _, nota -&gt; … }</code></td><td>Um parâmetro ignorado</td></tr>
+<tr><td><code>(Int) -&gt; Int</code></td><td>Tipo: recebe um <code>Int</code>, devolve um <code>Int</code></td></tr>
+<tr><td><code>() -&gt; Unit</code></td><td>Tipo: não recebe nada, não devolve nada</td></tr>
+<tr><td><code>dobro(5)</code> ou <code>dobro.invoke(5)</code></td><td>Chamar a lambda guardada em <code>dobro</code></td></tr>
+<tr><td><code>notas.count { it &gt;= 6.0 }</code></td><td>Entregar a lambda a uma função, fora dos parênteses</td></tr>
+<tr><td>a última linha do corpo</td><td>O valor que a lambda devolve (sem <code>return</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a seta</h3>
+<p>Complete a lambda que soma 1 ao número:</p>
+<div class="ex-code">val maisUm = { n: Int <input data-answer="-&gt;" aria-label="a seta da lambda"> n + 1 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. O tipo</h3>
+<p>Qual é o tipo de <code>{ s: String -&gt; s.length }</code>? Escreva sem espaços extras, como na aula (ex.: <code>(Int) -&gt; Int</code>).</p>
+<div class="ex-code"><input data-answer="(String) -&gt; Int|(String)-&gt;Int" aria-label="tipo da lambda"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    val conta = { a: Int, b: Int -&gt;
+        val soma = a + b
+        soma * 10
+    }
+    println(conta(2, 3))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="50" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Em qual destas lambdas dá para usar o <code>it</code>?</p>
+<label><input type="radio" name="q4"> <code>val f: (Int, Int) -&gt; Int</code></label>
+<label><input type="radio" name="q4"> <code>val f: () -&gt; Unit</code></label>
+<label><input type="radio" name="q4"> <code>val f: (String) -&gt; Int</code></label>
+<label><input type="radio" name="q4"> Em nenhuma: o <code>it</code> precisa ser declarado</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual é a forma recomendada de entregar a regra ao <code>count</code>?</p>
+<label><input type="radio" name="q5"> <code>notas.count({ it &gt;= 6.0 })</code></label>
+<label><input type="radio" name="q5"> <code>notas.count { it &gt;= 6.0 }</code></label>
+<label><input type="radio" name="q5"> <code>notas.count() { return it &gt;= 6.0 }</code></label>
+<label><input type="radio" name="q5"> <code>notas.count(it &gt;= 6.0)</code></label>
+</div>
+
+<h3>Missão final: as promoções da lojinha</h3>
+
+<div class="trykotlin" data-goal="out:De 8.5 por 7.65;;out:Acima de 10 reais: 2;;src:count\s*\{">
+<p class="try-task"><strong>Missão:</strong> duas tarefas. (1) A lambda <code>comDesconto</code> devolve o preço sem mudar nada: faça ela dar 10% de desconto (<code>preco * 0.9</code>). (2) Troque o <code>0</code> de <code>caros</code> por <code>precos.count { … }</code>, com uma lambda que conte os preços acima de <code>10.0</code>. A saída deve ter <code>De 8.5 por 7.65</code> e <code>Acima de 10 reais: 2</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = listOf(12.0, 8.5, 30.0, 4.0)
+    val comDesconto: (Double) -&gt; Double = { preco -&gt; preco }
+    for (p in precos) {
+        println("De $p por ${comDesconto(p)}")
+    }
+    val caros = 0
+    println("Acima de 10 reais: $caros")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = listOf(12.0, 8.5, 30.0, 4.0)
+    val comDesconto: (Double) -&gt; Double = { preco -&gt; preco * 0.9 }
+    for (p in precos) {
+        println("De $p por ${comDesconto(p)}")
+    }
+    val caros = precos.count { it &gt; 10.0 }
+    println("Acima de 10 reais: $caros")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>De 12.0 por 10.8</code>, <code>De 8.5 por 7.65</code>, <code>De 30.0 por 27.0</code>, <code>De 4.0 por 3.6</code> e <code>Acima de 10 reais: 2</code> (o 12.0 e o 30.0).</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma lambda é uma função sem nome, entre chaves: <code>{ x: Int -&gt; x * 2 }</code>. À esquerda da seta, os parâmetros; à direita, o corpo.</li>
+  <li>Ela é um valor: vai para uma variável e se chama com parênteses, <code>dobro(5)</code> (atalho de <code>dobro.invoke(5)</code>).</li>
+  <li>O tipo de uma lambda se escreve <code>(Int) -&gt; Int</code>; sem parâmetros, <code>() -&gt; Unit</code>.</li>
+  <li>O resultado é o valor da última linha. <code>return</code> solto numa lambda dá <code>'return' is prohibited here</code>.</li>
+  <li>Com um parâmetro só, ele pode se chamar <code>it</code>: <code>{ it * 2 }</code>. Parâmetro que não interessa vira <code>_</code>.</li>
+  <li>Quando a lambda é o último argumento, ela fica fora dos parênteses: <code>notas.count { it &gt;= 6.0 }</code>, <code>repeat(3) { … }</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
