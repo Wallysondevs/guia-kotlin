@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin buildString e StringBuilder — montando textos aos pedaços | Guia Kotlin</title>
+<meta name="description" content="Montando textos aos pedaços no Kotlin para quem nunca programou: o += num laço, buildString com append e appendLine, o StringBuilder (insert, reverse, clear, setLength, deleteCharAt), a vírgula sobrando, joinToString, e os erros reais do Kotlin 2.5 (StringBuilder no lugar de String, == com String, expressão não usada, println dentro do buildString).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Montando Textos (buildString e StringBuilder)</span></h1>
+
+<p class="intro">O recibo da padaria tem uma linha por produto. A tabuada tem uma linha por número. Textos assim não cabem num template só: eles são <strong>montados aos pedaços</strong>, normalmente dentro de um <code>for</code>. Nesta aula você vai ver o jeito simples (o <code>+=</code>), o jeito certo do Kotlin (o <code>buildString</code>) e a peça que está por trás dele, o <code>StringBuilder</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Por que juntar textos com <code>+=</code> num laço funciona, mas não é o ideal.</li>
+  <li>Como montar um texto com <code>buildString { … }</code>, <code>append</code> e <code>appendLine</code>.</li>
+  <li>Como resolver a vírgula que sobra no fim de uma lista.</li>
+  <li>O <code>StringBuilder</code>: um texto que <strong>pode mudar</strong> (<code>insert</code>, <code>reverse</code>, <code>clear</code>, <code>setLength</code>, <code>deleteCharAt</code>).</li>
+  <li>O atalho <code>joinToString</code>.</li>
+  <li>Os erros reais: <code>StringBuilder</code> onde se esperava <code>String</code>, <code>==</code> entre os dois, a expressão esquecida e o <code>println</code> dentro do <code>buildString</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: a placa e o quadro branco</h2>
+<p>Uma <code>String</code> é como a placa pintada da padaria: depois de pronta, não muda. Para acrescentar uma palavra, é preciso pintar uma placa <strong>nova</strong>, com tudo o que a velha tinha e mais a palavra. O <code>StringBuilder</code> ("construtor de texto") é o <strong>quadro branco</strong> do balcão: você escreve, acrescenta, apaga um pedaço, e, quando o texto está pronto, tira uma "foto" dele, uma <code>String</code> de verdade. O <code>buildString</code> entrega o quadro, deixa você escrever e devolve a foto.</p>
+
+<hr>
+
+<h2>1. O jeito simples: <code>+=</code></h2>
+<p>Com o que você já sabe, dá para montar a tabuada assim (o <code>for</code> é da aula <a href="for.html">for</a>):</p>
+
+<pre class="file" data-file="concat.kt">fun main() {
+    var tabuada = ""
+    for (i in 1..5) {
+        tabuada += "7 x $i = ${7 * i}\n"
+    }
+    print(tabuada)
+}
+</pre>
+
+<pre class="term">$ kotlinc concat.kt -include-runtime -d concat.jar
+$ java -jar concat.jar
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+7 x 4 = 28
+7 x 5 = 35
+</pre>
+
+<dl class="anatomy">
+  <dt>var tabuada = ""</dt><dd>Começa com o texto vazio. Precisa ser <code>var</code>, porque a variável vai receber textos novos.</dd>
+  <dt>tabuada += "…\n"</dt><dd>O mesmo que <code>tabuada = tabuada + "…\n"</code> (<a href="atribuicao.html">Atribuição</a>): junta a linha nova no fim.</dd>
+</dl>
+
+<p>Funciona, e para 5 linhas está ótimo. Mas lembre da placa: a <code>String</code> não muda, então cada <code>+=</code> cria um texto <strong>novo</strong>, copiando tudo o que já havia. Com milhares de linhas, o programa passa a maior parte do tempo copiando. Para montar textos num laço, o Kotlin tem uma ferramenta própria.</p>
+
+<hr>
+
+<h2>2. <code>buildString { … }</code></h2>
+
+<pre class="file" data-file="tabuada.kt">fun main() {
+    val tabuada = buildString {
+        append("Tabuada do 7")
+        append('\n')
+        for (i in 1..5) {
+            appendLine("7 x $i = ${7 * i}")
+        }
+        append("Fim")
+    }
+    println(tabuada)
+}
+</pre>
+
+<pre class="term">$ kotlinc tabuada.kt -include-runtime -d tabuada.jar
+$ java -jar tabuada.jar
+Tabuada do 7
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+7 x 4 = 28
+7 x 5 = 35
+Fim
+</pre>
+
+<dl class="anatomy">
+  <dt>val tabuada = buildString { … }</dt><dd>"Construir texto": dentro das chaves você escreve no quadro branco; no fim, o <code>buildString</code> devolve uma <code>String</code> com tudo. Repare que <code>tabuada</code> agora é <code>val</code>: ela recebe o texto pronto uma vez só.</dd>
+  <dt>append("Tabuada do 7")</dt><dd>"Acrescentar": escreve o texto no fim do quadro.</dd>
+  <dt>append('\n')</dt><dd>O <code>append</code> aceita qualquer valor: texto, <code>Char</code>, número. Aqui, o caractere de nova linha.</dd>
+  <dt>appendLine("7 x $i = …")</dt><dd>"Acrescentar linha": escreve o texto <strong>e</strong> uma quebra de linha depois. É o <code>println</code> do quadro branco.</dd>
+  <dt>append("Fim")</dt><dd>A última linha, sem quebra no fim: quem pula a linha é o <code>println(tabuada)</code>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Chaves de novo?</strong>
+<p>As chaves do <code>buildString</code> são uma <strong>lambda</strong>, um bloco de código entregue a uma função (aula <a href="lambdas.html">Lambdas</a>). Dentro delas, <code>append</code> e <code>appendLine</code> escrevem no quadro que o <code>buildString</code> preparou. Por ora, basta saber o formato.</p>
+</div>
+
+<h3>A vírgula que sobra</h3>
+<p>Um problema clássico: montar <code>1, 2, 3, 4, 5</code>. Se cada número vem com <code>", "</code> depois dele, sobra uma vírgula no fim:</p>
+
+<pre class="file" data-file="virgula0.kt">fun main() {
+    val linha = buildString {
+        for (i in 1..5) {
+            append(i)
+            append(", ")
+        }
+    }
+    println(linha)
+}
+</pre>
+
+<pre class="term">$ kotlinc virgula0.kt -include-runtime -d virgula0.jar
+$ java -jar virgula0.jar | cat -A
+1, 2, 3, 4, 5, $     « o cat -A mostra um $ no fim de cada linha: veja a vírgula e o espaço sobrando
+</pre>
+
+<div class="trykotlin" data-goal="outre:^1, 2, 3, 4, 5\n$">
+<p class="try-task"><strong>Missão:</strong> faça a linha sair <code>1, 2, 3, 4, 5</code>, sem a vírgula e o espaço do fim. Dica: em vez de pôr <code>", "</code> <strong>depois</strong> de cada número, ponha <strong>antes</strong>, menos no primeiro: <code>if (i &gt; 1) append(", ")</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val linha = buildString {
+        for (i in 1..5) {
+            append(i)
+            append(", ")
+        }
+    }
+    println(linha)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val linha = buildString {
+        for (i in 1..5) {
+            if (i &gt; 1) append(", ")
+            append(i)
+        }
+    }
+    println(linha)
+}
+</pre>
+</div>
+
+<p>No lab, a solução (<code>virgula1.kt</code>) mostrou:</p>
+<pre class="term">$ kotlinc virgula1.kt -include-runtime -d virgula1.jar
+$ java -jar virgula1.jar | cat -A
+1, 2, 3, 4, 5$
+</pre>
+
+<hr>
+
+<h2>3. O <code>StringBuilder</code> por dentro</h2>
+<p>O quadro branco que o <code>buildString</code> usa se chama <code>StringBuilder</code>, e você pode criar um e usar diretamente:</p>
+
+<pre class="file" data-file="sb.kt">fun main() {
+    val sb = StringBuilder()
+    sb.append("Pão")
+    sb.append(", ")
+    sb.append("Leite")
+    println(sb)
+    println(sb.length)
+    sb.insert(0, "Compras: ")
+    println(sb)
+    sb.append(", ").append(3).append(' ').append("cafés")
+    println(sb)
+    val texto: String = sb.toString()
+    println(texto)
+    sb.reverse()
+    println(sb)
+    sb.clear()
+    println("[$sb]")
+}
+</pre>
+
+<pre class="term">$ kotlinc sb.kt -include-runtime -d sb.jar
+$ java -jar sb.jar
+Pão, Leite
+10
+Compras: Pão, Leite
+Compras: Pão, Leite, 3 cafés
+Compras: Pão, Leite, 3 cafés
+séfac 3 ,etieL ,oãP :sarpmoC
+[]
+</pre>
+
+<dl class="anatomy">
+  <dt>val sb = StringBuilder()</dt><dd>Um quadro branco novo, vazio. É <code>val</code> e mesmo assim muda: o <code>val</code> só impede trocar o quadro <strong>inteiro</strong> por outro; escrever <strong>nele</strong> pode.</dd>
+  <dt>sb.append(…)</dt><dd>Acrescenta no fim, como no <code>buildString</code>.</dd>
+  <dt>sb.length</dt><dd>Quantos caracteres há no quadro agora: 10.</dd>
+  <dt>sb.insert(0, "Compras: ")</dt><dd>"Inserir": escreve na posição 0, no <strong>começo</strong>, empurrando o resto para a direita.</dd>
+  <dt>.append(", ").append(3).append(' ').append("cafés")</dt><dd>Cada <code>append</code> devolve o próprio quadro, então dá para encadear vários numa linha.</dd>
+  <dt>sb.toString()</dt><dd>A "foto": uma <code>String</code> com o conteúdo atual. É isso que você guarda ou entrega a quem pede uma <code>String</code>.</dd>
+  <dt>sb.reverse()</dt><dd>Inverte o quadro <strong>ali mesmo</strong> (o <code>reversed()</code> da <code>String</code> devolvia uma cópia).</dd>
+  <dt>sb.clear()</dt><dd>Apaga tudo: o quadro volta a ficar vazio.</dd>
+</dl>
+
+<h3>Mexendo no meio do texto</h3>
+<p>Diferente da <code>String</code>, o <code>StringBuilder</code> deixa trocar e apagar caracteres:</p>
+
+<pre class="file" data-file="sbmuda.kt">fun main() {
+    val sb = StringBuilder("pão, leite, café, ")
+    println(sb[0])
+    sb[0] = 'P'
+    println(sb)
+    sb.setLength(sb.length - 2)
+    println("[$sb]")
+    sb.deleteCharAt(0)
+    println(sb)
+    sb.replace(0, 2, "Pã")
+    println(sb)
+}
+</pre>
+
+<pre class="term">$ kotlinc sbmuda.kt -include-runtime -d sbmuda.jar
+$ java -jar sbmuda.jar
+p
+Pão, leite, café, 
+[Pão, leite, café]
+ão, leite, café
+Pã, leite, café
+</pre>
+
+<dl class="anatomy">
+  <dt>StringBuilder("pão, leite, café, ")</dt><dd>Um quadro que já começa com um texto.</dd>
+  <dt>sb[0] = 'P'</dt><dd>Troca o caractere da posição 0. Na <code>String</code>, isso dava erro de compilação (<a href="strings.html">Strings</a>); no <code>StringBuilder</code>, pode.</dd>
+  <dt>sb.setLength(sb.length - 2)</dt><dd>"Definir o comprimento": corta o quadro para 2 caracteres a menos. Outro jeito de tirar a <code>", "</code> que sobrou no fim.</dd>
+  <dt>sb.deleteCharAt(0)</dt><dd>"Apagar o caractere na posição 0": o <code>P</code> saiu.</dd>
+  <dt>sb.replace(0, 2, "Pã")</dt><dd>Troca o pedaço da posição 0 até antes da 2 (<code>ão</code>) por <code>Pã</code>. (O pedaço <code>ão</code> tem 2 letras; <code>Pã</code> também.)</dd>
+</dl>
+
+<hr>
+
+<h2>4. O atalho: <code>joinToString</code></h2>
+<p>Quando o que você quer é só "estes itens, separados por vírgula", nem precisa de laço: o <code>joinToString</code> ("juntar num texto") faz tudo, sem a vírgula sobrando. Ele funciona com intervalos como <code>1..5</code> (<a href="intervalos.html">Intervalos</a>) e com listas (<a href="listas.html">Listas</a>):</p>
+
+<pre class="file" data-file="juntar.kt">fun main() {
+    println((1..5).joinToString(", "))
+    println((1..5).joinToString(separator = " | ", prefix = "[", postfix = "]"))
+}
+</pre>
+
+<pre class="term">$ kotlinc juntar.kt -include-runtime -d juntar.jar
+$ java -jar juntar.jar
+1, 2, 3, 4, 5
+[1 | 2 | 3 | 4 | 5]
+</pre>
+
+<dl class="anatomy">
+  <dt>joinToString(", ")</dt><dd>Junta os itens com <code>", "</code> <strong>entre</strong> eles.</dd>
+  <dt>separator, prefix, postfix</dt><dd>O separador, o que vem antes de tudo e o que vem depois de tudo.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Um texto com algumas variáveis</td><td>Template: <code>"Olá, $nome"</code> (<a href="templates.html">String Templates</a>)</td></tr>
+<tr><td>Poucos pedaços, sem laço</td><td><code>+</code> ou template</td></tr>
+<tr><td>Montar um texto num laço</td><td><code>buildString { … }</code></td></tr>
+<tr><td>Itens com separador</td><td><code>joinToString(", ")</code></td></tr>
+<tr><td>Precisa inserir, trocar ou apagar no meio, aos poucos</td><td><code>StringBuilder</code></td></tr>
+<tr><td>Um texto que passa por várias funções e é completado em cada uma</td><td><code>StringBuilder</code> (o <code>buildString</code> fica preso às chaves)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Guardou o <code>StringBuilder</code> numa variável <code>String</code></strong>
+<pre class="file" data-file="eb_tipo.kt">fun main() {
+    val sb = StringBuilder()
+    sb.append("Pão")
+    val texto: String = sb
+    println(texto)
+}
+</pre>
+<pre class="term">$ kotlinc eb_tipo.kt -include-runtime -d eb_tipo.jar
+eb_tipo.kt:4:25: error: initializer type mismatch: expected 'String', actual 'StringBuilder'.
+    val texto: String = sb
+                        ^^
+</pre>
+<p>"O tipo do valor inicial não confere: esperado <code>String</code>, veio <code>StringBuilder</code>." O quadro branco não é a foto. <strong>Como consertar:</strong> <code>val texto: String = sb.toString()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Comparou com <code>==</code></strong>
+<pre class="file" data-file="eb_compara.kt">fun main() {
+    val sb = StringBuilder("Pão")
+    println(sb == "Pão")
+}
+</pre>
+<pre class="term">$ kotlinc eb_compara.kt -include-runtime -d eb_compara.jar
+eb_compara.kt:3:13: error: operator '==' cannot be applied to 'StringBuilder' and 'String'.
+    println(sb == "Pão")
+            ^^^^^^^^^^^
+</pre>
+<p>"O operador <code>==</code> não pode ser usado entre <code>StringBuilder</code> e <code>String</code>." São tipos diferentes. <strong>Como consertar:</strong> compare a foto, ou o conteúdo:</p>
+<pre class="file" data-file="eb_compara2.kt">fun main() {
+    val sb = StringBuilder("Pão")
+    println(sb.toString() == "Pão")
+    println(sb.contentEquals("Pão"))
+}
+</pre>
+<pre class="term">$ kotlinc eb_compara2.kt -include-runtime -d eb_compara2.jar
+$ java -jar eb_compara2.jar
+true
+true
+</pre>
+</div>
+
+<div class="cenario">
+<strong>Escreveu o texto sem <code>append</code></strong>
+<pre class="file" data-file="eb_esquece.kt">fun main() {
+    val texto = buildString {
+        "Olá, Ana!"
+    }
+    println("[$texto]")
+}
+</pre>
+<pre class="term">$ kotlinc eb_esquece.kt -include-runtime -d eb_esquece.jar
+eb_esquece.kt:3:9: warning: expression is unused.
+        "Olá, Ana!"
+        ^^^^^^^^^^^
+$ java -jar eb_esquece.jar
+[]
+</pre>
+<p>"A expressão não é usada." Um texto solto dentro das chaves não vai para o quadro: só o que passa por <code>append</code> ou <code>appendLine</code> vai. O resultado foi o texto vazio, <code>[]</code>. <strong>Como consertar:</strong> <code>append("Olá, Ana!")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou <code>println</code> dentro do <code>buildString</code></strong>
+<pre class="file" data-file="eb_println.kt">fun main() {
+    val texto = buildString {
+        println("Olá, Ana!")
+    }
+    println("[$texto]")
+}
+</pre>
+<pre class="term">$ kotlinc eb_println.kt -include-runtime -d eb_println.jar
+$ java -jar eb_println.jar
+Olá, Ana!
+[]
+</pre>
+<p>Sem erro e sem aviso: o <code>println</code> mostrou a frase <strong>na tela</strong> na mesma hora, e o quadro ficou vazio. É fácil trocar um pelo outro sem perceber. <strong>Como consertar:</strong> dentro do <code>buildString</code>, use <code>appendLine</code> no lugar de <code>println</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Apagou de um quadro vazio</strong>
+<pre class="file" data-file="main.kt">fun main() {
+    val sb = StringBuilder()
+    sb.deleteCharAt(sb.length - 1)
+    println(sb)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.StringIndexOutOfBoundsException: Index -1 out of bounds for length 0
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:55)
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:52)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:213)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:210)
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:98)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.lang.String.checkIndex(String.java:4904)
+	at java.base/java.lang.AbstractStringBuilder.deleteCharAt(AbstractStringBuilder.java:1087)
+	at java.base/java.lang.StringBuilder.deleteCharAt(StringBuilder.java:298)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.StringIndexOutOfBoundsException: Index -1 out of bounds for length 0</dt><dd>"Índice -1 fora dos limites para o comprimento 0." O quadro estava vazio, então <code>sb.length - 1</code> deu <code>-1</code>, uma posição que não existe.</dd>
+  <dt>at java.base/java.lang.StringBuilder.deleteCharAt(StringBuilder.java:298)</dt><dd>O <code>StringBuilder</code> é uma classe do Java: o erro foi descoberto lá dentro.</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>A linha do seu programa.</dd>
+</dl>
+<p>Isso acontece com o truque de "apagar a última vírgula" quando o laço não rodou nenhuma vez. <strong>Como consertar:</strong> confira antes, <code>if (sb.isNotEmpty())</code>, ou use o jeito da missão da seção 2 (a vírgula <strong>antes</strong>, menos no primeiro), que nunca precisa apagar nada.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>buildString { … }</code></td><td>Monta e devolve uma <code>String</code></td></tr>
+<tr><td><code>append(x)</code></td><td>Acrescenta <code>x</code> no fim (texto, <code>Char</code>, número…)</td></tr>
+<tr><td><code>appendLine(x)</code></td><td>Acrescenta <code>x</code> e uma quebra de linha</td></tr>
+<tr><td><code>StringBuilder()</code>, <code>StringBuilder("…")</code></td><td>Um quadro vazio / com um texto inicial</td></tr>
+<tr><td><code>sb.toString()</code></td><td>A <code>String</code> com o conteúdo atual</td></tr>
+<tr><td><code>sb.length</code></td><td>Quantos caracteres há</td></tr>
+<tr><td><code>sb.insert(i, x)</code></td><td>Escreve <code>x</code> na posição <code>i</code></td></tr>
+<tr><td><code>sb[i]</code>, <code>sb[i] = c</code></td><td>Lê / troca o caractere da posição <code>i</code></td></tr>
+<tr><td><code>sb.deleteCharAt(i)</code></td><td>Apaga o caractere da posição <code>i</code></td></tr>
+<tr><td><code>sb.replace(i, f, x)</code></td><td>Troca o pedaço de <code>i</code> até antes de <code>f</code> por <code>x</code></td></tr>
+<tr><td><code>sb.setLength(n)</code></td><td>Corta para <code>n</code> caracteres</td></tr>
+<tr><td><code>sb.reverse()</code>, <code>sb.clear()</code></td><td>Inverte / apaga tudo</td></tr>
+<tr><td><code>sb.contentEquals("…")</code></td><td>O conteúdo é igual a este texto?</td></tr>
+<tr><td><code>(1..5).joinToString(", ")</code></td><td>Junta itens com um separador</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>initializer type mismatch: expected 'String', actual 'StringBuilder'.</code></td><td>Faltou <code>.toString()</code></td></tr>
+<tr><td><code>operator '==' cannot be applied to 'StringBuilder' and 'String'.</code></td><td>Compare <code>sb.toString() == "…"</code></td></tr>
+<tr><td><code>warning: expression is unused.</code> dentro do <code>buildString</code></td><td>Faltou o <code>append</code></td></tr>
+<tr><td>O texto aparece na tela, e o resultado sai vazio</td><td><code>println</code> no lugar de <code>appendLine</code></td></tr>
+<tr><td>Uma vírgula sobrando no fim</td><td>Ponha o separador antes (menos no primeiro) ou use <code>joinToString</code></td></tr>
+<tr><td><code>StringIndexOutOfBoundsException: Index -1 out of bounds for length 0</code></td><td>Apagou de um <code>StringBuilder</code> vazio</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para acrescentar a linha <strong>e</strong> a quebra de linha:</p>
+<div class="ex-code">val t = buildString { <input data-answer="appendLine" aria-label="nome da função">("Pão") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para tirar a <code>String</code> pronta de um <code>StringBuilder</code>:</p>
+<div class="ex-code">val texto: String = sb.<input data-answer="toString()" aria-label="conversão para String"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O que <code>(1..3).joinToString("-")</code> devolve?</p>
+<label><input type="radio" name="q3"> <code>1-2-3-</code></label>
+<label><input type="radio" name="q3"> <code>1-2-3</code></label>
+<label><input type="radio" name="q3"> <code>123</code></label>
+<label><input type="radio" name="q3"> <code>[1, 2, 3]</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que sai de <code>println("[" + buildString { println("oi") } + "]")</code>?</p>
+<label><input type="radio" name="q4"> <code>[oi]</code></label>
+<label><input type="radio" name="q4"> Dá erro de compilação</label>
+<label><input type="radio" name="q4"> <code>oi</code> numa linha e <code>[]</code> na outra</label>
+<label><input type="radio" name="q4"> Só <code>[]</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual destas linhas <strong>compila</strong>?</p>
+<label><input type="radio" name="q5"> <code>val sb = StringBuilder("ana"); sb[0] = 'A'</code></label>
+<label><input type="radio" name="q5"> <code>val s = "ana"; s[0] = 'A'</code></label>
+<label><input type="radio" name="q5"> <code>val t: String = StringBuilder("ana")</code></label>
+<label><input type="radio" name="q5"> <code>println(StringBuilder("ana") == "ana")</code></label>
+</div>
+
+<h3>Missão final: o recibo</h3>
+
+<div class="trykotlin" data-goal="outre:^PADARIA DA ANA\n-{14}\nPão 1\nPão 2\nPão 3\nTotal: 3 pães\n*$">
+<p class="try-task"><strong>Missão:</strong> complete o recibo dentro do <code>buildString</code>: depois do título, uma linha de 14 tracinhos (<code>"-".repeat(14)</code>), uma linha <code>Pão 1</code>, <code>Pão 2</code>, <code>Pão 3</code> feita num <code>for (i in 1..3)</code>, e por último <code>Total: 3 pães</code>. Mostre o recibo com <code>println</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val recibo = buildString {
+        appendLine("PADARIA DA ANA")
+    }
+    print(recibo)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val recibo = buildString {
+        appendLine("PADARIA DA ANA")
+        appendLine("-".repeat(14))
+        for (i in 1..3) {
+            appendLine("Pão $i")
+        }
+        append("Total: 3 pães")
+    }
+    println(recibo)
+}
+</pre>
+</div>
+
+<p>No lab, a solução (<code>bf1.kt</code>) mostrou:</p>
+<pre class="term">$ kotlinc bf1.kt -include-runtime -d bf1.jar
+$ java -jar bf1.jar
+PADARIA DA ANA
+--------------
+Pão 1
+Pão 2
+Pão 3
+Total: 3 pães
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>A <code>String</code> não muda: cada <code>+=</code> cria um texto novo. Num laço, prefira <code>buildString</code>.</li>
+  <li><code>buildString { … }</code> entrega um quadro branco: <code>append</code> acrescenta, <code>appendLine</code> acrescenta e pula linha; no fim, sai uma <code>String</code>.</li>
+  <li>Dentro do <code>buildString</code>, só o que passa por <code>append</code> entra no texto; <code>println</code> vai para a tela.</li>
+  <li>O <code>StringBuilder</code> é o quadro em si: <code>insert</code>, <code>sb[i] = c</code>, <code>deleteCharAt</code>, <code>setLength</code>, <code>reverse</code>, <code>clear</code>. Para virar <code>String</code>, <code>toString()</code>.</li>
+  <li>Para itens com separador, <code>joinToString(", ")</code> resolve sem vírgula sobrando.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
