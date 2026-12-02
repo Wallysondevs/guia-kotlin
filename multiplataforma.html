@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Multiplatform — o mesmo código na JVM, Android, iOS, web e nativo | Guia Kotlin</title>
+<meta name="description" content="Kotlin Multiplatform (KMP) para quem nunca programou: código comum (commonMain) e código de cada plataforma (jvmMain, iosMain, jsMain), os alvos JVM, Android, iOS, JS, Wasm e Native, a estabilidade de cada plataforma, expect e actual para ler, e o erro real do kotlinc 2.5 quando expect e actual aparecem num programa comum.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Multiplatform</span></h1>
+
+<p class="intro">A padaria da Ana quer um app para Android, outro para iPhone, um site e um programa para o caixa. As regras são as mesmas em todos: o preço de cada pão, o total do pedido, o desconto da cliente fiel. Escrever essas regras quatro vezes, em quatro linguagens, é quatro vezes mais trabalho e quatro chances de errar. O <strong>Kotlin Multiplatform</strong> (KMP, "Kotlin multiplataforma") deixa escrever essa parte <strong>uma vez só</strong>, em Kotlin, e compilar para cada plataforma. Esta aula é uma visão geral: o que é código comum, o que são alvos e como o <code>expect</code> e o <code>actual</code> ligam as duas partes.</p>
+
+<div class="warning">
+<strong>Página ilustrativa</strong>
+<p>A máquina da Ana usada nas aulas só tem o Kotlin para a JVM (o <code>kotlinc</code> da linha de comando), sem Xcode, sem iPhone e sem um projeto Gradle multiplataforma. O que é de multiplataforma nesta página vem da documentação oficial (<code>kotlinlang.org/docs/multiplatform</code>) e é para <strong>ler</strong>. Os programas em Kotlin puro e o erro do <code>kotlinc</code> foram rodados de verdade no Kotlin 2.5.0 da máquina da Ana.</p>
+</div>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é <strong>código comum</strong> e por que ele não pode usar <code>java.io.File</code>.</li>
+  <li>Os <strong>alvos</strong> (JVM, Android, iOS, JS, Wasm, Native) e como estão de estabilidade.</li>
+  <li>Os <strong>source sets</strong>: <code>commonMain</code>, <code>jvmMain</code>, <code>iosMain</code>…</li>
+  <li>Como ler um <code>expect</code> e os seus <code>actual</code>.</li>
+  <li>O erro real do <code>kotlinc</code> quando <code>expect</code> e <code>actual</code> aparecem num programa comum.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>A ideia: a mesma receita, fornos diferentes</h2>
+<p>A receita do pão francês da Ana é uma só. Na padaria do centro, o forno é a gás; na filial do bairro, é elétrico. A receita diz "asse até dourar"; cada forno tem o seu jeito de chegar lá (o botão do gás, o termostato do elétrico).</p>
+<p>No Multiplatform, a receita é o <strong>código comum</strong>, que vale para todas as plataformas. Os fornos são as <strong>plataformas</strong> (Android, iPhone, navegador…). E, quando a receita precisa de algo que cada forno faz de um jeito, ela diz "aqui, o forno faz isto" (o <code>expect</code>), e cada forno diz como faz (o <code>actual</code>).</p>
+
+<hr>
+
+<h2>1. Código comum</h2>
+<p>Código comum é Kotlin que só usa a linguagem e as bibliotecas multiplataforma (como a biblioteca padrão do Kotlin e o <code>kotlinx.coroutines</code>). As regras da padaria são um bom exemplo: nada de tela, nada de arquivo, só contas.</p>
+
+<pre class="file" data-file="comum.kt">data class Item(val nome: String, val preco: Double, val quantidade: Int)
+
+fun totalDoPedido(itens: List&lt;Item&gt;): Double = itens.sumOf { it.preco * it.quantidade }
+
+fun main() {
+    val pedido = listOf(
+        Item("pão", 0.75, 10),
+        Item("bolo", 12.0, 1),
+    )
+    println("Total: ${totalDoPedido(pedido)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc comum.kt -include-runtime -d comum.jar
+$ java -jar comum.jar
+Total: 19.5
+</pre>
+
+<p>A <code>Item</code> e a <code>totalDoPedido</code> só usam <a href="data-class.html">data class</a>, <code>List</code> e <code>sumOf</code>, que existem em todas as plataformas. Num projeto multiplataforma, elas iriam para a pasta <code>commonMain</code> e funcionariam igual no Android, no iPhone e no navegador. Aqui, compiladas para a JVM, deram o total de 10 pães a 0,75 mais um bolo de 12.</p>
+
+<h3>O que não pode ir no código comum</h3>
+<p>A documentação dá o exemplo: o <code>java.io.File</code> (usado em <a href="arquivos.html">Arquivos</a>) é do JDK, o Java. O código comum também é compilado para código nativo (o do iPhone, por exemplo), onde as classes do JDK não existem. Por isso o compilador recusa este trecho no <code>commonMain</code> de um projeto com alvos nativos e JS (trecho da documentação, para ler):</p>
+
+<pre class="file" data-file="commonMain/kotlin/common.kt">// Não compila no código comum
+fun saudacao() {
+    java.io.File("saudacao.txt").writeText("Olá, Multiplatform!")
+}
+</pre>
+
+<p>O mesmo código, numa pasta só da JVM (<code>jvmMain</code>), compila normalmente.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> este é código comum: roda em qualquer plataforma. Acrescente um item ao pedido (por exemplo, <code>Item("café", 4.5, 2)</code>) e veja o total mudar.</p>
+<pre class="script" data-file="main.kt">data class Item(val nome: String, val preco: Double, val quantidade: Int)
+
+fun totalDoPedido(itens: List&lt;Item&gt;): Double = itens.sumOf { it.preco * it.quantidade }
+
+fun main() {
+    val pedido = listOf(
+        Item("pão", 0.75, 10),
+        Item("bolo", 12.0, 1),
+    )
+    println("Total: ${totalDoPedido(pedido)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Alvos: para onde o Kotlin compila</h2>
+<p>Um <strong>alvo</strong> (<em>target</em>) é uma plataforma para a qual o compilador gera o programa. Cada um produz um tipo diferente de arquivo:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Parte do Kotlin</th><th>Gera</th><th>Para</th></tr>
+<tr><td><strong>Kotlin/JVM</strong></td><td>arquivos <code>.class</code> (num <code>.jar</code>)</td><td>servidores, programas de computador, e o Android (o que este guia usa)</td></tr>
+<tr><td><strong>Kotlin/Native</strong></td><td>programas nativos, sem JVM</td><td>iOS (iPhone), macOS, Linux e outros</td></tr>
+<tr><td><strong>Kotlin/JS</strong></td><td>JavaScript</td><td>navegador e Node.js</td></tr>
+<tr><td><strong>Kotlin/Wasm</strong></td><td>WebAssembly</td><td>navegador</td></tr>
+</table>
+</div>
+
+<p>Num projeto Gradle multiplataforma, os alvos são declarados no bloco <code>kotlin { }</code> do <a href="build-gradle-kts.html"><code>build.gradle.kts</code></a>. Do exemplo da documentação:</p>
+
+<pre class="file" data-file="build.gradle.kts">kotlin {
+    jvm() // declara o alvo JVM
+    iosArm64() // declara o alvo dos iPhones de 64 bits
+}
+</pre>
+
+<p>Para rodar no simulador de iPhone num Mac com Apple Silicon, a documentação acrescenta o alvo <code>iosSimulatorArm64</code>: o <code>iosArm64</code> é só para o aparelho de verdade.</p>
+
+<h3>Como cada plataforma está</h3>
+<p>A página "Stability of supported platforms" da documentação do Multiplatform (atualizada em setembro de 2025) lista a estabilidade da tecnologia de compartilhar código em cada plataforma:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Plataforma</th><th>Nível</th></tr>
+<tr><td>Android</td><td>Stable</td></tr>
+<tr><td>iOS</td><td>Stable</td></tr>
+<tr><td>Desktop (JVM)</td><td>Stable</td></tr>
+<tr><td>Servidor (JVM)</td><td>Stable</td></tr>
+<tr><td>Web com Kotlin/JS</td><td>Stable</td></tr>
+<tr><td>Web com Kotlin/Wasm</td><td>Beta nessa página; o "What's new in Kotlin 2.5.0" anuncia o <strong>Kotlin/Wasm Stable</strong> a partir da 2.5.0 <span class="versao">Kotlin 2.5</span></td></tr>
+<tr><td>watchOS, tvOS</td><td>Beta</td></tr>
+</table>
+</div>
+
+<p>Os níveis, como a documentação explica: <strong>Experimental</strong> ("use só em projetos de brinquedo"), <strong>Alpha</strong> ("por sua conta e risco"), <strong>Beta</strong> ("pode usar; ainda pode mudar") e <strong>Stable</strong> ("pode usar até nos projetos mais conservadores"). O Kotlin Multiplatform como um todo virou Stable na versão 1.9.20, de novembro de 2023 (veja <a href="versoes.html">Versões do Kotlin</a>).</p>
+
+<div class="tip">
+<strong>E as telas?</strong>
+<p>O KMP compartilha a lógica; cada app pode ter a sua tela nativa. Para compartilhar também as telas, existe o <strong>Compose Multiplatform</strong>, da JetBrains, baseado no Kotlin e no Jetpack Compose (veja <a href="android.html">Kotlin e Android</a>). A página de estabilidade lista o Compose Multiplatform como Stable no Android, no iOS e no desktop, e Beta na web com Wasm.</p>
+</div>
+
+<hr>
+
+<h2>3. Source sets: uma pasta para cada grupo de plataformas</h2>
+<p>Um <strong>source set</strong> ("conjunto de código-fonte") é uma pasta de arquivos <code>.kt</code> que compila para alguns alvos. Num projeto com Android e iOS, as pastas ficam assim:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Pasta</th><th>Compila para</th><th>Pode usar</th></tr>
+<tr><td><code>src/commonMain</code></td><td>todos os alvos declarados</td><td>só Kotlin e bibliotecas multiplataforma</td></tr>
+<tr><td><code>src/androidMain</code>, <code>src/jvmMain</code></td><td>só o Android, só a JVM</td><td>também as bibliotecas do Java e do Android</td></tr>
+<tr><td><code>src/iosMain</code></td><td>os alvos do iOS (aparelho e simulador)</td><td>também as bibliotecas da Apple</td></tr>
+<tr><td><code>src/jsMain</code></td><td>só o JS</td><td>também as do navegador</td></tr>
+<tr><td><code>src/commonTest</code>, <code>src/jvmTest</code>…</td><td>os testes de cada grupo</td><td>a biblioteca <code>kotlin.test</code> (veja <a href="testes.html">Testes</a>)</td></tr>
+</table>
+</div>
+
+<p>A regra de ouro da documentação: o código de uma plataforma <strong>enxerga</strong> o código comum (o <code>jvmMain</code> usa o que está no <code>commonMain</code>), mas o comum <strong>não enxerga</strong> o de uma plataforma. Ao compilar para a JVM, o Kotlin junta o <code>commonMain</code> e o <code>jvmMain</code> e gera os <code>.class</code> dos dois.</p>
+
+<div class="note">
+<strong>Nomes de arquivo</strong>
+<p>As <a href="estilo.html">convenções do Kotlin</a> pedem um sufixo com o nome da plataforma nos arquivos com funções soltas fora do <code>commonMain</code>: <code>commonMain/kotlin/Plataforma.kt</code>, <code>jvmMain/kotlin/Plataforma.jvm.kt</code>, <code>iosMain/kotlin/Plataforma.ios.kt</code>. Dois <code>Plataforma.kt</code> no mesmo pacote virariam duas classes <code>PlataformaKt</code> na JVM, e a JVM não aceita duas classes com o mesmo nome.</p>
+</div>
+
+<hr>
+
+<h2>4. <code>expect</code> e <code>actual</code></h2>
+<p>Às vezes o código comum precisa de algo que cada plataforma faz de um jeito: o nome do aparelho, um número aleatório seguro, a data de hoje no formato do sistema. Para isso existem duas <a href="ref-palavras-reservadas.html">palavras modificadoras</a>:</p>
+<ul>
+  <li><code>expect</code> ("espere"), no <code>commonMain</code>: "toda plataforma vai ter isto". Só a declaração, <strong>sem</strong> o corpo.</li>
+  <li><code>actual</code> ("de fato"), em cada pasta de plataforma: "aqui está como esta plataforma faz". Com o corpo.</li>
+</ul>
+<p>O exemplo da documentação monta uma "identidade" com o nome do usuário e o número do processo. Com os nomes em português, e para ler:</p>
+
+<pre class="file" data-file="commonMain/kotlin/Identidade.kt">package identidade
+
+class Identidade(val usuario: String, val processo: Long)
+
+expect fun montarIdentidade(): Identidade
+</pre>
+
+<pre class="file" data-file="jvmMain/kotlin/Identidade.jvm.kt">package identidade
+
+import java.lang.System
+import java.lang.ProcessHandle
+
+actual fun montarIdentidade() = Identidade(
+    System.getProperty("user.name") ?: "None",
+    ProcessHandle.current().pid()
+)
+</pre>
+
+<pre class="file" data-file="nativeMain/kotlin/Identidade.native.kt">package identidade
+
+import kotlinx.cinterop.toKString
+import platform.posix.getlogin
+import platform.posix.getpid
+
+actual fun montarIdentidade() = Identidade(
+    getlogin()?.toKString() ?: "None",
+    getpid().toLong()
+)
+</pre>
+
+<dl class="anatomy">
+  <dt>expect fun montarIdentidade(): Identidade</dt><dd>A promessa, no código comum: "existe uma função <code>montarIdentidade</code> que devolve uma <code>Identidade</code>". Sem chaves, sem corpo. O resto do código comum já pode chamá-la.</dd>
+  <dt>actual fun montarIdentidade() = …</dt><dd>O cumprimento da promessa, em cada plataforma, no <strong>mesmo pacote</strong> (<code>package identidade</code>).</dd>
+  <dt>java.lang.System, ProcessHandle</dt><dd>Na JVM, o <code>actual</code> usa as classes do Java.</dd>
+  <dt>platform.posix.getlogin, getpid</dt><dd>No código nativo, ele usa as funções do sistema operacional (POSIX), que o Kotlin/Native traz prontas.</dd>
+</dl>
+
+<p>Segundo a documentação, o compilador confere que todo <code>expect</code> tem um <code>actual</code> em cada plataforma, que o <code>expect</code> não tem corpo e que os dois estão no mesmo pacote. Ao gerar o programa de cada plataforma, ele junta cada par numa declaração só.</p>
+
+<div class="tip">
+<strong>Antes de usar <code>expect</code></strong>
+<p>Muitas vezes, uma <a href="interfaces.html">interface</a> resolve o mesmo problema sem palavra nova: o código comum declara a interface, e cada plataforma entrega uma classe que a implementa. A missão do fim da aula faz isso em Kotlin puro.</p>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>expect</code> e <code>actual</code> num programa comum</strong>
+<p>A Ana tentou o <code>expect</code> e o <code>actual</code> num arquivo só, compilado como os programas do guia:</p>
+<pre class="file" data-file="main.kt">expect fun plataforma(): String
+
+actual fun plataforma(): String = "JVM"
+
+fun main() {
+    println("Olá da padaria, rodando em ${plataforma()}!")
+}
+</pre>
+<pre class="term" data-cwd="~/mp">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:1:1: error: 'expect' and 'actual' declarations can be used only in multiplatform projects. Learn more about Kotlin Multiplatform: https://kotl.in/multiplatform-setup
+expect fun plataforma(): String
+^^^^^^
+main.kt:1:12: error: plataforma: 'expect' and corresponding 'actual' are declared in the same module.
+expect fun plataforma(): String
+           ^^^^^^^^^^
+main.kt:3:1: error: 'expect' and 'actual' declarations can be used only in multiplatform projects. Learn more about Kotlin Multiplatform: https://kotl.in/multiplatform-setup
+actual fun plataforma(): String = "JVM"
+^^^^^^
+main.kt:3:12: error: plataforma: 'expect' and corresponding 'actual' are declared in the same module.
+actual fun plataforma(): String = "JVM"
+           ^^^^^^^^^^
+main.kt:6:43: error: overload resolution ambiguity between candidates:
+expect fun plataforma(): String
+actual fun plataforma(): String
+    println("Olá da padaria, rodando em ${plataforma()}!")
+                                          ^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<ul>
+  <li><code>'expect' and 'actual' declarations can be used only in multiplatform projects</code>: "declarações <code>expect</code> e <code>actual</code> só podem ser usadas em projetos multiplataforma". O <code>kotlinc</code> sozinho compila um programa de uma plataforma só (a JVM).</li>
+  <li><code>'expect' and corresponding 'actual' are declared in the same module</code>: "o <code>expect</code> e o <code>actual</code> estão no mesmo módulo". Eles precisam ficar em pastas diferentes (o comum e a plataforma).</li>
+  <li><code>overload resolution ambiguity</code>: "ambiguidade": para o compilador, ficaram duas funções <code>plataforma()</code> com a mesma cara, e ele não sabe qual chamar.</li>
+</ul>
+<p><strong>Como consertar:</strong> <code>expect</code> e <code>actual</code> só num projeto Gradle multiplataforma, com o <code>expect</code> no <code>commonMain</code> e cada <code>actual</code> na pasta da sua plataforma. Num programa de terminal, use uma interface, como na missão abaixo.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>expect</code> sem o <code>actual</code> de uma plataforma (ilustrativo)</strong>
+<p>Se o projeto declara os alvos <code>jvm()</code> e <code>iosArm64()</code> e só a pasta da JVM tem o <code>actual</code>, o compilador acusa a falta na hora de compilar para o iOS: toda promessa do código comum tem de ser cumprida em <strong>todas</strong> as plataformas. A IDE também marca esse caso, e o ícone na margem leva do <code>expect</code> aos seus <code>actual</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Termo</th><th>O que é</th></tr>
+<tr><td>Kotlin Multiplatform (KMP)</td><td>Compartilhar código Kotlin entre plataformas</td></tr>
+<tr><td>Código comum</td><td>Kotlin que só usa bibliotecas multiplataforma (fica no <code>commonMain</code>)</td></tr>
+<tr><td>Alvo (<em>target</em>)</td><td>Uma plataforma de destino: <code>jvm()</code>, <code>iosArm64()</code>, <code>iosSimulatorArm64()</code>, JS, <code>wasmJs</code>…</td></tr>
+<tr><td>Source set</td><td>Uma pasta de código para um grupo de alvos: <code>commonMain</code>, <code>jvmMain</code>, <code>iosMain</code>…</td></tr>
+<tr><td><code>expect</code></td><td>No código comum: a declaração sem corpo que cada plataforma tem de cumprir</td></tr>
+<tr><td><code>actual</code></td><td>Em cada plataforma: a versão de verdade, no mesmo pacote</td></tr>
+<tr><td>Kotlin/Native</td><td>Kotlin compilado para programa nativo (iOS, macOS, Linux…)</td></tr>
+<tr><td>Kotlin/JS, Kotlin/Wasm</td><td>Kotlin compilado para JavaScript e para WebAssembly (web)</td></tr>
+<tr><td>Compose Multiplatform</td><td>As telas do Compose em Android, iOS, desktop e web</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A pasta do código comum</h3>
+<p>Qual é o nome do source set do código que compila para todos os alvos?</p>
+<div class="ex-code"><input data-answer="commonMain" aria-label="nome do source set"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A promessa e o cumprimento</h3>
+<p>Complete: no código comum vai o <code>expect</code>; em cada plataforma vai o…</p>
+<div class="ex-code"><input data-answer="actual" aria-label="palavra"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Por que o <code>java.io.File</code> não pode ser usado no <code>commonMain</code>?</p>
+<label><input type="radio" name="q3"> Porque o Kotlin proíbe arquivos</label>
+<label><input type="radio" name="q3"> Porque é do JDK, e o código comum também é compilado para plataformas sem o JDK</label>
+<label><input type="radio" name="q3"> Porque só funciona no Windows</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual parte do Kotlin gera programas para o iPhone?</p>
+<label><input type="radio" name="q4"> Kotlin/JVM</label>
+<label><input type="radio" name="q4"> Kotlin/JS</label>
+<label><input type="radio" name="q4"> Kotlin/Native</label>
+</div>
+
+<h3>Missão final: a "plataforma" com uma interface</h3>
+
+<div class="trykotlin" data-goal="out:Olá da padaria, rodando em JVM!;;src:class PlataformaJvm\s*:\s*Plataforma">
+<p class="try-task"><strong>Missão:</strong> o "código comum" já declara a interface <code>Plataforma</code> e usa <code>PlataformaJvm()</code>, mas a classe não existe, e o programa não compila. Crie a "parte da plataforma": <code>class PlataformaJvm : Plataforma</code> com <code>override val nome = "JVM"</code>. A saída deve ser <code>Olá da padaria, rodando em JVM!</code>.</p>
+<pre class="script" data-file="main.kt">// "código comum"
+interface Plataforma {
+    val nome: String
+}
+
+fun saudacao(plataforma: Plataforma): String = "Olá da padaria, rodando em ${plataforma.nome}!"
+
+// "código da plataforma": falta a classe PlataformaJvm
+
+fun main() {
+    println(saudacao(PlataformaJvm()))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">// "código comum"
+interface Plataforma {
+    val nome: String
+}
+
+fun saudacao(plataforma: Plataforma): String = "Olá da padaria, rodando em ${plataforma.nome}!"
+
+// "código da plataforma"
+class PlataformaJvm : Plataforma {
+    override val nome = "JVM"
+}
+
+fun main() {
+    println(saudacao(PlataformaJvm()))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O <strong>Kotlin Multiplatform</strong> compartilha código Kotlin entre Android, iOS, desktop, servidor e web; ficou Stable na 1.9.20.</li>
+  <li>O <strong>código comum</strong> (<code>commonMain</code>) só usa Kotlin e bibliotecas multiplataforma: nada de <code>java.io.File</code>.</li>
+  <li>Os <strong>alvos</strong> são declarados no <code>kotlin { }</code> do <code>build.gradle.kts</code> (<code>jvm()</code>, <code>iosArm64()</code>…). Kotlin/JVM, Kotlin/Native, Kotlin/JS e Kotlin/Wasm geram o programa de cada plataforma; o Kotlin/Wasm ficou Stable na 2.5.0.</li>
+  <li><code>expect</code> (no comum, sem corpo) e <code>actual</code> (em cada plataforma, no mesmo pacote) ligam as duas partes. Fora de um projeto multiplataforma, o <code>kotlinc</code> recusa os dois.</li>
+  <li>Uma interface implementada por cada plataforma costuma resolver o mesmo problema sem <code>expect</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
