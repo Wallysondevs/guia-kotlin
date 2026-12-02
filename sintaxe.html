@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Instruções, Blocos e Chaves — sem ponto e vírgula, uma instrução por linha | Guia Kotlin</title>
+<meta name="description" content="As regras de escrita do Kotlin para quem nunca programou: instruções na ordem, uma por linha, sem ponto e vírgula (e o que acontece se você puser um), duas instruções na mesma linha, quando uma instrução continua na linha de baixo (a armadilha do + 3), blocos entre chaves, recuo de 4 espaços e os erros reais do Kotlin 2.5.0 (chave sobrando, instrução fora do main, expression is unused).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Instruções, Blocos e Chaves</span></h1>
+
+<p class="intro">Todo idioma tem regras de escrita: em português, a frase começa com maiúscula e termina com ponto. O Kotlin também tem as suas, e elas são poucas: cada <strong>instrução</strong> fica na sua linha, não precisa de ponto e vírgula, e as instruções que andam juntas ficam num <strong>bloco</strong> entre chaves. Nesta aula você vê cada regra, o que acontece quando ela é quebrada e uma armadilha famosa, em que o programa roda mas faz a conta errada.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma <strong>instrução</strong>, e por que a ordem delas importa.</li>
+  <li>Por que o Kotlin não precisa de <code>;</code>, o que acontece se você puser um e quando ele é necessário.</li>
+  <li>Quando uma instrução pode continuar na linha de baixo, e a armadilha do <code>+</code> no começo da linha.</li>
+  <li>O que é um <strong>bloco</strong>, para que servem as chaves <code>{ }</code> e como um bloco fica dentro de outro.</li>
+  <li>O recuo de 4 espaços e os espaços que o Kotlin ignora.</li>
+  <li>Os erros reais: duas instruções coladas, chave sobrando e instrução fora do <code>main</code>.</li>
+</ul>
+</div>
+
+<p>Os programas desta aula rodaram na máquina da Ana com o <strong>Kotlin 2.5.0</strong>, na pasta <code>~/sintaxe</code>.</p>
+
+<hr>
+
+<h2>A ideia: frases e parágrafos</h2>
+<p>Um texto em português é feito de <strong>frases</strong>, e as frases se juntam em <strong>parágrafos</strong>. Um programa em Kotlin é parecido:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>No texto</th><th>No Kotlin</th></tr>
+<tr><td>Uma frase: uma ideia completa</td><td>Uma <strong>instrução</strong>: uma ordem completa, como <code>println("Oi")</code></td></tr>
+<tr><td>O ponto final, que separa as frases</td><td>O <strong>fim da linha</strong>, que separa as instruções</td></tr>
+<tr><td>Um parágrafo: frases sobre o mesmo assunto</td><td>Um <strong>bloco</strong>: instruções entre <code>{</code> e <code>}</code> que pertencem à mesma coisa</td></tr>
+<tr><td>O recuo da primeira linha do parágrafo</td><td>O <strong>recuo</strong> de 4 espaços, que mostra o que está dentro de cada bloco</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>1. Instruções, na ordem</h2>
+<p>Uma instrução é uma ordem completa para o computador. As instruções do <code>main</code> rodam uma depois da outra, de cima para baixo, como os passos de uma receita:</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    println("1. Ligar o forno")
+    println("2. Misturar a massa")
+    println("3. Assar o pão")
+}
+</pre>
+
+<pre class="term">$ cd ~/sintaxe
+$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+1. Ligar o forno
+2. Misturar a massa
+3. Assar o pão
+</pre>
+
+<p>Troque duas linhas de lugar e a saída troca junto. O computador não "entende" que se deve ligar o forno antes de assar: ele segue a ordem em que você escreveu.</p>
+
+<hr>
+
+<h2>2. Sem ponto e vírgula</h2>
+<p>Em linguagens como Java, C e JavaScript, toda instrução termina com <code>;</code>. No Kotlin, <strong>o fim da linha já termina a instrução</strong>, e o <code>;</code> é dispensado. Mas o que acontece se você, por costume, puser um?</p>
+
+<pre class="file" data-file="ponto.kt">fun main() {
+    println("Pão francês");
+    println("Café");
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc ponto.kt -include-runtime -d ponto.jar
+$ echo $?
+0
+$ java -jar ponto.jar
+Pão francês
+Café
+</pre>
+
+<p>Nada de errado: compilou sem erro e <strong>sem aviso</strong>, e rodou igual. O <code>;</code> no fim da linha é permitido, só que não serve para nada. As convenções do Kotlin (<em>Kotlin Coding Conventions</em>, o guia de estilo oficial) pedem para <strong>não</strong> usar: o código fica mais limpo, e quem lê sabe na hora que é Kotlin. Editores como o IntelliJ IDEA marcam esse <code>;</code> como desnecessário.</p>
+
+<h3>Duas instruções na mesma linha</h3>
+<p>O <code>;</code> tem um uso de verdade: separar duas instruções escritas na <strong>mesma</strong> linha.</p>
+
+<pre class="file" data-file="mesma.kt">fun main() {
+    println("Pão francês"); println("Café")
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc mesma.kt -include-runtime -d mesma.jar
+$ java -jar mesma.jar
+Pão francês
+Café
+</pre>
+
+<p>Funciona, mas fica mais difícil de ler. A regra do guia (e das convenções do Kotlin) é <strong>uma instrução por linha</strong>. Sem o <code>;</code>, as duas instruções coladas dão erro (veja "Quando dá errado").</p>
+
+<div class="trykotlin" data-goal="out:Café;;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: alguém escreveu duas instruções coladas na mesma linha. Rode, leia o erro e conserte do jeito recomendado: uma instrução por linha.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println("Pão francês") println("Café")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Pão francês")
+    println("Café")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Uma instrução em várias linhas</h2>
+<p>Às vezes uma instrução é comprida demais para uma linha. O Kotlin deixa continuar na linha de baixo quando é <strong>óbvio</strong> que ela ainda não terminou: a linha acaba num parêntese aberto, numa vírgula, ou num sinal como <code>+</code> que ainda espera alguma coisa.</p>
+
+<pre class="file" data-file="longo.kt">fun main() {
+    println(
+        "Padaria do Bairro: pão francês, pão de queijo e café com leite"
+    )
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc longo.kt -include-runtime -d longo.jar
+$ java -jar longo.jar
+Padaria do Bairro: pão francês, pão de queijo e café com leite
+</pre>
+
+<p>O <code>(</code> no fim da linha 2 deixou a instrução aberta, e ela só terminou no <code>)</code> da linha 4. O mesmo vale para uma conta que termina a linha com <code>+</code>. Aqui, o <code>val total = …</code> guarda o resultado da conta num nome, <code>total</code> (você vai aprender o <code>val</code> na aula <a href="val-var.html">Variáveis</a>):</p>
+
+<pre class="file" data-file="continua.kt">fun main() {
+    val total = 3 * 2 +
+        3
+    print("Total: ")
+    println(total)
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc continua.kt -include-runtime -d continua.jar
+$ java -jar continua.jar
+Total: 9
+</pre>
+
+<p>3 pães de R$ 2, mais um café de R$ 3: 9. Certo.</p>
+
+<h3>A armadilha: o <code>+</code> no começo da linha</h3>
+<p>Agora a Ana quebrou a mesma conta em outro lugar, com o <code>+</code> no <strong>começo</strong> da linha de baixo:</p>
+
+<pre class="file" data-file="quebrou.kt">fun main() {
+    val total = 3 * 2
+        + 3
+    print("Total: ")
+    println(total)
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc quebrou.kt -include-runtime -d quebrou.jar
+quebrou.kt:3:9: warning: expression is unused.
+        + 3
+        ^^^
+$ echo $?
+0
+$ java -jar quebrou.jar
+Total: 6
+</pre>
+
+<p>O total saiu <strong>6</strong>, e não 9. O que aconteceu: a linha 2, <code>val total = 3 * 2</code>, é uma instrução completa sozinha. O Kotlin a encerrou no fim da linha, como sempre. Aí a linha 3, <code>+ 3</code>, virou uma instrução <strong>separada</strong>: "o número 3 positivo", que não é guardado em lugar nenhum. O <code>kotlinc</code> até avisou, com <code>warning: expression is unused.</code> ("a expressão não é usada"), apontando a linha 3, mas como é só um aviso, gerou o <code>.jar</code> do mesmo jeito.</p>
+<p><strong>Regra:</strong> ao quebrar uma conta, deixe o sinal no <strong>fim</strong> da linha de cima (<code>3 * 2 +</code>), ou ponha a conta inteira entre parênteses. E leia os avisos do <code>kotlinc</code>.</p>
+
+<hr>
+
+<h2>4. Blocos e chaves</h2>
+<p>Um <strong>bloco</strong> é um grupo de instruções entre <code>{</code> e <code>}</code>. Você já conhece um: o corpo do <code>main</code>. Blocos aparecem em todo lugar onde um grupo de instruções pertence a uma coisa só. Este programa tem um bloco dentro de outro. O <code>if</code> ("se") roda o bloco dele só se a condição for verdadeira (aula <a href="if-else.html">if e else</a>):</p>
+
+<pre class="file" data-file="blocos.kt">fun main() {
+    val paes = 12
+    println("Abrindo a padaria")
+    if (paes &gt; 0) {
+        println("Tem pão!")
+        println("Pode atender a fila")
+    }
+    println("Fim do dia")
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc blocos.kt -include-runtime -d blocos.jar
+$ java -jar blocos.jar
+Abrindo a padaria
+Tem pão!
+Pode atender a fila
+Fim do dia
+</pre>
+
+<dl class="anatomy">
+  <dt>fun main() {</dt><dd>Abre o bloco do <code>main</code>: tudo até o <code>}</code> da última linha.</dd>
+  <dt>    if (paes &gt; 0) {</dt><dd>Abre um segundo bloco, <strong>dentro</strong> do primeiro: as instruções que só rodam "se tiver mais de 0 pães".</dd>
+  <dt>        println("Tem pão!")</dt><dd>Dentro dos dois blocos: 8 espaços de recuo (4 do <code>main</code> e mais 4 do <code>if</code>).</dd>
+  <dt>    }</dt><dd>Fecha o bloco do <code>if</code>. Ele fica alinhado com a linha que o abriu.</dd>
+  <dt>    println("Fim do dia")</dt><dd>De volta ao bloco do <code>main</code>: roda sempre.</dd>
+  <dt>}</dt><dd>Fecha o bloco do <code>main</code>: o programa acaba aqui.</dd>
+</dl>
+
+<p>Com <code>val paes = 0</code>, o bloco do <code>if</code> inteiro é pulado, as duas linhas de uma vez:</p>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc blocos0.kt -include-runtime -d blocos0.jar
+$ java -jar blocos0.jar
+Abrindo a padaria
+Fim do dia
+</pre>
+
+<p>É para isso que serve o bloco: dizer ao Kotlin quais instruções andam juntas. Cada <code>{</code> precisa do seu <code>}</code>, e eles se fecham na ordem inversa da abertura: o último aberto é o primeiro fechado, como caixas uma dentro da outra.</p>
+
+<h3>Onde fica a chave de abrir</h3>
+<p>No Kotlin, o costume é deixar a <code>{</code> no fim da linha que abre o bloco: <code>fun main() {</code>. O Kotlin também aceita a chave sozinha na linha de baixo, como alguns programadores de C# fazem:</p>
+
+<pre class="file" data-file="chaveabaixo.kt">fun main()
+{
+    println("Bom dia!")
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc chaveabaixo.kt -include-runtime -d chaveabaixo.jar
+$ java -jar chaveabaixo.jar
+Bom dia!
+</pre>
+
+<p>Funciona, mas as convenções do Kotlin pedem a chave na mesma linha, e é assim em todo o guia.</p>
+
+<hr>
+
+<h2>5. Recuo e espaços</h2>
+<p>Para o compilador, o recuo <strong>não faz diferença</strong>. Este programa, sem recuo nenhum, compila e roda igual ao da seção 4:</p>
+
+<pre class="file" data-file="semrecuo.kt">fun main() {
+val paes = 12
+println("Abrindo a padaria")
+if (paes &gt; 0) {
+println("Tem pão!")
+}
+println("Fim do dia")
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc semrecuo.kt -include-runtime -d semrecuo.jar
+$ java -jar semrecuo.jar
+Abrindo a padaria
+Tem pão!
+Fim do dia
+</pre>
+
+<p>Mas tente descobrir, só de olhar, quais linhas estão dentro do <code>if</code>. O recuo é para as <strong>pessoas</strong>: ele desenha os blocos. A convenção do Kotlin é <strong>4 espaços</strong> por nível (não use a tecla <kbd>Tab</kbd> misturada com espaços).</p>
+<p>Espaços entre os pedaços de uma instrução também são livres:</p>
+
+<pre class="file" data-file="espacos.kt">fun main() {
+    println ( "Oi" )
+    println(  2+3  )
+}
+</pre>
+
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc espacos.kt -include-runtime -d espacos.jar
+$ java -jar espacos.jar
+Oi
+5
+</pre>
+
+<p>Compilou e rodou, mas o jeito recomendado é <code>println("Oi")</code> e <code>println(2 + 3)</code>: nome colado no parêntese e um espaço de cada lado dos sinais de conta. Dentro das aspas é diferente: lá, cada espaço aparece na tela.</p>
+
+<hr>
+
+<h2 id="formas">Formas de escrever, e qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Funciona?</th><th>Recomendado</th></tr>
+<tr><td>Uma instrução por linha, sem <code>;</code></td><td>Sim</td><td><strong>Sim</strong>: é o padrão do Kotlin</td></tr>
+<tr><td><code>;</code> no fim da linha</td><td>Sim (sem aviso no <code>kotlinc</code>)</td><td>Não: não serve para nada</td></tr>
+<tr><td>Duas instruções na mesma linha com <code>;</code></td><td>Sim</td><td>Não: uma por linha é mais fácil de ler</td></tr>
+<tr><td>Instrução longa quebrada depois de <code>(</code>, <code>,</code> ou de um sinal</td><td>Sim</td><td>Sim, quando a linha fica longa demais</td></tr>
+<tr><td>Conta quebrada com o sinal no começo da linha de baixo</td><td>Compila, com aviso, e calcula <strong>errado</strong></td><td>Nunca</td></tr>
+<tr><td><code>{</code> no fim da linha que abre o bloco</td><td>Sim</td><td><strong>Sim</strong></td></tr>
+<tr><td><code>{</code> sozinha na linha de baixo</td><td>Sim</td><td>Não, no Kotlin</td></tr>
+<tr><td>Recuo de 4 espaços por nível</td><td>Sim (o compilador ignora o recuo)</td><td><strong>Sim</strong></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Duas instruções coladas, sem <code>;</code></strong>
+<pre class="file" data-file="junto.kt">fun main() {
+    println("Pão francês") println("Café")
+}
+</pre>
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc junto.kt -include-runtime -d junto.jar
+junto.kt:2:28: error: unresolved reference 'println' on receiver of type 'Unit'.
+    println("Pão francês") println("Café")
+                           ^^^^^^^
+$ echo $?
+1
+</pre>
+<p>A mensagem é estranha: "referência não resolvida: <code>println</code> num receptor do tipo <code>Unit</code>". Sem o fim da linha nem um <code>;</code> entre as duas, o Kotlin tentou ler tudo como uma instrução só: entendeu o segundo <code>println</code> como uma função que estaria sendo chamada <strong>sobre o resultado</strong> do primeiro (um jeito de escrever chamado <em>infix</em>, que você vai ver em <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>). O resultado do primeiro <code>println</code> é "nada", que no Kotlin se chama <code>Unit</code> (aula <a href="any-unit-nothing.html">Any, Unit e Nothing</a>), e o <code>Unit</code> não tem nenhum <code>println</code>. O <code>^^^^^^^</code> aponta o segundo <code>println</code>, na coluna 28. <strong>Como consertar:</strong> uma instrução por linha.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma chave a mais</strong>
+<pre class="file" data-file="sobra.kt">fun main() {
+    println("Bom dia!")
+}
+}
+</pre>
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc sobra.kt -include-runtime -d sobra.jar
+sobra.kt:4:1: error: syntax error: Expecting a top level declaration.
+}
+^
+</pre>
+<p>A chave da linha 3 já fechou o <code>main</code>. A da linha 4 sobrou, do lado de fora de tudo, onde o Kotlin só espera declarações (como <code>fun …</code>): "era esperada uma declaração de nível superior". <strong>Como consertar:</strong> apague a chave que sobra. Com o recuo certinho, fica fácil ver qual <code>}</code> fecha qual <code>{</code>. (A chave que <strong>falta</strong> dá <code>Expecting '}'</code>, como na aula <a href="primeiro-programa.html">Seu Primeiro Programa</a>.)</p>
+</div>
+
+<div class="cenario">
+<strong>Instrução fora do <code>main</code></strong>
+<pre class="file" data-file="fora.kt">println("Bom dia!")
+fun main() {
+}
+</pre>
+<pre class="term" data-cwd="~/sintaxe">$ kotlinc fora.kt -include-runtime -d fora.jar
+fora.kt:1:1: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+^^^^^^^
+fora.kt:1:8: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+       ^
+fora.kt:1:9: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+        ^
+fora.kt:1:10: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+         ^^^^^^^^
+fora.kt:1:18: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+                 ^
+fora.kt:1:19: error: syntax error: Expecting a top level declaration.
+println("Bom dia!")
+                  ^
+</pre>
+<p>Seis erros iguais, um para cada pedaço da linha 1: <code>println</code>, <code>(</code>, <code>"</code>, o texto, <code>"</code> e <code>)</code>. Num arquivo <code>.kt</code>, as instruções que <strong>fazem</strong> alguma coisa (como mostrar um texto) têm de estar dentro de uma função. Fora delas, só cabem declarações: <code>fun</code>, e mais tarde <code>val</code>, <code>class</code> e outras. <strong>Como consertar:</strong> leve o <code>println</code> para dentro das chaves do <code>main</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O aviso que ninguém leu</strong>
+<p>O <code>warning: expression is unused.</code> da seção 3 é o tipo de aviso que não se pode ignorar: o programa rodou e mostrou <code>Total: 6</code> em vez de 9, sem nenhum erro. Sempre que o <code>kotlinc</code> disser que uma expressão não é usada, procure uma linha que deveria fazer parte da instrução de cima.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Regra</th><th>Exemplo</th></tr>
+<tr><td>Uma instrução por linha; o fim da linha a encerra</td><td><code>println("Pão")</code></td></tr>
+<tr><td><code>;</code> só para separar instruções na mesma linha (evite)</td><td><code>println("a"); println("b")</code></td></tr>
+<tr><td>A instrução continua se a linha acabar em <code>(</code>, <code>,</code> ou num sinal</td><td><code>val total = 3 * 2 +</code><br><code>    3</code></td></tr>
+<tr><td>Bloco: instruções entre chaves</td><td><code>if (paes &gt; 0) { … }</code></td></tr>
+<tr><td>Cada <code>{</code> tem a sua <code>}</code>; fecham na ordem inversa</td><td><code>fun main() { if (…) { … } }</code></td></tr>
+<tr><td><code>{</code> no fim da linha que abre o bloco</td><td><code>fun main() {</code></td></tr>
+<tr><td>Recuo de 4 espaços por nível</td><td>8 espaços dentro de um <code>if</code> dentro do <code>main</code></td></tr>
+<tr><td>Fora das funções, só declarações</td><td><code>fun …</code>, <code>val …</code>, <code>class …</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>unresolved reference '…' on receiver of type 'Unit'</code></td><td>Duas instruções coladas na mesma linha</td></tr>
+<tr><td><code>Expecting a top level declaration</code></td><td>Chave sobrando, ou instrução fora de uma função</td></tr>
+<tr><td><code>Expecting '}'</code></td><td>Chave faltando</td></tr>
+<tr><td><code>warning: expression is unused</code></td><td>Uma linha que devia continuar a de cima (como o <code>+ 3</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O separador</h3>
+<p>Qual caractere separa duas instruções escritas na mesma linha?</p>
+<div class="ex-code">println("a")<input data-answer=";" aria-label="separador de instruções"> println("b")</div>
+</div>
+
+<div class="exercise">
+<h3>2. O recuo</h3>
+<p>Quantos espaços de recuo tem uma linha que está dentro de um <code>if</code>, que por sua vez está dentro do <code>main</code>?</p>
+<div class="ex-code"><input data-answer="8" aria-label="número de espaços"> espaços</div>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">3. O que acontece com <code>println("Oi");</code>, com ponto e vírgula no fim?</p>
+<label><input type="radio" name="q3"> Compila e roda normalmente: o <code>;</code> é permitido, mas desnecessário</label>
+<label><input type="radio" name="q3"> Erro de compilação</label>
+<label><input type="radio" name="q3"> Mostra <code>Oi;</code></label>
+<label><input type="radio" name="q3"> O programa para depois dessa linha</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. A Ana escreveu <code>val total = 10</code> numa linha e <code>    - 4</code> na linha de baixo. Quanto vale <code>total</code>?</p>
+<label><input type="radio" name="q4"> 6</label>
+<label><input type="radio" name="q4"> Dá erro de compilação</label>
+<label><input type="radio" name="q4"> 10, e o <code>kotlinc</code> avisa que a expressão da linha de baixo não é usada</label>
+<label><input type="radio" name="q4"> -4</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Para que serve o recuo de 4 espaços?</p>
+<label><input type="radio" name="q5"> Sem ele, o <code>kotlinc</code> dá erro</label>
+<label><input type="radio" name="q5"> Para as pessoas enxergarem os blocos; o compilador o ignora</label>
+<label><input type="radio" name="q5"> Ele substitui as chaves</label>
+<label><input type="radio" name="q5"> Deixa o programa mais rápido</label>
+</div>
+
+<h3>Missão final: a conta que saiu errada</h3>
+
+<div class="trykotlin" data-goal="out:Total: 9">
+<p class="try-task"><strong>Missão:</strong> este é o programa da armadilha: ele mostra <code>Total: 6</code>, mas 3 pães de R$ 2 e um café de R$ 3 dão 9. Conserte a quebra de linha da conta (sem apagar o <code>+ 3</code>) para mostrar <code>Total: 9</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val total = 3 * 2
+        + 3
+    print("Total: ")
+    println(total)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val total = 3 * 2 +
+        3
+    print("Total: ")
+    println(total)
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Total: 9</code>. Juntar tudo numa linha só (<code>val total = 3 * 2 + 3</code>) também cumpre a missão.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <strong>instrução</strong> é uma ordem completa; as do <code>main</code> rodam de cima para baixo, na ordem escrita.</li>
+  <li>O fim da linha encerra a instrução: o Kotlin não precisa de <code>;</code>. Pôr um no fim é permitido e inútil; ele só serve para separar duas instruções na mesma linha (evite).</li>
+  <li>Uma instrução continua na linha de baixo se a linha acabar em <code>(</code>, <code>,</code> ou num sinal. Com o sinal no <strong>começo</strong> da linha de baixo, a conta sai errada e o <code>kotlinc</code> só avisa: <code>expression is unused</code>.</li>
+  <li>Um <strong>bloco</strong> é um grupo de instruções entre <code>{ }</code>; blocos ficam um dentro do outro e cada <code>{</code> tem a sua <code>}</code>.</li>
+  <li>O recuo de 4 espaços é para as pessoas: o compilador o ignora, mas é ele que mostra os blocos.</li>
+  <li>Fora das funções só cabem declarações (<code>fun</code>, <code>val</code>, <code>class</code>): um <code>println</code> solto dá <code>Expecting a top level declaration</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
