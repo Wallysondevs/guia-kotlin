@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Quantidade Variável de Argumentos (vararg) — somar(vararg valores: Double) | Guia Kotlin</title>
+<meta name="description" content="vararg em Kotlin para quem nunca programou: uma função que aceita zero, um ou muitos argumentos, o parâmetro que vira um Array (Array&lt;out String&gt;, DoubleArray, IntArray), vararg junto com outros parâmetros, o operador spread * para passar um array, as funções prontas que usam vararg (maxOf, format, arrayOf) e os erros reais do Kotlin 2.5 (array sem *, Array&lt;Int&gt; × IntArray, multiple vararg parameters, List no lugar de Array, ArrayIndexOutOfBoundsException e NaN).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Quantidade Variável de Argumentos (vararg)</span></h1>
+
+<p class="intro">A função <code>total(preco, quantidade)</code> recebe sempre dois valores. Mas e o caixa da padaria, que precisa somar os preços de uma compra? Uma cliente leva um pão; outra, três coisas; outra, dez. Escrever <code>somar2</code>, <code>somar3</code>, <code>somar10</code> não faz sentido. Para isso o Kotlin tem o <code>vararg</code> (de <em>variable number of arguments</em>, "quantidade variável de argumentos"): um parâmetro que aceita quantos valores a chamada quiser mandar, de nenhum a muitos.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como declarar um parâmetro <code>vararg</code> e chamar a função com 0, 1 ou muitos argumentos.</li>
+  <li>Que, dentro da função, o parâmetro é um <strong>array</strong> (uma fileira de valores), e qual é o tipo dele: <code>Array&lt;out String&gt;</code>, <code>DoubleArray</code>, <code>IntArray</code>.</li>
+  <li>Como juntar um <code>vararg</code> com outros parâmetros.</li>
+  <li>O operador <strong>spread</strong> <code>*</code>, para passar um array que você já tem.</li>
+  <li>Funções prontas que você já usa e que têm <code>vararg</code>.</li>
+  <li>Os erros reais: array sem <code>*</code>, <code>Array&lt;Int&gt;</code> no lugar de <code>IntArray</code>, dois <code>vararg</code>, lista no lugar de array, e a função chamada sem nenhum valor.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a cestinha do caixa</h2>
+<p>No caixa da padaria tem uma cestinha. A cliente põe nela o que vai levar: um pão, ou três coisas, ou nada (só veio perguntar o preço). O caixa não precisa saber antes quantas coisas vêm: ele pega a cestinha e passa item por item.</p>
+<p>Um parâmetro <code>vararg</code> é essa cestinha. Na chamada, você põe quantos valores quiser, separados por vírgula. Dentro da função, eles chegam todos juntos, numa fileira, e a função passa por eles com um <a href="for.html">for</a>.</p>
+
+<hr>
+
+<h2>1. O primeiro <code>vararg</code></h2>
+
+<pre class="file" data-file="somar.kt">fun somar(vararg valores: Double): Double {
+    var total = 0.0
+    for (valor in valores) {
+        total += valor
+    }
+    return total
+}
+
+fun main() {
+    println(somar(0.75))
+    println(somar(0.75, 6.0, 4.5))
+    println(somar(6.0, 6.0, 6.0, 6.0, 6.0))
+    println(somar())
+}
+</pre>
+
+<pre class="term">$ kotlinc somar.kt -include-runtime -d somar.jar
+$ java -jar somar.jar
+0.75
+11.25
+30.0
+0.0
+</pre>
+
+<dl class="anatomy">
+  <dt>vararg valores: Double</dt><dd>A palavra <code>vararg</code> antes do parâmetro diz: "aqui podem vir vários <code>Double</code>". O tipo (<code>Double</code>) é o de <strong>cada</strong> valor.</dd>
+  <dt>for (valor in valores)</dt><dd>Dentro da função, <code>valores</code> é a fileira com tudo o que veio. O <code>for</code> passa por um de cada vez, e o <code>total += valor</code> vai somando (<a href="atribuicao.html">Atribuição e Incremento</a>).</dd>
+  <dt>somar(0.75) … somar(6.0, 6.0, 6.0, 6.0, 6.0)</dt><dd>A mesma função aceitou 1, 3 e 5 argumentos.</dd>
+  <dt>somar() → 0.0</dt><dd>E aceitou <strong>nenhum</strong>: a fileira veio vazia, o <code>for</code> não rodou nenhuma vez e o total ficou no valor inicial, <code>0.0</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;src:vararg;;out:Total: 11.25">
+<p class="try-task"><strong>Missão:</strong> a <code>somar</code> aceita só dois preços, e a chamada com três não compila (rode para ver o <code>too many arguments</code>). Troque os parâmetros por <code>vararg valores: Double</code> e some com um <code>for</code>, como no exemplo acima.</p>
+<pre class="script" data-file="main.kt">fun somar(a: Double, b: Double): Double {
+    return a + b
+}
+
+fun main() {
+    println("Total: ${somar(0.75, 6.0, 4.5)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun somar(vararg valores: Double): Double {
+    var total = 0.0
+    for (valor in valores) {
+        total += valor
+    }
+    return total
+}
+
+fun main() {
+    println("Total: ${somar(0.75, 6.0, 4.5)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Dentro da função: um array</h2>
+<p>A "fileira" que chega no parâmetro tem nome: é um <strong>array</strong>, uma sequência de valores numerados a partir do zero. Arrays têm aula própria (<a href="arrays.html">Arrays</a>); por enquanto, bastam três coisas: o <code>for</code>, o <code>.size</code> (quantos valores vieram) e os colchetes, que pegam um valor pela posição:</p>
+
+<pre class="file" data-file="dentro.kt">fun mostrarItens(vararg itens: String) {
+    println("Quantidade: ${itens.size}")
+    if (itens.size &gt; 0) {
+        println("Primeiro: ${itens[0]}")
+    }
+    for (item in itens) {
+        println("- $item")
+    }
+}
+
+fun main() {
+    mostrarItens("pão", "leite", "café")
+    mostrarItens()
+}
+</pre>
+
+<pre class="term">$ kotlinc dentro.kt -include-runtime -d dentro.jar
+$ java -jar dentro.jar
+Quantidade: 3
+Primeiro: pão
+- pão
+- leite
+- café
+Quantidade: 0
+</pre>
+
+<dl class="anatomy">
+  <dt>itens.size</dt><dd>Quantos valores vieram: 3 na primeira chamada, 0 na segunda.</dd>
+  <dt>itens[0]</dt><dd>O primeiro valor (a contagem começa no 0; o segundo seria <code>itens[1]</code>). O <code>if</code> protege a linha: sem nenhum item, não existe posição 0 (veja o que acontece em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>mostrarItens()</dt><dd>Sem itens, só a quantidade aparece: o <code>if</code> foi falso e o <code>for</code> não rodou.</dd>
+</dl>
+
+<h3>O tipo do parâmetro</h3>
+<p>Qual é o tipo exato de <code>itens</code> e de <code>valores</code>? O jeito mais fácil de descobrir é pedir ao <code>kotlinc</code>: guardar o parâmetro numa variável de outro tipo, e ler a mensagem.</p>
+
+<pre class="file" data-file="tipo.kt">fun mostrarItens(vararg itens: String) {
+    val texto: String = itens
+}
+
+fun somar(vararg valores: Double) {
+    val numero: Double = valores
+}
+
+fun main() {
+    mostrarItens("pão")
+    somar(1.0)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipo.kt -include-runtime -d tipo.jar
+tipo.kt:2:25: error: initializer type mismatch: expected 'String', actual 'Array&lt;out String&gt;'.
+    val texto: String = itens
+                        ^^^^^
+tipo.kt:6:26: error: initializer type mismatch: expected 'Double', actual 'DoubleArray'.
+    val numero: Double = valores
+                         ^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>Array&lt;out String&gt;</dt><dd>Com <code>vararg itens: String</code>, o parâmetro é um <code>Array&lt;out String&gt;</code>: "um array de <code>String</code>". O <code>&lt;String&gt;</code> diz o tipo de cada valor (<a href="genericos.html">Genéricos</a>). O <code>out</code> quer dizer que a função pode <strong>ler</strong> os valores com segurança; os detalhes ficam para <a href="variancia.html">Variância (in e out)</a>.</dd>
+  <dt>DoubleArray</dt><dd>Com <code>vararg valores: Double</code>, o parâmetro é um <code>DoubleArray</code>, um array especial para números, mais rápido na JVM. O mesmo vale para os outros números: <code>vararg x: Int</code> vira <code>IntArray</code>, <code>vararg x: Long</code> vira <code>LongArray</code>. Essa diferença importa quando você passa um array pronto (seção 4).</dd>
+</dl>
+
+<hr>
+
+<h2>3. <code>vararg</code> com outros parâmetros</h2>
+<p>A função pode ter parâmetros comuns e um <code>vararg</code>. O costume é deixar o <code>vararg</code> por <strong>último</strong>: os primeiros argumentos vão para os parâmetros comuns, e todo o resto cai na cestinha.</p>
+
+<pre class="file" data-file="pedido.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente (itens: ${itens.size})")
+    for (item in itens) {
+        println("  $item")
+    }
+}
+
+fun main() {
+    pedido("Bia", "pão francês", "manteiga")
+    pedido("Caio", "sonho")
+    pedido("Dona Rosa")
+}
+</pre>
+
+<pre class="term">$ kotlinc pedido.kt -include-runtime -d pedido.jar
+$ java -jar pedido.jar
+Pedido de Bia (itens: 2)
+  pão francês
+  manteiga
+Pedido de Caio (itens: 1)
+  sonho
+Pedido de Dona Rosa (itens: 0)
+</pre>
+
+<p>O primeiro texto sempre vai para o <code>cliente</code>; os seguintes, para os <code>itens</code>. A Dona Rosa só passou o nome: o <code>cliente</code> é obrigatório, os itens não.</p>
+
+<p>Se o <code>vararg</code> não for o último, os parâmetros que vêm depois dele só podem ser passados <strong>com nome</strong> (<a href="argumentos-nomeados.html">Argumentos Nomeados</a>), porque, sem nome, tudo cairia na cestinha:</p>
+
+<pre class="file" data-file="depois.kt">fun etiquetas(vararg produtos: String, loja: String) {
+    for (produto in produtos) {
+        println("$produto - $loja")
+    }
+}
+
+fun main() {
+    etiquetas("caderno", "lápis", loja = "Lojinha da Ana")
+}
+</pre>
+
+<pre class="term">$ kotlinc depois.kt -include-runtime -d depois.jar
+$ java -jar depois.jar
+caderno - Lojinha da Ana
+lápis - Lojinha da Ana
+</pre>
+
+<p>Funciona, mas é fácil esquecer o nome (o erro está em <a href="#errado">Quando dá errado</a>). Prefira o <code>vararg</code> no fim.</p>
+
+<hr>
+
+<h2>4. O spread <code>*</code>: passando um array pronto</h2>
+<p>Às vezes os valores já estão juntos, num array. A Ana tem o "pedido do dia" guardado num <code>arrayOf</code> e quer passar para a <code>pedido</code>. Ela não pode passar o array direto, porque a função espera textos soltos. O <strong>operador spread</strong> (<em>spread</em> = "espalhar"), um <code>*</code> antes do array, despeja os valores do array na chamada, como se tivessem sido escritos um por um:</p>
+
+<pre class="file" data-file="spread.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    val doDia = arrayOf("pão francês", "café")
+    pedido("Bia", *doDia)
+    pedido("Caio", "sonho", *doDia, "bolo")
+}
+</pre>
+
+<pre class="term">$ kotlinc spread.kt -include-runtime -d spread.jar
+$ java -jar spread.jar
+Pedido de Bia: pão francês, café
+Pedido de Caio: sonho, pão francês, café, bolo
+</pre>
+
+<dl class="anatomy">
+  <dt>arrayOf("pão francês", "café")</dt><dd>Cria um array com dois textos (um <code>Array&lt;String&gt;</code>).</dd>
+  <dt>*doDia</dt><dd>O spread: <code>pedido("Bia", *doDia)</code> é o mesmo que <code>pedido("Bia", "pão francês", "café")</code>. Este <code>*</code> não tem nada a ver com a multiplicação: ele só aparece assim, colado no array, dentro de uma chamada.</dd>
+  <dt>"sonho", *doDia, "bolo"</dt><dd>Dá para misturar valores soltos e arrays espalhados, em qualquer ordem. O Caio ficou com quatro itens.</dd>
+  <dt>itens.joinToString()</dt><dd>Junta os valores do array num texto só, separados por vírgula e espaço (<a href="listas-metodos.html">Métodos de Lista</a>).</dd>
+</dl>
+
+<p>Com números, o array tem de ser do tipo especial que o <code>vararg</code> usa: para <code>vararg valores: Double</code>, um <code>DoubleArray</code>, criado com <code>doubleArrayOf</code>:</p>
+
+<pre class="file" data-file="spreadnum.kt">fun somar(vararg valores: Double): Double {
+    var total = 0.0
+    for (valor in valores) {
+        total += valor
+    }
+    return total
+}
+
+fun main() {
+    val precos = doubleArrayOf(0.75, 6.0, 4.5)
+    println(somar(*precos))
+    println(somar(10.0, *precos))
+}
+</pre>
+
+<pre class="term">$ kotlinc spreadnum.kt -include-runtime -d spreadnum.jar
+$ java -jar spreadnum.jar
+11.25
+21.25
+</pre>
+
+<p>Para <code>vararg</code> de <code>Int</code>, o par é <code>intArrayOf</code>. Usar <code>arrayOf(10, 20)</code> nesse caso dá erro de tipo, mostrado em <a href="#errado">Quando dá errado</a>.</p>
+
+<div class="trykotlin" data-goal="semerro;;src:\*doDia;;out:Pedido de Bia: pão francês, café">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a <code>pedido</code> espera textos soltos, e recebeu o array inteiro. Ponha o spread <code>*</code> antes do <code>doDia</code> na chamada.</p>
+<pre class="script" data-file="main.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    val doDia = arrayOf("pão francês", "café")
+    pedido("Bia", doDia)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    val doDia = arrayOf("pão francês", "café")
+    pedido("Bia", *doDia)
+}
+</pre>
+</div>
+
+<div class="note">
+<strong>Com nome, o <code>vararg</code> recebe o array direto</strong>
+<p>Quando o <code>vararg</code> é passado como argumento nomeado (<code>itens = …</code>), o Kotlin 2 espera o array inteiro, sem o <code>*</code>:</p>
+<pre class="file" data-file="nomeado.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    pedido(cliente = "Bia", itens = arrayOf("pão", "leite"))
+    pedido(cliente = "Caio", itens = *arrayOf("sonho"))
+}
+</pre>
+<pre class="term">$ kotlinc nomeado.kt -include-runtime -d nomeado.jar
+nomeado.kt:7:38: warning: redundant spread (*) operator.
+    pedido(cliente = "Caio", itens = *arrayOf("sonho"))
+                                     ^
+$ java -jar nomeado.jar
+Pedido de Bia: pão, leite
+Pedido de Caio: sonho
+</pre>
+<p>Os dois funcionaram; o segundo ganhou o aviso "operador spread (<code>*</code>) redundante". E um valor solto com nome (<code>itens = "café"</code>) não é aceito: o <code>kotlinc</code> responde <code>assigning single elements to varargs in named form is prohibited</code> ("atribuir elementos soltos a varargs na forma nomeada é proibido"). Use <code>itens = arrayOf("café")</code>.</p>
+</div>
+
+<hr>
+
+<h2>5. Funções prontas que usam <code>vararg</code></h2>
+<p>Você já usou várias funções com <code>vararg</code> sem saber. O <code>arrayOf</code> é uma delas: é por isso que ele aceita quantos valores você quiser. Outras:</p>
+
+<pre class="file" data-file="prontas.kt">fun main() {
+    println(maxOf(3, 8, 5, 2))
+    println("%s levou %d pães".format("Bia", 10))
+    val nomes = arrayOf("Bia", "Caio", "Duda")
+    println(nomes.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc prontas.kt -include-runtime -d prontas.jar
+$ java -jar prontas.jar
+8
+Bia levou 10 pães
+3
+</pre>
+
+<dl class="anatomy">
+  <dt>maxOf(3, 8, 5, 2)</dt><dd>"O maior de": tem versões para dois e para três números, e uma com <code>vararg</code>, para quantos você quiser.</dd>
+  <dt>"…".format("Bia", 10)</dt><dd>O <code>format</code> recebe um <code>vararg</code> com os valores que vão entrar no lugar de cada <code>%s</code> (texto) e <code>%d</code> (inteiro), na ordem (<a href="format.html">Formatando Números</a>).</dd>
+  <dt>arrayOf("Bia", "Caio", "Duda")</dt><dd>Recebe um <code>vararg</code> e devolve o array. O <code>listOf</code>, que você vai ver em <a href="listas.html">Listas</a>, é igual.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>Para "somar os preços de uma compra", a função pode receber os preços de dois jeitos:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Declaração</th><th>Chamada</th><th>Quando usar</th></tr>
+<tr><td><code>fun somar(vararg valores: Double)</code></td><td><code>somar(0.75, 6.0, 4.5)</code></td><td>Quando quem chama escreve os valores na hora, soltos, como no <code>maxOf</code> e no <code>arrayOf</code>.</td></tr>
+<tr><td><code>fun somar(valores: DoubleArray)</code></td><td><code>somar(doubleArrayOf(0.75, 6.0, 4.5))</code></td><td>Quando os valores já vivem juntos num array (lidos de um arquivo, por exemplo). Não precisa de <code>*</code>.</td></tr>
+<tr><td><code>fun somar(valores: List&lt;Double&gt;)</code></td><td><code>somar(listOf(0.75, 6.0, 4.5))</code></td><td>O mais comum em programas maiores, quando os dados estão numa lista (<a href="listas.html">Listas</a>).</td></tr>
+</table>
+</div>
+
+<p>O <code>vararg</code> é para a <strong>comodidade de quem chama</strong>. Se a chamada quase sempre vai passar um array ou uma lista que já existe, um parâmetro comum do tipo array ou lista é mais simples.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Passou o array sem o <code>*</code></strong>
+<pre class="file" data-file="semestrela.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    val doDia = arrayOf("pão francês", "café")
+    pedido("Bia", doDia)
+}
+</pre>
+<pre class="term">$ kotlinc semestrela.kt -include-runtime -d semestrela.jar
+semestrela.kt:7:19: error: argument type mismatch: actual type is 'Array&lt;String&gt;', but 'String' was expected.
+    pedido("Bia", doDia)
+                  ^^^^^
+</pre>
+<p>"O tipo real é <code>'Array&lt;String&gt;'</code>, mas era esperado <code>'String'</code>." Cada valor da cestinha tem de ser um <code>String</code>, e o <code>doDia</code> é o array inteiro. O Kotlin não espalha sozinho. <strong>Como consertar:</strong> <code>pedido("Bia", *doDia)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>Array&lt;Int&gt;</code> onde se espera <code>IntArray</code></strong>
+<pre class="file" data-file="arrayint.kt">fun somarPaes(vararg quantidades: Int): Int {
+    var total = 0
+    for (q in quantidades) {
+        total += q
+    }
+    return total
+}
+
+fun main() {
+    val manha = arrayOf(10, 20)
+    println(somarPaes(*manha))
+}
+</pre>
+<pre class="term">$ kotlinc arrayint.kt -include-runtime -d arrayint.jar
+arrayint.kt:11:24: error: argument type mismatch: actual type is 'Array&lt;Int&gt;', but 'IntArray' was expected.
+    println(somarPaes(*manha))
+                       ^^^^^
+</pre>
+<p>O <code>*</code> está lá, mas o array é do tipo errado. Um <code>vararg</code> de <code>Int</code> é um <code>IntArray</code> (seção 2), e <code>arrayOf(10, 20)</code> cria um <code>Array&lt;Int&gt;</code>, que é outra coisa. <strong>Como consertar:</strong> <code>val manha = intArrayOf(10, 20)</code>, ou converta: <code>*manha.toIntArray()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma lista no lugar do array</strong>
+<pre class="file" data-file="lista.kt">fun pedido(cliente: String, vararg itens: String) {
+    println("Pedido de $cliente: ${itens.joinToString()}")
+}
+
+fun main() {
+    val compras = listOf("pão", "leite")
+    pedido("Bia", *compras.toTypedArray())
+    pedido("Caio", *compras)
+}
+</pre>
+<pre class="term">$ kotlinc lista.kt -include-runtime -d lista.jar
+lista.kt:8:21: error: argument type mismatch: actual type is 'List&lt;String&gt;', but 'Array&lt;out String&gt;' was expected.
+    pedido("Caio", *compras)
+                    ^^^^^^^
+</pre>
+<p>O spread só funciona com arrays. A linha 7 está certa: o <code>toTypedArray()</code> transforma a lista num array antes de espalhar. A linha 8 tentou espalhar a lista direto. A mensagem mostra de novo o tipo do <code>vararg</code>, <code>Array&lt;out String&gt;</code>. <strong>Como consertar:</strong> <code>*compras.toTypedArray()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Dois <code>vararg</code> na mesma função</strong>
+<pre class="file" data-file="doisvararg.kt">fun pedido(vararg itens: String, vararg quantidades: Int) {
+    println(itens.size)
+}
+
+fun main() {
+    pedido("pão")
+}
+</pre>
+<pre class="term">$ kotlinc doisvararg.kt -include-runtime -d doisvararg.jar
+doisvararg.kt:1:12: error: multiple vararg parameters are prohibited.
+fun pedido(vararg itens: String, vararg quantidades: Int) {
+           ^^^^^^
+doisvararg.kt:1:34: error: multiple vararg parameters are prohibited.
+fun pedido(vararg itens: String, vararg quantidades: Int) {
+                                 ^^^^^^
+</pre>
+<p>"Vários parâmetros <code>vararg</code> são proibidos." Só pode haver uma cestinha por função: com duas, o Kotlin não saberia onde termina uma e começa a outra. <strong>Como consertar:</strong> um <code>vararg</code> só, e o outro como array comum (<code>quantidades: IntArray</code>), ou junte os dados (<code>vararg itens: Pair&lt;String, Int&gt;</code>, de <a href="pair-desestruturacao.html">Pair</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Parâmetro depois do <code>vararg</code>, sem nome</strong>
+<pre class="file" data-file="depoissemnome.kt">fun etiquetas(vararg produtos: String, loja: String) {
+    for (produto in produtos) {
+        println("$produto - $loja")
+    }
+}
+
+fun main() {
+    etiquetas("caderno", "lápis", "Lojinha da Ana")
+}
+</pre>
+<pre class="term">$ kotlinc depoissemnome.kt -include-runtime -d depoissemnome.jar
+depoissemnome.kt:8:5: error: no value passed for parameter 'loja'.
+    etiquetas("caderno", "lápis", "Lojinha da Ana")
+    ^^^^^^^^^
+</pre>
+<p>Os três textos caíram na cestinha dos <code>produtos</code> (até a <code>"Lojinha da Ana"</code>), e a <code>loja</code> ficou vazia. <strong>Como consertar:</strong> <code>loja = "Lojinha da Ana"</code> na chamada, ou, melhor, mude a ordem da declaração: <code>fun etiquetas(loja: String, vararg produtos: String)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um valor de outro tipo no meio</strong>
+<pre class="file" data-file="tipomisturado.kt">fun somar(vararg valores: Double): Double {
+    var total = 0.0
+    for (valor in valores) {
+        total += valor
+    }
+    return total
+}
+
+fun main() {
+    println(somar(0.75, 6, 4.5))
+}
+</pre>
+<pre class="term">$ kotlinc tipomisturado.kt -include-runtime -d tipomisturado.jar
+tipomisturado.kt:10:25: error: argument type mismatch: actual type is 'Int', but 'Double' was expected.
+    println(somar(0.75, 6, 4.5))
+                        ^
+</pre>
+<p>Todo valor da cestinha tem de ser do tipo declarado. O <code>6</code> é <code>Int</code>, e o Kotlin não o transforma em <code>Double</code> sozinho (o mesmo caso de <a href="parametros.html">Parâmetros e Retorno</a>). <strong>Como consertar:</strong> <code>6.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou sem nenhum valor (e a função contava com um)</strong>
+<p>O <code>vararg</code> sempre aceita zero valores. Se a função supõe que veio pelo menos um, o erro só aparece com o programa rodando:</p>
+<pre class="file" data-file="vazio.kt">fun primeiro(vararg itens: String): String {
+    return itens[0]
+}
+
+fun main() {
+    println(primeiro("pão", "leite"))
+    println(primeiro())
+}
+</pre>
+<pre class="term">$ kotlinc vazio.kt -include-runtime -d vazio.jar
+$ java -jar vazio.jar
+pão
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0
+	at VazioKt.primeiro(vazio.kt:2)
+	at VazioKt.main(vazio.kt:7)
+	at VazioKt.main(vazio.kt)
+$ echo $?
+1
+</pre>
+<p>A primeira chamada mostrou <code>pão</code>. A segunda parou o programa com uma <strong>exceção</strong>: <code>ArrayIndexOutOfBoundsException</code>, "índice do array fora dos limites": "Índice 0 fora dos limites para tamanho 0". O array veio vazio e não tem posição 0. As linhas <code>at</code> mostram o caminho: a exceção nasceu na <code>primeiro</code> (linha 2), chamada pelo <code>main</code> (linha 7). <strong>Como consertar:</strong> confira o <code>itens.size</code> antes, ou exija o primeiro valor com um parâmetro comum: <code>fun primeiro(item: String, vararg outros: String)</code>.</p>
+<p>Com números, a surpresa pode ser silenciosa. Uma média sem notas divide <code>0.0</code> por <code>0</code>:</p>
+<pre class="file" data-file="media.kt">fun media(vararg notas: Double): Double {
+    var soma = 0.0
+    for (nota in notas) {
+        soma += nota
+    }
+    return soma / notas.size
+}
+
+fun main() {
+    println(media(8.0, 9.0, 7.0))
+    println(media())
+}
+</pre>
+<pre class="term">$ kotlinc media.kt -include-runtime -d media.jar
+$ java -jar media.jar
+8.0
+NaN
+</pre>
+<p>Nada de exceção: com <code>Double</code>, <code>0.0 / 0</code> dá <code>NaN</code> (<em>Not a Number</em>, "não é um número"), e o programa segue em frente com esse valor estranho. <strong>Como consertar:</strong> trate o caso vazio no começo, <code>if (notas.size == 0) return 0.0</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>fun f(vararg itens: String)</code></td><td>Aceita 0, 1 ou muitos <code>String</code>; dentro, <code>itens</code> é um <code>Array&lt;out String&gt;</code></td></tr>
+<tr><td><code>vararg valores: Double</code> / <code>Int</code></td><td>Dentro, um <code>DoubleArray</code> / <code>IntArray</code></td></tr>
+<tr><td><code>itens.size</code>, <code>itens[0]</code>, <code>for (i in itens)</code></td><td>Quantos vieram, o primeiro, um de cada vez</td></tr>
+<tr><td><code>fun f(cliente: String, vararg itens: String)</code></td><td>Parâmetros comuns antes, <code>vararg</code> no fim</td></tr>
+<tr><td><code>f("Bia", *doDia)</code></td><td>Spread: espalha um array na chamada</td></tr>
+<tr><td><code>*doubleArrayOf(…)</code>, <code>*intArrayOf(…)</code></td><td>O array certo para <code>vararg</code> de números</td></tr>
+<tr><td><code>*lista.toTypedArray()</code></td><td>Espalhar uma lista</td></tr>
+<tr><td><code>f(itens = arrayOf(…))</code></td><td>Com nome, o array vai sem <code>*</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete a declaração</h3>
+<p>Complete para a função aceitar quantos nomes vierem:</p>
+<div class="ex-code">fun saudarTodos(<input data-answer="vararg" aria-label="palavra do parâmetro variável"> nomes: String) { for (n in nomes) println("Oi, $n!") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete o spread</h3>
+<p>A turma está num array: <code>val turma = arrayOf("Bia", "Caio")</code>. Complete a chamada:</p>
+<div class="ex-code">saudarTodos(<input data-answer="*turma" aria-label="argumento com spread">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun contar(vararg itens: String) = itens.size
+
+fun main() {
+    val doDia = arrayOf("pão", "café")
+    println(contar("bolo", *doDia, "leite"))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="4" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>fun somar(vararg valores: Int)</code>, qual chamada <strong>não</strong> compila?</p>
+<label><input type="radio" name="q4"> <code>somar()</code></label>
+<label><input type="radio" name="q4"> <code>somar(*intArrayOf(1, 2))</code></label>
+<label><input type="radio" name="q4"> <code>somar(*arrayOf(1, 2))</code></label>
+<label><input type="radio" name="q4"> <code>somar(1, 2, 3)</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Dentro de <code>fun pedido(vararg itens: String)</code>, qual é o tipo de <code>itens</code>?</p>
+<label><input type="radio" name="q5"> <code>Array&lt;out String&gt;</code></label>
+<label><input type="radio" name="q5"> <code>String</code></label>
+<label><input type="radio" name="q5"> <code>List&lt;String&gt;</code></label>
+<label><input type="radio" name="q5"> <code>StringArray</code></label>
+</div>
+
+<h3>Missão final: a média de cada aluno</h3>
+
+<div class="trykotlin" data-goal="semerro;;src:vararg\s+notas;;out:Bia: 8.0;;out:Caio: 5.5;;out:Duda: 9.5">
+<p class="try-task"><strong>Missão:</strong> cada aluno fez um número diferente de provas. Escreva a função <code>media(vararg notas: Double): Double</code>, que soma as notas com um <code>for</code> e devolve a soma dividida por <code>notas.size</code>. O <code>main</code> já está pronto; repare que as notas da Duda estão num <code>DoubleArray</code> e chegam com o spread.</p>
+<pre class="script" data-file="main.kt">// escreva aqui a função media
+
+fun main() {
+    println("Bia: ${media(8.0, 9.0, 7.0)}")
+    println("Caio: ${media(5.0, 6.0)}")
+    val provasDuda = doubleArrayOf(10.0, 9.0)
+    println("Duda: ${media(*provasDuda)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun media(vararg notas: Double): Double {
+    var soma = 0.0
+    for (nota in notas) {
+        soma += nota
+    }
+    return soma / notas.size
+}
+
+fun main() {
+    println("Bia: ${media(8.0, 9.0, 7.0)}")
+    println("Caio: ${media(5.0, 6.0)}")
+    val provasDuda = doubleArrayOf(10.0, 9.0)
+    println("Duda: ${media(*provasDuda)}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Bia: 8.0</code>, <code>Caio: 5.5</code> e <code>Duda: 9.5</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>vararg</code> antes de um parâmetro faz a função aceitar quantos valores vierem, inclusive nenhum.</li>
+  <li>Dentro da função, o parâmetro é um array: <code>Array&lt;out String&gt;</code> para textos, <code>DoubleArray</code>/<code>IntArray</code> para números. Use <code>for</code>, <code>.size</code> e <code>[0]</code>.</li>
+  <li>Só um <code>vararg</code> por função, de preferência no fim; parâmetros depois dele só com nome.</li>
+  <li>O spread <code>*</code> espalha um array numa chamada: <code>pedido("Bia", *doDia)</code>. Para números, use <code>doubleArrayOf</code>/<code>intArrayOf</code>; para listas, <code>*lista.toTypedArray()</code>.</li>
+  <li>Zero valores é sempre possível: confira o <code>.size</code> antes de pegar o <code>[0]</code> ou de dividir.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
