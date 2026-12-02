@@ -71,7 +71,7 @@ true
   <dt>runCatching { "12".toInt() }</dt><dd>Roda o código entre chaves (um <a href="lambdas.html">lambda</a>). Se der certo, guarda o valor; se lançar uma exceção, guarda a exceção. Nos dois casos, o programa <strong>continua</strong>.</dd>
   <dt>val bom</dt><dd>O tipo da variável é <code>Result&lt;Int&gt;</code>: "um resultado que, se der certo, tem um <code>Int</code>". O <code>&lt;Int&gt;</code> é um tipo genérico, como o de <code>List&lt;Int&gt;</code> (veja <a href="genericos.html">Genéricos</a>).</dd>
   <dt>Success(12)</dt><dd>Como o <code>Result</code> aparece no <code>println</code> quando deu certo: "sucesso, com o valor 12".</dd>
-  <dt>Failure(java.lang.NumberFormatException: …)</dt><dd>Quando deu errado: "falha", com a exceção guardada dentro. Nenhum stack trace, nenhum programa parado.</dd>
+  <dt>Failure(…)</dt><dd>Quando deu errado: "falha", com a exceção guardada dentro (aqui, a <code>NumberFormatException</code> e a mensagem dela). Nenhum stack trace, nenhum programa parado.</dd>
   <dt>isSuccess, isFailure</dt><dd>"É sucesso?", "é falha?": <code>true</code> ou <code>false</code>, para usar num <code>if</code>.</dd>
 </dl>
 
