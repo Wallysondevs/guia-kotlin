@@ -208,12 +208,12 @@ fun main() {
 <div class="table-wrap">
 <table class="ref">
 <tr><th>Pacote</th><th>O que tem (exemplos)</th></tr>
-<tr><td><code>kotlin.*</code></td><td>Os tipos básicos (<code>Int</code>, <code>String</code>, <code>Boolean</code>), <code>maxOf</code>, <code>require</code>, <code>check</code>, <code>error</code></td></tr>
+<tr><td><code>kotlin.*</code></td><td>Os tipos básicos (<code>Int</code>, <code>String</code>, <code>Boolean</code>), <code>require</code>, <code>check</code>, <code>error</code>, <code>repeat</code></td></tr>
 <tr><td><code>kotlin.text.*</code></td><td><code>uppercase()</code>, <code>trim()</code>, <code>toIntOrNull()</code>, <code>buildString</code></td></tr>
 <tr><td><code>kotlin.collections.*</code></td><td><code>listOf</code>, <code>mutableListOf</code>, <code>mapOf</code>, <code>joinToString</code>, <code>filter</code></td></tr>
 <tr><td><code>kotlin.ranges.*</code></td><td>As faixas <code>1..3</code>, <code>until</code>, <code>step</code>, <code>coerceIn</code></td></tr>
 <tr><td><code>kotlin.io.*</code></td><td><code>println</code>, <code>print</code>, <code>readln</code></td></tr>
-<tr><td><code>kotlin.comparisons.*</code>, <code>kotlin.sequences.*</code>, <code>kotlin.annotation.*</code></td><td>Comparações (<code>compareBy</code>), sequências, anotações</td></tr>
+<tr><td><code>kotlin.comparisons.*</code>, <code>kotlin.sequences.*</code>, <code>kotlin.annotation.*</code></td><td>Comparações (<code>maxOf</code>, <code>minOf</code>, <code>compareBy</code>), sequências, anotações</td></tr>
 <tr><td><code>java.lang.*</code> e <code>kotlin.jvm.*</code></td><td>Na JVM: as classes básicas do Java (<code>Math</code>, <code>StringBuilder</code>, <code>Thread</code>)</td></tr>
 </table>
 </div>
@@ -239,7 +239,7 @@ ANA
 io
 </pre>
 
-<p>Nenhum <code>import</code>, e tudo compilou. O <code>Math.max</code> e o <code>StringBuilder</code> são do Java (pacote <code>java.lang</code>), e mesmo assim vêm sozinhos. O <code>kotlin.math</code> <strong>não</strong> está na lista: por isso o <code>sqrt</code> precisou de <code>import</code> e o <code>maxOf</code> (do pacote <code>kotlin</code>) não.</p>
+<p>Nenhum <code>import</code>, e tudo compilou. O <code>Math.max</code> e o <code>StringBuilder</code> são do Java (pacote <code>java.lang</code>), e mesmo assim vêm sozinhos. O <code>kotlin.math</code> <strong>não</strong> está na lista: por isso o <code>sqrt</code> precisou de <code>import</code> e o <code>maxOf</code> (do pacote <code>kotlin.comparisons</code>, que está na lista) não.</p>
 
 <h3>Classes também se importam</h3>
 <p>O <code>import</code> não é só para funções. As datas do calendário são a classe <code>LocalDate</code>, do pacote <code>java.time</code> do Java:</p>
