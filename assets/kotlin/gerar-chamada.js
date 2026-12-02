@@ -154,7 +154,11 @@
     // funções da biblioteca
     if (K.GLOBAIS.indexOf(nome) >= 0 || K.IMPORTS[nome]) {
       if (!this.importado(nome)) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
-      if (K.GLOBAIS.indexOf(nome) < 0) { this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null"); }
+      if (K.GLOBAIS.indexOf(nome) < 0) {
+        // importado certo, mas o editor não tem: roda e avisa (não é erro do programa)
+        if (K.IMPORTS[nome]) return R("$R.naoTem(" + q(nome) + ")", null);
+        this.erro("unresolved reference '" + nome + "'.", e.cal.p, e.cal.f); return R("null");
+      }
       return this.chamarGlobal(nome, e, esc);
     }
     if (K.OBJ_GLOBAIS && K.OBJ_GLOBAIS[nome] !== undefined) {
@@ -325,7 +329,9 @@
         // pelos tipos estáticos dos argumentos
         var tipos = e.args.map(function (a) { return self.tipoExpr(a.e, esc); });
         var c2 = cand.filter(function (d) { return tipos.every(function (t, i) { var p = d.params[i]; return !p || !p.tipo || !t || K.atribuivel(t, self.tipoDecl(p.tipo), self.classes); }); });
+        var exato = c2.filter(function (d) { return d.params.length === nArgs && !d.params.some(function (p) { return p.vararg; }); });
         if (c2.length === 1) escolhida = c2[0];
+        else if (c2.length > 1 && exato.length === 1) escolhida = exato[0]; // o kotlinc prefere a que não usa valor padrão
         else if (c2.length > 1) {
           // o mais específico: tipos iguais
           var c3 = c2.filter(function (d) { return tipos.every(function (t, i) { var p = d.params[i]; return !p || !t || !p.tipo || K.nomeT(self.tipoDecl(p.tipo)) === K.nomeT(t); }); });
@@ -358,7 +364,7 @@
       if (a.nome) {
         var k = params.findIndex(function (p) { return p.nome === a.nome; });
         if (k < 0) { self.erro("no parameter with name '" + a.nome + "' found.", a.p, a.p + a.nome.length); erroFeito = true; return; }
-        if (preenchido[k]) { self.erro("an argument is already passed for this parameter.", a.p, a.p + a.nome.length); erroFeito = true; return; }
+        if (preenchido[k]) { self.erro("argument already passed for this parameter.", a.p, a.p + a.nome.length); erroFeito = true; return; }
         if (k === vaIdx) { vaItens.push(a); preenchido[k] = true; return; }
         pos[k] = a; preenchido[k] = true;
         return;
@@ -542,7 +548,7 @@
       if (cand.length === 1 || !info2) {
         var d0 = cand[0];
         if (cand.length === 1) {
-          if (t && d0.recv && !K.atribuivel(t, this.tipoDecl(d0.recv), this.classes) && d0.recv.n.length > 1 && !(this.classes[d0.recv.n] && this.classes[d0.recv.n].kind === "interface")) {
+          if (t && d0.recv && !K.atribuivel(f.seguro ? K.semNul(t) : t, this.tipoDecl(d0.recv), this.classes) && d0.recv.n.length > 1 && !(this.classes[d0.recv.n] && this.classes[d0.recv.n].kind === "interface")) {
             this.erro("unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:", f.pn, f.f);
           }
           out = this.chamarDecl([d0], function () { return d0.js; }, e, esc, null, false, recvJ);

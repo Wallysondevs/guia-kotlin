@@ -640,7 +640,9 @@
         Float: { MAX_VALUE: new F(3.4028234663852886e38), MIN_VALUE: new F(1.401298464324817e-45), POSITIVE_INFINITY: new F(Infinity), NEGATIVE_INFINITY: new F(-Infinity), NaN: new F(NaN) },
         Short: { MAX_VALUE: 32767, MIN_VALUE: -32768 }, Byte: { MAX_VALUE: 127, MIN_VALUE: -128 },
         Char: { MAX_VALUE: ch(0xffff), MIN_VALUE: ch(0) }, String: { CASE_INSENSITIVE_ORDER: function (a, b) { return cmpStr(a.toLowerCase(), b.toLowerCase()); } },
-        Boolean: {}, UInt: { MAX_VALUE: 4294967295, MIN_VALUE: 0 }
+        Boolean: {}, UInt: { MAX_VALUE: R.uns ? R.uns(4294967295n, 32) : 4294967295, MIN_VALUE: R.uns ? R.uns(0n, 32) : 0 },
+        ULong: R.uns ? { MAX_VALUE: R.uns(18446744073709551615n, 64), MIN_VALUE: R.uns(0n, 64) } : {},
+        UByte: R.uns ? { MAX_VALUE: R.uns(255n, 8), MIN_VALUE: R.uns(0n, 8) } : {}, UShort: R.uns ? { MAX_VALUE: R.uns(65535n, 16), MIN_VALUE: R.uns(0n, 16) } : {}
       }[tipo];
       if (t && nome in t) return t[nome];
       throw new Error("Unresolved reference '" + nome + "'");

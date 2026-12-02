@@ -191,6 +191,47 @@
     });
     TQ.joinToString.$p = TI.joinToString.$p;
 
+    /* ---------- UInt / ULong / UByte / UShort (BigInt com o número de bits) ---------- */
+    var NOMES_U = { 8: "UByte", 16: "UShort", 32: "UInt", 64: "ULong" };
+    function Un() {}
+    R.classe(Un, null, "UInt", ["UInt", "ULong", "UByte", "UShort", "Comparable"], [], {});
+    function uns(v, bits) { var o = new Un(); o.v = BigInt.asUintN(bits, BigInt(v)); o.bits = bits; o.$nome = NOMES_U[bits]; o.$nomeJava = "kotlin." + NOMES_U[bits]; return o; }
+    R.uns = uns;
+    R.U = function (v) { return uns(BigInt(v), 32); };
+    R.UL = function (v) { return uns(BigInt(v), 64); };
+    function vu(x) { return x instanceof Un ? x.v : BigInt(x); }
+    function bitsDe(a, b) { var ba = a instanceof Un ? (a.bits < 32 ? 32 : a.bits) : 32, bb = b instanceof Un ? (b.bits < 32 ? 32 : b.bits) : 32; return Math.max(ba, bb); }
+    Un.prototype.m_toString = function () { return this.v.toString(); };
+    Un.prototype.m_equals = function (o) { return o instanceof Un && o.v === this.v && o.bits === this.bits; };
+    Un.prototype.m_hashCode = function () { return Number(BigInt.asIntN(32, this.v)); };
+    Un.prototype.m_compareTo = function (o) { var a = this.v, b = vu(o); return a < b ? -1 : a > b ? 1 : 0; };
+    Un.prototype.m_plus = function (o) { return uns(this.v + vu(o), bitsDe(this, o)); };
+    Un.prototype.m_minus = function (o) { return uns(this.v - vu(o), bitsDe(this, o)); };
+    Un.prototype.m_times = function (o) { return uns(this.v * vu(o), bitsDe(this, o)); };
+    Un.prototype.m_div = function (o) { var b = vu(o); if (b === 0n) throw novaExc("ArithmeticException", "/ by zero"); return uns(this.v / b, bitsDe(this, o)); };
+    Un.prototype.m_rem = function (o) { var b = vu(o); if (b === 0n) throw novaExc("ArithmeticException", "/ by zero"); return uns(this.v % b, bitsDe(this, o)); };
+    Un.prototype.m_toInt = function () { return Number(BigInt.asIntN(32, this.v)); };
+    Un.prototype.m_toLong = function () { return BigInt.asIntN(64, this.v); };
+    Un.prototype.m_toDouble = function () { return new D(Number(this.v)); };
+    Un.prototype.m_toUInt = function () { return uns(this.v, 32); };
+    Un.prototype.m_toULong = function () { return uns(this.v, 64); };
+    Un.prototype.m_toUByte = function () { return uns(this.v, 8); };
+    Un.prototype.m_toUShort = function () { return uns(this.v, 16); };
+    Un.prototype.m_inc = function () { return uns(this.v + 1n, this.bits); };
+    Un.prototype.m_dec = function () { return uns(this.v - 1n, this.bits); };
+    ["Int", "Long"].forEach(function (t) {
+      var TT = tab(t);
+      TT.toUInt = function (n) { return uns(BigInt(n), 32); };
+      TT.toULong = function (n) { return uns(BigInt(n), 64); };
+      TT.toUByte = function (n) { return uns(BigInt(n), 8); };
+      TT.toUShort = function (n) { return uns(BigInt(n), 16); };
+    });
+    tab("String").toUInt = function (s) { if (!/^\+?[0-9]+$/.test(s) || BigInt(s) > 4294967295n) throw novaExc("NumberFormatException", "For input string: \"" + s + "\""); return uns(BigInt(s), 32); };
+    tab("String").toUIntOrNull = function (s) { try { return tab("String").toUInt(s); } catch (e) { return null; } };
+
+    /* ---------- classes do Java que o editor ainda não tem ---------- */
+    R.naoTem = function (nome) { throw new Error("o editor do guia ainda não tem '" + nome + "' (" + (K.IMPORTS[nome] || "") + "); rode este exemplo no lab"); };
+
     /* ---------- measureTimeMillis ---------- */
     B.measureTimeMillis = function (f) { var t0 = R.agoraMs(); f(); return BigInt(Math.round(R.agoraMs() - t0)); };
     B.measureNanoTime = function (f) { var t0 = R.agoraMs(); f(); return BigInt(Math.round((R.agoraMs() - t0) * 1e6)); };

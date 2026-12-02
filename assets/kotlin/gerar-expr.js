@@ -236,6 +236,7 @@
       return R("$K[" + q(nome) + "]", T("$classe:" + nome));
     }
     if (this.funcs[nome]) return R(this.funcs[nome].length > 1 ? "f_" + jsId(nome) : this.funcs[nome][0].js, null);
+    if (K.IMPORTS[nome] && /^[A-Z]/.test(nome) && this.importado(nome)) return R("$R.naoTem(" + q(nome) + ")", null);
     this.erro("unresolved reference '" + nome + "'.", e.p, e.f);
     return R("null");
   };
@@ -296,7 +297,8 @@
       if (op === "%") return R("$R.irem(" + ra.j + ", " + rb.j + ")", T("Int"));
     }
     var tr = null;
-    if (ehT(ta, "String") && op === "+") tr = T("String");
+    if (ta && /^U(Int|Long|Byte|Short)$/.test(ta.n)) tr = /^U(Byte|Short)$/.test(ta.n) ? T("UInt") : ta;
+    else if (ehT(ta, "String") && op === "+") tr = T("String");
     else if (ta && tb && K.NUMERICOS[ta.n] && K.NUMERICOS[tb.n]) {
       var ordem = ["Byte", "Short", "Int", "Long", "Float", "Double"];
       var ia = ordem.indexOf(ta.n), ib = ordem.indexOf(tb.n);
@@ -319,7 +321,7 @@
         this.erro("unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:", e.po, e.po + 1);
       }
     }
-    if (e && e.k === "bin" && ta && !ta.nul && NOMES_OP[op] && ((ta.n === "String" && op !== "+") || (/^(Deferred|Job)$/.test(ta.n) && (ta.n === "Job" || (ta.args && ta.args[0]))))) {
+    if (e && e.k === "bin" && ta && !ta.nul && NOMES_OP[op] && ((ta.n === "String" && op !== "+") || ta.n === "Unit" || (/^(Deferred|Job)$/.test(ta.n) && (ta.n === "Job" || (ta.args && ta.args[0]))))) {
       this.erro("unresolved reference '" + NOMES_OP[op] + "' for operator '" + op + "' on receiver of type '" + K.nomeT(ta) + "'.", e.po, e.po + 1);
     }
     return R("$R." + NOMES_OP[op] + "(" + ra.j + ", " + rb.j + ")", tr);
@@ -532,7 +534,7 @@
     var info = rn && rn.k === "classe" ? rn.info : null;
     if (!info) {
       // tipos do runtime: Int.MAX_VALUE, Double.MAX_VALUE, Char.MIN_VALUE …
-      if (/^(Int|Long|Double|Float|Short|Byte|Char|String|Boolean|UInt)$/.test(e.e.nome) && !(rn && rn.k !== "classe")) {
+      if (/^(Int|Long|Double|Float|Short|Byte|Char|String|Boolean|UInt|ULong|UByte|UShort)$/.test(e.e.nome) && !(rn && rn.k !== "classe")) {
         var tt = /^(MAX_VALUE|MIN_VALUE)$/.test(e.nome) ? T(e.e.nome) : /^(POSITIVE_INFINITY|NEGATIVE_INFINITY|NaN|MIN_VALUE)$/.test(e.nome) ? T(e.e.nome) : null;
         return R("$R.estatico(" + q(e.e.nome) + ", " + q(e.nome) + ")", tt);
       }

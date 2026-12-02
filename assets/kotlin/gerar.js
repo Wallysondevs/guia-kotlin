@@ -413,6 +413,7 @@
       return false;
     }
     function bloco(b) { return b && b.stmts ? self.terminaSempre(b.stmts, saltos) : false; }
+    for (var k = 0; k < stmts.length - 1; k++) if (stmts[k].k === "expr" && (stmts[k].e.k === "return" || stmts[k].e.k === "throw")) return true;
     if (u.k === "expr") return expr(u.e);
     if (u.k === "while" && u.cond.k === "bool" && u.cond.v === true) return true;
     if (u.k === "dowhile" && u.cond.k === "bool" && u.cond.v === true) return true;

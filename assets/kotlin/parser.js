@@ -166,10 +166,11 @@
     var recv = null, nomeT;
     // fun Tipo.nome(…) / fun <T> List<T>.nome(…)
     var salva = this.i;
-    if (this.ver().t === "id" && (this.eh(".", 1) || this.eh("<", 1) || this.eh("?", 1))) {
+    if (this.ver().t === "id" && (this.eh(".", 1) || this.eh("<", 1) || this.eh("?", 1) || this.eh("?.", 1))) {
       try {
         var tr = this.tipoSimples();
         if (this.eh(".")) { this.prox(); recv = tr; }
+        else if (this.eh("?.")) { this.prox(); recv = Object.assign({}, tr, { nul: true }); }   // fun String?.ouPadrao()
         else { this.i = salva; }
       } catch (e) { this.i = salva; }
     } else if (this.eh("(") ) {
@@ -205,7 +206,7 @@
       var n = this.nome("parameter name");
       var ty = null;
       if (this.aceita(":")) ty = this.tipo();
-      else if (!prim || true) { if (!this.eh("=")) this.erro("syntax error: Parameters must have type annotation.", n); }
+      else if (!prim || true) { if (!this.eh("=")) this.erro("an explicit type is required on a value parameter.", n); }
       var def = null;
       if (this.aceita("=")) def = this.expressao();
       r.push(no("param", ini.p, this.anterior().f, { nome: n.v, pn: n.p, fn: n.f, tipo: ty, def: def, vararg: !!mods.vararg, prop: prop, mods: mods }));
@@ -222,10 +223,11 @@
     var recv = null;
     // val Tipo.nome: … (propriedade de extensão)
     var salva = this.i;
-    if (this.ver().t === "id" && (this.eh(".", 1) || this.eh("<", 1))) {
+    if (this.ver().t === "id" && (this.eh(".", 1) || this.eh("<", 1) || this.eh("?.", 1))) {
       try {
         var tr = this.tipoSimples();
         if (this.eh(".")) { this.prox(); recv = tr; }
+        else if (this.eh("?.")) { this.prox(); recv = Object.assign({}, tr, { nul: true }); }
         else if (tr.n.indexOf(".") > 0 && !tr.nul && (this.eh(":") || this.eh("=") || this.ehId("by") || this.ver().nl || this.ehId("get"))) {
           // val String.vogais: Int — o tipoSimples leu "String.vogais" como nome qualificado
           recv = Object.assign({}, tr, { n: tr.n.slice(0, tr.n.lastIndexOf(".")) }); this.i -= 1;

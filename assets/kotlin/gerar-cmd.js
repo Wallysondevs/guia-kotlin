@@ -132,7 +132,12 @@
    "getOrNull getOrElse getOrDefault elementAt single singleOrNull slice subList asSequence asReversed shuffled capitalize decapitalize format compareTo equals hashCode coerceIn coerceAtLeast coerceAtMost reversedArray copyOf " +
    "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
   G.avisoNaoUsado = function (e, r, esc) {
+    if (e.k === "id" && !esc.busca(e.nome) && this.funcs[e.nome] && !this.props[e.nome]) { this.erro("function invocation '" + e.nome + "()' expected.", e.p, e.f); return; }
     if (r && r.t && (r.t.n === "Unit" || r.t.n === "Nothing")) return;
+    if (e.k === "bin" && /^[-+*\/%]$/.test(e.op) && r && r.t && K.NUMERICOS[r.t.n]) {
+      this.aviso("unused return value of '" + { "+": "plus", "-": "minus", "*": "times", "/": "div", "%": "rem" }[e.op] + "'.", e.po, e.po + 1);
+      return;
+    }
     if (e.k === "indice") {
       var tc = null; try { tc = this.tipoExpr(e.e, esc); } catch (x) {}
       if (tc && /^(List|MutableList|ArrayList|Array|IntArray|DoubleArray|LongArray|CharArray|BooleanArray|Map|MutableMap|HashMap|LinkedHashMap|String)$/.test(tc.n)) this.aviso("unused return value of 'get'.", e.p, e.f);
