@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Classes — o molde dos seus próprios tipos | Guia Kotlin</title>
+<meta name="description" content="Classes em Kotlin para quem nunca programou: class Produto, criar um objeto sem new, propriedades, métodos, this, duas variáveis para o mesmo objeto, o println de um objeto comum (Produto@…) e os erros reais do Kotlin 2.5 (unresolved reference 'new', property must be initialized, 'val' cannot be reassigned, no value passed for parameter).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Classes</span></h1>
+
+<p class="intro">Até aqui, a Ana guardou os produtos da padaria em variáveis soltas: <code>nomePao</code>, <code>precoPao</code>, <code>nomeBolo</code>, <code>precoBolo</code>… Com vinte produtos, isso vira uma bagunça. Uma <strong>classe</strong> (<code>class</code>) junta num lugar só as informações e as ações de uma coisa do mundo real: um produto tem nome e preço, e sabe dar desconto. Com a classe pronta, a Ana cria quantos produtos quiser, cada um com os seus dados. Esta é a primeira aula das classes: nas próximas, você vê os construtores, as propriedades com <code>get</code> e <code>set</code> e as data classes.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma classe e o que é um objeto (a forma e o bolo).</li>
+  <li>Como escrever uma <code>class</code> e criar objetos dela, <strong>sem</strong> a palavra <code>new</code>.</li>
+  <li>Propriedades (os dados do objeto) e métodos (as ações do objeto).</li>
+  <li>O <code>this</code>: "este objeto", e quando ele é obrigatório.</li>
+  <li>Que duas variáveis podem apontar para o mesmo objeto.</li>
+  <li>Por que <code>println(pao)</code> mostra algo como <code>Produto@5c647e05</code>.</li>
+  <li>Os erros reais: <code>new</code>, propriedade sem valor, propriedade que não existe, <code>val</code> trocado, argumento faltando.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a forma e os bolos</h2>
+<p>Na padaria, a Ana tem uma <strong>forma</strong> de bolo. A forma não é um bolo: é o molde que diz como todo bolo vai ser (redondo, com furo no meio). Com a mesma forma, ela faz um bolo de cenoura hoje e um de fubá amanhã. Cada bolo é uma coisa de verdade, com o seu sabor, e comer um não some com o outro.</p>
+<ul>
+  <li>A <strong>classe</strong> é a forma: diz quais informações e ações todo produto tem.</li>
+  <li>O <strong>objeto</strong> é o bolo: um produto de verdade, feito com a forma, com os seus próprios valores.</li>
+</ul>
+<p>Em Kotlin, os tipos que você já usou também são classes: <code>String</code>, <code>Int</code> e <code>List</code> são formas, e <code>"Ana"</code>, <code>42</code> e <code>listOf(1, 2)</code> são objetos delas. Agora a Ana vai fazer as formas dela.</p>
+
+<hr>
+
+<h2>1. A primeira classe</h2>
+
+<pre class="file" data-file="produto.kt">class Produto {
+    var nome = ""
+    var preco = 0.0
+}
+
+fun main() {
+    val pao = Produto()
+    pao.nome = "Pão francês"
+    pao.preco = 0.75
+    println(pao.nome)
+    println(pao.preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc produto.kt -include-runtime -d produto.jar
+$ java -jar produto.jar
+Pão francês
+0.75
+</pre>
+
+<dl class="anatomy">
+  <dt>class Produto { … }</dt><dd>Cria uma classe chamada <code>Produto</code>. A palavra <code>class</code> ("classe") vem primeiro, depois o nome e, entre chaves, o corpo. O nome começa com letra maiúscula (<code>UpperCamelCase</code>, como <code>String</code> e <code>Int</code>): é a convenção do Kotlin para classes.</dd>
+  <dt>var nome = ""</dt><dd>Uma <strong>propriedade</strong>: uma variável que mora dentro de cada objeto. Todo produto vai ter um <code>nome</code>, que começa vazio.</dd>
+  <dt>var preco = 0.0</dt><dd>Outra propriedade, um <code>Double</code> que começa em zero. As regras de <a href="val-var.html">val e var</a> valem aqui: <code>var</code> pode mudar, <code>val</code> não.</dd>
+  <dt>Produto()</dt><dd>Cria um objeto novo da classe: o nome da classe seguido de parênteses, como se fosse uma função. Em Java e em outras linguagens se escreve <code>new Produto()</code>; em Kotlin, <strong>não existe</strong> <code>new</code> (veja o erro em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>val pao = Produto()</dt><dd>Guarda o objeto na variável <code>pao</code>. O tipo dela é <code>Produto</code>: a classe nova virou um tipo, como <code>String</code>.</dd>
+  <dt>pao.nome = "Pão francês"</dt><dd>O ponto entra no objeto: "o <code>nome</code> do <code>pao</code>". Igual a <code>texto.length</code>, que você já conhece das <a href="strings.html">Strings</a>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Por que <code>val pao</code> se o preço muda?</strong>
+<p>O <code>val</code> diz que a variável <code>pao</code> vai sempre guardar <strong>o mesmo objeto</strong>. As propriedades de dentro dele, que são <code>var</code>, podem mudar à vontade. É como uma etiqueta colada num pote: a etiqueta não sai do pote, mas o que tem dentro do pote pode mudar.</p>
+</div>
+
+<h3>Vários objetos, cada um com os seus dados</h3>
+<p>A mesma forma faz quantos produtos a Ana quiser. Mudar um não mexe no outro:</p>
+
+<pre class="file" data-file="varios.kt">class Produto {
+    var nome = ""
+    var preco = 0.0
+}
+
+fun main() {
+    val pao = Produto()
+    pao.nome = "Pão francês"
+    pao.preco = 0.75
+    val bolo = Produto()
+    bolo.nome = "Bolo de cenoura"
+    bolo.preco = 25.0
+    bolo.preco = 22.0
+    println("${pao.nome}: R$ ${pao.preco}")
+    println("${bolo.nome}: R$ ${bolo.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc varios.kt -include-runtime -d varios.jar
+$ java -jar varios.jar
+Pão francês: R$ 0.75
+Bolo de cenoura: R$ 22.0
+</pre>
+
+<p>O bolo baixou para 22.0 e o pão continuou em 0.75: cada objeto tem as suas próprias propriedades. Dentro do texto, <code>${pao.nome}</code> precisa das chaves por causa do ponto (veja <a href="templates.html">String Templates</a>). O <code>R$ </code> sai como está: um <code>$</code> seguido de espaço não é template.</p>
+
+<div class="trykotlin" data-goal="out:Café: R$ 4.5">
+<p class="try-task"><strong>Missão:</strong> crie um terceiro produto, <code>val cafe = Produto()</code>, com o nome <code>"Café"</code> e o preço <code>4.5</code>, e mostre-o na mesma forma do pão: <code>Café: R$ 4.5</code>.</p>
+<pre class="script" data-file="main.kt">class Produto {
+    var nome = ""
+    var preco = 0.0
+}
+
+fun main() {
+    val pao = Produto()
+    pao.nome = "Pão francês"
+    pao.preco = 0.75
+    println("${pao.nome}: R$ ${pao.preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Produto {
+    var nome = ""
+    var preco = 0.0
+}
+
+fun main() {
+    val pao = Produto()
+    pao.nome = "Pão francês"
+    pao.preco = 0.75
+    println("${pao.nome}: R$ ${pao.preco}")
+    val cafe = Produto()
+    cafe.nome = "Café"
+    cafe.preco = 4.5
+    println("${cafe.nome}: R$ ${cafe.preco}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O jeito curto: os dados entre parênteses</h2>
+<p>Criar o objeto vazio e depois preencher campo por campo dá trabalho, e é fácil esquecer um. O jeito mais comum em Kotlin é pedir os dados já na criação, entre parênteses, logo depois do nome da classe:</p>
+
+<pre class="file" data-file="construtor.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    println("${pao.nome}: R$ ${pao.preco}")
+    println("${bolo.nome}: R$ ${bolo.preco}")
+}
+</pre>
+
+<pre class="term">$ kotlinc construtor.kt -include-runtime -d construtor.jar
+$ java -jar construtor.jar
+Pão francês: R$ 0.75
+Bolo de cenoura: R$ 25.0
+</pre>
+
+<dl class="anatomy">
+  <dt>class Produto(val nome: String, var preco: Double)</dt><dd>Uma linha só cria a classe e as duas propriedades. O que vem entre parênteses se chama <strong>construtor primário</strong> ("a receita de construir"): todo produto <strong>precisa</strong> receber um nome e um preço para existir.</dd>
+  <dt>val nome</dt><dd>O nome é <code>val</code>: depois de criado, o produto não muda de nome.</dd>
+  <dt>var preco</dt><dd>O preço é <code>var</code>: pode subir ou baixar.</dd>
+  <dt>Produto("Pão francês", 0.75)</dt><dd>Cria o objeto já com os dados, na ordem dos parênteses, como numa chamada de <a href="funcoes.html">função</a>.</dd>
+</dl>
+
+<p>Sem chaves no fim, a classe não tem corpo; quando precisar de métodos (a próxima seção), as chaves voltam. Os detalhes do construtor (valores padrão, o bloco <code>init</code>, a diferença entre <code>val</code> e um parâmetro simples) são o assunto de <a href="construtores.html">Construtor Primário e init</a>. No resto desta aula, os produtos são criados desse jeito.</p>
+
+<hr>
+
+<h2>3. Métodos: as ações do objeto</h2>
+<p>Uma classe também guarda <strong>ações</strong>. Uma função escrita dentro da classe se chama <strong>método</strong>, e ela enxerga as propriedades do objeto direto, sem ponto:</p>
+
+<pre class="file" data-file="metodos.kt">class Produto(val nome: String, var preco: Double) {
+    fun descricao(): String {
+        return "$nome custa R$ $preco"
+    }
+
+    fun darDesconto(porcento: Int) {
+        preco = preco - preco * porcento / 100
+    }
+}
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    val pao = Produto("Pão francês", 0.75)
+    println(bolo.descricao())
+    bolo.darDesconto(20)
+    println(bolo.descricao())
+    println(pao.descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc metodos.kt -include-runtime -d metodos.jar
+$ java -jar metodos.jar
+Bolo de cenoura custa R$ 25.0
+Bolo de cenoura custa R$ 20.0
+Pão francês custa R$ 0.75
+</pre>
+
+<dl class="anatomy">
+  <dt>fun descricao(): String</dt><dd>Um método que devolve um texto. Escreve-se igual a uma <a href="funcoes.html">função</a>, só que dentro das chaves da classe.</dd>
+  <dt>"$nome custa R$ $preco"</dt><dd>Dentro do método, <code>nome</code> e <code>preco</code> são as propriedades <strong>do objeto que recebeu a chamada</strong>. Em <code>bolo.descricao()</code>, são as do bolo; em <code>pao.descricao()</code>, as do pão.</dd>
+  <dt>fun darDesconto(porcento: Int)</dt><dd>Um método que muda o objeto: tira a porcentagem do preço. Ele não devolve nada (o tipo de volta é <code>Unit</code>, como nas funções de <a href="parametros.html">Parâmetros e Retorno</a>).</dd>
+  <dt>bolo.darDesconto(20)</dt><dd>Chama o método no bolo: 20% de 25.0 são 5.0, e o preço do bolo vira 20.0. O pão não foi tocado.</dd>
+</dl>
+
+<p>Por isso os objetos são úteis: os dados e as contas que mexem neles ficam juntos. Quem usa o <code>Produto</code> não precisa saber a fórmula do desconto; só chama <code>darDesconto</code>.</p>
+
+<hr>
+
+<h2>4. <code>this</code>: "este objeto"</h2>
+<p>Dentro de um método, <code>this</code> ("este") é o próprio objeto que recebeu a chamada. Em <code>bolo.mudarPreco(28.0)</code>, o <code>this</code> é o bolo. Quase sempre ele fica escondido (escrever <code>preco</code> é o mesmo que <code>this.preco</code>), mas há um caso em que ele é obrigatório: quando um parâmetro tem o <strong>mesmo nome</strong> de uma propriedade.</p>
+
+<pre class="file" data-file="este.kt">class Produto(val nome: String, var preco: Double) {
+    fun mudarPreco(preco: Double) {
+        println("$nome: de ${this.preco} para $preco")
+        this.preco = preco
+    }
+}
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    bolo.mudarPreco(28.0)
+    println(bolo.preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc este.kt -include-runtime -d este.jar
+$ java -jar este.jar
+Bolo de cenoura: de 25.0 para 28.0
+28.0
+</pre>
+
+<dl class="anatomy">
+  <dt>fun mudarPreco(preco: Double)</dt><dd>O parâmetro se chama <code>preco</code>, igual à propriedade. Dentro do método, o nome sozinho <code>preco</code> passa a ser o <strong>parâmetro</strong> (o mais perto ganha).</dd>
+  <dt>${this.preco} → 25.0</dt><dd><code>this.preco</code> é a propriedade do objeto: o preço antigo do bolo.</dd>
+  <dt>$preco → 28.0</dt><dd>Sem <code>this</code>, é o parâmetro: o preço novo que chegou.</dd>
+  <dt>this.preco = preco</dt><dd>"O preço deste objeto passa a ser o preço que chegou." Sem o <code>this</code>, o Kotlin tentaria mudar o parâmetro, e isso é erro (o próximo exemplo).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:28.0;;src:this\.preco">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: <code>preco = preco</code> tenta mudar o parâmetro, que é fixo. Troque o lado esquerdo por <code>this.preco</code> para o bolo passar a custar <code>28.0</code>.</p>
+<pre class="script" data-file="main.kt">class Produto(val nome: String, var preco: Double) {
+    fun mudarPreco(preco: Double) {
+        preco = preco
+    }
+}
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    bolo.mudarPreco(28.0)
+    println(bolo.preco)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Produto(val nome: String, var preco: Double) {
+    fun mudarPreco(preco: Double) {
+        this.preco = preco
+    }
+}
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    bolo.mudarPreco(28.0)
+    println(bolo.preco)
+}
+</pre>
+</div>
+
+<p>Este é o erro que o código inicial dá no Kotlin de verdade (no arquivo <code>semthis.kt</code>):</p>
+<pre class="term">$ kotlinc semthis.kt -include-runtime -d semthis.jar
+semthis.kt:3:9: error: 'val' cannot be reassigned.
+        preco = preco
+        ^^^^^
+$ echo $?
+1
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." Os parâmetros de uma função são sempre <code>val</code>, e, sem o <code>this</code>, os dois <code>preco</code> da linha são o parâmetro. O <code>kotlinc</code> terminou com código 1 e não gerou o jar.</p>
+
+<hr>
+
+<h2>5. Duas variáveis, o mesmo objeto</h2>
+<p>A variável não guarda uma cópia do objeto: ela <strong>aponta</strong> para ele. Se a Ana fizer <code>val doDia = bolo</code>, não nasce um segundo bolo; as duas variáveis apontam para o mesmo:</p>
+
+<pre class="file" data-file="mesmo.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    val doDia = bolo
+    doDia.preco = 20.0
+    println(bolo.preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc mesmo.kt -include-runtime -d mesmo.jar
+$ java -jar mesmo.jar
+20.0
+</pre>
+
+<p>A Ana baixou o preço pela variável <code>doDia</code>, e o <code>bolo</code> mostrou 20.0: é o mesmo objeto com dois nomes, como uma pessoa com nome e apelido. Um objeto novo só nasce quando aparece <code>Produto(…)</code>. Como comparar se duas variáveis são o mesmo objeto (<code>===</code>) fica para <a href="tostring-equals.html">toString, equals e hashCode</a>.</p>
+
+<hr>
+
+<h2>6. O <code>println</code> de um objeto: <code>Produto@5c647e05</code></h2>
+<p>E se a Ana mandar mostrar o objeto inteiro, e não uma propriedade?</p>
+
+<pre class="file" data-file="imprimir.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bolo = Produto("Bolo de cenoura", 25.0)
+    println(pao)
+    println(bolo)
+    println(pao.nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc imprimir.kt -include-runtime -d imprimir.jar
+$ java -jar imprimir.jar
+Produto@5c647e05
+Produto@33909752
+Pão francês
+</pre>
+
+<dl class="anatomy">
+  <dt>Produto</dt><dd>O nome da classe do objeto.</dd>
+  <dt>@5c647e05</dt><dd>Um número em hexadecimal (base 16, com letras de <code>a</code> a <code>f</code>) que o Java dá a cada objeto, o <em>hash code</em> padrão. Ele só serve para diferenciar um objeto do outro: não tem nada a ver com o nome nem com o preço.</dd>
+</dl>
+
+<p>O Kotlin não sabe quais propriedades você quer ver nem em que formato, então mostra só "um <code>Produto</code>, o de número tal". <strong>Não conte com esse número</strong>: na máquina da Ana ele se repetiu de uma execução para outra, mas muda com a versão do Java, com o computador e com o que o programa fez antes. Nunca o use numa conta, num teste ou num texto para o usuário. Para mostrar algo útil, use as propriedades (<code>pao.nome</code>), escreva um método <code>toString</code> (em <a href="tostring-equals.html">toString, equals e hashCode</a>) ou use uma <a href="data-class.html">data class</a>, que já mostra <code>Produto(nome=Pão francês, preco=0.75)</code>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>A seção 1 e a seção 2 criaram o mesmo produto de dois jeitos:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>Propriedades no corpo, com valor inicial</td><td><code>class Produto { var nome = "" }</code> e depois <code>pao.nome = "Pão"</code></td><td>Quando o objeto tem um começo natural (contador em zero, lista vazia) e vai sendo preenchido aos poucos.</td></tr>
+<tr><td>Propriedades no construtor</td><td><code>class Produto(val nome: String, var preco: Double)</code> e <code>Produto("Pão", 0.75)</code></td><td>O normal: o objeto já nasce completo, ninguém esquece um campo, e as propriedades podem ser <code>val</code>.</td></tr>
+<tr><td>Os dois juntos</td><td><code>class Conta(val dona: String) { var saldo = 0.0 }</code></td><td>O que vem de fora no construtor; o que começa igual para todos no corpo.</td></tr>
+<tr><td>Variáveis soltas</td><td><code>val nomePao = "Pão"</code>, <code>val precoPao = 0.75</code></td><td>Só para um ou dois valores. Com vários produtos, a classe organiza melhor.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Escreveu <code>new</code>, como em Java</strong>
+<pre class="file" data-file="novo.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = new Produto("Pão francês", 0.75)
+    println(pao.nome)
+}
+</pre>
+<pre class="term">$ kotlinc novo.kt -include-runtime -d novo.jar
+novo.kt:4:15: error: unresolved reference 'new'.
+    val pao = new Produto("Pão francês", 0.75)
+              ^^^
+novo.kt:4:40: error: syntax error: Expecting ')'.
+    val pao = new Produto("Pão francês", 0.75)
+                                       ^
+novo.kt:4:40: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val pao = new Produto("Pão francês", 0.75)
+                                       ^^^^^^^
+</pre>
+<p>"Referência não resolvida: <code>'new'</code>." Para o Kotlin, <code>new</code> não é palavra nenhuma: ele acha que é o nome de uma variável que não existe. Os dois erros de baixo são a cascata (ele se perde tentando entender o resto da linha). <strong>Como consertar:</strong> apague o <code>new</code>: <code>val pao = Produto("Pão francês", 0.75)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Propriedade sem valor</strong>
+<pre class="file" data-file="semvalor.kt">class Produto {
+    var nome: String
+    var preco = 0.0
+}
+
+fun main() {
+    val pao = Produto()
+    println(pao.preco)
+}
+</pre>
+<pre class="term">$ kotlinc semvalor.kt -include-runtime -d semvalor.jar
+semvalor.kt:2:5: error: property must be initialized or be abstract.
+    var nome: String
+    ^^^^^^^^^^^^^^^^
+</pre>
+<p>"A propriedade precisa ser inicializada ou ser abstrata." Todo objeto tem de nascer com todas as propriedades valendo alguma coisa: o Kotlin não deixa um <code>nome</code> "vazio de verdade" (sem valor nenhum) por aí. <strong>Como consertar:</strong> dê um valor inicial (<code>var nome = ""</code>) ou passe o nome no construtor (<code>class Produto(var nome: String)</code>). O "abstrata" é de outra aula, <a href="abstract.html">Classes Abstratas</a>; e, para "o valor chega depois", existe o <a href="lateinit-lazy.html">lateinit</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Propriedade que não existe</strong>
+<pre class="file" data-file="naoexiste.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao.peso)
+}
+</pre>
+<pre class="term">$ kotlinc naoexiste.kt -include-runtime -d naoexiste.jar
+naoexiste.kt:5:17: error: unresolved reference 'peso' on receiver of type 'Produto'.
+    println(pao.peso)
+                ^^^^
+</pre>
+<p>"Referência não resolvida: <code>'peso'</code>, num receptor do tipo <code>'Produto'</code>." O "receptor" é o objeto antes do ponto (<code>pao</code>). A classe <code>Produto</code> só tem <code>nome</code> e <code>preco</code>. <strong>Como consertar:</strong> confira o nome (maiúsculas contam) ou acrescente a propriedade na classe.</p>
+</div>
+
+<div class="cenario">
+<strong>Mudou uma propriedade <code>val</code></strong>
+<pre class="file" data-file="valfixo.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    pao.nome = "Pão de queijo"
+    println(pao.nome)
+}
+</pre>
+<pre class="term">$ kotlinc valfixo.kt -include-runtime -d valfixo.jar
+valfixo.kt:5:9: error: 'val' cannot be reassigned.
+    pao.nome = "Pão de queijo"
+        ^^^^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." O <code>nome</code> foi declarado <code>val</code> na classe. É a mesma mensagem do <code>preco = preco</code> da seção 4, onde o <code>val</code> era o parâmetro. <strong>Como consertar:</strong> se o nome pode mudar de verdade, declare <code>var nome</code>; se não pode, crie outro objeto: <code>Produto("Pão de queijo", 4.0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Faltou um dado na criação</strong>
+<pre class="file" data-file="faltaarg.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val pao = Produto("Pão francês")
+    println(pao.nome)
+}
+</pre>
+<pre class="term">$ kotlinc faltaarg.kt -include-runtime -d faltaarg.jar
+faltaarg.kt:4:15: error: no value passed for parameter 'preco'.
+    val pao = Produto("Pão francês")
+              ^^^^^^^
+</pre>
+<p>"Nenhum valor passado para o parâmetro <code>'preco'</code>." O construtor pede nome <strong>e</strong> preço. <strong>Como consertar:</strong> passe os dois, ou dê um valor padrão ao preço (<code>var preco: Double = 0.0</code>, em <a href="construtores.html">Construtor Primário e init</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou o método sem os parênteses</strong>
+<pre class="file" data-file="semparen.kt">class Produto(val nome: String, var preco: Double) {
+    fun descricao(): String {
+        return "$nome custa R$ $preco"
+    }
+}
+
+fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao.descricao)
+}
+</pre>
+<pre class="term">$ kotlinc semparen.kt -include-runtime -d semparen.jar
+semparen.kt:9:17: error: function invocation 'descricao()' expected.
+    println(pao.descricao)
+                ^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Esperava a chamada da função <code>'descricao()'</code>." Propriedade se lê sem parênteses (<code>pao.nome</code>); método se chama com eles (<code>pao.descricao()</code>), mesmo quando não recebe nada. O <code>kotlinc</code> terminou com código 1 e não gerou o jar.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class Produto { var nome = "" }</code></td><td>Cria a classe com uma propriedade de valor inicial</td></tr>
+<tr><td><code>class Produto(val nome: String, var preco: Double)</code></td><td>Cria a classe com as propriedades no construtor</td></tr>
+<tr><td><code>val pao = Produto("Pão", 0.75)</code></td><td>Cria um objeto (sem <code>new</code>)</td></tr>
+<tr><td><code>pao.preco</code> / <code>pao.preco = 0.80</code></td><td>Lê / muda uma propriedade <code>var</code></td></tr>
+<tr><td><code>fun descricao(): String { … }</code> dentro da classe</td><td>Um método</td></tr>
+<tr><td><code>pao.descricao()</code></td><td>Chama o método no objeto <code>pao</code></td></tr>
+<tr><td><code>this.preco</code></td><td>A propriedade deste objeto (obrigatório quando um parâmetro tem o mesmo nome)</td></tr>
+<tr><td><code>val outro = pao</code></td><td>Outra variável para o <strong>mesmo</strong> objeto (não copia)</td></tr>
+<tr><td><code>println(pao)</code></td><td><code>Produto@…</code> (o nome da classe e um número sem significado)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Crie o objeto</h3>
+<p>Complete para criar um produto (lembre: o Kotlin não usa <code>new</code>):</p>
+<div class="ex-code">val sonho = <input data-answer="Produto(&quot;Sonho&quot;, 6.0)|Produto(&quot;Sonho&quot;,6.0)" aria-label="criação do objeto"></div>
+<p>(Use o nome <code>"Sonho"</code> e o preço <code>6.0</code>, na classe <code>Produto(val nome: String, var preco: Double)</code>.)</p>
+</div>
+
+<div class="exercise">
+<h3>2. A palavra que falta</h3>
+<p>O parâmetro e a propriedade se chamam <code>preco</code>. Complete para mudar a propriedade:</p>
+<div class="ex-code"><input data-answer="this" aria-label="palavra que falta">.preco = preco</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">class Produto(val nome: String, var preco: Double)
+
+fun main() {
+    val a = Produto("Broa", 3.0)
+    val b = a
+    b.preco = 3.5
+    println(a.preco)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="3.5" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Numa classe comum, o que mostra <code>println(pao)</code>?</p>
+<label><input type="radio" name="q4"> Todas as propriedades, como <code>nome=Pão, preco=0.75</code></label>
+<label><input type="radio" name="q4"> Só a primeira propriedade</label>
+<label><input type="radio" name="q4"> O nome da classe, um <code>@</code> e um número sem significado</label>
+<label><input type="radio" name="q4"> Nada: dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual é a diferença entre uma propriedade e um método?</p>
+<label><input type="radio" name="q5"> Nenhuma, são dois nomes para a mesma coisa</label>
+<label><input type="radio" name="q5"> A propriedade guarda um dado do objeto; o método é uma ação (uma função dentro da classe)</label>
+<label><input type="radio" name="q5"> A propriedade só pode ser <code>val</code> e o método só pode ser <code>var</code></label>
+<label><input type="radio" name="q5"> O método fica fora da classe</label>
+</div>
+
+<h3>Missão final: as médias da turma</h3>
+
+<div class="trykotlin" data-goal="out:Bia: média 7.5;;out:Caio: média 5.5">
+<p class="try-task"><strong>Missão:</strong> a Ana dá aula de reforço e quer a média de cada aluna. O programa não compila, porque a classe <code>Aluna</code> ainda não tem o método <code>media()</code>. Escreva-o dentro da classe: ele devolve um <code>Double</code>, a soma das duas notas dividida por 2. A saída deve ter <code>Bia: média 7.5</code> e <code>Caio: média 5.5</code>.</p>
+<pre class="script" data-file="main.kt">class Aluna(val nome: String, val nota1: Double, val nota2: Double) {
+}
+
+fun main() {
+    val bia = Aluna("Bia", 7.0, 8.0)
+    val caio = Aluna("Caio", 5.0, 6.0)
+    println("${bia.nome}: média ${bia.media()}")
+    println("${caio.nome}: média ${caio.media()}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Aluna(val nome: String, val nota1: Double, val nota2: Double) {
+    fun media(): Double {
+        return (nota1 + nota2) / 2
+    }
+}
+
+fun main() {
+    val bia = Aluna("Bia", 7.0, 8.0)
+    val caio = Aluna("Caio", 5.0, 6.0)
+    println("${bia.nome}: média ${bia.media()}")
+    println("${caio.nome}: média ${caio.media()}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>A <strong>classe</strong> é o molde (a forma); o <strong>objeto</strong> é a coisa feita com ele (o bolo). <code>class Produto { … }</code> cria a classe; <code>Produto(…)</code> cria um objeto, sem <code>new</code>.</li>
+  <li><strong>Propriedades</strong> são os dados de cada objeto (<code>pao.nome</code>); <strong>métodos</strong> são funções dentro da classe (<code>pao.descricao()</code>).</li>
+  <li>O jeito mais comum: <code>class Produto(val nome: String, var preco: Double)</code>, com os dados no construtor.</li>
+  <li><code>this</code> é "este objeto"; use <code>this.preco</code> quando um parâmetro tem o mesmo nome da propriedade.</li>
+  <li><code>val b = a</code> não copia: as duas variáveis apontam para o mesmo objeto.</li>
+  <li><code>println(objeto)</code> numa classe comum mostra <code>Produto@…</code>, um número sem significado: mostre as propriedades, escreva um <code>toString</code> ou use uma data class.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
