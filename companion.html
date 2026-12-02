@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin companion object — o que é da classe, não de cada objeto | Guia Kotlin</title>
+<meta name="description" content="companion object em Kotlin para quem nunca programou: um contador da classe (Pedido.total), o lugar do static do Java, funções de fábrica com construtor private, const val dentro do companion, o nome do companion (Companion ou um nome seu), e os erros reais do Kotlin 2.5 (cannot access constructor, it is private; unresolved reference no companion; on receiver of type; only one companion object is allowed per class; const val fora do lugar).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">companion object</span></h1>
+
+<p class="intro">Cada pedido da lojinha tem o seu cliente e o seu número. Mas a pergunta "quantos pedidos saíram hoje?" não é de nenhum pedido em particular: é da <strong>classe</strong> <code>Pedido</code> como um todo. O mesmo vale para "o tamanho mínimo de uma senha" ou "crie um cliente a partir desta linha de texto". Para guardar o que pertence à classe, e não a cada objeto, o Kotlin tem o <strong><code>companion object</code></strong> ("objeto companheiro"): um <a href="object.html">object</a> que mora dentro da classe e é usado pelo nome dela, <code>Pedido.total</code>. Nesta aula você vai ver o contador da classe, as funções de fábrica e as constantes, e os erros reais de quem mistura o que é da classe com o que é de cada objeto.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que vai num <code>companion object</code> e como usar pelo nome da classe (<code>Pedido.total</code>).</li>
+  <li>Por que ele ocupa o lugar do <code>static</code> de outras linguagens, como o Java.</li>
+  <li>Funções de fábrica: o construtor <code>private</code> e uma função <code>Cliente.deTexto(…)</code> que cria o objeto.</li>
+  <li><code>const val</code> dentro do companion, e o nome do companion (<code>Companion</code> ou um nome seu).</li>
+  <li>Os erros reais: construtor privado, o companion que tenta ler dados de um objeto, o companion usado por um objeto, dois companions e o <code>const val</code> fora do lugar.</li>
+</ul>
+</div>
+
+<p>Esta aula usa <a href="object.html">object</a>, <a href="construtores.html">Construtor Primário e init</a> e <a href="visibilidade.html">Visibilidade</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o bloco de pedidos e o quadro da parede</h2>
+<p>Na lojinha, cada pedido é uma folha do bloco: tem o nome do cliente e um número. Na parede, ao lado do balcão, há um quadro com "Pedidos hoje: 12". O quadro não é de nenhuma folha: é <strong>um só</strong>, para o bloco inteiro, e qualquer pessoa olha para ele sem precisar pegar uma folha.</p>
+<ul>
+  <li>Cada folha é um <strong>objeto</strong> da classe <code>Pedido</code>, com as suas propriedades (<code>cliente</code>, <code>numero</code>).</li>
+  <li>O quadro da parede é o <strong><code>companion object</code></strong> da classe: um lugar único, que todos os pedidos dividem, usado pelo nome da classe.</li>
+</ul>
+
+<hr>
+
+<h2>1. O contador da classe</h2>
+
+<pre class="file" data-file="pedido.kt">class Pedido(val cliente: String) {
+    val numero: Int
+
+    init {
+        total++
+        numero = total
+    }
+
+    companion object {
+        var total = 0
+    }
+}
+
+fun main() {
+    val p1 = Pedido("Bia")
+    val p2 = Pedido("Caio")
+    println("${p1.cliente}: pedido ${p1.numero}")
+    println("${p2.cliente}: pedido ${p2.numero}")
+    println("Pedidos hoje: ${Pedido.total}")
+}
+</pre>
+
+<pre class="term">$ kotlinc pedido.kt -include-runtime -d pedido.jar
+$ java -jar pedido.jar
+Bia: pedido 1
+Caio: pedido 2
+Pedidos hoje: 2
+</pre>
+
+<dl class="anatomy">
+  <dt>companion object { var total = 0 }</dt><dd>Dentro da classe, o "quadro da parede". O <code>total</code> existe <strong>uma vez só</strong>, para a classe toda, e não uma vez por pedido.</dd>
+  <dt>init { total++; numero = total }</dt><dd>A cada pedido criado, o <code>init</code> soma 1 no total da classe e guarda o valor como o número <strong>deste</strong> pedido. De dentro da classe, o <code>total</code> do companion é usado direto, pelo nome.</dd>
+  <dt>val numero: Int</dt><dd>Uma propriedade comum: cada pedido tem a sua. A Bia ficou com 1 e o Caio com 2.</dd>
+  <dt>Pedido.total</dt><dd>De fora, o companion é usado pelo <strong>nome da classe</strong>, sem criar pedido nenhum. Viu os dois pedidos: 2.</dd>
+</dl>
+
+<p>Compare: se o <code>var total = 0</code> estivesse fora do companion, cada pedido teria o seu próprio total, que sempre valeria 1. Experimente:</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Pedidos hoje: 3">
+<p class="try-task"><strong>Missão:</strong> o <code>total</code> está como propriedade de cada pedido, e por isso <code>Pedido.total</code> não compila (rode e veja). Mova o <code>var total = 0</code> para dentro de um <code>companion object { }</code> na classe, para sair <code>Pedidos hoje: 3</code>.</p>
+<pre class="script" data-file="main.kt">class Pedido(val cliente: String) {
+    var total = 0
+
+    init {
+        total++
+    }
+}
+
+fun main() {
+    Pedido("Bia")
+    Pedido("Caio")
+    Pedido("Lia")
+    println("Pedidos hoje: ${Pedido.total}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Pedido(val cliente: String) {
+    init {
+        total++
+    }
+
+    companion object {
+        var total = 0
+    }
+}
+
+fun main() {
+    Pedido("Bia")
+    Pedido("Caio")
+    Pedido("Lia")
+    println("Pedidos hoje: ${Pedido.total}")
+}
+</pre>
+</div>
+
+<div class="tip">
+<strong>No lugar do <code>static</code></strong>
+<p>Em Java (e em C#, PHP, Dart…), o que é da classe leva a palavra <code>static</code> ("estático"): <code>static int total = 0;</code>. O Kotlin não tem <code>static</code>: o que é da classe vai no <code>companion object</code>, e o que não precisa de classe nenhuma pode ser uma função ou um <code>val</code> de topo, fora de tudo. Quando um código em Java precisa enxergar um membro do companion como <code>static</code>, existe a anotação <code>@JvmStatic</code> (assunto de <a href="java-interop.html">Usando Classes do Java</a>).</p>
+</div>
+
+<hr>
+
+<h2>2. Funções de fábrica</h2>
+<p>Às vezes, criar um objeto exige um trabalho antes: conferir os dados, separar um texto, ou até desistir. Um construtor não pode "desistir" e devolver <code>null</code>; uma função pode. A ideia é esconder o construtor (com <code>private</code>, de <a href="visibilidade.html">Visibilidade</a>) e deixar no companion uma <strong>função de fábrica</strong>, a única porta para criar o objeto:</p>
+
+<pre class="file" data-file="fabrica.kt">class Cliente private constructor(val nome: String, val telefone: String) {
+    companion object {
+        fun deTexto(linha: String): Cliente? {
+            val partes = linha.split(";")
+            if (partes.size != 2) {
+                return null
+            }
+            return Cliente(partes[0].trim(), partes[1].trim())
+        }
+    }
+}
+
+fun main() {
+    val bia = Cliente.deTexto("Bia; 99999-0000")
+    println(bia?.nome)
+    println(bia?.telefone)
+    println(Cliente.deTexto("linha quebrada"))
+}
+</pre>
+
+<pre class="term">$ kotlinc fabrica.kt -include-runtime -d fabrica.jar
+$ java -jar fabrica.jar
+Bia
+99999-0000
+null
+</pre>
+
+<dl class="anatomy">
+  <dt>class Cliente private constructor(…)</dt><dd>O construtor ficou <code>private</code> ("privado"): só o código de dentro da classe (o companion inclusive) pode chamar <code>Cliente(…)</code>. Quando o construtor tem uma palavra antes, a palavra <code>constructor</code> passa a ser obrigatória.</dd>
+  <dt>fun deTexto(linha: String): Cliente?</dt><dd>A fábrica. Recebe uma linha como <code>"Bia; 99999-0000"</code>, separa no <code>;</code> (com <code>split</code>, de <a href="strings-metodos.html">Métodos de String</a>) e devolve um cliente, ou <code>null</code> se a linha não tiver as duas partes.</dd>
+  <dt>Cliente.deTexto("…")</dt><dd>A chamada é pelo nome da classe, como o <code>Pedido.total</code>: ainda não existe cliente nenhum para chamar a função.</dd>
+  <dt>bia?.nome</dt><dd>O resultado é <code>Cliente?</code>, então o uso é com a <a href="chamada-segura.html">chamada segura</a>.</dd>
+  <dt>null</dt><dd>A linha quebrada não tinha <code>;</code>: a fábrica desistiu e ninguém criou um cliente pela metade.</dd>
+</dl>
+
+<p>De fora da classe, o construtor escondido não pode ser usado (o erro real está em <a href="#errado">Quando dá errado</a>). Assim, todo cliente do programa passou pela conferência da fábrica.</p>
+
+<hr>
+
+<h2>3. Constantes da classe: <code>const val</code></h2>
+<p>Um valor fixo que é "da classe", como o tamanho mínimo de uma senha, combina com o companion. Se for um número ou um texto conhecido antes de o programa rodar, pode ser <code>const val</code> (de <a href="const-val.html">Constantes</a>), com o nome em maiúsculas:</p>
+
+<pre class="file" data-file="constante.kt">class Senha(val texto: String) {
+    fun valida(): Boolean = texto.length &gt;= MINIMO
+
+    companion object {
+        const val MINIMO = 6
+    }
+}
+
+fun main() {
+    println("A senha precisa de ${Senha.MINIMO} letras")
+    println(Senha("abc").valida())
+    println(Senha("padaria").valida())
+}
+</pre>
+
+<pre class="term">$ kotlinc constante.kt -include-runtime -d constante.jar
+$ java -jar constante.jar
+A senha precisa de 6 letras
+false
+true
+</pre>
+
+<p>Dentro da classe, a <code>valida()</code> usa <code>MINIMO</code> direto; fora, é <code>Senha.MINIMO</code>. O companion pode ficar no fim da classe, que é onde a convenção do Kotlin manda colocá-lo.</p>
+
+<hr>
+
+<h2>4. O nome do companion</h2>
+<p>Todo companion tem um nome. Se você não der um, ele se chama <code>Companion</code>. E você pode dar um nome seu, que ajuda a ler:</p>
+
+<pre class="file" data-file="nome.kt">class Bolo(val sabor: String) {
+    companion object Fabrica {
+        fun doDia(): Bolo = Bolo("fubá")
+    }
+}
+
+class Pedido {
+    companion object {
+        var total = 0
+    }
+}
+
+fun main() {
+    println(Bolo.doDia().sabor)
+    println(Bolo.Fabrica.doDia().sabor)
+    Pedido.total = 5
+    println(Pedido.Companion.total)
+}
+</pre>
+
+<pre class="term">$ kotlinc nome.kt -include-runtime -d nome.jar
+$ java -jar nome.jar
+fubá
+fubá
+5
+</pre>
+
+<dl class="anatomy">
+  <dt>companion object Fabrica</dt><dd>Um companion com o nome <code>Fabrica</code>.</dd>
+  <dt>Bolo.doDia() e Bolo.Fabrica.doDia()</dt><dd>As duas formas funcionam. O normal é a curta; o nome aparece quando você quer deixar claro de onde vem a função.</dd>
+  <dt>Pedido.Companion.total</dt><dd>Sem nome, o companion se chama <code>Companion</code>. Essa forma longa aparece quando um código em Java usa a classe Kotlin.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Onde colocar cada coisa?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>O que é</th><th>Onde vai</th></tr>
+<tr><td>Um dado de cada objeto (o cliente do pedido, o sabor do bolo)</td><td>Propriedade comum da classe</td></tr>
+<tr><td>Um dado da classe toda (quantos pedidos, o tamanho mínimo da senha)</td><td><code>companion object</code></td></tr>
+<tr><td>Criar objetos com conferência, ou com um nome que explica (<code>deTexto</code>, <code>doDia</code>)</td><td>Função de fábrica no <code>companion object</code>, de preferência com <code>private constructor</code></td></tr>
+<tr><td>Uma coisa única do programa, sem ligação com uma classe (o caixa)</td><td><a href="object.html"><code>object</code></a> com nome</td></tr>
+<tr><td>Uma função ou constante que não pertence a classe nenhuma</td><td>De topo, fora de tudo (<code>fun</code> ou <code>const val</code> no arquivo)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Chamou o construtor escondido</strong>
+<pre class="file" data-file="privado.kt">class Cliente private constructor(val nome: String, val telefone: String) {
+    companion object {
+        fun deTexto(linha: String): Cliente? {
+            val partes = linha.split(";")
+            if (partes.size != 2) {
+                return null
+            }
+            return Cliente(partes[0].trim(), partes[1].trim())
+        }
+    }
+}
+
+fun main() {
+    val caio = Cliente("Caio", "98888-1111")
+    println(caio.nome)
+}
+</pre>
+<pre class="term">$ kotlinc privado.kt -include-runtime -d privado.jar
+privado.kt:14:16: error: cannot access 'constructor(nome: String, telefone: String): Cliente': it is private in 'Cliente'.
+    val caio = Cliente("Caio", "98888-1111")
+               ^^^^^^^
+</pre>
+<p>"Não é possível acessar o construtor de <code>Cliente</code>: ele é privado em <code>'Cliente'</code>." É exatamente o que o <code>private</code> pediu. A chamada <code>Cliente(…)</code> na linha 8, dentro do companion, foi aceita; a da linha 14, no <code>main</code>, não. <strong>Como consertar:</strong> use a porta oficial, <code>Cliente.deTexto("Caio; 98888-1111")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O companion tentou ler o dado de um objeto</strong>
+<pre class="file" data-file="instancia.kt">class Pedido(val cliente: String) {
+    companion object {
+        var total = 0
+
+        fun resumo(): String {
+            return "Último cliente: $cliente"
+        }
+    }
+}
+
+fun main() {
+    println(Pedido.resumo())
+}
+</pre>
+<pre class="term">$ kotlinc instancia.kt -include-runtime -d instancia.jar
+instancia.kt:6:38: error: unresolved reference 'cliente'.
+            return "Último cliente: $cliente"
+                                     ^^^^^^^
+</pre>
+<p>"Referência não encontrada: <code>'cliente'</code>." O quadro da parede não sabe qual folha você quer: cada pedido tem um cliente, e o companion não pertence a pedido nenhum. <strong>Como consertar:</strong> receba o pedido como parâmetro (<code>fun resumo(p: Pedido) = "Último cliente: ${p.cliente}"</code>), ou guarde no companion o que é da classe (<code>var ultimoCliente = ""</code>, atualizado no <code>init</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Pediu o dado da classe a um objeto</strong>
+<pre class="file" data-file="pelobjeto.kt">class Pedido(val cliente: String) {
+    companion object {
+        var total = 0
+    }
+}
+
+fun main() {
+    val p = Pedido("Bia")
+    println(p.total)
+}
+</pre>
+<pre class="term">$ kotlinc pelobjeto.kt -include-runtime -d pelobjeto.jar
+pelobjeto.kt:9:15: error: unresolved reference 'total' on receiver of type 'Pedido'.
+    println(p.total)
+              ^^^^^
+</pre>
+<p>"Referência não encontrada: <code>'total'</code>, num receptor do tipo <code>'Pedido'</code>." O caminho contrário também não funciona: o <code>total</code> não é de nenhum pedido, é da classe. (Em Java, <code>p.total</code> compilaria; no Kotlin, não.) <strong>Como consertar:</strong> <code>Pedido.total</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Dois companions</strong>
+<pre class="file" data-file="dois.kt">class Pedido {
+    companion object {
+        var total = 0
+    }
+
+    companion object Outro {
+        var soma = 0
+    }
+}
+
+fun main() {
+    println(Pedido.total)
+}
+</pre>
+<pre class="term">$ kotlinc dois.kt -include-runtime -d dois.jar
+dois.kt:6:5: error: only one companion object is allowed per class.
+    companion object Outro {
+    ^^^^^^^^^
+</pre>
+<p>"Só um companion object é permitido por classe." <strong>Como consertar:</strong> junte tudo no mesmo companion (<code>var total = 0</code> e <code>var soma = 0</code>).</p>
+</div>
+
+<div class="cenario">
+<strong><code>const val</code> solto dentro da classe</strong>
+<pre class="file" data-file="constfora.kt">class Pedido {
+    const val LIMITE = 10
+}
+
+fun main() {
+    println("oi")
+}
+</pre>
+<pre class="term">$ kotlinc constfora.kt -include-runtime -d constfora.jar
+constfora.kt:2:5: error: const 'val' is only allowed on top level, in named objects, in companion objects or companion blocks.
+    const val LIMITE = 10
+    ^^^^^
+</pre>
+<p>"O <code>const val</code> só é permitido no topo do arquivo, em <code>object</code> com nome ou em <code>companion object</code>." (A mensagem também cita <em>companion blocks</em>, uma forma que este guia não usa.) Uma constante tem um valor só, e uma propriedade comum existe uma vez por objeto: as duas ideias não combinam. <strong>Como consertar:</strong> coloque o <code>const val LIMITE = 10</code> dentro de um <code>companion object</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>companion object { var total = 0 }</code></td><td>Um dado único da classe toda</td></tr>
+<tr><td><code>Pedido.total</code></td><td>Usa o companion pelo nome da classe</td></tr>
+<tr><td><code>total</code> (de dentro da classe)</td><td>Usa o companion direto, sem o nome</td></tr>
+<tr><td><code>class Cliente private constructor(…)</code></td><td>Esconde o construtor; só a classe e o companion criam objetos</td></tr>
+<tr><td><code>fun deTexto(linha: String): Cliente?</code> no companion</td><td>Função de fábrica: <code>Cliente.deTexto("…")</code></td></tr>
+<tr><td><code>const val MINIMO = 6</code> no companion</td><td>Constante da classe: <code>Senha.MINIMO</code></td></tr>
+<tr><td><code>companion object Fabrica</code></td><td>Companion com nome: <code>Bolo.Fabrica.doDia()</code> ou <code>Bolo.doDia()</code></td></tr>
+<tr><td><code>Pedido.Companion</code></td><td>O nome do companion sem nome</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O quadro da parede</h3>
+<p>Complete para o <code>total</code> ser da classe, e não de cada pedido:</p>
+<div class="ex-code"><input data-answer="companion object" aria-label="as duas palavras do companion"> { var total = 0 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Use pelo nome da classe</h3>
+<p>Complete para mostrar o total de pedidos da classe <code>Pedido</code>:</p>
+<div class="ex-code">println(<input data-answer="Pedido.total" aria-label="o total da classe">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O nome escondido</h3>
+<p>Um companion sem nome se chama como? (Uma palavra, com a primeira letra maiúscula.)</p>
+<div class="ex-code"><input data-answer="Companion" aria-label="nome padrão do companion"></div>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. A classe <code>Cliente</code> tem <code>private constructor</code> e um companion com <code>fun novo(nome: String) = Cliente(nome)</code>. Qual linha do <code>main</code> compila?</p>
+<label><input type="radio" name="q4"> <code>val c = Cliente.novo("Bia")</code></label>
+<label><input type="radio" name="q4"> <code>val c = Cliente("Bia")</code></label>
+<label><input type="radio" name="q4"> As duas</label>
+<label><input type="radio" name="q4"> Nenhuma</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Três pedidos foram criados, e o <code>init</code> de cada um faz <code>total++</code> num <code>total</code> que está no companion. Quanto vale <code>Pedido.total</code>?</p>
+<label><input type="radio" name="q5"> 0</label>
+<label><input type="radio" name="q5"> 1</label>
+<label><input type="radio" name="q5"> 3</label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<h3>Missão final: o bolo do dia</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bolo do dia: cenoura, 8 fatias;;src:companion\s+object">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> já usa <code>Bolo.doDia()</code> e <code>Bolo.FATIAS</code>, mas a classe ainda não tem nada disso. Dê ao <code>Bolo</code> um <code>companion object</code> com <code>const val FATIAS = 8</code> e a fábrica <code>fun doDia(): Bolo = Bolo("cenoura")</code>. A saída deve ser <code>Bolo do dia: cenoura, 8 fatias</code>.</p>
+<pre class="script" data-file="main.kt">class Bolo(val sabor: String)
+
+fun main() {
+    val bolo = Bolo.doDia()
+    println("Bolo do dia: ${bolo.sabor}, ${Bolo.FATIAS} fatias")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Bolo(val sabor: String) {
+    companion object {
+        const val FATIAS = 8
+
+        fun doDia(): Bolo = Bolo("cenoura")
+    }
+}
+
+fun main() {
+    val bolo = Bolo.doDia()
+    println("Bolo do dia: ${bolo.sabor}, ${Bolo.FATIAS} fatias")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Bolo do dia: cenoura, 8 fatias</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O <code>companion object</code> guarda o que é da classe toda, e não de cada objeto. Ele existe uma vez só e é usado pelo nome da classe: <code>Pedido.total</code>.</li>
+  <li>Ele ocupa o lugar do <code>static</code> do Java, que o Kotlin não tem.</li>
+  <li>Com <code>private constructor</code>, uma função de fábrica no companion vira a única porta para criar objetos, e pode conferir os dados ou devolver <code>null</code>.</li>
+  <li><code>const val</code> vai no companion (ou no topo do arquivo, ou num <code>object</code>), não solto na classe.</li>
+  <li>O companion sem nome se chama <code>Companion</code>; uma classe tem no máximo um. Ele não enxerga os dados de um objeto, e um objeto não enxerga os dados dele pelo ponto.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
