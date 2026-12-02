@@ -165,7 +165,7 @@ Configuration cache entry stored.
 </pre>
 
 <dl class="anatomy">
-  <dt>implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")</dt><dd>"O programa usa esta biblioteca." O Gradle a procura nos repositórios do bloco <code>repositories</code> (o Maven Central), baixa, e põe no caminho do compilador e do programa.</dd>
+  <dt>implementation(…)</dt><dd>"O programa usa esta biblioteca": a <code>org.jetbrains.kotlinx:kotlinx-datetime:0.8.0</code>. O Gradle a procura nos repositórios do bloco <code>repositories</code> (o Maven Central), baixa, e põe no caminho do compilador e do programa.</dd>
   <dt>Calculating task graph … 'app/build.gradle.kts' has changed</dt><dd>O build mudou, então o Gradle refez a configuração e baixou a biblioteca (é a parte silenciosa dos 7 segundos).</dd>
   <dt>Pedido feito em 2026-12-02</dt><dd>Uma <code>LocalDate</code> no <a href="templates.html">template</a> aparece no formato internacional, ano-mês-dia.</dd>
   <dt>Faltam 23 dias … vence em 2027-01-01</dt><dd>De 2 a 25 de dezembro, 23 dias. E 2 de dezembro mais 30 dias cai em 1º de janeiro do ano seguinte.</dd>
@@ -226,8 +226,8 @@ Configuration cache entry stored.
 
 <dl class="anatomy">
   <dt>runtimeClasspath - Runtime classpath of 'main'.</dt><dd>"Caminho de classes na hora de rodar": tudo que vai junto quando o programa roda.</dd>
-  <dt>+--- org.jetbrains.kotlin:kotlin-stdlib:2.5.0</dt><dd>A biblioteca padrão do Kotlin (<code>println</code>, <code>listOf</code>…). A Ana não pediu: o plugin do Kotlin põe em todo projeto, na versão dele, 2.5.0. Embaixo, com <code>\---</code>, o que <strong>ela</strong> traz: <code>annotations</code>.</dd>
-  <dt>\--- org.jetbrains.kotlinx:kotlinx-datetime:0.8.0</dt><dd>A biblioteca que a Ana pediu. Ela traz a <code>kotlinx-datetime-jvm</code>, a versão da biblioteca feita para a JVM (o Kotlin roda também em outras plataformas; veja <a href="multiplataforma.html">Kotlin Multiplatform</a>).</dd>
+  <dt>+--- …:kotlin-stdlib:2.5.0</dt><dd>A biblioteca padrão do Kotlin (<code>println</code>, <code>listOf</code>…). A Ana não pediu: o plugin do Kotlin põe em todo projeto, na versão dele, 2.5.0. Embaixo, com <code>\---</code>, o que <strong>ela</strong> traz: <code>annotations</code>.</dd>
+  <dt>\--- …:kotlinx-datetime:0.8.0</dt><dd>A biblioteca que a Ana pediu. Ela traz a <code>kotlinx-datetime-jvm</code>, a versão da biblioteca feita para a JVM (o Kotlin roda também em outras plataformas; veja <a href="multiplataforma.html">Kotlin Multiplatform</a>).</dd>
   <dt>kotlin-stdlib:2.1.20 -&gt; 2.5.0</dt><dd>A <code>kotlinx-datetime</code> pediu a <code>kotlin-stdlib</code> 2.1.20, mas o projeto já tem a 2.5.0. Quando duas versões da mesma biblioteca aparecem, o Gradle escolhe a <strong>mais nova</strong>, e a seta mostra a troca.</dd>
   <dt>(*)</dt><dd>"Repetido": a <code>kotlin-stdlib</code> já apareceu lá em cima, com o que ela traz; o Gradle não desenha de novo.</dd>
 </dl>

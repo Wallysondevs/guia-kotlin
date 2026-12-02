@@ -141,7 +141,7 @@ tasks.test {
 
 <dl class="anatomy">
   <dt>kotlin("plugin.serialization") version "2.5.0"</dt><dd>Um <strong>plugin do compilador</strong>: na hora de compilar, ele olha as classes marcadas com <code>@Serializable</code> e escreve sozinho o código que as transforma em JSON e de volta. A versão é sempre a mesma do Kotlin (2.5.0).</dd>
-  <dt>implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")</dt><dd>A <strong>biblioteca</strong>, com o objeto <code>Json</code> e as funções <code>encodeToString</code> e <code>decodeFromString</code>. A versão dela (1.13.0) é outra conta, diferente da do Kotlin.</dd>
+  <dt>implementation(…)</dt><dd>A linha <code>implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")</code> traz a <strong>biblioteca</strong>, com o objeto <code>Json</code> e as funções <code>encodeToString</code> e <code>decodeFromString</code>. A versão dela (1.13.0) é outra conta, diferente da do Kotlin.</dd>
 </dl>
 
 <p>O resto do arquivo é o da aula <a href="build-gradle-kts.html">O build.gradle.kts</a>.</p>

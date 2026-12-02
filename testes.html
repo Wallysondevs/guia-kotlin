@@ -150,7 +150,7 @@ $ echo $?
 
 <dl class="anatomy">
   <dt>AppTest &gt; descontoDeDezPorCento() FAILED</dt><dd>Qual teste falhou: a classe e a função.</dd>
-  <dt>org.opentest4j.AssertionFailedError at AppTest.kt:19</dt><dd>O tipo da falha, <code>AssertionFailedError</code> ("a afirmação falhou"), e a linha do teste: a 19, a do <code>assertEquals</code>.</dd>
+  <dt>AssertionFailedError at AppTest.kt:19</dt><dd>O tipo da falha, <code>org.opentest4j.AssertionFailedError</code> ("a afirmação falhou"), e a linha do teste: a 19, a do <code>assertEquals</code>.</dd>
   <dt>3 tests completed, 1 failed</dt><dd>"3 testes rodaram, 1 falhou". Os outros dois passaram.</dd>
   <dt>There were failing tests. See the report at: …</dt><dd>"Houve testes falhando. Veja o relatório em …" (seção 6).</dd>
   <dt>echo $? → 1</dt><dd>O build falhou: código 1. É assim que um robô (um servidor que roda os testes a cada mudança) sabe que algo quebrou.</dd>
@@ -325,7 +325,7 @@ Configuration cache entry reused.
 
 <dl class="anatomy">
   <dt>assertEquals(0.9, troco(10.0, 9.1), 0.001)</dt><dd>Para números <code>Double</code>, um terceiro valor: a <strong>tolerância</strong>. "Iguais, com diferença de até 0,001." Sem ela, este teste falha (veja <a href="#errado">Quando dá errado</a>).</dd>
-  <dt>assertFailsWith&lt;IllegalArgumentException&gt; { … }</dt><dd>"Afirme que <strong>falha</strong> com esta exceção": o código entre chaves tem de lançar uma <code>IllegalArgumentException</code>. Aqui, o erro é o resultado certo: um desconto de 150% não pode passar.</dd>
+  <dt>assertFailsWith&lt;…&gt; { … }</dt><dd>"Afirme que <strong>falha</strong> com esta exceção": com <code>assertFailsWith&lt;IllegalArgumentException&gt;</code>, o código entre chaves tem de lançar uma <code>IllegalArgumentException</code>. Aqui, o erro é o resultado certo: um desconto de 150% não pode passar.</dd>
   <dt>assertTrue(…)</dt><dd>"Afirme que é verdade": para conferências que não são de igualdade, como "o preço com desconto é menor".</dd>
   <dt>a ordem das linhas</dt><dd>Os testes não rodam na ordem do arquivo. Cada um é independente dos outros, e é assim que deve ser: um teste nunca conta com o que outro fez.</dd>
 </dl>
@@ -396,8 +396,8 @@ TEST-org.example.AppTest.xml  binary
 </pre>
 
 <dl class="anatomy">
-  <dt>app/build/reports/tests/test/index.html</dt><dd>O <strong>relatório</strong> para pessoas: uma página para abrir no navegador (o endereço <code>file:///home/ana/padaria/app/build/reports/tests/test/index.html</code> que o Gradle mostra quando um teste falha). Ela traz quantos testes rodaram, quantos falharam, o tempo de cada um e, clicando num teste, a mensagem completa da falha. As pastas <code>css</code> e <code>js</code> são o visual da página.</dd>
-  <dt>app/build/test-results/test/TEST-org.example.AppTest.xml</dt><dd>O mesmo resultado em XML, um formato para <strong>programas</strong> lerem (os servidores que rodam testes usam este).</dd>
+  <dt>reports/tests/test/index.html</dt><dd>O arquivo <code>app/build/reports/tests/test/index.html</code>: o <strong>relatório</strong> para pessoas, uma página para abrir no navegador (o endereço <code>file:///home/ana/padaria/app/build/reports/tests/test/index.html</code> que o Gradle mostra quando um teste falha). Ela traz quantos testes rodaram, quantos falharam, o tempo de cada um e, clicando num teste, a mensagem completa da falha. As pastas <code>css</code> e <code>js</code> são o visual da página.</dd>
+  <dt>test-results/…/TEST-….xml</dt><dd>O arquivo <code>app/build/test-results/test/TEST-org.example.AppTest.xml</code>: o mesmo resultado em XML, um formato para <strong>programas</strong> lerem (os servidores que rodam testes usam este).</dd>
 </dl>
 
 <p>O <code>./gradlew build</code> também roda os testes: se um falhar, o build inteiro falha. É de propósito: um programa com teste falhando não deveria sair da cozinha.</p>
