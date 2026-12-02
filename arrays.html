@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Arrays — arrayOf, IntArray e contentToString | Guia Kotlin</title>
+<meta name="description" content="Arrays do Kotlin para quem nunca programou: arrayOf, tamanho fixo, o índice [0], por que println(array) mostra [I@18b4aac2 e como usar contentToString, Array(5) { it * 2 }, IntArray e Array&lt;Int&gt;, conversão para lista, contentEquals, e os erros reais do Kotlin 2.5 (add em array, índice fora do array, IntArray × Array&lt;Int&gt;).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Arrays</span></h1>
+
+<p class="intro">Um <strong>array</strong> (lê-se "arrêi", "arranjo" ou "vetor" em português) guarda vários valores em ordem, como uma <a href="listas.html">lista</a>. A diferença é que o array nasce com um <strong>tamanho fixo</strong>: dá para trocar o que está em cada posição, mas não dá para pôr nem tirar posições. Você vai encontrar arrays no <code>fun main(args: Array&lt;String&gt;)</code>, em programas que fazem muita conta com números e em código que conversa com o Java.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar um array com <code>arrayOf</code>, ler e trocar itens com <code>[i]</code>.</li>
+  <li>Por que o <code>println(array)</code> mostra uma coisa estranha, como <code>[Ljava.lang.String;@18b4aac2</code>, e como ver o conteúdo com <code>contentToString()</code>.</li>
+  <li>Os arrays de números: <code>intArrayOf</code>, <code>IntArray(5)</code> e a diferença entre <code>IntArray</code> e <code>Array&lt;Int&gt;</code>.</li>
+  <li>Gerar um array com uma receita: <code>Array(5) { it * 2 }</code>.</li>
+  <li>Comparar arrays com <code>contentEquals</code> e convertê-los em listas.</li>
+  <li>Os erros reais: <code>add</code> num array, posição fora do array e o tipo trocado.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: uma forma de gelo</h2>
+<p>Pense numa forma de gelo com 12 buracos. Você pode encher, esvaziar e trocar o que está em cada buraco, mas a forma tem <strong>sempre 12</strong> buracos: não dá para colar um décimo terceiro. O array é assim. A lista mutável, da aula anterior, é mais parecida com um saco de pães: cabe mais um, tira um, e o saco se ajusta.</p>
+
+<hr>
+
+<h2>1. Criando um array com <code>arrayOf</code></h2>
+
+<pre class="file" data-file="dias.kt">fun main() {
+    val dias = arrayOf("seg", "ter", "qua")
+    println(dias[0])
+    println(dias.size)
+    dias[1] = "TER"
+    println(dias[1])
+    println(dias)
+    println(dias.contentToString())
+}
+</pre>
+
+<pre class="term">$ kotlinc dias.kt -include-runtime -d dias.jar
+$ java -jar dias.jar
+seg
+3
+TER
+[Ljava.lang.String;@18b4aac2
+[seg, TER, qua]
+</pre>
+
+<dl class="anatomy">
+  <dt>arrayOf("seg", "ter", "qua")</dt><dd>"Array de": cria um array com esses valores, nessa ordem. O tipo é <code>Array&lt;String&gt;</code>, "array de String".</dd>
+  <dt>dias[0] e dias.size</dt><dd>Iguais aos da lista: o item da posição 0 (a contagem começa do zero) e quantos itens há.</dd>
+  <dt>dias[1] = "TER"</dt><dd>Trocar o que está numa posição <strong>pode</strong>, mesmo com <code>val</code> e mesmo sem nenhum "mutable" no nome. O que o array não deixa é mudar o <strong>tamanho</strong>.</dd>
+  <dt>println(dias) → [Ljava.lang.String;@18b4aac2</dt><dd>Não é o conteúdo! O array não sabe se mostrar como texto, e o <code>println</code> mostra o jeito do Java de identificar o objeto: <code>[L</code> quer dizer "array de objetos", <code>java.lang.String</code> é o tipo dos itens, e o número depois do <code>@</code> é um código de identidade, em hexadecimal.</dd>
+  <dt>dias.contentToString()</dt><dd>"Conteúdo em texto": mostra os itens como a lista mostra, <code>[seg, TER, qua]</code>. Use sempre este para ver um array.</dd>
+</dl>
+
+<div class="warning"><strong>Nunca conte com o número depois do <code>@</code>.</strong> Ele não tem nada a ver com o que está no array. Rodando o mesmo programa duas vezes, saiu o mesmo número:
+<pre class="term">$ java -jar dias.jar
+seg
+3
+TER
+[Ljava.lang.String;@18b4aac2
+[seg, TER, qua]
+</pre>
+mas, na seção 2, um array de <strong>números</strong>, com outros valores, saiu com o mesmo <code>@18b4aac2</code>, e na seção 4 outro array de números saiu com <code>@7852e922</code>. O número depende da JVM e do que o programa fez antes; em outra máquina, ou depois de uma mudança no programa, pode ser outro. Não compare esse texto nem o guarde: use <code>contentToString()</code>.</div>
+
+<div class="trykotlin" data-goal="out:[seg, ter, qua, qui, sex];;src:contentToString">
+<p class="try-task"><strong>Missão:</strong> o <code>println</code> não mostra os dias da semana da padaria. Troque <code>println(dias)</code> por uma linha que mostre o conteúdo do array, com <code>contentToString()</code>. Deve sair <code>[seg, ter, qua, qui, sex]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val dias = arrayOf("seg", "ter", "qua", "qui", "sex")
+    println(dias)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val dias = arrayOf("seg", "ter", "qua", "qui", "sex")
+    println(dias.contentToString())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Arrays de números: <code>intArrayOf</code> e <code>IntArray</code></h2>
+<p>Para números, o Kotlin tem arrays especiais, um para cada tipo: <code>IntArray</code>, <code>DoubleArray</code>, <code>LongArray</code>, <code>CharArray</code>, <code>BooleanArray</code>… Eles guardam os números de um jeito mais econômico (veja a seção 4).</p>
+
+<pre class="file" data-file="notas.kt">fun main() {
+    val notas = intArrayOf(8, 7, 10)
+    println(notas)
+    println(notas.contentToString())
+    val zeros = IntArray(5)
+    println(zeros.contentToString())
+    val vazios = arrayOfNulls&lt;String&gt;(3)
+    println(vazios.contentToString())
+    for (nota in notas) {
+        println("Nota: $nota")
+    }
+    for (i in notas.indices) {
+        notas[i] = notas[i] + 1
+    }
+    println(notas.contentToString())
+}
+</pre>
+
+<pre class="term">$ kotlinc notas.kt -include-runtime -d notas.jar
+$ java -jar notas.jar
+[I@18b4aac2
+[8, 7, 10]
+[0, 0, 0, 0, 0]
+[null, null, null]
+Nota: 8
+Nota: 7
+Nota: 10
+[9, 8, 11]
+</pre>
+
+<dl class="anatomy">
+  <dt>intArrayOf(8, 7, 10)</dt><dd>Um <code>IntArray</code> com esses três números.</dd>
+  <dt>[I@18b4aac2</dt><dd>Mais uma vez, o código do objeto: <code>[I</code> quer dizer "array de <code>int</code>" no Java. Para ver as notas, <code>contentToString()</code>.</dd>
+  <dt>IntArray(5)</dt><dd>Um array de 5 inteiros, todos começando em <code>0</code>. Como o tamanho é fixo, você diz o tamanho ao criar.</dd>
+  <dt>arrayOfNulls&lt;String&gt;(3)</dt><dd>Um array de 3 textos, todos começando em <code>null</code> (o tipo é <code>Array&lt;String?&gt;</code>, veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+  <dt>for (nota in notas)</dt><dd>Percorrer funciona igual ao da lista.</dd>
+  <dt>notas[i] = notas[i] + 1</dt><dd>Um ponto a mais para cada aluno: para cada posição, troca o valor pelo valor mais 1.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Gerando um array com uma receita: <code>Array(5) { … }</code></h2>
+<p>Em vez de escrever cada valor, você pode dar o tamanho e uma <a href="lambdas.html">lambda</a> que calcula o valor de cada posição. Dentro das chaves, o <code>it</code> é o <strong>número da posição</strong>: 0, 1, 2…</p>
+
+<pre class="file" data-file="gerar.kt">fun main() {
+    val pares = Array(5) { it * 2 }
+    println(pares.contentToString())
+    val quadrados = IntArray(5) { it * it }
+    println(quadrados.contentToString())
+    val mesas = Array(3) { "Mesa ${it + 1}" }
+    println(mesas.contentToString())
+    val tracos = CharArray(4) { '-' }
+    println(tracos.contentToString())
+}
+</pre>
+
+<pre class="term">$ kotlinc gerar.kt -include-runtime -d gerar.jar
+$ java -jar gerar.jar
+[0, 2, 4, 6, 8]
+[0, 1, 4, 9, 16]
+[Mesa 1, Mesa 2, Mesa 3]
+[-, -, -, -]
+</pre>
+
+<dl class="anatomy">
+  <dt>Array(5) { it * 2 }</dt><dd>Cinco posições; na posição <code>it</code>, o valor <code>it * 2</code>: 0, 2, 4, 6 e 8.</dd>
+  <dt>IntArray(5) { it * it }</dt><dd>O mesmo com o array de números: cada posição vezes ela mesma.</dd>
+  <dt>Array(3) { "Mesa ${it + 1}" }</dt><dd>Textos também: as mesas da padaria, numeradas a partir de 1 (por isso o <code>+ 1</code>).</dd>
+  <dt>CharArray(4) { '-' }</dt><dd>A receita pode ignorar o <code>it</code>: todas as posições recebem o mesmo valor.</dd>
+</dl>
+
+<p>As listas têm a mesma receita: <code>List(5) { it * 2 }</code> e <code>MutableList(3) { "" }</code>.</p>
+
+<div class="trykotlin" data-goal="out:[Senha 1, Senha 2, Senha 3, Senha 4, Senha 5]">
+<p class="try-task"><strong>Missão:</strong> o caixa da padaria quer as senhas numeradas de 1 a 5. Mude a receita para cada posição virar <code>"Senha "</code> seguido de <code>it + 1</code>. Deve sair <code>[Senha 1, Senha 2, Senha 3, Senha 4, Senha 5]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val senhas = Array(5) { "Senha" }
+    println(senhas.contentToString())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val senhas = Array(5) { "Senha ${it + 1}" }
+    println(senhas.contentToString())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. <code>IntArray</code> × <code>Array&lt;Int&gt;</code></h2>
+<p>Os dois guardam inteiros, e o <code>contentToString()</code> mostra igual. A diferença está por dentro:</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val a: IntArray = intArrayOf(1, 2, 3)
+    val b: Array&lt;Int&gt; = arrayOf(1, 2, 3)
+    println(a.contentToString())
+    println(b.contentToString())
+    println(a)
+    println(b)
+    val c: IntArray = b.toIntArray()
+    val d: Array&lt;Int&gt; = a.toTypedArray()
+    println(c.contentToString() + " " + d.contentToString())
+    val talvez: Array&lt;Int?&gt; = arrayOf(1, null, 3)
+    println(talvez.contentToString())
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+$ java -jar tipos.jar
+[1, 2, 3]
+[1, 2, 3]
+[I@7852e922
+[Ljava.lang.Integer;@4e25154f
+[1, 2, 3] [1, 2, 3]
+[1, null, 3]
+</pre>
+
+<dl class="anatomy">
+  <dt>[I@… (o IntArray)</dt><dd>No Java, é um <code>int[]</code>: os números ficam lado a lado na memória, "crus". Ocupa pouco e é rápido.</dd>
+  <dt>[Ljava.lang.Integer;@… (o Array&lt;Int&gt;)</dt><dd>No Java, é um <code>Integer[]</code>: cada número fica numa "caixinha" (um objeto <code>Integer</code>) e o array guarda onde está cada caixinha. Ocupa mais.</dd>
+  <dt>toIntArray() / toTypedArray()</dt><dd>Convertem de um para o outro.</dd>
+  <dt>Array&lt;Int?&gt;</dt><dd>Só o <code>Array</code> pode ter <code>null</code> nas posições. O <code>IntArray</code> sempre tem um número em cada posição.</dd>
+</dl>
+
+<p><strong>Qual usar:</strong> para números, prefira o array especial (<code>IntArray</code>, <code>DoubleArray</code>…), como sugere a documentação oficial do Kotlin. Use <code>Array&lt;Int&gt;</code> só se precisar de <code>null</code> nas posições ou se uma função pedir esse tipo.</p>
+
+<hr>
+
+<h2>5. Array e lista conversam</h2>
+<p>Quase tudo o que você aprendeu em <a href="listas-metodos.html">Métodos de Lista</a> também funciona num array (<code>in</code>, <code>indexOf</code>, <code>first</code>, <code>joinToString</code>…). Só não existem os que mudam o tamanho. Quando precisar deles, converta para lista:</p>
+
+<pre class="file" data-file="converter.kt">fun main() {
+    val dias = arrayOf("seg", "ter", "qua")
+    val lista = dias.toList()
+    println(lista)
+    val pedido = dias.toMutableList()
+    pedido.add("qui")
+    println(pedido)
+    val mais = dias + "qui"
+    println(mais.size)
+    println(dias.size)
+    val deVolta = listOf(4, 5, 6).toIntArray()
+    println(deVolta.contentToString())
+    println("ter" in dias)
+    println(dias.indexOf("qua"))
+    println(dias.joinToString(" / "))
+}
+</pre>
+
+<pre class="term">$ kotlinc converter.kt -include-runtime -d converter.jar
+$ java -jar converter.jar
+[seg, ter, qua]
+[seg, ter, qua, qui]
+4
+3
+[4, 5, 6]
+true
+2
+seg / ter / qua
+</pre>
+
+<dl class="anatomy">
+  <dt>dias.toList()</dt><dd>Uma <code>List</code> com os mesmos itens. Ela já se mostra bonita no <code>println</code>.</dd>
+  <dt>dias.toMutableList()</dt><dd>Uma lista mutável, que aceita <code>add</code>.</dd>
+  <dt>dias + "qui"</dt><dd>Um array <strong>novo</strong>, com 4 posições. O <code>dias</code> continua com 3: o tamanho de um array nunca muda.</dd>
+  <dt>listOf(4, 5, 6).toIntArray()</dt><dd>O caminho de volta: de lista para <code>IntArray</code>.</dd>
+  <dt>"ter" in dias, indexOf, joinToString</dt><dd>Os mesmos métodos de procurar e de montar texto das listas.</dd>
+</dl>
+
+<hr>
+
+<h2>6. Comparando arrays: <code>contentEquals</code></h2>
+
+<pre class="file" data-file="comparar.kt">fun main() {
+    val a = intArrayOf(1, 2, 3)
+    val b = intArrayOf(1, 2, 3)
+    println(a == b)
+    println(a.contentEquals(b))
+    println(listOf(1, 2, 3) == listOf(1, 2, 3))
+}
+</pre>
+
+<pre class="term">$ kotlinc comparar.kt -include-runtime -d comparar.jar
+comparar.kt:4:15: warning: '==' on arrays compares only references. Replace '==' with 'contentEquals' to compare the arrays' contents or use '===' to remove the warning.
+    println(a == b)
+              ^^
+$ java -jar comparar.jar
+false
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>warning: '==' on arrays compares only references.</dt><dd>"O <code>==</code> em arrays compara só as referências. Troque <code>==</code> por <code>contentEquals</code> para comparar o conteúdo, ou use <code>===</code> para tirar o aviso." O <code>kotlinc</code> percebeu a armadilha e avisou, mas compilou.</dd>
+  <dt>a == b → false</dt><dd>Mesmo com os mesmos números, são <strong>duas formas de gelo diferentes</strong>. Num array, o <code>==</code> pergunta "é o mesmo objeto?" (como o <code>===</code> de <a href="operadores-comparacao.html">Comparação</a>), e não "tem o mesmo conteúdo?".</dd>
+  <dt>a.contentEquals(b) → true</dt><dd>"Conteúdo igual?": compara posição por posição.</dd>
+  <dt>listOf(…) == listOf(…) → true</dt><dd>Nas listas, o <code>==</code> compara o conteúdo. Mais um motivo para preferir listas.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th></tr>
+<tr><td>Vários valores que vão crescer ou diminuir</td><td><code>mutableListOf</code> (não um array)</td></tr>
+<tr><td>Vários valores, e pronto</td><td><code>listOf</code> (o mais comum no Kotlin)</td></tr>
+<tr><td>Muitos números, de tamanho conhecido</td><td><code>IntArray(n)</code>, <code>DoubleArray(n)</code></td></tr>
+<tr><td>Um array com valores calculados</td><td><code>IntArray(5) { it * 2 }</code> ou <code>Array(5) { … }</code></td></tr>
+<tr><td>Ver o conteúdo</td><td><code>array.contentToString()</code> (nunca <code>println(array)</code>)</td></tr>
+<tr><td>Comparar dois arrays</td><td><code>a.contentEquals(b)</code> (nunca <code>==</code>)</td></tr>
+<tr><td>Pôr ou tirar itens</td><td><code>array.toMutableList()</code> e trabalhe com a lista</td></tr>
+</table>
+</div>
+<p><strong>Qual usar:</strong> no Kotlin, a lista é o padrão. Use array quando o tamanho é fixo de verdade e você trabalha com muitos números (os <code>IntArray</code> são mais leves), ou quando alguém já lhe entrega um array, como os <code>args</code> do <code>main</code> (<a href="argumentos.html">Argumentos da Linha de Comando</a>).</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>add</code> num array</strong>
+<pre class="file" data-file="e_add.kt">fun main() {
+    val dias = arrayOf("seg", "ter", "qua")
+    dias.add("qui")
+}
+</pre>
+<pre class="term">$ kotlinc e_add.kt -include-runtime -d e_add.jar
+e_add.kt:3:10: error: unresolved reference 'add' on receiver of type 'Array&lt;String&gt;'.
+    dias.add("qui")
+         ^^^
+</pre>
+<p>"Referência não resolvida: <code>add</code> num valor do tipo <code>Array&lt;String&gt;</code>." Um array não tem <code>add</code>, porque o tamanho dele não muda. <strong>Como consertar:</strong> use uma lista mutável desde o começo (<code>mutableListOf</code>), ou converta com <code>toMutableList()</code>, ou faça um array novo com <code>dias + "qui"</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma posição que não existe</strong>
+<pre class="file" data-file="e_indice.kt">fun main() {
+    val notas = intArrayOf(8, 7, 10)
+    notas[3] = 9
+}
+</pre>
+<pre class="term">$ kotlinc e_indice.kt -include-runtime -d e_indice.jar
+$ java -jar e_indice.jar
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3
+	at E_indiceKt.main(e_indice.kt:3)
+	at E_indiceKt.main(e_indice.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>ArrayIndexOutOfBoundsException</dt><dd>"Exceção de índice do array fora dos limites."</dd>
+  <dt>Index 3 out of bounds for length 3</dt><dd>As posições são 0, 1 e 2; a 3 seria um quarto buraco na forma de gelo, que não existe. Escrever também não pode: o array não cresce para caber.</dd>
+  <dt>at E_indiceKt.main(e_indice.kt:3)</dt><dd>A linha 3 do programa. Repare que o rastro é curto: o array é do próprio Java, e a conferência acontece ali mesmo, sem passar por métodos de lista.</dd>
+</dl>
+<p><strong>Como consertar:</strong> use posições de <code>0</code> até <code>lastIndex</code>, ou percorra com <code>for (i in notas.indices)</code>. Para ler sem risco, <code>notas.getOrNull(3)</code> devolve <code>null</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>IntArray</code> e <code>Array&lt;Int&gt;</code> não se misturam</strong>
+<pre class="file" data-file="e_tipo.kt">fun main() {
+    val notas: IntArray = arrayOf(8, 7, 10)
+    println(notas.contentToString())
+}
+</pre>
+<pre class="term">$ kotlinc e_tipo.kt -include-runtime -d e_tipo.jar
+e_tipo.kt:2:27: error: initializer type mismatch: expected 'IntArray', actual 'Array&lt;Int&gt;'.
+    val notas: IntArray = arrayOf(8, 7, 10)
+                          ^^^^^^^
+</pre>
+<p>"O tipo do valor inicial não confere: era esperado <code>IntArray</code>, veio <code>Array&lt;Int&gt;</code>." O <code>arrayOf</code> sempre cria um <code>Array</code>. <strong>Como consertar:</strong> <code>intArrayOf(8, 7, 10)</code>, ou <code>arrayOf(8, 7, 10).toIntArray()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um valor do tipo errado numa posição</strong>
+<pre class="file" data-file="e_tipo2.kt">fun main() {
+    val notas = IntArray(3)
+    notas[0] = 8.5
+}
+</pre>
+<pre class="term">$ kotlinc e_tipo2.kt -include-runtime -d e_tipo2.jar
+e_tipo2.kt:3:16: error: argument type mismatch: actual type is 'Double', but 'Int' was expected.
+    notas[0] = 8.5
+               ^^^
+</pre>
+<p>"Tipo do argumento não confere: veio <code>Double</code>, era esperado <code>Int</code>." Um <code>IntArray</code> só guarda inteiros. <strong>Como consertar:</strong> para notas com casas decimais, <code>DoubleArray(3)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Array vazio sem o tipo</strong>
+<pre class="file" data-file="e_vazio.kt">fun main() {
+    val nomes = arrayOf()
+}
+</pre>
+<pre class="term">$ kotlinc e_vazio.kt -include-runtime -d e_vazio.jar
+e_vazio.kt:2:17: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    val nomes = arrayOf()
+                ^^^^^^^
+</pre>
+<p>O mesmo erro da lista vazia (<a href="listas.html">Listas</a>): sem itens, o Kotlin não adivinha o tipo. <strong>Como consertar:</strong> <code>arrayOf&lt;String&gt;()</code> (mas um array vazio, que nunca cresce, quase nunca serve: talvez você queira uma lista).</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>println(array)</code> numa meta ou num teste</strong>
+<p>O texto <code>[I@18b4aac2</code> parece um valor, mas é só o código de identidade do objeto. Um teste que espera exatamente esse texto pode falhar em outra máquina ou depois de qualquer mudança no programa. Para mostrar, guardar ou comparar o conteúdo, use <code>contentToString()</code> e <code>contentEquals()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>arrayOf(a, b, c)</code></td><td>Array com esses valores (<code>Array&lt;T&gt;</code>)</td><td><code>arrayOf("seg", "ter")</code></td></tr>
+<tr><td><code>intArrayOf(…)</code>, <code>doubleArrayOf(…)</code></td><td>Array de números</td><td><code>intArrayOf(8, 7, 10)</code></td></tr>
+<tr><td><code>IntArray(n)</code></td><td><code>n</code> posições com <code>0</code></td><td><code>IntArray(3)</code> → <code>[0, 0, 0]</code></td></tr>
+<tr><td><code>arrayOfNulls&lt;T&gt;(n)</code></td><td><code>n</code> posições com <code>null</code></td><td><code>arrayOfNulls&lt;String&gt;(2)</code> → <code>[null, null]</code></td></tr>
+<tr><td><code>Array(n) { … }</code>, <code>IntArray(n) { … }</code></td><td>Calcula cada posição (<code>it</code> = posição)</td><td><code>IntArray(4) { it * 2 }</code> → <code>[0, 2, 4, 6]</code></td></tr>
+<tr><td><code>array[i]</code>, <code>array[i] = x</code></td><td>Lê / troca a posição <code>i</code></td><td><code>notas[0] = 9</code></td></tr>
+<tr><td><code>array.size</code>, <code>array.indices</code></td><td>Tamanho / posições</td><td><code>intArrayOf(1, 2).size</code> → <code>2</code></td></tr>
+<tr><td><code>contentToString()</code></td><td>O conteúdo como texto</td><td><code>intArrayOf(1, 2).contentToString()</code> → <code>[1, 2]</code></td></tr>
+<tr><td><code>a.contentEquals(b)</code></td><td>Mesmo conteúdo?</td><td><code>true</code> / <code>false</code></td></tr>
+<tr><td><code>toList()</code>, <code>toMutableList()</code></td><td>Array → lista</td><td><code>arrayOf("a").toList()</code> → <code>[a]</code></td></tr>
+<tr><td><code>toIntArray()</code>, <code>toTypedArray()</code></td><td>Lista ou <code>Array&lt;Int&gt;</code> → <code>IntArray</code> / o contrário</td><td><code>listOf(1, 2).toIntArray()</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>[I@18b4aac2</code>, <code>[Ljava.lang.String;@…</code> na saída</td><td><code>println(array)</code>: use <code>contentToString()</code></td></tr>
+<tr><td><code>unresolved reference 'add' on receiver of type 'Array&lt;String&gt;'</code></td><td>Array não muda de tamanho</td></tr>
+<tr><td><code>ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3</code></td><td>A posição não existe</td></tr>
+<tr><td><code>initializer type mismatch: expected 'IntArray', actual 'Array&lt;Int&gt;'</code></td><td><code>arrayOf</code> no lugar de <code>intArrayOf</code></td></tr>
+<tr><td><code>warning: '==' on arrays compares only references.</code></td><td>Use <code>contentEquals</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar o conteúdo do array <code>notas</code>:</p>
+<div class="ex-code">println(notas.<input data-answer="contentToString()" aria-label="método que mostra o conteúdo">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<p>O que mostra <code>println(IntArray(3) { it + 10 }.contentToString())</code>?</p>
+<div class="ex-code"><input data-answer="[10, 11, 12]" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Complete</h3>
+<p>Complete para criar um array de inteiros com as notas 8, 7 e 10:</p>
+<div class="ex-code">val notas = <input data-answer="intArrayOf" aria-label="função que cria o array">(8, 7, 10)</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que <code>println(intArrayOf(1, 2, 3))</code> mostra?</p>
+<label><input type="radio" name="q4"> <code>[1, 2, 3]</code></label>
+<label><input type="radio" name="q4"> <code>1, 2, 3</code></label>
+<label><input type="radio" name="q4"> Algo como <code>[I@18b4aac2</code>, o código do objeto</label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que dá para fazer com <code>val dias = arrayOf("seg", "ter")</code>?</p>
+<label><input type="radio" name="q5"> <code>dias.add("qua")</code></label>
+<label><input type="radio" name="q5"> <code>dias[0] = "SEG"</code></label>
+<label><input type="radio" name="q5"> <code>dias.remove("ter")</code></label>
+<label><input type="radio" name="q5"> Nada: com <code>val</code>, o array não muda</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. <code>val a = intArrayOf(1, 2)</code> e <code>val b = intArrayOf(1, 2)</code>. Quanto vale <code>a.contentEquals(b)</code>?</p>
+<label><input type="radio" name="q6"> <code>true</code></label>
+<label><input type="radio" name="q6"> <code>false</code></label>
+<label><input type="radio" name="q6"> Não compila</label>
+<label><input type="radio" name="q6"> Depende da máquina</label>
+</div>
+
+<h3>Missão final: um ponto a mais para a turma</h3>
+
+<div class="trykotlin" data-goal="out:Notas: [9, 8, 11, 7];;out:Soma: 35">
+<p class="try-task"><strong>Missão:</strong> a professora deu um ponto a mais para cada aluno. Com um <code>for (i in notas.indices)</code>, some 1 a cada posição do array. Depois, com outro <code>for</code>, some todas as notas novas em <code>soma</code>. Deve sair <code>Notas: [9, 8, 11, 7]</code> e <code>Soma: 35</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = intArrayOf(8, 7, 10, 6)
+    var soma = 0
+
+    println("Notas: ${notas.contentToString()}")
+    println("Soma: $soma")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas = intArrayOf(8, 7, 10, 6)
+    var soma = 0
+    for (i in notas.indices) {
+        notas[i] = notas[i] + 1
+    }
+    for (nota in notas) {
+        soma += nota
+    }
+    println("Notas: ${notas.contentToString()}")
+    println("Soma: $soma")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um array guarda vários valores em ordem, com <strong>tamanho fixo</strong>: dá para trocar o valor de uma posição (<code>array[i] = x</code>), mas não pôr nem tirar posições.</li>
+  <li><code>arrayOf</code> cria um <code>Array</code>; <code>intArrayOf</code>, <code>IntArray(n)</code> e <code>IntArray(n) { … }</code> criam arrays de números.</li>
+  <li><code>println(array)</code> mostra o código do objeto (<code>[I@…</code>), que não tem nada a ver com o conteúdo: use <code>contentToString()</code>.</li>
+  <li>Para comparar, <code>contentEquals</code>; o <code>==</code> em arrays só diz se é o mesmo objeto (e o <code>kotlinc</code> avisa).</li>
+  <li><code>IntArray</code> guarda os números crus (é o <code>int[]</code> do Java); <code>Array&lt;Int&gt;</code> guarda objetos e aceita <code>null</code> com <code>Array&lt;Int?&gt;</code>.</li>
+  <li>No Kotlin, a lista é o padrão; converta com <code>toList()</code> e <code>toMutableList()</code> quando precisar.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
