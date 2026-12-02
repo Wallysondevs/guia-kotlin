@@ -236,6 +236,8 @@
 
   G.e_id = function (e, esc) {
     var nome = e.nome;
+    var al = !esc.busca(nome) && !this.props[nome] && !this.classes[nome] ? this.aliasDe(nome) : null;
+    if (al) { e = Object.assign({}, e, { nome: al, qual: true }); nome = al; }
     var v = this.resolverNome(nome, esc, e);
     if (v) {
       if (v.k === "var") {
@@ -279,6 +281,12 @@
     return R("null");
   };
   G.importado = function (nome) { return K.importado(nome, this.arqAtual.ast.imports); };
+  // import kotlin.math.sqrt as raiz: o nome de verdade de um apelido
+  G.aliasDe = function (nome) {
+    var ims = this.arqAtual && this.arqAtual.ast.imports || [];
+    for (var i = 0; i < ims.length; i++) if (ims[i].alias === nome) return ims[i].partes[ims[i].partes.length - 1];
+    return null;
+  };
 
   /* ---------- operadores ---------- */
   var NOMES_OP = { "+": "plus", "-": "minus", "*": "times", "/": "div", "%": "rem" };
@@ -292,6 +300,11 @@
     }
     var ra = this.expr(e.a, esc);
     var rb = op === "==" || op === "!=" ? this.exprTipada(e.b, esc, ra.t) : this.expr(e.b, esc);
+    if ((op === ".." || op === "..<") && ra.t && this.classes[ra.t.n]) {
+      // operator fun rangeTo / rangeUntil da classe
+      var nr = op === ".." ? "rangeTo" : "rangeUntil", mr = this.membro(this.classes[ra.t.n], nr);
+      if (mr && mr.k === "metodo") return R("$R.inv(" + ra.j + ", " + q(nr) + ", [" + rb.j + "])", mr.d[0].ret ? this.tipoDecl(mr.d[0].ret) : null);
+    }
     if (op === ".." || op === "..<") {
       var tipoR = ehT(ra.t, "Char") ? "CharRange" : ehT(ra.t, "Long") || ehT(rb.t, "Long") ? "LongRange" : "IntRange";
       return R("$R.faixa(" + ra.j + ", " + rb.j + ", " + (op === "..<") + ")", T(tipoR));
@@ -353,6 +366,8 @@
     else if (ta && this.classes[ta.n]) {
       var m = this.membro(this.classes[ta.n], NOMES_OP[op]);
       if (m && m.k === "metodo" && m.d[0].ret) tr = this.tipoDecl(m.d[0].ret);
+      if (m && m.k === "metodo" && e && e.k === "bin" && m.d.every(function (d) { return !d.mods.operator && !d.mods.override; }))
+        this.erro("'operator' modifier is required on '" + this.assinatura(m.d[0], null) + "' defined in '" + m.dono.nome + "'.", e.po, e.po + op.length);
     }
     if (ta && tb && K.PRIMITIVOS[ta.n] && K.PRIMITIVOS[tb.n] && !tr && ta.n !== "String" && e) {
       var nomeOp = NOMES_OP[op];
@@ -491,6 +506,11 @@
       this.erro("unresolved reference '" + n + "' on receiver of type '" + K.nomeT(a.t) + "'.", e.pn, e.pn + n.length);
       return R("null");
     }
+    // infixo do usuário (membro ou extensão) sem o modificador infix
+    var dsI = null;
+    if (a.t && this.classes[a.t.n]) { var mI = this.membro(this.classes[a.t.n], n); if (mI && mI.k === "metodo") dsI = mI.d; }
+    if (!dsI && this.exts[n]) { var self0 = this; dsI = this.exts[n].filter(function (d) { return !a.t || K.atribuivel(a.t, self0.tipoDecl(d.recv), self0.classes); }); if (!dsI.length) dsI = null; }
+    if (dsI && dsI.every(function (d) { return !d.mods.infix && !d.mods.override; })) this.erro("'infix' modifier is required on '" + this.assinatura(dsI[0], null) + "'.", e.pn, e.pn + n.length);
     // infixo do usuário (membro ou extensão) ou do runtime
     return this.chamarMembro({ k: "chamada", cal: { k: "membro", e: e.a, nome: n, p: e.p, f: e.fn, pn: e.pn }, args: [{ e: e.b, nome: null }], p: e.p, f: e.f }, esc, a);
   };

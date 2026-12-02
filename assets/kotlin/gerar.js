@@ -177,6 +177,7 @@
   /* ---------- tipos de declaração ---------- */
   G.tipoDecl = function (t) {
     if (!t) return null;
+    if (!t.fn && t.n && !this.classes[t.n] && !this.aliases[t.n] && this.aliasDe && this.arqAtual) { var al = this.aliasDe(t.n); if (al) t = Object.assign({}, t, { n: al }); }
     if (this.aliases[t.n] && !t.fn) { var a = this.aliases[t.n]; return t.nul ? K.comNul(a) : a; }
     return t;
   };

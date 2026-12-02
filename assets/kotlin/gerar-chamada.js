@@ -133,6 +133,8 @@
   G.chamarNome = function (e, esc) {
     var self = this;
     var nome = e.cal.nome;
+    var al = !esc.busca(nome) && !this.funcs[nome] && !this.classes[nome] ? this.aliasDe(nome) : null;
+    if (al) { e = Object.assign({}, e, { cal: Object.assign({}, e.cal, { nome: al, qual: true }) }); nome = al; }
     var v = this.resolverNome(nome, esc, e.f);
     if (v && v.k === "var") {
       var tf = v.t && v.t.fn ? v.t : null;
@@ -166,6 +168,10 @@
     }
     if (this.funcs[nome]) {
       var ds2 = this.funcs[nome];
+      // private no topo de outro arquivo
+      var arqA = this.arqAtual;
+      if (ds2.every(function (d) { return d.mods && d.mods.private && d.arq && d.arq !== arqA; })) { this.erro("cannot access '" + this.assinatura(ds2[0], null) + "': it is private in file.", e.cal.p, e.cal.f); return R("null"); }
+      ds2 = ds2.filter(function (d) { return !(d.mods && d.mods.private && d.arq && d.arq !== arqA); });
       return this.chamarDecl(ds2, function (d) { return ds2.length > 1 && !d ? "f_" + jsId(nome) : (d ? d.js : ds2[0].js); }, e, esc, null);
     }
     // funções da biblioteca
@@ -576,6 +582,7 @@
     }
     this.membroEmAny(f.e, t, nome, f.pn, f.pn + nome.length, esc, true);
     var DEPREC = { toUpperCase: ["String", "uppercase()"], toLowerCase: ["String", "lowercase()"] };
+    if (/^(capitalize|decapitalize)$/.test(nome) && !e.args.length && t && t.n === "String" && !this.exts[nome]) this.aviso("'fun String." + nome + "(): String' is deprecated. Use replaceFirstChar instead.", f.pn, f.pn + nome.length);
     if (DEPREC[nome] && !e.args.length && t && t.n === "String" && !this.exts[nome]) this.erro("'fun String." + nome + "(): String' is deprecated. Use " + DEPREC[nome][1] + " instead.", f.pn, f.pn + nome.length);
     // List/Set/Map imutáveis não têm add/remove/put…
     if (t && /^(List|Set|Map)$/.test(t.n) && !t.nul && /^(add|addAll|remove|removeAt|removeAll|removeIf|clear|put|putAll|set|sort|shuffle|retainAll|addFirst|addLast|removeFirst|removeLast)$/.test(nome) && !this.exts[nome])
@@ -631,7 +638,7 @@
       if (info2 && !mm && !this.temBaseRt(info2) && !/^(toString|hashCode|equals|let|also|apply|run|takeIf|takeUnless|copy|compareTo|javaClass|to|ifEmpty|component\d+|invoke|plus|minus|use)$/.test(nome) && !(info2.enum && /^(name|ordinal|compareTo)$/.test(nome)) && !info2.delegacoes && !info2.ifaces.length && !K.METODOS_ANY[nome]) {
         this.erro("unresolved reference '" + nome + "' on receiver of type '" + K.nomeT(t) + "'.", f.pn, f.f);
       }
-      if (K.IMPORTS[nome] && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math" && /^(pow|roundToInt|roundToLong|withSign|absoluteValue|sign|ulp|nextUp|nextDown|IEEErem)$/.test(nome)) this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
+      if (K.IMPORTS[nome] && !(f.e.k === "id" && /^(Math|StrictMath)$/.test(f.e.nome)) && !this.importado(nome) && K.IMPORTS[nome] === "kotlin.math" && /^(pow|roundToInt|roundToLong|withSign|absoluteValue|sign|ulp|nextUp|nextDown|IEEErem)$/.test(nome)) this.erro("unresolved reference '" + nome + "'.", f.pn, f.f);
       // lista com etiqueta: add de um valor do tipo errado
       if (t && t.args && t.args.length === 1 && /^(MutableList|ArrayList|MutableSet|HashSet|LinkedHashSet|MutableCollection)$/.test(t.n) && nome === "add" && e.args.length === 1 && !e.args[0].nome && !e.lambda) {
         var tEl0 = t.args[0], rA = this.tipoExpr(e.args[0].e, esc, tEl0);
@@ -709,7 +716,13 @@
       if (a.e.k === "lambda") { var rl = self.lambda(a.e, esc, dica); if (rl.inl) inl = true; return rl.j; }
       return (a.spread ? "..." : "") + self.expr(a.e, esc).j;
     });
-    if (e.lambda) { var rl2 = this.lambda(e.lambda, esc, dica); if (rl2.inl) inl = true; args.push(rl2.j); }
+    var lamTransform = false;
+    if (e.lambda) { var rl2 = this.lambda(e.lambda, esc, dica); if (rl2.inl) inl = true; args.push(rl2.j); lamTransform = /^(joinToString|windowed)$/.test(nome) && e.args.length < (nome === "windowed" ? 3 : 5); }
+    if (lamTransform && !e.args.some(function (a) { return a.nome; })) {
+      // joinToString(" ") { … }: a lambda é o transform, não o 2º parâmetro
+      var lj = args.pop();
+      return "$R.inv(" + recvJ + ", " + q(nome) + ", [" + args.join(", ") + "], {transform: " + lj + "})";
+    }
     if (/^(filterIsInstance|filterIsInstanceTo|firstIsInstance|firstIsInstanceOrNull|lastIsInstance|isInstance)$/.test(nome) && e.targs && e.targs[0]) args.unshift(this.nomeReif(e.targs[0]));
     if (inl && !temNomeados && esc.fn && esc.fn.susp) return "(yield* $R.coInl(" + q(nome) + ", " + recvJ + ", [" + args.join(", ") + "]))";
     var j;

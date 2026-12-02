@@ -290,6 +290,11 @@
         out.push(v.propVar + " = $R.atribOp(" + v.propVar + ", " + q(OPN[op]) + ", " + this.expr(s.e, esc).j + ");");
         return;
       }
+      if (v && v.k === "var" && op !== "=" && OPN[op] && v.t && this.classes[v.t.n] && this.membro(this.classes[v.t.n], OPN[op] + "Assign")) {
+        // operator fun plusAssign(…) da classe
+        out.push("$R.inv(" + v.js + ", " + q(OPN[op] + "Assign") + ", [" + this.expr(s.e, esc).j + "]);");
+        return;
+      }
       if (v && v.k === "var") {
         var colecao = !v.t || /^(Mutable|ArrayList|HashMap|HashSet|LinkedHash)/.test(v.t.n);
         if ((op === "+=" || op === "-=") && colecao && (!v.mut || (v.t && /^(Mutable|ArrayList|HashMap|HashSet|LinkedHash)/.test(v.t.n)))) {

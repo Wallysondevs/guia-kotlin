@@ -81,7 +81,7 @@
     supervisorScope: "kotlinx.coroutines", yield: null, awaitAll: "kotlinx.coroutines", joinAll: "kotlinx.coroutines", CoroutineScope: "kotlinx.coroutines", GlobalScope: "kotlinx.coroutines", isActive: "kotlinx.coroutines", ensureActive: "kotlinx.coroutines", SupervisorJob: "kotlinx.coroutines", CoroutineExceptionHandler: "kotlinx.coroutines", Channel: "kotlinx.coroutines.channels",
     flow: "kotlinx.coroutines.flow", flowOf: "kotlinx.coroutines.flow", asFlow: "kotlinx.coroutines.flow", Flow: "kotlinx.coroutines.flow", collect: null, MutableStateFlow: "kotlinx.coroutines.flow", StateFlow: "kotlinx.coroutines.flow", toList: null,
     LocalDate: "java.time", LocalDateTime: "java.time", LocalTime: "java.time", Duration: "java.time", DateTimeFormatter: "java.time.format", ChronoUnit: "java.time.temporal",
-    Locale: "java.util", Scanner: "java.util", BigDecimal: "java.math", BigInteger: "java.math", RoundingMode: "java.math", thread: "kotlin.concurrent", AtomicInteger: "java.util.concurrent.atomic",
+    Locale: "java.util", Scanner: "java.util", LinkedList: "java.util", Vector: "java.util", BigDecimal: "java.math", BigInteger: "java.math", RoundingMode: "java.math", thread: "kotlin.concurrent", AtomicInteger: "java.util.concurrent.atomic",
   };
   IMPORTS = Object.assign(Object.create(null), IMPORTS);
   K.IMPORTS = IMPORTS;

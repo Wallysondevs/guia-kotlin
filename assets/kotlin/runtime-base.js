@@ -28,6 +28,7 @@
       CancellationException: "java.util.concurrent", TimeoutCancellationException: "kotlinx.coroutines", DateTimeException: "java.time", DateTimeParseException: "java.time.format", ArithmeticExceptionX: "java.lang",
       NoSuchFileException: "java.nio.file", FileAlreadyExistsException: "kotlin.io", JobCancellationException: "kotlinx.coroutines", ClosedReceiveChannelException: "kotlinx.coroutines.channels"
     };
+  K.globais("Scanner LinkedList");
   K.globais("println print readln readlnOrNull readLine require check requireNotNull checkNotNull error TODO assert exitProcess repeat maxOf minOf run with lazy Pair Triple Char IntRange LongRange CharRange");
   K.CONST_GLOBAIS.Unit = "Unit";
   K.globais(Object.keys(K.PACOTES_EXC).join(" "));
@@ -851,6 +852,27 @@
       return l;
     };
     B.readlnOrNull = function () { return ctx.lerLinha(); };
+    // java.util.Scanner(System.`in`): nextLine/next/nextInt/nextDouble como no Java (nextInt deixa o resto da linha)
+    B.Scanner = function () {
+      var o = new KObj(); o.$nome = "Scanner"; o.$nomeJava = "java.util.Scanner";
+      var resto = null;
+      function token() {
+        while (resto === null || /^\s*$/.test(resto)) { var l = ctx.lerLinha(); if (l === null) throw novaExc("NoSuchElementException", null); resto = l; }
+        var m = /^\s*(\S+)/.exec(resto); resto = resto.slice(m[0].length); return m[1];
+      }
+      function temToken() { while (resto === null || /^\s*$/.test(resto)) { var l = ctx.lerLinha(); if (l === null) return false; resto = l; } return true; }
+      o.m_nextLine = function () { if (resto !== null) { var r = resto; resto = null; return r; } var l = ctx.lerLinha(); if (l === null) throw novaExc("NoSuchElementException", "No line found"); return l; };
+      o.m_next = function () { return token(); };
+      o.m_nextInt = function () { var t = token(); if (!/^[-+]?\d+$/.test(t)) { resto = t + resto; throw novaExc("InputMismatchException", null); } var v = parseInt(t, 10); if (v > 2147483647 || v < -2147483648) throw novaExc("InputMismatchException", "For input string: \"" + t + "\""); return v; };
+      o.m_nextLong = function () { var t = token(); if (!/^[-+]?\d+$/.test(t)) { resto = t + resto; throw novaExc("InputMismatchException", null); } return BigInt(t); };
+      o.m_nextDouble = function () { var t = token(); var tn = t.replace(",", "."); if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(tn)) { resto = t + resto; throw novaExc("InputMismatchException", null); } return new D(parseFloat(tn)); };
+      o.m_nextBoolean = function () { var t = token(); if (!/^(true|false)$/i.test(t)) { resto = t + resto; throw novaExc("InputMismatchException", null); } return t.toLowerCase() === "true"; };
+      o.m_hasNextLine = function () { if (resto !== null) return true; var l = ctx.lerLinha(); if (l === null) return false; resto = l; return true; };
+      o.m_hasNext = function () { return temToken(); };
+      o.m_hasNextInt = function () { if (!temToken()) return false; return /^\s*[-+]?\d+(\s|$)/.test(resto); };
+      o.m_close = function () { return R.Unit; };
+      return o;
+    };
     B.readLine = B.readlnOrNull;
 
     /* ---------- funções globais básicas ---------- */

@@ -12,7 +12,7 @@
     "buildList buildMap buildSet buildString StringBuilder ArrayList HashMap HashSet LinkedHashMap LinkedHashSet compareBy compareByDescending naturalOrder reverseOrder Comparator Regex " +
     "abs sqrt pow sin cos tan asin acos atan atan2 ln log10 log2 log exp floor ceil round hypot cbrt sign truncate max min enumValues enumValueOf mutableStateOf");
   K.CONST_GLOBAIS.PI = "Double"; K.CONST_GLOBAIS.E = "Double";
-  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
+  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long", "LocalDate", "ChronoUnit"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
   delete K.OBJ_GLOBAIS.Double; delete K.OBJ_GLOBAIS.Long; delete K.OBJ_GLOBAIS.String;
   K.OBJ_GLOBAIS_EXTRA = { String: 1 };
 
@@ -256,6 +256,7 @@
     B.emptyList = function () { return imut([]); };
     B.listOfNotNull = function () { return imut(args(arguments).filter(function (x) { return x !== null && x !== undefined; })); };
     B.mutableListOf = B.arrayListOf = function () { var a = args(arguments); if (a.length === 1 && a[0] instanceof KArr) a = a[0].a.slice(); return a; };
+    B.LinkedList = B.ArrayDeque = B.Vector = function (x) { if (x && typeof x === "object") return els(x).slice(); return []; };
     B.ArrayList = function (x) { if (x && typeof x === "object") return els(x).slice(); return []; };
     B.List = function (n, f) { var r = []; for (var i = 0; i < n; i++) r.push(f(i)); return imut(r); };
     B.MutableList = function (n, f) { var r = []; for (var i = 0; i < n; i++) r.push(f(i)); return r; };
@@ -885,7 +886,7 @@
     TSt.replace.$p = ["oldValue", "newValue", "ignoreCase"];
     TSt.replaceFirst = function (s, a, b) { if (a && a.$kind === "Regex") return s.replace(a.re(), b); var i = s.indexOf(txt(a)); return i < 0 ? s : s.slice(0, i) + txt(b) + s.slice(i + txt(a).length); };
     TSt.split = function (s) {
-      var seps = Array.prototype.slice.call(arguments, 1);
+      var seps = Array.prototype.slice.call(arguments, 1).filter(function (x) { return x !== undefined; });
       var limite = 0;
       if (seps.length && typeof seps[seps.length - 1] === "number") limite = seps.pop();
       if (seps.length && typeof seps[seps.length - 1] === "boolean") seps.pop();
@@ -897,6 +898,11 @@
       return s.split(re);
     };
     TSt.split.$p = ["delimiters", "ignoreCase", "limit"];
+    // nomes dos parâmetros (para os argumentos nomeados: "7".padStart(length = 3, padChar = '0'))
+    R.$nomesTSt = [["padStart", ["length", "padChar"]], ["padEnd", ["length", "padChar"]], ["replace", ["oldValue", "newValue", "ignoreCase"]], ["replaceFirst", ["oldValue", "newValue", "ignoreCase"]],
+      ["indexOf", ["string", "startIndex", "ignoreCase"]], ["lastIndexOf", ["string", "startIndex", "ignoreCase"]], ["substring", ["startIndex", "endIndex"]], ["equals", ["other", "ignoreCase"]],
+      ["compareTo", ["other", "ignoreCase"]], ["repeat", ["n"]], ["toInt", ["radix"]], ["toLong", ["radix"]], ["toIntOrNull", ["radix"]], ["trimMargin", ["marginPrefix"]], ["take", ["n"]], ["drop", ["n"]],
+      ["takeLast", ["n"]], ["dropLast", ["n"]], ["substringBefore", ["delimiter", "missingDelimiterValue"]], ["substringAfter", ["delimiter", "missingDelimiterValue"]], ["removePrefix", ["prefix"]], ["removeSuffix", ["suffix"]]];
     TSt.lines = function (s) { return s.split(/\r\n|\n|\r/); };
     TSt.repeat = function (s, n) { if (n < 0) throw novaExc("IllegalArgumentException", "Count 'n' must be non-negative, but was " + n + "."); return s.repeat(n); };
     TSt.reversed = function (s) { return Array.from(s).reverse().join(""); };
@@ -972,7 +978,73 @@
     objEst("String", { m_format: function (f) { var a = Array.prototype.slice.call(arguments, 1); if (f && f.$locale) { f = a.shift(); } return R.formatar(f, a); }, m_valueOf: function (x) { return str(x); }, m_join: function (sep, xs) { return els(xs).map(str).join(sep); } });
     objEst("Integer", { m_parseInt: function (s, r) { var v = parseIntK(s, r); if (v === null) throw nfe(s); return v; }, m_valueOf: function (s) { return typeof s === "string" ? KC.Integer.m_parseInt(s) : s; }, p_MAX_VALUE: 2147483647, p_MIN_VALUE: -2147483648, m_toBinaryString: function (n) { return (n >>> 0).toString(2); }, m_toHexString: function (n) { return (n >>> 0).toString(16); }, m_toOctalString: function (n) { return (n >>> 0).toString(8); }, m_max: Math.max, m_min: Math.min, m_sum: function (a, b) { return (a + b) | 0; }, m_toString: function (n, r) { return n === undefined ? "class java.lang.Integer" : n.toString(r || 10); }, m_compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } });
     objEst("Math", { m_sqrt: B.sqrt, m_pow: B.pow, m_abs: B.abs, m_max: B.max, m_min: B.min, m_random: function () { return dbl(R.aleatorio()); }, p_PI: new D(Math.PI), p_E: new D(Math.E), m_floor: B.floor, m_ceil: B.ceil, m_round: function (x) { return x instanceof F ? Math.floor(x.v + 0.5) : BigInt(Math.floor(nd(x) + 0.5)); }, m_sin: B.sin, m_cos: B.cos, m_log: B.ln, m_log10: B.log10, m_exp: B.exp, m_hypot: B.hypot, m_cbrt: B.cbrt, m_floorDiv: TN.floorDiv, m_floorMod: TN.mod, m_toRadians: function (x) { return dbl(nd(x) * Math.PI / 180); }, m_toDegrees: function (x) { return dbl(nd(x) * 180 / Math.PI); }, m_signum: function (x) { return dbl(Math.sign(nd(x))); }, m_addExact: function (a, b) { var r = a + b; if (r > 2147483647 || r < -2147483648) throw novaExc("ArithmeticException", "integer overflow"); return r; }, m_multiplyExact: function (a, b) { var r = a * b; if (typeof a === "bigint") { var rb = a * b; if (rb > 9223372036854775807n || rb < -9223372036854775808n) throw novaExc("ArithmeticException", "long overflow"); return rb; } if (r > 2147483647 || r < -2147483648) throw novaExc("ArithmeticException", "integer overflow"); return r; } });
+    /* ---------- java.time.LocalDate (o básico) ---------- */
+    var MESES = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+    var DIAS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+    function bissexto(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+    function diasMes(y, m) { return [31, bissexto(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; }
+    function enumJava(nomes, i, tipo) { var o = new KObj(); o.$nome = tipo; o.$nomeJava = "java.time." + tipo; o.p_name = nomes[i]; o.p_ordinal = i; o.p_value = i + 1; o.m_toString = function () { return nomes[i]; }; o.m_equals = function (x) { return x && x.$nome === tipo && x.p_ordinal === i; }; o.m_hashCode = function () { return i; }; o.m_compareTo = function (x) { return i - x.p_ordinal; }; o.m_getValue = function () { return i + 1; }; return o; }
+    function LD() {}
+    LD.prototype = Object.create(KObj.prototype);
+    LD.prototype.$nome = "LocalDate"; LD.prototype.$nomeJava = "java.time.LocalDate"; LD.prototype.$tipos = { LocalDate: 1, Comparable: 1 };
+    function ld(y, m, d) {
+      if (m < 1 || m > 12) throw novaExc("DateTimeException", "Invalid value for MonthOfYear (valid values 1 - 12): " + m);
+      if (d < 1 || d > 31) throw novaExc("DateTimeException", "Invalid value for DayOfMonth (valid values 1 - 28/31): " + d);
+      if (d > diasMes(y, m)) throw novaExc("DateTimeException", d === 29 ? "Invalid date 'February 29' as '" + y + "' is not a leap year" : "Invalid date '" + MESES[m - 1] + " " + d + "'");
+      var o = new LD(); o.y = y; o.m = m; o.d = d; return o;
+    }
+    function epoch(o) { return Math.round(Date.UTC(o.y, o.m - 1, o.d) / 86400000); }
+    function deEpoch(n) { var dt = new Date(n * 86400000); return ld(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()); }
+    function mais(o, meses) { var t = o.y * 12 + (o.m - 1) + meses; var y = Math.floor(t / 12), m = t - y * 12 + 1; return ld(y, m, Math.min(o.d, diasMes(y, m))); }
+    var nInt = function (x) { return typeof x === "bigint" ? Number(x) : x; };
+    Object.defineProperties(LD.prototype, {
+      p_year: { get: function () { return this.y; } }, p_monthValue: { get: function () { return this.m; } }, p_dayOfMonth: { get: function () { return this.d; } },
+      p_month: { get: function () { return enumJava(MESES, this.m - 1, "Month"); } },
+      p_dayOfWeek: { get: function () { return enumJava(DIAS, ((epoch(this) % 7) + 7 + 3) % 7, "DayOfWeek"); } },
+      p_dayOfYear: { get: function () { return epoch(this) - epoch(ld(this.y, 1, 1)) + 1; } },
+      p_leapYear: { get: function () { return bissexto(this.y); } }
+    });
+    LD.prototype.m_isLeapYear = function () { return bissexto(this.y); };
+    LD.prototype.m_lengthOfMonth = function () { return diasMes(this.y, this.m); };
+    LD.prototype.m_lengthOfYear = function () { return bissexto(this.y) ? 366 : 365; };
+    LD.prototype.m_plusDays = function (n) { return deEpoch(epoch(this) + nInt(n)); };
+    LD.prototype.m_minusDays = function (n) { return deEpoch(epoch(this) - nInt(n)); };
+    LD.prototype.m_plusWeeks = function (n) { return deEpoch(epoch(this) + 7 * nInt(n)); };
+    LD.prototype.m_minusWeeks = function (n) { return deEpoch(epoch(this) - 7 * nInt(n)); };
+    LD.prototype.m_plusMonths = function (n) { return mais(this, nInt(n)); };
+    LD.prototype.m_minusMonths = function (n) { return mais(this, -nInt(n)); };
+    LD.prototype.m_plusYears = function (n) { return mais(this, 12 * nInt(n)); };
+    LD.prototype.m_minusYears = function (n) { return mais(this, -12 * nInt(n)); };
+    LD.prototype.m_withDayOfMonth = function (n) { return ld(this.y, this.m, n); };
+    LD.prototype.m_withMonth = function (n) { return ld(this.y, n, Math.min(this.d, diasMes(this.y, n))); };
+    LD.prototype.m_withYear = function (n) { return ld(n, this.m, Math.min(this.d, diasMes(n, this.m))); };
+    LD.prototype.m_compareTo = function (o) { return epoch(this) - epoch(o); };
+    LD.prototype.m_isBefore = function (o) { return epoch(this) < epoch(o); };
+    LD.prototype.m_isAfter = function (o) { return epoch(this) > epoch(o); };
+    LD.prototype.m_isEqual = function (o) { return epoch(this) === epoch(o); };
+    LD.prototype.m_equals = function (o) { return o instanceof LD && epoch(this) === epoch(o); };
+    LD.prototype.m_hashCode = function () { return (this.y << 11) + (this.m << 6) + this.d; };
+    LD.prototype.m_toString = function () { var p2 = function (x) { return (x < 10 ? "0" : "") + x; }; return (this.y < 1000 ? ("000" + this.y).slice(-4) : String(this.y)) + "-" + p2(this.m) + "-" + p2(this.d); };
+    LD.prototype.m_toEpochDay = function () { return BigInt(epoch(this)); };
+    objEst("LocalDate", {
+      m_of: function (y, m, d) { return ld(y, typeof m === "object" && m ? m.p_value : m, d); },
+      m_now: function () { var dt = new Date(); return ld(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); },
+      m_parse: function (s) { var mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (!mm) throw novaExc("DateTimeParseException", "Text '" + s + "' could not be parsed at index 0"); return ld(+mm[1], +mm[2], +mm[3]); },
+      m_ofEpochDay: function (n) { return deEpoch(nInt(n)); }
+    });
+    objEst("ChronoUnit", {});
+    ["DAYS", "WEEKS", "MONTHS", "YEARS"].forEach(function (u) {
+      var o = new KObj(); o.$nome = "ChronoUnit"; o.m_toString = function () { return u.charAt(0) + u.slice(1).toLowerCase(); };
+      o.m_between = function (a, b) {
+        if (u === "DAYS") return BigInt(epoch(b) - epoch(a));
+        if (u === "WEEKS") return BigInt(Math.trunc((epoch(b) - epoch(a)) / 7));
+        var meses = (b.y * 12 + b.m) - (a.y * 12 + a.m); if (meses > 0 && b.d < a.d) meses--; else if (meses < 0 && b.d > a.d) meses++;
+        return BigInt(u === "MONTHS" ? meses : Math.trunc(meses / 12));
+      };
+      KC.ChronoUnit["p_" + u] = o;
+    });
     objEst("System", { m_currentTimeMillis: function () { return BigInt(Math.floor(R.agoraMs())); }, m_nanoTime: function () { return BigInt(Math.floor(R.agoraMs() * 1e6)); }, m_exit: function (n) { throw new X.Sinal("exit", n | 0); }, m_lineSeparator: function () { return "\n"; }, m_getProperty: function (k) { return { "user.name": "ana", "user.home": "/home/ana", "os.name": "Linux", "java.version": "25.0.5", "line.separator": "\n", "user.dir": "/home/ana" }[k] || null; }, m_getenv: function (k) { return { HOME: "/home/ana", USER: "ana", LANG: "pt_BR.UTF-8" }[k] || null; } });
+    KC.System.p_in = (function () { var o = new KObj(); o.$nome = "InputStream"; return o; })();
     Object.defineProperty(KC.System, "p_out", { get: function () { var o = new KObj(); o.m_println = function (x) { return arguments.length ? B.println(x) : B.println(); }; o.m_print = B.print; o.m_printf = function (f) { R.escrever(R.formatar(f, Array.prototype.slice.call(arguments, 1))); return o; }; o.m_flush = function () { return R.Unit; }; return o; } });
     Object.defineProperty(KC.System, "p_err", { get: function () { var o = new KObj(); o.m_println = function (x) { ctx.escrever("err", (arguments.length ? str(x) : "") + "\n"); return R.Unit; }; o.m_print = function (x) { ctx.escrever("err", str(x)); return R.Unit; }; return o; } });
     objEst("Thread", { m_sleep: function (ms) { if (R.coDormir) R.coDormir(ms); else R.relogioVirtual += Number(ms); return R.Unit; }, m_currentThread: function () { var t = new KObj(); var n = R.coThread ? R.coThread() : "main"; t.p_name = n; t.m_getName = function () { return n; }; t.m_toString = function () { return "Thread[#" + (n === "main" ? 1 : 30) + "," + n + ",5," + (n === "main" ? "main" : "main") + "]"; }; return t; } });
@@ -1026,6 +1098,7 @@
     Rx.prototype.m_replace = function (s, b) { return TSt.replace(s, this, b); };
     Rx.prototype.m_split = function (s) { return s.split(this.re("g")); };
     Rx.prototype.m_matchEntire = function (s) { var m = new RegExp("^(?:" + this.src + ")$").exec(s); return m ? R.matchDe(m) : null; };
+    R.$nomesTSt.forEach(function (x) { if (TSt[x[0]] && !TSt[x[0]].$p) TSt[x[0]].$p = x[1]; });
     B.Regex = function (s, op) { var o = new Rx(); o.src = s; o.$kind = "Regex"; o.ic = !!(op && op.$ic); return o; };
     R.matchDe = function (m) {
       var arr = Array.isArray(m) ? m : Array.prototype.slice.call(m, 0, m.length - 2);
