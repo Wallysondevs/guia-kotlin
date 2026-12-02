@@ -13,7 +13,7 @@
     "buildList buildMap buildSet buildString StringBuilder ArrayList HashMap HashSet LinkedHashMap LinkedHashSet compareBy compareByDescending naturalOrder reverseOrder Comparator Regex " +
     "abs sqrt pow sin cos tan asin acos atan atan2 ln log10 log2 log exp floor ceil round hypot cbrt sign truncate max min enumValues enumValueOf mutableStateOf");
   K.CONST_GLOBAIS.PI = "Double"; K.CONST_GLOBAIS.E = "Double";
-  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long", "LocalDate", "ChronoUnit", "KotlinVersion"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
+  ["String", "Integer", "Math", "System", "Thread", "Character", "Double", "Locale", "Objects", "Arrays", "Collections", "Long", "LocalDate", "ChronoUnit", "KotlinVersion", "Base64"].forEach(function (n) { K.OBJ_GLOBAIS[n] = 1; });
   delete K.OBJ_GLOBAIS.Double; delete K.OBJ_GLOBAIS.Long; delete K.OBJ_GLOBAIS.String;
   K.OBJ_GLOBAIS_EXTRA = { String: 1 };
 
@@ -981,6 +981,19 @@
     TSt.elementAt = function (s, i) { return R.idx1(s, i); };
     TSt.getOrNull = function (s, i) { return i >= 0 && i < s.length ? ch(s.charCodeAt(i)) : null; };
     TSt.getOrElse = function (s, i, f) { return i >= 0 && i < s.length ? ch(s.charCodeAt(i)) : f(i); };
+    TA.decodeToString = function (a) { return new TextDecoder().decode(new Uint8Array(a.a.map(function (b) { return b & 255; }))); };
+    // kotlin.io.encoding.Base64 (estável no 2.2)
+    (function () {
+      var o = new KObj(); o.$nome = "Base64"; o.$nomeJava = "kotlin.io.encoding.Base64$Default";
+      var bytes = function (a) { return a && a.a ? a.a.map(function (b) { return b & 255; }) : Array.from(new TextEncoder().encode(String(a))); };
+      o.m_encode = function (a) { var b = bytes(a), t = ""; for (var i = 0; i < b.length; i++) t += String.fromCharCode(b[i]); return btoa(t); };
+      o.m_decode = function (s) {
+        var t; try { t = atob(String(s)); } catch (x) { throw novaExc("IllegalArgumentException", "Invalid symbol"); }
+        var r = []; for (var i = 0; i < t.length; i++) r.push((t.charCodeAt(i) << 24) >> 24); return new KArr(r, "B");
+      };
+      o.m_encodeToByteArray = function (a) { return TSt.encodeToByteArray(o.m_encode(a)); };
+      KC.Base64 = o;
+    })();
     TSt.encodeToByteArray = function (s) { return new KArr(Array.from(new TextEncoder().encode(s)).map(function (b) { return (b << 24) >> 24; }), "B"); };
     TSt.iterator = function (s) { return iterador(els(s)); };
     TSt.subSequence = TSt.substring;

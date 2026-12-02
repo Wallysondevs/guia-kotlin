@@ -67,6 +67,8 @@
       }
       if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src[i + 1] || "") && !(toks.length && toks[toks.length - 1].v === "." ))) { lerNumero(p); continue; }
       if (c === '"') { lerString(p); continue; }
+      // $$"…": string com interpolação de vários cifrões (Kotlin 2.2+)
+      if (c === "$") { var nd0 = 0; while (src[i + nd0] === "$") nd0++; if (nd0 > 1 && src[i + nd0] === '"') { i += nd0; lerString(p, nd0); continue; } }
       if (c === "'") { lerChar(p); continue; }
       var achou = null;
       for (var k = 0; k < OPS.length; k++) { var o = OPS[k]; if (src.substr(i, o.length) === o) { achou = o; break; } }
@@ -142,7 +144,8 @@
       tok("char", s, p);
     }
 
-    function lerString(p) {
+    function lerString(p, nd) {
+      nd = nd || 1;
       var bruta = src.substr(i, 3) === '"""';
       i += bruta ? 3 : 1;
       var partes = [], atual = "";
@@ -165,6 +168,13 @@
             throw new ErroK("syntax error: Expecting '\"'.", fimL, fimL + 1, { naoFechada: true, mais: abre > 0 ? [{ msg: "syntax error: Expecting ')'.", p: fimL, f: fimL + 1 }] : [] });
           }
           if (c === "\\") { var e = escape(i); atual += e.s; i += e.n; continue; }
+        }
+        if (c === "$" && nd > 1) {
+          // só nd cifrões seguidos de { ou de um nome interpolam; os de antes são texto
+          var L = 0; while (src[i + L] === "$") L++;
+          var dep = src[i + L];
+          if (L >= nd && (dep === "{" || (dep && /[A-Za-z_\u00c0-\uffff`]/.test(dep)))) { atual += src.substr(i, L - nd); i += L - nd + (nd - 1); c = "$"; }
+          else { atual += src.substr(i, L); i += L; continue; }
         }
         if (c === "$" && src[i + 1] === "{") {
           if (atual) partes.push(atual); atual = "";
