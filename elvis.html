@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin O Operador Elvis (?:) — um valor padrão para o null | Guia Kotlin</title>
+<meta name="description" content="O operador Elvis ?: do Kotlin para quem nunca programou: apelido ?: &quot;sem apelido&quot;, a dupla ?. com ?: (apelido?.length ?: 0), valores padrão para mapas e toIntOrNull, o lado direito que só roda quando precisa, ?: return e ?: throw para sair cedo, e os erros e avisos reais do Kotlin 2.5 (return type mismatch, elvis que sempre devolve o lado esquerdo, a precedência do ?: e o texto vazio que não é null).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">O Operador Elvis (?:)</span></h1>
+
+<p class="intro">A <a href="chamada-segura.html">chamada segura</a> evita que o programa quebre com um <code>null</code>, mas deixa o <code>null</code> na resposta: "O apelido tem null letras". Quase sempre, o que a Ana quer é um <strong>plano B</strong>: "se não tiver apelido, escreva <em>sem apelido</em>"; "se não tiver preço, use zero". Para isso o Kotlin tem o operador <code>?:</code>, apelidado de <strong>operador Elvis</strong>. Ele lê-se "ou então": <code>apelido ?: "sem apelido"</code> é "o apelido, ou então o texto <em>sem apelido</em>". Nesta aula você vai ver o Elvis sozinho, junto com o <code>?.</code>, e nas formas <code>?: return</code> e <code>?: throw</code>, que fazem a função parar cedo.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como o <code>?:</code> funciona: devolve o valor da esquerda se ele não for nulo, e o da direita se for.</li>
+  <li>Por que o resultado do Elvis deixa de ser anulável (<code>apelido ?: "sem apelido"</code> é <code>String</code>).</li>
+  <li>A dupla mais usada do Kotlin: <code>apelido?.length ?: 0</code>.</li>
+  <li>Que o lado direito só roda quando precisa, e que um texto vazio <code>""</code> <strong>não</strong> é <code>null</code>.</li>
+  <li><code>?: return</code> e <code>?: throw</code>: parar a função quando o valor falta, e a exceção real que o <code>throw</code> produz.</li>
+  <li>Os erros e avisos reais: <code>return type mismatch</code>, o Elvis que <code>always returns the left operand</code>, o <code>? :</code> separado e a precedência do <code>?:</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: "se não tiver bolo, traga pão"</h2>
+<p>A Ana manda o filho à padaria com um bilhete: <em>"Traga um bolo. Se não tiver bolo, traga pão."</em> O bilhete tem um pedido principal e um plano B. O filho nunca volta de mãos vazias: ou com o bolo, ou com o pão. E ele só pensa no pão se o bolo faltar.</p>
+<p>O Elvis é esse bilhete:</p>
+<pre class="file" data-file="ideia.kt">val lanche = bolo ?: pao
+</pre>
+<p>(É só um trecho, para ler.) "O lanche é o bolo; se o bolo for <code>null</code>, é o pão." À esquerda do <code>?:</code> fica o valor que pode faltar; à direita, o plano B.</p>
+
+<div class="tip">
+<strong>Por que "Elvis"?</strong>
+<p>Gire o <code>?:</code> 90 graus para a direita, como um emoticon: o <code>?</code> parece o topete do cantor Elvis Presley, e o <code>:</code>, os olhos. É o nome usado na documentação oficial do Kotlin (e em outras linguagens que têm o mesmo operador, como o Groovy).</p>
+</div>
+
+<hr>
+
+<h2>1. O primeiro Elvis</h2>
+
+<pre class="file" data-file="elvis.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println(apelidoBia ?: "sem apelido")
+    println(apelidoCaio ?: "sem apelido")
+    val nomeNaTela: String = apelidoCaio ?: "Caio"
+    println("Olá, $nomeNaTela!")
+}
+</pre>
+
+<pre class="term">$ kotlinc elvis.kt -include-runtime -d elvis.jar
+$ java -jar elvis.jar
+Bibi
+sem apelido
+Olá, Caio!
+</pre>
+
+<dl class="anatomy">
+  <dt>apelidoBia ?: "sem apelido" → Bibi</dt><dd>O lado esquerdo tem valor: o Elvis devolve ele mesmo, e o plano B é ignorado.</dd>
+  <dt>apelidoCaio ?: "sem apelido" → sem apelido</dt><dd>O lado esquerdo é <code>null</code>: o Elvis devolve o lado direito.</dd>
+  <dt>val nomeNaTela: String = apelidoCaio ?: "Caio"</dt><dd>Repare no tipo: <code>String</code>, <strong>sem</strong> <code>?</code>. O resultado de um Elvis com plano B não nulo <strong>nunca</strong> é nulo (ou vem o apelido, ou vem <code>"Caio"</code>), e o Kotlin sabe disso. É assim que um <code>String?</code> volta a ser um <code>String</code>.</dd>
+  <dt>?:</dt><dd>Dois caracteres colados, sem espaço entre eles (com espaço, dá erro; veja <a href="#errado">Quando dá errado</a>). Os espaços em volta (<code>a ?: b</code>) são o estilo recomendado.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Apelido: sem apelido;;src:\?:">
+<p class="try-task"><strong>Missão:</strong> rode o programa e veja o <code>Apelido: null</code>. Use o Elvis dentro do texto para mostrar <code>Apelido: sem apelido</code>: troque <code>$apelido</code> por <code>${apelido ?: "sem apelido"}</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val apelido: String? = null
+    println("Apelido: $apelido")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val apelido: String? = null
+    println("Apelido: ${apelido ?: "sem apelido"}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. A dupla <code>?.</code> e <code>?:</code></h2>
+<p>A combinação mais comum do Kotlin: o <code>?.</code> tenta pegar uma informação, e o <code>?:</code> dá o plano B se ela vier <code>null</code>. A Ana quer contar as letras do apelido, e "sem apelido" conta como zero:</p>
+
+<pre class="file" data-file="tamanho.kt">fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    val letrasBia: Int = apelidoBia?.length ?: 0
+    val letrasCaio: Int = apelidoCaio?.length ?: 0
+    println("Bia: $letrasBia letras")
+    println("Caio: $letrasCaio letras")
+    println(letrasBia + letrasCaio)
+}
+</pre>
+
+<pre class="term">$ kotlinc tamanho.kt -include-runtime -d tamanho.jar
+$ java -jar tamanho.jar
+Bia: 4 letras
+Caio: 0 letras
+4
+</pre>
+
+<dl class="anatomy">
+  <dt>apelidoBia?.length</dt><dd>Primeiro passo: o tamanho, ou <code>null</code> (um <code>Int?</code>, como na aula <a href="chamada-segura.html">Chamada Segura</a>).</dd>
+  <dt>?: 0</dt><dd>Segundo passo: se o primeiro deu <code>null</code>, use 0. O resultado é um <code>Int</code> comum.</dd>
+  <dt>letrasBia + letrasCaio → 4</dt><dd>Agora a conta compila: os dois são <code>Int</code>. Na aula anterior, <code>apelido?.length + 1</code> era recusado justamente por ser <code>Int?</code>.</dd>
+</dl>
+
+<h3>Valores padrão do dia a dia</h3>
+<p>Tudo que pode dar <code>null</code> combina com o Elvis: a tabela de preços da padaria (um <a href="maps.html">mapa</a>) e a quantidade digitada pela cliente (<code>toIntOrNull</code>, de <a href="conversao.html">Conversão de Tipos</a>):</p>
+
+<pre class="file" data-file="padaria.kt">fun main() {
+    val precos = mapOf("pão" to 0.75, "café" to 4.5)
+    val bolo = precos["bolo"] ?: 0.0
+    val cafe = precos["café"] ?: 0.0
+    println("Bolo: $bolo")
+    println("Café: $cafe")
+    val digitado = "doze"
+    val quantidade = digitado.toIntOrNull() ?: 1
+    println("Quantidade: $quantidade")
+}
+</pre>
+
+<pre class="term">$ kotlinc padaria.kt -include-runtime -d padaria.jar
+$ java -jar padaria.jar
+Bolo: 0.0
+Café: 4.5
+Quantidade: 1
+</pre>
+
+<p>O bolo não está na tabela, então vale <code>0.0</code>; o café está, e vale <code>4.5</code>. A cliente escreveu "doze" por extenso, o <code>toIntOrNull()</code> deu <code>null</code> e a quantidade ficou no padrão, 1. O plano B tem de ser do mesmo tipo do valor: <code>0.0</code> para um <code>Double?</code>, <code>1</code> para um <code>Int?</code> (o que acontece quando não é, você vê em <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>3. Dois detalhes que pegam</h2>
+
+<h3>O lado direito só roda se precisar</h3>
+<p>O plano B pode ser uma conta ou uma chamada de função. Ela só acontece quando o lado esquerdo é <code>null</code>. Para ver, esta função escreve uma linha toda vez que é chamada:</p>
+
+<pre class="file" data-file="preguica.kt">fun apelidoPadrao(): String {
+    println("(calculando o apelido padrão...)")
+    return "cliente"
+}
+
+fun main() {
+    val apelidoBia: String? = "Bibi"
+    val apelidoCaio: String? = null
+    println(apelidoBia ?: apelidoPadrao())
+    println(apelidoCaio ?: apelidoPadrao())
+}
+</pre>
+
+<pre class="term">$ kotlinc preguica.kt -include-runtime -d preguica.jar
+$ java -jar preguica.jar
+Bibi
+(calculando o apelido padrão...)
+cliente
+</pre>
+
+<p>Para a Bia, a função nem foi chamada (nenhum "calculando" antes de <code>Bibi</code>). Para o Caio, foi. Como o filho da Ana, que só pensa no pão se o bolo faltar.</p>
+
+<h3>Vazio não é <code>null</code></h3>
+<p>O Elvis olha <strong>só</strong> para o <code>null</code>. Um texto vazio (<code>""</code>) ou só com espaços é um texto que existe, e passa direto:</p>
+
+<pre class="file" data-file="vazio.kt">fun main() {
+    val apelido: String? = ""
+    println("[" + (apelido ?: "sem apelido") + "]")
+    val outro: String? = "   "
+    println("[" + (outro ?: "sem apelido") + "]")
+}
+</pre>
+
+<pre class="term">$ kotlinc vazio.kt -include-runtime -d vazio.jar
+$ java -jar vazio.jar
+[]
+[   ]
+</pre>
+
+<p>Os colchetes mostram o que saiu: nada no primeiro, três espaços no segundo, e nenhum "sem apelido". Se a cliente deixou o campo em branco no site, o programa pode receber <code>""</code> em vez de <code>null</code>. Para tratar o vazio também, confira com <code>isBlank()</code> ("está em branco?", veja <a href="strings.html">Strings</a>) num <code>if</code>.</p>
+
+<h3>Vários planos, em fila</h3>
+<p>O plano B também pode ser anulável, desde que no fim da fila exista um valor certo:</p>
+
+<pre class="file" data-file="varios.kt">fun main() {
+    val apelido: String? = null
+    val nome: String? = "Caio"
+    println(apelido ?: nome ?: "cliente")
+    val nome2: String? = null
+    println(apelido ?: nome2 ?: "cliente")
+}
+</pre>
+
+<pre class="term">$ kotlinc varios.kt -include-runtime -d varios.jar
+$ java -jar varios.jar
+Caio
+cliente
+</pre>
+
+<p>"O apelido; se não tiver, o nome; se também não tiver, <em>cliente</em>." O Kotlin vai da esquerda para a direita e para no primeiro valor que não for nulo.</p>
+
+<hr>
+
+<h2>4. <code>?: return</code>: sair da função quando o valor falta</h2>
+<p>O lado direito do Elvis não precisa ser um valor. Pode ser um <code>return</code> (veja <a href="parametros.html">Parâmetros e Retorno</a>): "se for nulo, pare a função aqui". É o jeito curto de dizer "sem isso, não tenho o que fazer":</p>
+
+<pre class="file" data-file="retorno.kt">fun cumprimentar(apelido: String?) {
+    val a = apelido ?: return
+    println("Oi, $a! Seu apelido tem ${a.length} letras.")
+}
+
+fun dobro(texto: String): Int? {
+    val n = texto.toIntOrNull() ?: return null
+    return n * 2
+}
+
+fun main() {
+    cumprimentar("Bibi")
+    cumprimentar(null)
+    println(dobro("21"))
+    println(dobro("vinte"))
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc retorno.kt -include-runtime -d retorno.jar
+$ java -jar retorno.jar
+Oi, Bibi! Seu apelido tem 4 letras.
+42
+null
+Fim.
+</pre>
+
+<dl class="anatomy">
+  <dt>val a = apelido ?: return</dt><dd>"O <code>a</code> é o apelido; se ele for nulo, saia da função." Com <code>"Bibi"</code>, a função continua e mostra o cumprimento. Com <code>null</code>, ela termina ali, em silêncio: não apareceu linha nenhuma para o segundo <code>cumprimentar</code>.</dd>
+  <dt>a.length</dt><dd>Na linha de baixo, <code>a</code> é <code>String</code> sem <code>?</code>: se o programa chegou ali, o <code>return</code> não aconteceu, então o apelido existia. O ponto comum é aceito.</dd>
+  <dt>?: return null</dt><dd>Numa função que devolve algo, o <code>return</code> leva o valor junto. A <code>dobro</code> devolve <code>Int?</code>, então pode sair com <code>null</code> quando o texto não é número.</dd>
+</dl>
+
+<p>Esse padrão evita o <code>if</code> em volta de toda a função: as linhas de baixo ficam "retas", sem chaves extras, e tratam só o caso bom.</p>
+
+<hr>
+
+<h2>5. <code>?: throw</code>: parar o programa com uma explicação</h2>
+<p>Às vezes, um valor faltando é um erro de verdade, e continuar seria pior. Na lojinha, uma quantidade que não é número não pode virar "1" sem ninguém saber. O <code>throw</code> ("lançar") cria uma <strong>exceção</strong> com uma mensagem sua (mais em <a href="throw.html">Lançando Exceções</a>):</p>
+
+<pre class="file" data-file="lancar.kt">fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull()
+        ?: throw IllegalArgumentException("Quantidade inválida: $texto")
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("3"))
+    println(lerQuantidade("três"))
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc lancar.kt -include-runtime -d lancar.jar
+$ java -jar lancar.jar
+3
+Exception in thread "main" java.lang.IllegalArgumentException: Quantidade inválida: três
+	at LancarKt.lerQuantidade(lancar.kt:3)
+	at LancarKt.main(lancar.kt:9)
+	at LancarKt.main(lancar.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>?: throw IllegalArgumentException("…")</dt><dd>Se o <code>toIntOrNull()</code> der <code>null</code>, lança uma <code>IllegalArgumentException</code> ("argumento inválido"), a exceção certa para "me passaram um valor que não serve". O Elvis pode ir na linha de baixo, com recuo, quando a linha fica comprida.</dd>
+  <dt>3</dt><dd>A primeira chamada (<code>"3"</code>) deu certo.</dd>
+  <dt>Exception in thread "main" java.lang.IllegalArgumentException: Quantidade inválida: três</dt><dd>A segunda (<code>"três"</code>) lançou a exceção, com a <strong>sua</strong> mensagem. Ninguém tratou a exceção, e o programa parou.</dd>
+  <dt>at LancarKt.lerQuantidade(lancar.kt:3)</dt><dd>Onde ela nasceu: na função <code>lerQuantidade</code>, linha 3 do arquivo (a linha do <code>throw</code>). <code>LancarKt</code> é o nome que o Kotlin dá à classe do arquivo <code>lancar.kt</code> na JVM.</dd>
+  <dt>at LancarKt.main(lancar.kt:9)</dt><dd>Quem chamou: o <code>main</code>, na linha 9. A última linha (<code>lancar.kt</code>, sem número) é uma ponte interna do Kotlin para o <code>main</code>; pode ignorar.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>Fim.</code> nunca apareceu: o programa terminou com código 1.</dd>
+</dl>
+
+<p>Compare com o <code>?: 1</code> da seção 2: lá, o erro da cliente passava em silêncio. Aqui, ele aparece com uma mensagem clara, que diz <strong>qual</strong> foi o texto ruim. Para tratar a exceção sem parar o programa, veja <a href="excecoes.html">Exceções (try, catch e finally)</a>.</p>
+
+<div class="note">
+<strong>Atalho: <code>?: error("…")</code></strong>
+<p>A função <code>error</code> faz o mesmo, mais curto, com uma <code>IllegalStateException</code> ("estado inválido"). Com <code>val quantidade = digitado.toIntOrNull() ?: error("Quantidade inválida: $digitado")</code> e <code>digitado = "três"</code>, a saída real foi:</p>
+<pre class="term">$ java -jar erro.jar
+Exception in thread "main" java.lang.IllegalStateException: Quantidade inválida: três
+	at ErroKt.main(erro.kt:3)
+	at ErroKt.main(erro.kt)
+</pre>
+<p>Ela e as suas primas <code>require</code> e <code>check</code> são o assunto de <a href="require-check.html">require, check e error</a>.</p>
+</div>
+
+<div class="trykotlin" data-goal="erro:Quantidade inválida: três;;out:3">
+<p class="try-task"><strong>Missão:</strong> este programa não compila: a função promete <code>Int</code>, mas <code>toIntOrNull()</code> dá <code>Int?</code>. Acrescente <code>?: throw IllegalArgumentException("Quantidade inválida: $texto")</code> no fim da linha do <code>toIntOrNull()</code>. O programa deve mostrar <code>3</code> e depois parar com a exceção para <code>"três"</code>.</p>
+<pre class="script" data-file="main.kt">fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull()
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("3"))
+    println(lerQuantidade("três"))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull() ?: throw IllegalArgumentException("Quantidade inválida: $texto")
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("3"))
+    println(lerQuantidade("três"))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>"O apelido, ou <em>sem apelido</em>" pode ser escrito com <code>if</code> ou com Elvis. Os dois dão o mesmo resultado:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val apelido: String? = null
+    val comIf = if (apelido != null) apelido else "sem apelido"
+    val comElvis = apelido ?: "sem apelido"
+    println(comIf)
+    println(comElvis)
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+sem apelido
+sem apelido
+</pre>
+
+<p>O <code>if</code> que devolve um valor é o de <a href="if-expressao.html">if Como Expressão</a>. O Elvis diz o mesmo numa linha mais curta, e é o jeito preferido no Kotlin.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Trocar o <code>null</code> por um valor padrão</td><td><code>x ?: padrao</code></td></tr>
+<tr><td>Pegar uma informação e usar um padrão se faltar</td><td><code>x?.length ?: 0</code></td></tr>
+<tr><td>Sem o valor, a função não tem o que fazer</td><td><code>val v = x ?: return</code></td></tr>
+<tr><td>O valor faltando é um erro que precisa aparecer</td><td><code>x ?: throw IllegalArgumentException("…")</code> ou <code>x ?: error("…")</code></td></tr>
+<tr><td>Fazer coisas bem diferentes nos dois casos</td><td><code>if (x != null) { … } else { … }</code> (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>)</td></tr>
+<tr><td>O valor pode ser <code>""</code> e isso também conta como "sem valor"</td><td>O Elvis não ajuda; use um <code>if</code> com <code>isBlank()</code> (<a href="strings.html">Strings</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o plano B: <code>return type mismatch</code></strong>
+<pre class="file" data-file="semelvis.kt">fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull()
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("3"))
+}
+</pre>
+<pre class="term">$ kotlinc semelvis.kt -include-runtime -d semelvis.jar
+semelvis.kt:3:12: error: return type mismatch: expected 'Int', actual 'Int?'.
+    return quantidade
+           ^^^^^^^^^^
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>'Int'</code>, veio <code>'Int?'</code>." A função promete um <code>Int</code> e tenta devolver algo que pode ser nulo. <strong>Como consertar:</strong> um plano B (<code>?: 0</code>), uma saída (<code>?: throw …</code>), ou mudar o retorno para <code>Int?</code> se "nada" for uma resposta aceitável.</p>
+</div>
+
+<div class="cenario">
+<strong>Plano B de outro tipo</strong>
+<pre class="file" data-file="tipoerrado.kt">fun main() {
+    val digitado: String? = "3"
+    val quantidade: Int = digitado ?: 0
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:3:25: error: initializer type mismatch: expected 'Int', actual 'Comparable&lt;*&gt; &amp; Serializable'.
+    val quantidade: Int = digitado ?: 0
+                        ^
+</pre>
+<p>A mensagem assusta, mas o problema é simples: o lado esquerdo é um <strong>texto</strong> (<code>String?</code>) e o direito, um <strong>número</strong> (<code>0</code>). O resultado poderia ser "um texto ou um número", e o Kotlin descreve isso como "alguma coisa comparável e serializável" (<code>Comparable&lt;*&gt; &amp; Serializable</code>, o que <code>String</code> e <code>Int</code> têm em comum), que não é um <code>Int</code>. <strong>Como consertar:</strong> converta antes: <code>digitado?.toIntOrNull() ?: 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Aviso: Elvis num valor que nunca é nulo</strong>
+<pre class="file" data-file="inutil.kt">fun main() {
+    val nome: String = "Ana"
+    println(nome ?: "sem nome")
+}
+</pre>
+<pre class="term">$ kotlinc inutil.kt -include-runtime -d inutil.jar
+inutil.kt:3:18: warning: elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+    println(nome ?: "sem nome")
+                 ^^^^^^^^^^^^^
+$ java -jar inutil.jar
+Ana
+</pre>
+<p>Um <strong>aviso</strong>: compilou e rodou. "O operador Elvis sempre devolve o lado esquerdo, de tipo não nulo <code>'String'</code>." O <code>nome</code> nunca é nulo, então o plano B nunca vai ser usado. <strong>Como consertar:</strong> apague o <code>?: "sem nome"</code>, ou, se o nome pode faltar, declare-o como <code>String?</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Separou o <code>?</code> do <code>:</code></strong>
+<pre class="file" data-file="espaco.kt">fun main() {
+    val apelido: String? = null
+    println(apelido ? : "sem apelido")
+}
+</pre>
+<pre class="term">$ kotlinc espaco.kt -include-runtime -d espaco.jar
+espaco.kt:3:21: error: syntax error: Expecting ')'.
+    println(apelido ? : "sem apelido")
+                    ^
+espaco.kt:3:23: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(apelido ? : "sem apelido")
+                      ^^^^^^^^^^^^^^^^
+</pre>
+<p>Com o espaço no meio, o <code>?</code> e o <code>:</code> viram dois símbolos soltos que não querem dizer nada. O primeiro erro, "esperava <code>)</code>", aponta o <code>?</code>; o segundo, "símbolos inesperados", é a cascata. <strong>Como consertar:</strong> <code>apelido ?: "sem apelido"</code>, com o <code>?:</code> colado.</p>
+</div>
+
+<div class="cenario">
+<strong>A conta que ficou do lado errado (sem erro nenhum)</strong>
+<p>Este é traiçoeiro, porque compila e roda. A Ana quer "o tamanho do apelido, mais 1":</p>
+<pre class="file" data-file="precedencia.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido?.length ?: 0 + 1)
+    println((apelido?.length ?: 0) + 1)
+}
+</pre>
+<pre class="term">$ kotlinc precedencia.kt -include-runtime -d precedencia.jar
+$ java -jar precedencia.jar
+4
+5
+</pre>
+<p>A primeira linha deu <strong>4</strong>, não 5. O <code>?:</code> é "fraco": o Kotlin faz primeiro o <code>0 + 1</code> e só depois o Elvis, como se fosse <code>apelido?.length ?: (0 + 1)</code>. O <code>+ 1</code> virou parte do plano B, e o plano B não foi usado. <strong>Como consertar:</strong> parênteses em volta do Elvis, como na segunda linha (a ordem dos operadores fica na <a href="ref-operadores.html">Referência de Operadores</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Tipo do resultado</th></tr>
+<tr><td><code>x ?: padrao</code></td><td><code>x</code> se não for nulo; senão, <code>padrao</code></td><td>sem <code>?</code> (se o <code>padrao</code> não for nulo)</td></tr>
+<tr><td><code>x?.length ?: 0</code></td><td>O tamanho, ou 0</td><td><code>Int</code></td></tr>
+<tr><td><code>a ?: b ?: "c"</code></td><td>O primeiro que não for nulo, da esquerda para a direita</td><td><code>String</code></td></tr>
+<tr><td><code>val v = x ?: return</code></td><td>Sai da função se <code>x</code> for nulo; depois da linha, <code>v</code> não é nulo</td><td>o de <code>x</code>, sem <code>?</code></td></tr>
+<tr><td><code>x ?: throw IllegalArgumentException("…")</code></td><td>Lança a exceção se <code>x</code> for nulo</td><td>o de <code>x</code>, sem <code>?</code></td></tr>
+<tr><td><code>x ?: error("…")</code></td><td>Lança <code>IllegalStateException</code> se <code>x</code> for nulo</td><td>o de <code>x</code>, sem <code>?</code></td></tr>
+<tr><td><code>(x ?: 0) + 1</code></td><td>Parênteses quando houver conta depois do Elvis</td><td><code>Int</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o Elvis</h3>
+<p>Complete para a quantidade valer 0 quando o texto não for número:</p>
+<div class="ex-code">val quantidade = digitado.toIntOrNull() <input data-answer="?:" aria-label="operador Elvis"> 0</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val cidade: String? = null
+    println(cidade?.length ?: -1)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="-1" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. E com texto vazio?</h3>
+<p>Com <code>val apelido: String? = ""</code>, quantas letras tem o resultado de <code>apelido ?: "sem apelido"</code>? (Responda com um número.)</p>
+<div class="ex-code">Tem <input data-answer="0" aria-label="número de letras"> letras.</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que mostra <code>println(apelido?.length ?: 0 + 10)</code> com <code>val apelido: String? = "Lu"</code>?</p>
+<label><input type="radio" name="q4"> 12</label>
+<label><input type="radio" name="q4"> 10</label>
+<label><input type="radio" name="q4"> 2</label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Numa função, o que faz <code>val a = apelido ?: return</code> quando o <code>apelido</code> é <code>null</code>?</p>
+<label><input type="radio" name="q5"> Guarda <code>null</code> em <code>a</code> e continua</label>
+<label><input type="radio" name="q5"> Sai da função ali mesmo</label>
+<label><input type="radio" name="q5"> Lança uma <code>NullPointerException</code></label>
+<label><input type="radio" name="q5"> Guarda a palavra "return" em <code>a</code></label>
+</div>
+
+<h3>Missão final: o total do pedido</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: 5 pães">
+<p class="try-task"><strong>Missão:</strong> as clientes digitaram as quantidades de pão no site: <code>" 2 "</code>, <code>"dois"</code>, nada (<code>null</code>) e <code>"3"</code>. O programa não compila, porque a função promete <code>Int</code> e a corrente de <code>?.</code> dá <code>Int?</code>. Use o Elvis para que quantidade ruim ou faltando conte como 0, e o total saia <code>Total: 5 pães</code>.</p>
+<pre class="script" data-file="main.kt">fun quantidade(digitado: String?): Int {
+    return digitado?.trim()?.toIntOrNull()
+}
+
+fun main() {
+    val total = quantidade(" 2 ") + quantidade("dois") + quantidade(null) + quantidade("3")
+    println("Total: $total pães")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun quantidade(digitado: String?): Int {
+    return digitado?.trim()?.toIntOrNull() ?: 0
+}
+
+fun main() {
+    val total = quantidade(" 2 ") + quantidade("dois") + quantidade(null) + quantidade("3")
+    println("Total: $total pães")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Total: 5 pães</code> (2 + 0 + 0 + 3).</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>x ?: padrao</code> ("x, ou então padrão") devolve <code>x</code> se ele não for nulo e o <code>padrao</code> se for. O resultado deixa de ser anulável.</li>
+  <li>A dupla <code>x?.length ?: 0</code> é o jeito mais comum de transformar um "talvez" num valor certo.</li>
+  <li>O lado direito só roda quando o esquerdo é <code>null</code>. Texto vazio (<code>""</code>) não é <code>null</code>: o Elvis deixa passar.</li>
+  <li><code>?: return</code> sai da função quando o valor falta; <code>?: throw …</code> e <code>?: error(…)</code> param o programa com uma exceção e a sua mensagem.</li>
+  <li>O <code>?:</code> vai colado e é "fraco" na ordem das contas: use parênteses, <code>(x ?: 0) + 1</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
