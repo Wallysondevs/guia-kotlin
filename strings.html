@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Strings — guardando e mostrando textos | Guia Kotlin</title>
+<meta name="description" content="O tipo String do Kotlin para quem nunca programou: textos entre aspas duplas, aspas e apóstrofo dentro do texto, \n, \t e \$, juntar com +, repetir com repeat, length, pegar uma letra com [0], first e last, isEmpty e isBlank, e os erros reais do Kotlin 2.5 (aspa que não fecha, aspas simples, número + texto, índice fora do texto).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Strings</span></h1>
+
+<p class="intro">Nome da cliente, endereço, a mensagem "Volte sempre!": boa parte do que um programa guarda é <strong>texto</strong>. No Kotlin, texto é do tipo <code>String</code> (em inglês, "corda", "fileira": uma fileira de letras, como contas num colar). Nesta aula você vai ver como escrever textos no código, como pôr aspas, acentos e quebras de linha dentro deles, como juntá-los e como pegar uma letra só.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como criar uma <code>String</code> com aspas duplas, e por que as aspas simples não servem para texto.</li>
+  <li>Como pôr um apóstrofo (<code>d'água</code>) ou aspas dentro do texto.</li>
+  <li>Os <strong>caracteres de escape</strong>: <code>\n</code> (nova linha), <code>\t</code> (tabulação), <code>\"</code>, <code>\\</code> e <code>\$</code>.</li>
+  <li>Como juntar (<code>+</code>), repetir (<code>repeat</code>), medir (<code>length</code>) e pegar uma letra (<code>[0]</code>, <code>first()</code>, <code>last()</code>).</li>
+  <li>Os erros reais: a aspa que não fecha, o texto com aspas simples, <code>número + "texto"</code>, a tentativa de trocar uma letra e a letra que não existe.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e executados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a placa da padaria</h2>
+<p>Pense na placa de letras da padaria, aquela em que o dono encaixa letra por letra: <em>HOJE TEM SONHO</em>. O computador vê um texto do mesmo jeito: uma <strong>fileira de letras</strong> (e espaços, números, sinais), uma depois da outra, cada uma numa posição. As <strong>aspas</strong> são a moldura da placa: mostram ao Kotlin onde o texto começa e onde termina. Tudo o que está entre as aspas é texto, e o Kotlin não tenta entender aquilo como código.</p>
+
+<hr>
+
+<h2>1. Criando uma <code>String</code></h2>
+
+<pre class="file" data-file="textos.kt">fun main() {
+    val nome: String = "Ana"
+    val padaria = "Padaria do Bairro"
+    val vazio = ""
+    println(nome)
+    println(padaria)
+    println(vazio)
+    println("Fim")
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>val nome: String = "Ana"</dt><dd>Uma variável do tipo <code>String</code> com o texto <code>Ana</code>. As aspas <strong>não</strong> fazem parte do texto: são a moldura. (O <code>val</code> você viu em <a href="val-var.html">Variáveis</a>.)</dd>
+  <dt>val padaria = "Padaria do Bairro"</dt><dd>Sem o <code>: String</code>: o Kotlin olha as aspas e <strong>descobre sozinho</strong> que é um texto (a inferência de <a href="tipos.html">Os Tipos Básicos</a>).</dd>
+  <dt>val vazio = ""</dt><dd>Duas aspas coladas: o <strong>texto vazio</strong>, com zero letras. Ele existe, só não tem nada dentro.</dd>
+  <dt>println(vazio)</dt><dd>Mostra o texto vazio: na saída, aparece uma <strong>linha em branco</strong>.</dd>
+</dl>
+
+<pre class="term">$ kotlinc textos.kt -include-runtime -d textos.jar
+$ java -jar textos.jar
+Ana
+Padaria do Bairro
+
+Fim
+</pre>
+
+<div class="tip">
+<strong>Só aspas duplas</strong>
+<p>No Kotlin, texto é <strong>sempre</strong> entre aspas duplas: <code>"Ana"</code>. As aspas simples (<code>'A'</code>) guardam <strong>uma letra só</strong>, outro tipo, o <code>Char</code> (aula <a href="char.html">Caracteres</a>). Escrever <code>'Bom dia'</code> dá erro de compilação (veja em <a href="#errado">Quando dá errado</a>).</p>
+</div>
+
+<hr>
+
+<h2>2. Aspas e apóstrofo dentro do texto</h2>
+<p>O pão d'água tem um apóstrofo no nome. Como o texto do Kotlin vem entre aspas <strong>duplas</strong>, o apóstrofo de dentro é só mais uma letra. O problema são as <strong>aspas duplas</strong> dentro do texto: essas precisam de uma barra invertida na frente.</p>
+
+<pre class="file" data-file="aspas.kt">fun main() {
+    println("Pão d'água")
+    println("Pão d\'água")
+    println("Ela disse: \"bom dia\"")
+}
+</pre>
+
+<pre class="term">$ kotlinc aspas.kt -include-runtime -d aspas.jar
+$ java -jar aspas.jar
+Pão d'água
+Pão d'água
+Ela disse: "bom dia"
+</pre>
+
+<dl class="anatomy">
+  <dt>"Pão d'água"</dt><dd>O apóstrofo dentro de aspas duplas não atrapalha nada.</dd>
+  <dt>"Pão d\'água"</dt><dd>A barra invertida antes do apóstrofo também é aceita, mas aqui não faz diferença nenhuma (a saída é a mesma). Prefira a primeira forma, mais limpa.</dd>
+  <dt>"Ela disse: \"bom dia\""</dt><dd>A <strong>barra invertida</strong> <code>\</code> antes das aspas avisa: "estas aqui não fecham o texto, são letras". Isso se chama <strong>escapar</strong> o caractere.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Caracteres especiais: <code>\n</code>, <code>\t</code> e companhia</h2>
+<p>A barra invertida também cria letras que não dá para digitar direto no meio do texto:</p>
+
+<pre class="file" data-file="escapes.kt">fun main() {
+    println("Pão\nLeite\nCafé")
+    println("Item\tPreço")
+    println("Pão\t4.50")
+    println("Barra invertida: \\")
+    println("Preço em R\$")
+    println("Coração: \u2764")
+}
+</pre>
+
+<pre class="term">$ kotlinc escapes.kt -include-runtime -d escapes.jar
+$ java -jar escapes.jar
+Pão
+Leite
+Café
+Item	Preço
+Pão	4.50
+Barra invertida: \
+Preço em R$
+Coração: ❤
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Vira</th></tr>
+<tr><td><code>\n</code></td><td>Nova linha (<em>new line</em>): o texto continua na linha de baixo</td></tr>
+<tr><td><code>\t</code></td><td>Tabulação (<em>tab</em>): pula até a próxima "coluna", bom para alinhar tabelas</td></tr>
+<tr><td><code>\"</code> e <code>\'</code></td><td>As aspas e o apóstrofo, sem fechar o texto</td></tr>
+<tr><td><code>\\</code></td><td>Uma barra invertida de verdade</td></tr>
+<tr><td><code>\$</code></td><td>O cifrão de verdade (o <code>$</code> tem outro trabalho dentro do texto: os <a href="templates.html">String Templates</a>)</td></tr>
+<tr><td><code>\u2764</code></td><td>Um caractere pelo seu código Unicode, com 4 dígitos hexadecimais (aqui, ❤)</td></tr>
+</table>
+</div>
+
+<p>Acentos (<code>ã</code>, <code>é</code>, <code>ç</code>) você digita direto, sem barra nenhuma: o arquivo <code>.kt</code> é lido em UTF-8, o padrão do mundo todo. Para textos de <strong>várias linhas</strong>, sem precisar de <code>\n</code>, o Kotlin tem as aspas triplas <code>"""</code>, assunto de <a href="strings-multilinha.html">Strings Multilinha</a>.</p>
+
+<hr>
+
+<h2>4. Juntar e repetir</h2>
+
+<pre class="file" data-file="juntar.kt">fun main() {
+    val nome = "Ana"
+    val sobrenome = "Souza"
+    val completo = nome + " " + sobrenome
+    println(completo)
+    val aviso = "Hoje tem " +
+        "pão de queijo " +
+        "quentinho!"
+    println(aviso)
+    println("-".repeat(20))
+    println("ha".repeat(3))
+    println("Idade: " + 30)
+    println("Pão: " + 4.5)
+}
+</pre>
+
+<pre class="term">$ kotlinc juntar.kt -include-runtime -d juntar.jar
+$ java -jar juntar.jar
+Ana Souza
+Hoje tem pão de queijo quentinho!
+--------------------
+hahaha
+Idade: 30
+Pão: 4.5
+</pre>
+
+<dl class="anatomy">
+  <dt>nome + " " + sobrenome</dt><dd>O <code>+</code> entre textos <strong>junta</strong> (programadores dizem <strong>concatenar</strong>). O <code>" "</code> do meio é um texto com um espaço: sem ele, sairia <code>AnaSouza</code>.</dd>
+  <dt>"Hoje tem " + (quebra de linha)</dt><dd>Um texto comprido pode ser quebrado em várias linhas do código. Deixe o <code>+</code> <strong>no fim</strong> da linha: assim o Kotlin sabe que a conta continua na linha de baixo.</dd>
+  <dt>"-".repeat(20)</dt><dd><code>repeat</code> = "repetir": devolve o texto repetido 20 vezes. Bom para fazer linhas. (Em outras linguagens se escreve <code>"-" * 20</code>; no Kotlin isso não compila.)</dd>
+  <dt>"Idade: " + 30</dt><dd>Quando o texto vem <strong>na frente</strong>, o <code>+</code> aceita qualquer coisa depois: o número vira texto e é colado. Com o número na frente, não funciona (veja em <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<p>Para pôr <strong>números e variáveis</strong> no meio do texto, o Kotlin tem um jeito bem melhor que o <code>+</code>: <code>"Olá, $nome"</code>. É o assunto da próxima aula, <a href="templates.html">String Templates</a>.</p>
+
+<div class="trykotlin" data-goal="out:==============;;out:PADARIA DA ANA;;src:repeat\(\s*titulo\.length\s*\)">
+<p class="try-task"><strong>Missão:</strong> o programa mostra uma linha de 10 tracinhos em cima do título. Faça a linha ter <strong>o mesmo tamanho do título</strong>, trocando o <code>10</code> por <code>titulo.length</code> (o número de letras, veja a seção 5) e o <code>"-"</code> por <code>"="</code>. Troque também o título para <code>"PADARIA DA ANA"</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val titulo = "PADARIA"
+    println("-".repeat(10))
+    println(titulo)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val titulo = "PADARIA DA ANA"
+    println("=".repeat(titulo.length))
+    println(titulo)
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou:</p>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+==============
+PADARIA DA ANA
+</pre>
+
+<hr>
+
+<h2>5. Medir o texto e pegar uma letra</h2>
+
+<pre class="file" data-file="medir.kt">fun main() {
+    val produto = "Café"
+    println(produto.length)
+    println(produto[0])
+    println(produto[3])
+    println(produto[produto.length - 1])
+    println(produto.first())
+    println(produto.last())
+    println("".length)
+    println("".isEmpty())
+    println("   ".isEmpty())
+    println("   ".isBlank())
+    println(produto.isNotEmpty())
+    println(produto == "Café")
+    println(produto == "café")
+    println(produto.uppercase())
+    println(produto)
+}
+</pre>
+
+<pre class="term">$ kotlinc medir.kt -include-runtime -d medir.jar
+$ java -jar medir.jar
+4
+C
+é
+é
+C
+é
+0
+true
+false
+true
+true
+true
+false
+CAFÉ
+Café
+</pre>
+
+<dl class="anatomy">
+  <dt>produto.length</dt><dd>"Comprimento": quantas letras o texto tem. <code>Café</code> tem 4. Repare: sem parênteses, porque <code>length</code> é uma <strong>propriedade</strong> do texto, não uma ação.</dd>
+  <dt>produto[0]</dt><dd>A letra na <strong>posição 0</strong>. Atenção: a contagem começa do <strong>zero</strong>. Em <code>Café</code>, o <code>C</code> é a posição 0, o <code>a</code> é a 1, o <code>f</code> é a 2 e o <code>é</code> é a 3. O número entre colchetes se chama <strong>índice</strong>. O que volta é um <code>Char</code>, uma letra só (aula <a href="char.html">Caracteres</a>).</dd>
+  <dt>produto[produto.length - 1]</dt><dd>A <strong>última</strong> letra: como começa do zero, a última posição é sempre o tamanho menos 1.</dd>
+  <dt>first() / last()</dt><dd>"Primeira" e "última" letra, com nomes que se leem melhor que <code>[0]</code> e <code>[length - 1]</code>.</dd>
+  <dt>isEmpty() / isNotEmpty()</dt><dd>"Está vazio?" / "Não está vazio?". Respondem <code>true</code> ou <code>false</code> (veja <a href="boolean.html">Booleanos</a>).</dd>
+  <dt>"   ".isEmpty() / "   ".isBlank()</dt><dd>Um texto com três espaços <strong>não</strong> está vazio (tem 3 letras), mas está "em branco" (<em>blank</em>): só tem espaços. O <code>isBlank()</code> é o certo para conferir se a pessoa digitou alguma coisa de verdade.</dd>
+  <dt>produto == "café"</dt><dd>O <code>==</code> compara dois textos letra por letra. Maiúscula e minúscula são letras <strong>diferentes</strong>: deu <code>false</code>.</dd>
+  <dt>produto.uppercase()</dt><dd>Devolve um texto <strong>novo</strong>, em maiúsculas. O <code>println(produto)</code> seguinte mostra que o original continua <code>Café</code>: uma <code>String</code> nunca muda depois de criada (dizemos que ela é <strong>imutável</strong>). Os outros métodos estão em <a href="strings-metodos.html">Métodos de String</a>.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Índice</th><td>0</td><td>1</td><td>2</td><td>3</td></tr>
+<tr><th>Letra</th><td>C</td><td>a</td><td>f</td><td>é</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>A mesma frase longa de dois jeitos, e a mesma letra de dois jeitos:</p>
+<pre class="file" data-file="formas.kt">val longa1 = "Hoje tem " + "pão de queijo"   // com +
+val longa2 = "Hoje tem pão de queijo"         // um texto só, quando cabe
+
+val primeira1 = produto[0]                    // pelo índice
+val primeira2 = produto.first()               // pelo nome
+
+val linha1 = "-".repeat(20)                   // repetir com repeat
+val linha2 = "--------------------"           // escrito à mão (fácil errar a conta)
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Texto comum</td><td><code>"aspas duplas"</code> (as únicas que servem para texto)</td></tr>
+<tr><td>Texto com apóstrofo</td><td><code>"Pão d'água"</code>, sem barra</td></tr>
+<tr><td>Texto com aspas</td><td><code>"Ela disse: \"oi\""</code></td></tr>
+<tr><td>Várias linhas</td><td><code>\n</code> se forem poucas; <code>"""…"""</code> se forem muitas (<a href="strings-multilinha.html">Strings Multilinha</a>)</td></tr>
+<tr><td>Pôr variáveis no texto</td><td><code>"$nome"</code> (<a href="templates.html">String Templates</a>), em vez de <code>+</code></td></tr>
+<tr><td>Linha de tracinhos</td><td><code>"-".repeat(20)</code></td></tr>
+<tr><td>Primeira e última letra</td><td><code>first()</code> e <code>last()</code></td></tr>
+<tr><td>A pessoa digitou alguma coisa?</td><td><code>isBlank()</code> / <code>isNotBlank()</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O texto não fecha</strong>
+<pre class="file" data-file="err_fecha.kt">fun main() {
+    println("Bom dia)
+}
+</pre>
+<pre class="term">$ kotlinc err_fecha.kt -include-runtime -d err_fecha.jar
+err_fecha.kt:2:22: error: syntax error: Expecting '"'.
+    println("Bom dia)
+                     ^
+err_fecha.kt:2:22: error: syntax error: Expecting ')'.
+    println("Bom dia)
+                     ^
+$ echo $?
+1
+$ ls err_fecha.jar
+ls: cannot access 'err_fecha.jar': No such file or directory
+</pre>
+<dl class="anatomy">
+  <dt>err_fecha.kt:2:22: error: syntax error: Expecting '"'.</dt><dd>"Arquivo <code>err_fecha.kt</code>, linha 2, coluna 22: erro de sintaxe, era esperado um <code>"</code>." A linha acabou e o texto não fechou. O <code>^</code> aponta o fim da linha, onde a aspa deveria estar.</dd>
+  <dt>error: syntax error: Expecting ')'.</dt><dd>"Era esperado um <code>)</code>." Consequência do primeiro erro: o <code>)</code> ficou <strong>dentro</strong> do texto, então o <code>println(</code> nunca fechou.</dd>
+  <dt>echo $? → 1 e o ls</dt><dd>O <code>kotlinc</code> terminou com código 1 (deu errado) e <strong>não criou</strong> o arquivo <code>.jar</code>: não há programa para rodar.</dd>
+</dl>
+<p>Um só esquecimento, duas mensagens. <strong>Leia sempre a primeira</strong>: as outras costumam ser efeito dela. <strong>Como consertar:</strong> <code>println("Bom dia")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Texto com aspas simples</strong>
+<pre class="file" data-file="err_simples.kt">fun main() {
+    println('Bom dia')
+}
+</pre>
+<pre class="term">$ kotlinc err_simples.kt -include-runtime -d err_simples.jar
+err_simples.kt:2:13: error: too many characters in a character literal.
+    println('Bom dia')
+            ^^^^^^^^^
+</pre>
+<p>"Caracteres demais num literal de caractere." Para o Kotlin, aspas simples guardam <strong>um</strong> <code>Char</code>, uma letra só, como <code>'B'</code>. Sete letras não cabem ali. Quem vem de Python, JavaScript ou Dart (que aceitam as duas aspas para texto) tropeça muito nisto. <strong>Como consertar:</strong> <code>println("Bom dia")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Número + texto</strong>
+<pre class="file" data-file="err_mais.kt">fun main() {
+    val idade = 30
+    println(idade + " anos")
+}
+</pre>
+<pre class="term">$ kotlinc err_mais.kt -include-runtime -d err_mais.jar
+err_mais.kt:3:19: error: none of the following candidates is applicable:
+
+fun plus(other: Byte): Int:
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun plus(other: Short): Int:
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun plus(other: Int): Int:
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun plus(other: Long): Long:
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun plus(other: Float): Float:
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+
+fun plus(other: Double): Double:
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+    println(idade + " anos")
+                  ^
+</pre>
+<dl class="anatomy">
+  <dt>none of the following candidates is applicable:</dt><dd>"Nenhuma das opções a seguir serve." O <code>+</code> é decidido por quem está <strong>na frente</strong>. Aqui é <code>idade</code>, um <code>Int</code>, e o <code>+</code> de um <code>Int</code> só sabe somar números.</dd>
+  <dt>fun plus(other: Byte): Int: …</dt><dd>A lista das opções que o Kotlin tentou: somar com <code>Byte</code>, <code>Short</code>, <code>Int</code>, <code>Long</code>, <code>Float</code> ou <code>Double</code> (todos tipos de número). <code>plus</code> é o nome do <code>+</code> por dentro.</dd>
+  <dt>Argument type mismatch: actual type is 'String', but 'Int' was expected.</dt><dd>"O tipo não confere: o que veio é <code>String</code>, mas era esperado <code>Int</code>." Em todas as opções o problema é o mesmo: <code>" anos"</code> é texto.</dd>
+</dl>
+<p>Na seção 4, <code>"Idade: " + 30</code> funcionou porque ali o texto vinha na frente. <strong>Como consertar:</strong> <code>println("$idade anos")</code> (o jeito preferido, em <a href="templates.html">String Templates</a>) ou <code>println(idade.toString() + " anos")</code> (veja <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou repetir com <code>*</code></strong>
+<pre class="file" data-file="err_vezes.kt">fun main() {
+    println("-" * 20)
+}
+</pre>
+<pre class="term">$ kotlinc err_vezes.kt -include-runtime -d err_vezes.jar
+err_vezes.kt:2:17: error: unresolved reference 'times' for operator '*' on receiver of type 'String'.
+    println("-" * 20)
+                ^
+</pre>
+<p>"Referência não resolvida: <code>times</code> para o operador <code>*</code> num valor do tipo <code>String</code>." Por dentro, o <code>*</code> se chama <code>times</code> ("vezes"), e o tipo <code>String</code> não tem um. <strong>Como consertar:</strong> <code>println("-".repeat(20))</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou trocar uma letra do texto</strong>
+<pre class="file" data-file="err_muda.kt">fun main() {
+    var nome = "ana"
+    nome[0] = 'A'
+    println(nome)
+}
+</pre>
+<pre class="term">$ kotlinc err_muda.kt -include-runtime -d err_muda.jar
+err_muda.kt:3:9: error: no 'set' operator method providing array access.
+    nome[0] = 'A'
+        ^^^
+</pre>
+<p>"Não há um método operador <code>set</code> para o acesso com colchetes." Você pode <strong>ler</strong> <code>nome[0]</code> (o <code>get</code>), mas não pode <strong>trocar</strong> (o <code>set</code>): a <code>String</code> é imutável, mesmo numa variável <code>var</code>. O <code>var</code> deixa trocar o texto <strong>inteiro</strong> da variável, não uma letra dele. <strong>Como consertar:</strong> guarde um texto novo na variável: <code>nome = "Ana"</code> (ou <code>nome = nome.replaceFirstChar { it.uppercase() }</code>, com os métodos de <a href="strings-metodos.html">Métodos de String</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Pediu uma letra que não existe</strong>
+<pre class="file" data-file="main.kt">fun main() {
+    val produto = "Café"
+    println(produto[4])
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.StringIndexOutOfBoundsException: Index 4 out of bounds for length 4
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:55)
+	at java.base/jdk.internal.util.Preconditions$1.apply(Preconditions.java:52)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:213)
+	at java.base/jdk.internal.util.Preconditions$4.apply(Preconditions.java:210)
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:98)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.lang.String.checkIndex(String.java:4904)
+	at java.base/java.lang.StringLatin1.charAt(StringLatin1.java:45)
+	at java.base/java.lang.String.charAt(String.java:1624)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+$ echo $?
+1
+</pre>
+<p>Este compila; o erro aparece <strong>durante a execução</strong> (uma <strong>exceção</strong>):</p>
+<dl class="anatomy">
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução principal": o programa parou no meio.</dd>
+  <dt>java.lang.StringIndexOutOfBoundsException: Index 4 out of bounds for length 4</dt><dd>"Índice do texto fora dos limites: índice 4, fora dos limites para o comprimento 4." <code>Café</code> tem 4 letras, nas posições 0, 1, 2 e 3. A posição 4 não existe. O nome começa com <code>java.lang</code> porque, na JVM, a <code>String</code> do Kotlin é a mesma do Java (veja <a href="kotlin-jvm.html">Kotlin, Java e a JVM</a>).</dd>
+  <dt>at java.base/…</dt><dd>As linhas de cima são o caminho <strong>dentro</strong> do Java até o erro. Pule todas.</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>A primeira linha com o <strong>seu</strong> arquivo: linha 3, o <code>produto[4]</code>. <code>MainKt</code> é o nome que o Kotlin deu ao seu programa (o nome do arquivo, <code>main</code>, com <code>Kt</code> no fim).</dd>
+  <dt>echo $? → 1</dt><dd>Programa que termina por exceção sai com código 1.</dd>
+</dl>
+<p><strong>Como consertar:</strong> lembre que a última posição é <code>length - 1</code>, ou use <code>produto.last()</code>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Bom dia, Ana!;;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila. Leia a mensagem de erro e conserte o texto para aparecer <code>Bom dia, Ana!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    println('Bom dia, Ana!')
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    println("Bom dia, Ana!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>"texto"</code></td><td>Uma <code>String</code> (só aspas duplas)</td></tr>
+<tr><td><code>""</code></td><td>Texto vazio</td></tr>
+<tr><td><code>\n</code>, <code>\t</code>, <code>\"</code>, <code>\'</code>, <code>\\</code>, <code>\$</code>, <code>\u2764</code></td><td>Nova linha, tabulação, aspas, apóstrofo, barra, cifrão, caractere Unicode</td></tr>
+<tr><td><code>a + b</code></td><td>Juntar textos (o texto tem de vir na frente)</td></tr>
+<tr><td><code>"-".repeat(20)</code></td><td>Repetir</td></tr>
+<tr><td><code>t.length</code></td><td>Número de letras</td></tr>
+<tr><td><code>t[0]</code>, <code>t[t.length - 1]</code></td><td>Primeira e última letra (um <code>Char</code>)</td></tr>
+<tr><td><code>t.first()</code>, <code>t.last()</code></td><td>Primeira e última letra, pelo nome</td></tr>
+<tr><td><code>t.isEmpty()</code>, <code>t.isNotEmpty()</code></td><td>Está vazio? Não está?</td></tr>
+<tr><td><code>t.isBlank()</code>, <code>t.isNotBlank()</code></td><td>Só tem espaços (ou nada)? Tem alguma letra?</td></tr>
+<tr><td><code>a == b</code></td><td>Textos iguais? (diferencia maiúsculas)</td></tr>
+<tr><td><code>t.uppercase()</code></td><td>Um texto novo, em maiúsculas</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>syntax error: Expecting '"'.</code></td><td>Faltou fechar a aspa</td></tr>
+<tr><td><code>too many characters in a character literal.</code></td><td>Texto entre aspas simples: use aspas duplas</td></tr>
+<tr><td><code>none of the following candidates is applicable</code> com <code>fun plus</code></td><td><code>numero + "texto"</code>: o número veio na frente</td></tr>
+<tr><td><code>unresolved reference 'times' for operator '*'</code></td><td><code>"-" * 20</code>: use <code>repeat</code></td></tr>
+<tr><td><code>no 'set' operator method providing array access.</code></td><td>Tentou trocar uma letra: <code>String</code> é imutável</td></tr>
+<tr><td><code>StringIndexOutOfBoundsException</code></td><td>Índice maior que <code>length - 1</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar o texto em duas linhas, <code>Pão</code> e <code>Leite</code>:</p>
+<div class="ex-code">println("Pão<input data-answer="\n" aria-label="escape de nova linha">Leite")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual o índice?</h3>
+<p>Em <code>val t = "Kotlin"</code>, qual número vai nos colchetes para pegar a letra <code>t</code> (minúscula)?</p>
+<div class="ex-code">println(t[<input data-answer="2" aria-label="índice da letra t">])</div>
+</div>
+
+<div class="exercise">
+<h3>3. Complete</h3>
+<p>Complete para mostrar uma linha de 30 sinais de igual:</p>
+<div class="ex-code">println("=".<input data-answer="repeat" aria-label="nome da função">(30))</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Quanto vale <code>"Pão de queijo".length</code>?</p>
+<label><input type="radio" name="q4"> 11</label>
+<label><input type="radio" name="q4"> 13</label>
+<label><input type="radio" name="q4"> 12</label>
+<label><input type="radio" name="q4"> 3</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>val idade = 30</code>, qual linha <strong>compila</strong>?</p>
+<label><input type="radio" name="q5"> <code>println(idade + " anos")</code></label>
+<label><input type="radio" name="q5"> <code>println('Idade: ' + idade)</code></label>
+<label><input type="radio" name="q5"> <code>println("Idade: " + idade)</code></label>
+<label><input type="radio" name="q5"> <code>println("Idade: " * idade)</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. O que mostra <code>println("   ".isBlank())</code>?</p>
+<label><input type="radio" name="q6"> <code>true</code>: o texto só tem espaços</label>
+<label><input type="radio" name="q6"> <code>false</code>: o texto tem 3 letras</label>
+<label><input type="radio" name="q6"> <code>3</code></label>
+<label><input type="radio" name="q6"> Dá erro de compilação</label>
+</div>
+
+<h3>Missão final: a etiqueta da padaria</h3>
+
+<div class="trykotlin" data-goal="outre:^={14}\nPADARIA DA ANA\n={14}\nPão\t0\.80\nLeite\t5\.50\n*$">
+<p class="try-task"><strong>Missão:</strong> monte a etiqueta: uma linha de <code>=</code> do tamanho do título (<code>"=".repeat(titulo.length)</code>), o título <code>PADARIA DA ANA</code>, outra linha de <code>=</code>, e depois, num <strong>único</strong> <code>println</code>, os dois produtos em linhas separadas, com uma tabulação entre o nome e o preço: <code>Pão</code>, <code>\t</code>, <code>0.80</code>, <code>\n</code>, <code>Leite</code>, <code>\t</code>, <code>5.50</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val titulo = "PADARIA DA ANA"
+    // a linha de =, o título e a outra linha de =
+    // os dois produtos num println só
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val titulo = "PADARIA DA ANA"
+    println("=".repeat(titulo.length))
+    println(titulo)
+    println("=".repeat(titulo.length))
+    println("Pão\t0.80\nLeite\t5.50")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou:</p>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+==============
+PADARIA DA ANA
+==============
+Pão	0.80
+Leite	5.50
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Texto é <code>String</code>, escrito entre <strong>aspas duplas</strong>. As aspas simples são para um <code>Char</code> (uma letra só).</li>
+  <li>A barra invertida escapa caracteres: <code>\n</code>, <code>\t</code>, <code>\"</code>, <code>\\</code>, <code>\$</code>, <code>\u2764</code>. O apóstrofo não precisa de barra.</li>
+  <li><code>+</code> junta textos quando o texto vem na frente; <code>repeat(n)</code> repete.</li>
+  <li><code>length</code> dá o tamanho; <code>[i]</code> dá a letra na posição <code>i</code>, contando do zero até <code>length - 1</code>; <code>first()</code> e <code>last()</code> dão as pontas.</li>
+  <li><code>isEmpty()</code> confere se não há nada; <code>isBlank()</code>, se só há espaços.</li>
+  <li>A <code>String</code> é imutável: os métodos devolvem um texto novo e <code>t[0] = 'A'</code> não compila.</li>
+  <li>Uma aspa que não fecha gera mais de uma mensagem: leia a primeira.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
