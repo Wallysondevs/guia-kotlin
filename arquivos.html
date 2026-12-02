@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Lendo e Escrevendo Arquivos — java.io.File, readText, writeText e readLines | Guia Kotlin</title>
+<meta name="description" content="Arquivos de texto no Kotlin para quem nunca programou: java.io.File com writeText, readText, appendText, readLines, forEachLine e useLines, exists e delete, bufferedWriter().use, pastas com mkdirs, e as exceções reais do Kotlin 2.5 (FileNotFoundException com Arquivo ou diretório inexistente, NumberFormatException).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Lendo e Escrevendo Arquivos</span></h1>
+
+<p class="intro">Até aqui, tudo o que os programas da Ana sabiam sumia quando eles terminavam: a lista de compras, as vendas do dia, os preços. Para guardar de um dia para o outro, o programa precisa gravar num <strong>arquivo</strong>, e na próxima vez, ler de volta. O Kotlin na JVM usa a classe <code>File</code> ("arquivo") do Java, com funções do Kotlin que deixam o trabalho curto: <code>writeText</code> grava, <code>readText</code> lê, <code>readLines</code> lê linha por linha. Nesta aula você grava e lê arquivos de texto na pasta da lojinha da Ana e vê o que acontece quando o arquivo não existe.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar um <code>File</code> e gravar com <code>writeText</code>; conferir com o <code>cat</code> do terminal.</li>
+  <li>Ler tudo com <code>readText</code> ou em linhas com <code>readLines</code>.</li>
+  <li>Acrescentar no fim com <code>appendText</code> (e a diferença para o <code>writeText</code>, que apaga o que havia).</li>
+  <li>Ler linha por linha com <code>forEachLine</code> e <code>useLines</code>.</li>
+  <li><code>exists()</code>, <code>delete()</code>, pastas com <code>mkdirs()</code> e o <code>bufferedWriter().use { }</code> para gravar aos poucos.</li>
+  <li>As exceções reais: <code>FileNotFoundException</code> (com a mensagem em português) e o número que não é número dentro do arquivo.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), dentro da pasta <code>~/lojinha</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o caderno da lojinha</h2>
+<p>A memória do programa é como um quadro-negro: serve para fazer as contas, mas é apagada quando o programa termina. Um arquivo é o <strong>caderno</strong> da lojinha: o que a Ana escreve nele continua lá no dia seguinte, mesmo com o computador desligado. O programa pode:</p>
+<ul>
+  <li><strong>escrever</strong> uma página nova (apagando o que havia nela);</li>
+  <li><strong>acrescentar</strong> uma linha no fim;</li>
+  <li><strong>ler</strong> tudo, ou uma linha de cada vez.</li>
+</ul>
+
+<hr>
+
+<h2>1. Gravar: <code>File</code> e <code>writeText</code></h2>
+
+<pre class="file" data-file="escrever.kt">import java.io.File
+
+fun main() {
+    val arquivo = File("compras.txt")
+    arquivo.writeText("pão\nleite\ncafé\n")
+    println("Gravei ${arquivo.name}")
+    println("Tamanho: ${arquivo.length()} bytes")
+    println("Caminho: ${arquivo.absolutePath}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc escrever.kt -include-runtime -d escrever.jar
+$ java -jar escrever.jar
+Gravei compras.txt
+Tamanho: 17 bytes
+Caminho: /home/ana/lojinha/compras.txt
+$ cat compras.txt
+pão
+leite
+café
+</pre>
+
+<dl class="anatomy">
+  <dt>import java.io.File</dt><dd>A classe <code>File</code> vem do Java (pacote <code>java.io</code>, de <em>input/output</em>, "entrada e saída"), e precisa de <a href="pacotes.html">import</a>.</dd>
+  <dt>File("compras.txt")</dt><dd>Um objeto que <strong>aponta</strong> para um arquivo com esse nome. Criar o <code>File</code> não cria o arquivo no disco: é só o endereço.</dd>
+  <dt>writeText("pão\nleite\ncafé\n")</dt><dd>Grava o texto no arquivo. Se ele não existe, é criado; se existe, o conteúdo antigo é <strong>apagado</strong> e trocado pelo novo. O <code>\n</code> é a quebra de linha (<a href="strings.html">Strings</a>).</dd>
+  <dt>length() → 17 bytes</dt><dd>O tamanho no disco. São 15 caracteres, mas o <code>ã</code> e o <code>é</code> ocupam 2 bytes cada no formato <strong>UTF-8</strong>, que o Kotlin usa por padrão para gravar e ler: os acentos funcionam sem você fazer nada.</dd>
+  <dt>/home/ana/lojinha/compras.txt</dt><dd>O nome sem pasta (<code>"compras.txt"</code>) é procurado na <strong>pasta onde o programa foi rodado</strong>: a Ana estava em <code>~/lojinha</code>.</dd>
+  <dt>$ cat compras.txt</dt><dd>O <code>cat</code> do terminal mostra o arquivo: as três linhas estão lá, e continuam depois que o programa terminou.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Ler: <code>readText</code> e <code>readLines</code></h2>
+
+<pre class="file" data-file="ler.kt">import java.io.File
+
+fun main() {
+    val texto = File("compras.txt").readText()
+    println("O arquivo tem ${texto.length} caracteres:")
+    print(texto)
+    println("---")
+    val linhas = File("compras.txt").readLines()
+    println(linhas)
+    println("São ${linhas.size} itens")
+    for ((i, item) in linhas.withIndex()) {
+        println("${i + 1}. $item")
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc ler.kt -include-runtime -d ler.jar
+$ java -jar ler.jar
+O arquivo tem 15 caracteres:
+pão
+leite
+café
+---
+[pão, leite, café]
+São 3 itens
+1. pão
+2. leite
+3. café
+</pre>
+
+<dl class="anatomy">
+  <dt>readText()</dt><dd>Lê o arquivo inteiro numa <code>String</code> só, com as quebras de linha dentro. Por isso o <code>print</code> (sem <code>ln</code>) bastou: o texto já termina com <code>\n</code>.</dd>
+  <dt>readLines()</dt><dd>Lê e já divide em linhas: uma <code>List&lt;String&gt;</code>, sem os <code>\n</code>. A última quebra de linha do arquivo não vira uma linha vazia.</dd>
+  <dt>withIndex()</dt><dd>Percorre a lista com a posição de cada item (<a href="for.html">for</a>), para numerar a partir de 1.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Acrescentar: <code>appendText</code></h2>
+<p>O <code>writeText</code> troca o conteúdo inteiro. Para acrescentar no fim, sem perder o que já está lá, use <code>appendText</code> ("anexar texto"):</p>
+
+<pre class="file" data-file="acrescentar.kt">import java.io.File
+
+fun main() {
+    val arquivo = File("compras.txt")
+    arquivo.appendText("manteiga\n")
+    arquivo.appendText("queijo\n")
+    println(arquivo.readLines())
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc acrescentar.kt -include-runtime -d acrescentar.jar
+$ java -jar acrescentar.jar
+[pão, leite, café, manteiga, queijo]
+$ cat compras.txt
+pão
+leite
+café
+manteiga
+queijo
+$ java -jar escrever.jar
+Gravei compras.txt
+Tamanho: 17 bytes
+Caminho: /home/ana/lojinha/compras.txt
+$ cat compras.txt
+pão
+leite
+café
+</pre>
+
+<p>O <code>appendText</code> juntou as duas linhas no fim. Depois, a Ana rodou de novo o <code>escrever.jar</code> da seção 1, e o <code>writeText</code> dele <strong>apagou</strong> a manteiga e o queijo: o arquivo voltou às três linhas. Cuidado com isso num arquivo que guarda coisas importantes.</p>
+
+<div class="trykotlin" data-goal="semerro;;arquivo:compras.txt~leite;;src:appendText">
+<p class="try-task"><strong>Missão:</strong> o programa grava <code>pão</code> no arquivo e mostra o que tem nele. Acrescente, antes do <code>println</code>, a linha <code>arquivo.appendText("leite\n")</code>. O arquivo deve ficar com <code>pão</code> e <code>leite</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    val arquivo = File("compras.txt")
+    arquivo.writeText("pão\n")
+    println(arquivo.readLines())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+fun main() {
+    val arquivo = File("compras.txt")
+    arquivo.writeText("pão\n")
+    arquivo.appendText("leite\n")
+    println(arquivo.readLines())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Uma linha de cada vez: <code>forEachLine</code> e <code>useLines</code></h2>
+<p>O <code>readLines</code> põe o arquivo inteiro na memória. Para arquivos grandes (as vendas do ano), é melhor ler uma linha de cada vez. A Ana tem o arquivo <code>vendas.txt</code>, com o produto e a quantidade separados por <code>;</code>:</p>
+
+<pre class="file" data-file="vendas.txt">pão;12
+bolo;3
+café;7
+pão de queijo;20
+</pre>
+
+<pre class="file" data-file="linhas.kt">import java.io.File
+
+fun main() {
+    File("vendas.txt").forEachLine { linha -&gt;
+        val (produto, quantidade) = linha.split(";")
+        println("$produto: $quantidade")
+    }
+    val muitos = File("vendas.txt").useLines { linhas -&gt;
+        linhas.filter { it.substringAfter(";").toInt() &gt;= 10 }.count()
+    }
+    println("Produtos com 10 ou mais vendas: $muitos")
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc linhas.kt -include-runtime -d linhas.jar
+$ java -jar linhas.jar
+pão: 12
+bolo: 3
+café: 7
+pão de queijo: 20
+Produtos com 10 ou mais vendas: 2
+</pre>
+
+<dl class="anatomy">
+  <dt>forEachLine { linha -&gt; … }</dt><dd>Lê o arquivo e chama a <a href="lambdas.html">lambda</a> para cada linha, uma de cada vez, sem guardar todas.</dd>
+  <dt>val (produto, quantidade) = linha.split(";")</dt><dd>O <code>split</code> corta a linha no <code>;</code> e a <a href="pair-desestruturacao.html">desestruturação</a> dá nome às duas partes.</dd>
+  <dt>useLines { linhas -&gt; … }</dt><dd>Entrega as linhas como uma <a href="sequences.html">sequência</a> (preguiçosa), para usar <code>filter</code>, <code>count</code>, <code>first</code>… O que a lambda devolve vira o resultado do <code>useLines</code>. No fim, o arquivo é fechado sozinho.</dd>
+  <dt>substringAfter(";").toInt()</dt><dd>O texto depois do <code>;</code>, convertido em número (<a href="conversao.html">Conversão de Tipos</a>). <code>pão</code> (12) e <code>pão de queijo</code> (20) passaram de 10.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Existe? Apagar: <code>exists</code> e <code>delete</code></h2>
+
+<pre class="file" data-file="existe.kt">import java.io.File
+
+fun main() {
+    val recado = File("recado.txt")
+    println("Existe? ${recado.exists()}")
+    recado.writeText("Comprar fermento")
+    println("Existe? ${recado.exists()}")
+    println("Apagou? ${recado.delete()}")
+    println("Existe? ${recado.exists()}")
+    println("Apagou de novo? ${recado.delete()}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc existe.kt -include-runtime -d existe.jar
+$ java -jar existe.jar
+Existe? false
+Existe? true
+Apagou? true
+Existe? false
+Apagou de novo? false
+</pre>
+
+<p><code>exists()</code> ("existe") responde <code>true</code> ou <code>false</code>. <code>delete()</code> ("apagar") apaga e devolve <code>true</code> se conseguiu; na segunda vez, não havia mais o que apagar, e ele devolveu <code>false</code>, <strong>sem</strong> exceção. Um arquivo apagado pelo programa não vai para a lixeira: some de vez.</p>
+
+<hr>
+
+<h2>6. Gravar aos poucos: <code>bufferedWriter().use { }</code></h2>
+<p>Para gravar muitas linhas, uma por uma, abra o arquivo uma vez só e escreva por um <strong>escritor</strong> (<code>BufferedWriter</code>). O <code>use</code> ("usar") garante que o arquivo é fechado no fim, mesmo se der erro no meio:</p>
+
+<pre class="file" data-file="buffer.kt">import java.io.File
+
+fun main() {
+    val precos = mapOf("pão" to 0.75, "bolo" to 12.5, "café" to 4.5)
+    File("precos.txt").bufferedWriter().use { saida -&gt;
+        saida.write("Tabela de preços")
+        saida.newLine()
+        for ((produto, preco) in precos) {
+            saida.write("%-6s R$ %6.2f".format(produto, preco))
+            saida.newLine()
+        }
+    }
+    println("Tabela gravada.")
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc buffer.kt -include-runtime -d buffer.jar
+$ java -jar buffer.jar
+Tabela gravada.
+$ cat precos.txt
+Tabela de preços
+pão    R$   0,75
+bolo   R$  12,50
+café   R$   4,50
+</pre>
+
+<dl class="anatomy">
+  <dt>bufferedWriter()</dt><dd>Abre o arquivo para escrever (apagando o que havia, como o <code>writeText</code>). "Buffered" quer dizer que ele junta o texto na memória e grava em blocos, o que é mais rápido que gravar letra por letra.</dd>
+  <dt>.use { saida -&gt; … }</dt><dd>Dentro do bloco, <code>saida</code> é o escritor. Quando o bloco termina, o <code>use</code> fecha o arquivo e grava o que estava no buffer. Sem fechar, as últimas linhas podem não chegar ao disco.</dd>
+  <dt>write(…) e newLine()</dt><dd>O <code>write</code> escreve o texto; o <code>newLine</code> pula a linha.</dd>
+  <dt>"%-6s R$ %6.2f"</dt><dd>O nome alinhado à esquerda em 6 espaços e o preço à direita em 6, com duas casas (<a href="format.html">format</a>). Com o Locale pt_BR, o preço sai com <strong>vírgula</strong>, e é assim que ficou gravado no arquivo.</dd>
+</dl>
+
+<h3>Pastas</h3>
+<p>O arquivo pode ficar numa subpasta, mas ela precisa existir (senão, erro: veja <a href="#errado">Quando dá errado</a>). O <code>mkdirs()</code> ("make directories", "criar pastas") cria a pasta e as de cima que faltarem:</p>
+
+<pre class="file" data-file="pasta2.kt">import java.io.File
+
+fun main() {
+    val pasta = File("relatorios")
+    println("Criou a pasta? ${pasta.mkdirs()}")
+    File(pasta, "dezembro.txt").writeText("Vendas de dezembro\n")
+    println(File("relatorios/dezembro.txt").readText())
+}
+</pre>
+
+<pre class="term" data-cwd="~/lojinha">$ kotlinc pasta2.kt -include-runtime -d pasta2.jar
+$ java -jar pasta2.jar
+Criou a pasta? true
+Vendas de dezembro
+
+</pre>
+
+<p><code>File(pasta, "dezembro.txt")</code> monta o caminho <code>relatorios/dezembro.txt</code>. A linha em branco no fim é o <code>\n</code> do arquivo seguido do <code>\n</code> do <code>println</code>.</p>
+
+<hr>
+
+<h2>Qual usar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th></tr>
+<tr><td>Gravar um texto inteiro (trocando o que havia)</td><td><code>File(nome).writeText(texto)</code></td></tr>
+<tr><td>Acrescentar no fim</td><td><code>File(nome).appendText(texto)</code></td></tr>
+<tr><td>Gravar muitas linhas, uma por uma</td><td><code>File(nome).bufferedWriter().use { it.write(…); it.newLine() }</code></td></tr>
+<tr><td>Ler tudo de uma vez (arquivo pequeno)</td><td><code>readText()</code> ou <code>readLines()</code></td></tr>
+<tr><td>Ler um arquivo grande, linha por linha</td><td><code>forEachLine { }</code> ou <code>useLines { }</code></td></tr>
+<tr><td>Saber se o arquivo existe antes de ler</td><td><code>exists()</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O arquivo não existe: <code>FileNotFoundException</code></strong>
+<pre class="file" data-file="naoexiste.kt">import java.io.File
+
+fun main() {
+    println("Lendo as encomendas...")
+    val texto = File("encomendas.txt").readText()
+    println(texto)
+}
+</pre>
+<pre class="term" data-cwd="~/lojinha">$ kotlinc naoexiste.kt -include-runtime -d naoexiste.jar
+$ java -jar naoexiste.jar
+Lendo as encomendas...
+Exception in thread "main" java.io.FileNotFoundException: encomendas.txt (Arquivo ou diretório inexistente)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:185)
+	at java.base/java.io.FileInputStream.&lt;init&gt;(FileInputStream.java:139)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText(FileReadWrite.kt:135)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText$default(FileReadWrite.kt:135)
+	at NaoexisteKt.main(naoexiste.kt:5)
+	at NaoexisteKt.main(naoexiste.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>FileNotFoundException</dt><dd>"Arquivo não encontrado." Não há nenhum <code>encomendas.txt</code> na pasta <code>~/lojinha</code>.</dd>
+  <dt>(Arquivo ou diretório inexistente)</dt><dd>Esta parte vem do <strong>sistema operacional</strong>, não do Java, e por isso sai na língua do computador. Num Ubuntu em português, como o da Ana, sai assim; num computador em inglês, sairia <code>(No such file or directory)</code>.</dd>
+  <dt>at java.base/… e at kotlin.io…</dt><dd>As cinco primeiras linhas são de dentro do Java e da biblioteca do Kotlin. A sua é <code>naoexiste.kt:5</code>, a linha do <code>readText</code>.</dd>
+</dl>
+<p><strong>Como consertar:</strong> confira o nome e a pasta de onde o programa foi rodado. Se o arquivo pode faltar de verdade (na primeira vez que o programa roda, por exemplo), pergunte antes com <code>exists()</code> ou trate a exceção (<a href="excecoes.html">Exceções</a>):</p>
+<pre class="file" data-file="trycatch.kt">import java.io.File
+import java.io.FileNotFoundException
+
+fun main() {
+    val nome = "encomendas.txt"
+    try {
+        println(File(nome).readText())
+    } catch (e: FileNotFoundException) {
+        println("Não achei o arquivo: ${e.message}")
+    }
+    val arquivo = File(nome)
+    val linhas = if (arquivo.exists()) arquivo.readLines() else emptyList()
+    println("Encomendas: ${linhas.size}")
+}
+</pre>
+<pre class="term" data-cwd="~/lojinha">$ kotlinc trycatch.kt -include-runtime -d trycatch.jar
+$ java -jar trycatch.jar
+Não achei o arquivo: encomendas.txt (Arquivo ou diretório inexistente)
+Encomendas: 0
+</pre>
+</div>
+
+<div class="cenario">
+<strong>Gravar numa pasta que não existe</strong>
+<pre class="file" data-file="pasta.kt">import java.io.File
+
+fun main() {
+    File("relatorios/dezembro.txt").writeText("Vendas de dezembro")
+}
+</pre>
+<pre class="term" data-cwd="~/lojinha">$ kotlinc pasta.kt -include-runtime -d pasta.jar
+$ java -jar pasta.jar
+Exception in thread "main" java.io.FileNotFoundException: relatorios/dezembro.txt (Arquivo ou diretório inexistente)
+	at java.base/java.io.FileOutputStream.open0(Native Method)
+	at java.base/java.io.FileOutputStream.open(FileOutputStream.java:255)
+	at java.base/java.io.FileOutputStream.&lt;init&gt;(FileOutputStream.java:210)
+	at java.base/java.io.FileOutputStream.&lt;init&gt;(FileOutputStream.java:171)
+	at kotlin.io.FilesKt__FileReadWriteKt.writeText(FileReadWrite.kt:145)
+	at kotlin.io.FilesKt__FileReadWriteKt.writeText$default(FileReadWrite.kt:144)
+	at PastaKt.main(pasta.kt:4)
+	at PastaKt.main(pasta.kt)
+</pre>
+<p>A mesma exceção, agora ao <strong>gravar</strong> (repare no <code>FileOutputStream</code>, "fluxo de saída", em vez do <code>FileInputStream</code>). O <code>writeText</code> cria o arquivo, mas não a pasta <code>relatorios</code>. <strong>Como consertar:</strong> <code>File("relatorios").mkdirs()</code> antes, como na seção 6.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import</code></strong>
+<pre class="file" data-file="semimport.kt">fun main() {
+    File("compras.txt").writeText("pão")
+}
+</pre>
+<pre class="term" data-cwd="~/lojinha">$ kotlinc semimport.kt -include-runtime -d semimport.jar
+semimport.kt:2:5: error: unresolved reference 'File'.
+    File("compras.txt").writeText("pão")
+    ^^^^
+</pre>
+<p>"Referência não encontrada: <code>'File'</code>." <strong>Como consertar:</strong> <code>import java.io.File</code> na primeira linha.</p>
+</div>
+
+<div class="cenario">
+<strong>Um texto onde devia ter um número</strong>
+<pre class="file" data-file="conversao.kt">import java.io.File
+
+fun main() {
+    File("vendas2.txt").writeText("pão;12\nbolo;três\n")
+    var total = 0
+    for (linha in File("vendas2.txt").readLines()) {
+        total += linha.substringAfter(";").toInt()
+    }
+    println(total)
+}
+</pre>
+<pre class="term" data-cwd="~/lojinha">$ kotlinc conversao.kt -include-runtime -d conversao.jar
+$ java -jar conversao.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "três"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at ConversaoKt.main(conversao.kt:7)
+	at ConversaoKt.main(conversao.kt)
+</pre>
+<p>Arquivos são escritos por pessoas, e pessoas escrevem "três". <code>NumberFormatException</code> ("erro de formato de número"): <code>For input string: "três"</code>, "para o texto de entrada <em>três</em>". <strong>Como consertar:</strong> use <code>toIntOrNull()</code> e decida o que fazer com a linha ruim (<code>?: 0</code>, ou avisar e pular, com o <a href="elvis.html">Elvis</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>import java.io.File</code></td><td>Necessário para usar <code>File</code></td></tr>
+<tr><td><code>File("nome.txt")</code></td><td>Aponta para um arquivo (não cria nada)</td></tr>
+<tr><td><code>.writeText(texto)</code></td><td>Grava, trocando o conteúdo; cria o arquivo se não existir</td></tr>
+<tr><td><code>.appendText(texto)</code></td><td>Acrescenta no fim</td></tr>
+<tr><td><code>.readText()</code></td><td>O arquivo inteiro numa <code>String</code></td></tr>
+<tr><td><code>.readLines()</code></td><td>O arquivo numa <code>List&lt;String&gt;</code>, uma por linha</td></tr>
+<tr><td><code>.forEachLine { linha -&gt; }</code></td><td>Uma linha de cada vez</td></tr>
+<tr><td><code>.useLines { linhas -&gt; }</code></td><td>As linhas como <code>Sequence</code>; devolve o resultado da lambda</td></tr>
+<tr><td><code>.bufferedWriter().use { }</code></td><td>Escreve aos poucos e fecha no fim</td></tr>
+<tr><td><code>.exists()</code> / <code>.delete()</code></td><td>Existe? / Apaga (devolvem <code>Boolean</code>)</td></tr>
+<tr><td><code>.mkdirs()</code></td><td>Cria a pasta (e as de cima)</td></tr>
+<tr><td><code>.name</code>, <code>.length()</code>, <code>.absolutePath</code></td><td>Nome, tamanho em bytes, caminho completo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Acrescentar sem apagar</h3>
+<div class="ex-code">File("compras.txt").<input data-answer="appendText" aria-label="função">("açúcar\n")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Em linhas</h3>
+<p>Qual função lê o arquivo e devolve uma <code>List&lt;String&gt;</code>, uma linha em cada item?</p>
+<div class="ex-code">File("compras.txt").<input data-answer="readLines()|readLines" aria-label="função">()</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<p>Com o arquivo <code>recado.txt</code> já apagado, o que mostra <code>println(File("recado.txt").delete())</code>?</p>
+<div class="ex-code">Mostra <input data-answer="false" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. A Ana roda duas vezes um programa com <code>File("a.txt").writeText("oi\n")</code>. Quantas linhas <code>oi</code> o arquivo tem no fim?</p>
+<label><input type="radio" name="q4"> Duas</label>
+<label><input type="radio" name="q4"> Uma: o <code>writeText</code> troca o conteúdo</label>
+<label><input type="radio" name="q4"> Nenhuma</label>
+<label><input type="radio" name="q4"> Dá erro na segunda vez, porque o arquivo já existe</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Por que a mensagem <code>(Arquivo ou diretório inexistente)</code> está em português?</p>
+<label><input type="radio" name="q5"> Porque o Kotlin traduz as exceções</label>
+<label><input type="radio" name="q5"> Porque o programa da Ana escreveu essa mensagem</label>
+<label><input type="radio" name="q5"> Porque ela vem do sistema operacional, que está em português</label>
+<label><input type="radio" name="q5"> Porque o arquivo tinha nome em português</label>
+</div>
+
+<h3>Missão final: o total de vendas</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Itens vendidos: 42">
+<p class="try-task"><strong>Missão:</strong> o arquivo <code>vendas.txt</code> (na outra aba) tem o produto e a quantidade de cada venda. O programa lê as linhas, mas o total sai 0. Dentro do <code>for</code>, some a quantidade de cada linha: <code>total += linha.substringAfter(";").toInt()</code>. Deve sair <code>Itens vendidos: 42</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    var total = 0
+    for (linha in File("vendas.txt").readLines()) {
+        println(linha)
+    }
+    println("Itens vendidos: $total")
+}
+</pre>
+<pre class="script" data-file="vendas.txt">pão;12
+bolo;3
+café;7
+pão de queijo;20
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+fun main() {
+    var total = 0
+    for (linha in File("vendas.txt").readLines()) {
+        println(linha)
+        total += linha.substringAfter(";").toInt()
+    }
+    println("Itens vendidos: $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>import java.io.File</code> e <code>File("nome.txt")</code> apontam para um arquivo; o nome sem pasta é procurado na pasta onde o programa foi rodado.</li>
+  <li><code>writeText</code> grava trocando tudo; <code>appendText</code> acrescenta no fim; <code>bufferedWriter().use { }</code> grava aos poucos e fecha no fim.</li>
+  <li><code>readText</code> lê tudo; <code>readLines</code> dá uma lista de linhas; <code>forEachLine</code> e <code>useLines</code> leem uma linha de cada vez.</li>
+  <li>O Kotlin grava e lê em UTF-8: os acentos funcionam, e um <code>ã</code> ocupa 2 bytes.</li>
+  <li>Arquivo que não existe: <code>FileNotFoundException: nome (Arquivo ou diretório inexistente)</code>, com a parte entre parênteses na língua do sistema. Pergunte antes com <code>exists()</code> ou trate a exceção.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
