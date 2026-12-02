@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Flow — vários valores, um de cada vez, ao longo do tempo | Guia Kotlin</title>
+<meta name="description" content="Flow do Kotlin para quem nunca programou: flow { emit } e collect, o fluxo frio que só começa quando alguém coleta (e recomeça a cada collect), a ordem real entre quem produz e quem coleta, flowOf e asFlow, os operadores map, filter e take (e o take que desliga um flow infinito), toList, Flow × List × Sequence, e os erros reais de esquecer o collect, o import e a coroutine.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Flow</span></h1>
+
+<p class="intro">Uma função suspend devolve <strong>um</strong> valor, depois de esperar. Uma lista entrega <strong>todos</strong> os valores de uma vez, já prontos. E quando os valores vão ficando prontos aos poucos, como os pães que saem do forno um por um? Para isso o Kotlin tem o <strong><code>Flow</code></strong> ("fluxo"): uma sequência de valores que chegam <strong>ao longo do tempo</strong>, e que você recebe um de cada vez, assim que cada um fica pronto. O <code>Flow</code> faz parte da mesma biblioteca das coroutines.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Criar um flow com <code>flow { emit(…) }</code> e receber os valores com <code>collect</code>.</li>
+  <li>O que é um fluxo <strong>frio</strong>: nada acontece até alguém coletar, e cada <code>collect</code> recomeça do zero.</li>
+  <li>A ordem real entre quem produz e quem coleta.</li>
+  <li>Os atalhos <code>flowOf</code> e <code>asFlow</code>.</li>
+  <li>Os operadores <code>map</code>, <code>filter</code> e <code>take</code>, e o <code>toList</code>.</li>
+  <li>Os erros reais: esquecer o <code>collect</code>, o <code>import</code> e a coroutine.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>, na máquina da Ana, compilados na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, com a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>, que já traz o <code>Flow</code>):</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
+</pre>
+
+<hr>
+
+<h2>A ideia: a esteira do forno</h2>
+<p>A padaria da Ana tem duas formas de entregar pão:</p>
+<ul>
+  <li><strong>A bandeja</strong> (uma <a href="listas.html">lista</a>): só sai do forno quando todos os pães ficaram prontos, e você recebe tudo de uma vez.</li>
+  <li><strong>A esteira</strong> (um <code>Flow</code>): cada pão que fica pronto já desce a esteira até o balcão. O primeiro chega rápido, sem esperar os outros.</li>
+</ul>
+<p>E a esteira tem um detalhe: ela só liga quando alguém está esperando no balcão. Sem ninguém do outro lado, o forno nem acende. Isso é o que a documentação chama de fluxo <strong>frio</strong> (<em>cold</em>).</p>
+
+<dl class="anatomy">
+  <dt>emit</dt><dd>"Emitir": pôr um valor na esteira. É o que o forno faz.</dd>
+  <dt>collect</dt><dd>"Coletar": ficar no balcão recebendo cada valor que chega. É o <code>collect</code> que liga a esteira.</dd>
+</dl>
+
+<hr>
+
+<h2>1. O primeiro flow</h2>
+
+<pre class="file" data-file="fornada.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun fornada(): Flow&lt;String&gt; = flow {
+    for (i in 1..3) {
+        delay(300)
+        emit("Pão $i")
+    }
+}
+
+fun main() = runBlocking {
+    println("Esperando a fornada...")
+    fornada().collect { pao -&gt; println("Chegou: $pao") }
+    println("Fornada completa")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar fornada.kt -include-runtime -d fornada.jar
+$ java -cp fornada.jar:kotlinx-coroutines-core-jvm-1.11.0.jar FornadaKt
+Esperando a fornada...
+Chegou: Pão 1
+Chegou: Pão 2
+Chegou: Pão 3
+Fornada completa
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlinx.coroutines.flow.*</dt><dd>O <code>Flow</code> mora no pacote <code>kotlinx.coroutines.flow</code>, que o <code>import kotlinx.coroutines.*</code> <strong>não</strong> traz (o <code>*</code> não entra nos subpacotes). Por isso, dois <code>import</code>.</dd>
+  <dt>fun fornada(): Flow&lt;String&gt;</dt><dd>A função devolve um <code>Flow&lt;String&gt;</code>: uma esteira de textos. Repare que ela <strong>não</strong> é <code>suspend</code>: ela só monta a esteira, não espera nada.</dd>
+  <dt>flow { … }</dt><dd>Cria o flow. O bloco é a "receita do forno": ele pode chamar funções suspend (o <code>delay</code>) e chama <code>emit</code> para cada valor.</dd>
+  <dt>emit("Pão $i")</dt><dd>Põe o pão na esteira. O valor tem de ser do tipo do flow (<code>String</code>).</dd>
+  <dt>.collect { pao -&gt; … }</dt><dd>Recebe cada valor, na ordem, e roda o bloco para ele. O <code>collect</code> é uma função suspend: só termina quando a esteira acaba. Por isso "Fornada completa" saiu no fim.</dd>
+</dl>
+
+<p>Rodando, cada "Chegou" aparece uns 300 ms depois do anterior: o primeiro pão chega sem esperar os outros dois. Com uma lista, as três linhas apareceriam juntas, depois de 900 ms.</p>
+
+<div class="trykotlin" data-goal="outre:Chegou: Pão 1\nChegou: Pão 2\nChegou: Pão 3;;src:\.collect">
+<p class="try-task"><strong>Missão:</strong> o flow está pronto, mas ninguém está no balcão: rode e veja que nenhum pão chega. Entre as duas linhas do <code>main</code>, colete a fornada: <code>fornada().collect { pao -&gt; println("Chegou: $pao") }</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun fornada(): Flow&lt;String&gt; = flow {
+    for (i in 1..3) {
+        delay(300)
+        emit("Pão $i")
+    }
+}
+
+fun main() = runBlocking {
+    println("Esperando a fornada...")
+    println("Fornada completa")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun fornada(): Flow&lt;String&gt; = flow {
+    for (i in 1..3) {
+        delay(300)
+        emit("Pão $i")
+    }
+}
+
+fun main() = runBlocking {
+    println("Esperando a fornada...")
+    fornada().collect { pao -&gt; println("Chegou: $pao") }
+    println("Fornada completa")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Fluxo frio: só liga quando alguém coleta</h2>
+<p>Para ver quando o forno liga, a receita agora escreve "Forno ligado" logo no começo. A Bia e o Caio coletam a mesma esteira, um depois do outro:</p>
+
+<pre class="file" data-file="frio.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun fornada(): Flow&lt;Int&gt; = flow {
+    println("Forno ligado")
+    for (i in 1..3) {
+        delay(100)
+        emit(i)
+    }
+}
+
+fun main() = runBlocking {
+    val paes = fornada()
+    println("Flow criado, nada assou ainda")
+    paes.collect { println("Bia pegou o pão $it") }
+    paes.collect { println("Caio pegou o pão $it") }
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar frio.kt -include-runtime -d frio.jar
+$ java -cp frio.jar:kotlinx-coroutines-core-jvm-1.11.0.jar FrioKt
+Flow criado, nada assou ainda
+Forno ligado
+Bia pegou o pão 1
+Bia pegou o pão 2
+Bia pegou o pão 3
+Forno ligado
+Caio pegou o pão 1
+Caio pegou o pão 2
+Caio pegou o pão 3
+</pre>
+
+<dl class="anatomy">
+  <dt>Flow criado, nada assou ainda</dt><dd>A linha <code>val paes = fornada()</code> rodou, mas o "Forno ligado" não apareceu antes dela: criar o flow não executa a receita.</dd>
+  <dt>Forno ligado (duas vezes)</dt><dd>Cada <code>collect</code> roda a receita inteira <strong>de novo</strong>, do começo. A Bia não "gastou" os pães do Caio: cada um ganhou a sua fornada.</dd>
+  <dt>it</dt><dd>Como em toda <a href="lambdas.html">lambda</a> de um parâmetro, <code>it</code> é o valor que chegou.</dd>
+</dl>
+
+<h3>Quem produz e quem coleta se revezam</h3>
+<p>Por padrão, a receita do flow e o bloco do <code>collect</code> rodam na <strong>mesma coroutine</strong>, um passando a vez para o outro a cada <code>emit</code>:</p>
+
+<pre class="file" data-file="passo.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun main() = runBlocking {
+    val esteira = flow {
+        for (i in 1..3) {
+            println("Forno: assou o pão $i")
+            emit(i)
+        }
+        println("Forno: fim da fornada")
+    }
+    esteira.collect {
+        println("Balcão: embalou o pão $it")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar passo.kt -include-runtime -d passo.jar
+$ java -cp passo.jar:kotlinx-coroutines-core-jvm-1.11.0.jar PassoKt
+Forno: assou o pão 1
+Balcão: embalou o pão 1
+Forno: assou o pão 2
+Balcão: embalou o pão 2
+Forno: assou o pão 3
+Balcão: embalou o pão 3
+Forno: fim da fornada
+</pre>
+
+<p>O <code>emit(i)</code> só volta depois que o balcão embalou aquele pão. O forno não corre na frente: é uma esteira de um pão só. Como tudo roda numa coroutine, a ordem é sempre essa.</p>
+
+<hr>
+
+<h2>3. Atalhos: <code>flowOf</code> e <code>asFlow</code></h2>
+<p>Quando os valores já são conhecidos, não precisa escrever a receita com <code>emit</code>:</p>
+
+<pre class="file" data-file="criar.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun main() = runBlocking {
+    flowOf("sonho", "bolo", "pão").collect { println("Vitrine: $it") }
+    listOf(12, 3, 30).asFlow().collect { println("Encomenda: $it pães") }
+    (1..3).asFlow().collect { println("Senha $it") }
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar criar.kt -include-runtime -d criar.jar
+$ java -cp criar.jar:kotlinx-coroutines-core-jvm-1.11.0.jar CriarKt
+Vitrine: sonho
+Vitrine: bolo
+Vitrine: pão
+Encomenda: 12 pães
+Encomenda: 3 pães
+Encomenda: 30 pães
+Senha 1
+Senha 2
+Senha 3
+</pre>
+
+<dl class="anatomy">
+  <dt>flowOf("sonho", "bolo", "pão")</dt><dd>Um flow com esses valores, nessa ordem, como o <code>listOf</code> faz com listas.</dd>
+  <dt>listOf(12, 3, 30).asFlow()</dt><dd>"Como flow": transforma uma lista num flow que emite cada item.</dd>
+  <dt>(1..3).asFlow()</dt><dd>Funciona também com <a href="intervalos.html">intervalos</a>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Operadores: <code>filter</code>, <code>map</code> e <code>take</code></h2>
+<p>Os operadores de flow têm os mesmos nomes dos de lista (<a href="map-filter.html">map, filter e forEach</a>) e fazem o mesmo, um valor de cada vez, conforme os valores passam pela esteira:</p>
+
+<pre class="file" data-file="operadores.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun main() = runBlocking {
+    val encomendas = flowOf(12, 3, 30, 7, 25)
+    encomendas
+        .filter { it &gt;= 10 }
+        .map { "Encomenda grande: $it pães" }
+        .collect { println(it) }
+    val total = encomendas.toList().sum()
+    println("Total de pães: $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar operadores.kt -include-runtime -d operadores.jar
+$ java -cp operadores.jar:kotlinx-coroutines-core-jvm-1.11.0.jar OperadoresKt
+Encomenda grande: 12 pães
+Encomenda grande: 30 pães
+Encomenda grande: 25 pães
+Total de pães: 77
+</pre>
+
+<dl class="anatomy">
+  <dt>.filter { it &gt;= 10 }</dt><dd>"Filtrar": só deixa passar as encomendas de 10 pães ou mais. O 3 e o 7 ficam pelo caminho.</dd>
+  <dt>.map { "Encomenda grande: $it pães" }</dt><dd>"Mapear": transforma cada número que passou num texto. O flow vira um <code>Flow&lt;String&gt;</code>.</dd>
+  <dt>.collect { println(it) }</dt><dd><code>filter</code> e <code>map</code> só montam a esteira (são <strong>intermediários</strong>, e não são suspend). Quem liga tudo é o <code>collect</code>, um operador <strong>terminal</strong>.</dd>
+  <dt>encomendas.toList()</dt><dd>Outro operador terminal: coleta tudo e devolve uma lista comum (<code>[12, 3, 30, 7, 25]</code>), que soma 77. Como o flow é frio, ele foi rodado de novo do começo, agora sem filtro.</dd>
+</dl>
+
+<h3><code>take</code>: só os primeiros (e desliga a esteira)</h3>
+<p>A máquina de senhas da padaria imprime senhas para sempre (um <code>while (true)</code>). O <code>take(3)</code> pega só as 3 primeiras:</p>
+
+<pre class="file" data-file="take.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun senhas(): Flow&lt;Int&gt; = flow {
+    try {
+        var numero = 1
+        while (true) {
+            println("Máquina: imprimiu a senha $numero")
+            emit(numero)
+            numero++
+        }
+    } finally {
+        println("Máquina de senhas desligada")
+    }
+}
+
+fun main() = runBlocking {
+    senhas().take(3).collect { println("Chamando a senha $it") }
+    println("Fim do atendimento")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar take.kt -include-runtime -d take.jar
+$ java -cp take.jar:kotlinx-coroutines-core-jvm-1.11.0.jar TakeKt
+Máquina: imprimiu a senha 1
+Chamando a senha 1
+Máquina: imprimiu a senha 2
+Chamando a senha 2
+Máquina: imprimiu a senha 3
+Chamando a senha 3
+Máquina de senhas desligada
+Fim do atendimento
+</pre>
+
+<p>O <code>while (true)</code> não travou o programa. Depois da terceira senha, o <code>take</code> <strong>cancelou</strong> a receita do flow, que parou ali mesmo (a senha 4 nunca foi impressa) e rodou o <code>finally</code>, como no cancelamento da aula <a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>. Um flow infinito é seguro, desde que alguém diga quando parar.</p>
+
+<hr>
+
+<h2 id="formas">Flow × List × Sequence</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th><code>List</code></th><th><code>Sequence</code></th><th><code>Flow</code></th></tr>
+<tr><td>Na padaria</td><td>A bandeja pronta</td><td>Pães feitos na hora, um a um, sem espera</td><td>A esteira do forno, com espera entre os pães</td></tr>
+<tr><td>Os valores</td><td>Todos de uma vez, já calculados</td><td>Um de cada vez, quando pedidos</td><td>Um de cada vez, quando ficam prontos</td></tr>
+<tr><td>Pode esperar (<code>delay</code>) no meio?</td><td>Não</td><td>Não</td><td>Sim (a receita roda numa coroutine)</td></tr>
+<tr><td>Criar</td><td><code>listOf(…)</code></td><td><code>sequence { yield(…) }</code></td><td><code>flow { emit(…) }</code>, <code>flowOf(…)</code>, <code>.asFlow()</code></td></tr>
+<tr><td>Receber os valores</td><td><code>for</code>, <code>forEach</code></td><td><code>for</code>, <code>forEach</code>, <code>toList()</code></td><td><code>collect</code>, <code>toList()</code> (dentro de uma coroutine)</td></tr>
+<tr><td>Biblioteca</td><td>Padrão</td><td>Padrão (<a href="sequences.html">Sequências</a>)</td><td><code>kotlinx.coroutines</code></td></tr>
+</table>
+</div>
+<p>Regra prática: se os valores já existem, lista; se cada valor dá trabalho para calcular mas sai na hora, sequência; se cada valor precisa <strong>esperar</strong> alguma coisa (um site, um sensor, um timer), flow.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o <code>collect</code> (sem erro nenhum)</strong>
+<pre class="file" data-file="semcollect.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun fornada(): Flow&lt;String&gt; = flow {
+    println("Forno ligado")
+    emit("Pão 1")
+}
+
+fun main() = runBlocking {
+    println("Começo")
+    fornada()
+    fornada().map { "$it embalado" }
+    println("Fim")
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar semcollect.kt -include-runtime -d semcollect.jar
+$ java -cp semcollect.jar:kotlinx-coroutines-core-jvm-1.11.0.jar SemcollectKt
+Começo
+Fim
+</pre>
+<p>Compilou sem aviso e rodou sem erro, mas o "Forno ligado" nunca apareceu. Nem o <code>fornada()</code> sozinho nem o <code>.map { … }</code> ligam a esteira: os dois só montam o flow. <strong>Como consertar:</strong> termine a corrente com um operador terminal, como <code>.collect { … }</code> ou <code>.toList()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>collect</code> fora de uma coroutine</strong>
+<pre class="file" data-file="foracollect.kt">import kotlinx.coroutines.flow.*
+
+fun main() {
+    flowOf("sonho", "bolo").collect { println(it) }
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar foracollect.kt -include-runtime -d foracollect.jar
+foracollect.kt:4:29: error: suspend function 'suspend fun collect(collector: FlowCollector&lt;String&gt;): Unit' can only be called from a coroutine or another suspend function.
+    flowOf("sonho", "bolo").collect { println(it) }
+                            ^^^^^^^
+</pre>
+<p>O <code>collect</code> é uma função suspend (ele espera cada valor), e o <code>main</code> é comum: é o erro da aula <a href="suspend.html">Funções suspend e delay</a>. O <code>FlowCollector&lt;String&gt;</code> da assinatura é o "balcão" que recebe os textos: o bloco que você passou. <strong>Como consertar:</strong> <code>fun main() = runBlocking { … }</code> (e o <code>import kotlinx.coroutines.*</code> para o <code>runBlocking</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import kotlinx.coroutines.flow.*</code></strong>
+<pre class="file" data-file="semimport.kt">import kotlinx.coroutines.*
+
+fun fornada(): Flow&lt;String&gt; = flow {
+    emit("Pão 1")
+}
+
+fun main() = runBlocking {
+    fornada().collect { println(it) }
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar semimport.kt -include-runtime -d semimport.jar
+semimport.kt:3:16: error: unresolved reference 'Flow'.
+fun fornada(): Flow&lt;String&gt; = flow {
+               ^^^^
+semimport.kt:3:31: error: unresolved reference 'flow'.
+fun fornada(): Flow&lt;String&gt; = flow {
+                              ^^^^
+semimport.kt:4:5: error: unresolved reference 'emit'.
+    emit("Pão 1")
+    ^^^^
+semimport.kt:7:14: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+fun main() = runBlocking {
+             ^^^^^^^^^^^
+semimport.kt:8:15: error: unresolved reference 'collect'.
+    fornada().collect { println(it) }
+              ^^^^^^^
+semimport.kt:8:33: error: unresolved reference 'it'.
+    fornada().collect { println(it) }
+                                ^^
+</pre>
+<p>Seis erros, uma causa só. O <code>import kotlinx.coroutines.*</code> trouxe o <code>runBlocking</code>, mas não o subpacote <code>flow</code>: <code>Flow</code>, <code>flow</code>, <code>emit</code> e <code>collect</code> ficaram desconhecidos. Os outros dois são cascata: sem saber o que o <code>collect</code> devolve, o Kotlin não descobre o tipo do <code>runBlocking</code> (<code>cannot infer type for type parameter 'T'</code>, "não consigo deduzir o tipo"), nem quem é o <code>it</code>. <strong>Como consertar:</strong> acrescente <code>import kotlinx.coroutines.flow.*</code>. Diante de muitos erros, corrija o primeiro e compile de novo (veja <a href="erros.html">Lendo uma Mensagem de Erro</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>import kotlinx.coroutines.flow.*</code></td><td>Traz <code>Flow</code>, <code>flow</code>, <code>flowOf</code>, <code>asFlow</code> e os operadores</td></tr>
+<tr><td><code>fun f(): Flow&lt;T&gt; = flow { emit(x) }</code></td><td>Cria um flow; o bloco roda a cada coleta e pode usar <code>delay</code></td></tr>
+<tr><td><code>flowOf(a, b, c)</code></td><td>Flow com esses valores</td></tr>
+<tr><td><code>lista.asFlow()</code>, <code>(1..3).asFlow()</code></td><td>Flow com os itens da lista ou do intervalo</td></tr>
+<tr><td><code>.filter { … }</code>, <code>.map { … }</code></td><td>Intermediários: filtram e transformam cada valor (não ligam o flow)</td></tr>
+<tr><td><code>.take(n)</code></td><td>Só os <code>n</code> primeiros; depois cancela a receita</td></tr>
+<tr><td><code>.collect { … }</code></td><td>Terminal: liga o flow e roda o bloco para cada valor (suspend)</td></tr>
+<tr><td><code>.toList()</code></td><td>Terminal: coleta tudo numa lista (suspend)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Pôr um valor na esteira</h3>
+<p>Complete a receita do flow:</p>
+<div class="ex-code">val f = flow { <input data-answer="emit" aria-label="função que emite">("Pão 1") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Quantas vezes o forno liga?</h3>
+<p>Um flow escreve "Forno ligado" no começo da receita. O programa chama <code>.collect { }</code> nele três vezes. Quantas vezes aparece "Forno ligado"?</p>
+<div class="ex-code"><input data-answer="3" aria-label="número de vezes"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O que sai?</h3>
+<pre class="file" data-file="ex3.kt">flowOf(5, 12, 8, 20)
+    .filter { it &gt; 6 }
+    .take(2)
+    .collect { println(it) }
+</pre>
+<p>Escreva as duas linhas, separadas por vírgula e espaço:</p>
+<div class="ex-code"><input data-answer="12, 8" aria-label="saída"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. A Ana escreveu <code>val f = fornada().map { "$it embalado" }</code> e mais nada. O que acontece?</p>
+<label><input type="radio" name="q4"> Os pães são embalados e mostrados na tela</label>
+<label><input type="radio" name="q4"> Nada: sem um operador terminal, a receita do flow nem roda</label>
+<label><input type="radio" name="q4"> Erro de compilação</label>
+<label><input type="radio" name="q4"> O programa trava esperando</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Quando um flow é a melhor escolha?</p>
+<label><input type="radio" name="q5"> Quando todos os valores já estão prontos numa lista</label>
+<label><input type="radio" name="q5"> Quando só existe um valor</label>
+<label><input type="radio" name="q5"> Quando os valores vão ficando prontos com o tempo, e cada um precisa esperar alguma coisa</label>
+<label><input type="radio" name="q5"> Quando o programa não usa coroutines</label>
+</div>
+
+<h3>Missão final: as encomendas grandes</h3>
+
+<div class="trykotlin" data-goal="outre:^Encomenda grande: 12 pães\nEncomenda grande: 30 pães\s*$;;src:\.filter;;src:\.take\(">
+<p class="try-task"><strong>Missão:</strong> o programa mostra todas as encomendas como "grandes". Antes do <code>map</code>, filtre só as de 10 pães ou mais (<code>.filter { it &gt;= 10 }</code>) e pegue só as 2 primeiras (<code>.take(2)</code>). A saída deve ter só <code>Encomenda grande: 12 pães</code> e <code>Encomenda grande: 30 pães</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun main() = runBlocking {
+    flowOf(12, 3, 30, 7, 25)
+        .map { "Encomenda grande: $it pães" }
+        .collect { println(it) }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun main() = runBlocking {
+    flowOf(12, 3, 30, 7, 25)
+        .filter { it &gt;= 10 }
+        .take(2)
+        .map { "Encomenda grande: $it pães" }
+        .collect { println(it) }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <code>Flow&lt;T&gt;</code> entrega vários valores, um de cada vez, conforme ficam prontos. Ele vem da <code>kotlinx.coroutines</code>, no pacote <code>kotlinx.coroutines.flow</code>.</li>
+  <li><code>flow { emit(x) }</code> cria; <code>collect { }</code> recebe. A receita pode usar <code>delay</code>.</li>
+  <li>O flow é <strong>frio</strong>: nada roda até um operador terminal (<code>collect</code>, <code>toList</code>), e cada coleta recomeça do zero.</li>
+  <li>Quem emite e quem coleta se revezam na mesma coroutine: cada <code>emit</code> espera o valor ser tratado.</li>
+  <li><code>flowOf(…)</code> e <code>.asFlow()</code> criam flows a partir de valores, listas e intervalos.</li>
+  <li><code>filter</code> e <code>map</code> transformam no caminho; <code>take(n)</code> pega os primeiros e cancela o resto, até de um flow infinito.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
