@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin fold e reduce — juntar uma lista num valor só | Guia Kotlin</title>
+<meta name="description" content="fold, reduce, reduceOrNull, runningFold, scan, runningReduce e foldRight do Kotlin para quem nunca programou: o acumulador passo a passo, somar, montar textos, saldo do estoque, os totais parciais, e os erros reais do Kotlin 2.5 (Empty collection can't be reduced, return type mismatch, o reduce que junta texto).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">fold e reduce</span></h1>
+
+<p class="intro">Em <a href="colecoes-consultas.html">sum, count, any, all, first e find</a> você somou uma lista com <code>sum()</code>. Mas e se a Ana quiser começar a conta do caixa com o troco da manhã, montar o texto de um recibo item por item ou calcular o saldo do estoque depois de cada entrada e saída? Para essas "contas que vão juntando", o Kotlin tem duas funções gerais: <code>fold</code> ("dobrar") e <code>reduce</code> ("reduzir"). Elas percorrem a lista e vão guardando um resultado parcial, o <strong>acumulador</strong>, até sobrar um valor só.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é o acumulador, passo a passo.</li>
+  <li><code>fold(inicial) { acumulado, item -&gt; … }</code>: com valor inicial, e o resultado pode ser de outro tipo.</li>
+  <li><code>reduce { acumulado, item -&gt; … }</code>: começa pelo primeiro item.</li>
+  <li><code>reduceOrNull</code>: o <code>reduce</code> que não quebra numa lista vazia.</li>
+  <li><code>runningFold</code>, <code>scan</code> e <code>runningReduce</code>: todos os resultados parciais, não só o último.</li>
+  <li>Os erros reais: <code>Empty collection can't be reduced</code>, o <code>return type mismatch</code> do valor inicial e da última linha, e o <code>reduce</code> que vira texto sem avisar.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o caixa da padaria</h2>
+<p>De manhã, a Ana abre o caixa com 100 reais de troco. A cada venda, ela olha quanto tem no caixa, soma a venda e guarda o novo total. No fim do dia, o caixa tem o resultado de todas as vendas.</p>
+<ul>
+  <li>O <strong>valor inicial</strong> é o troco da manhã (100).</li>
+  <li>O <strong>acumulador</strong> é o que está no caixa agora.</li>
+  <li>A <strong>regra</strong> é "caixa + venda": o que fazer com o acumulador e com o item da vez.</li>
+</ul>
+<p>Isso é o <code>fold</code>. Você diz o valor inicial e a regra; ele repete a regra para cada item, passando o resultado de um passo para o próximo.</p>
+
+<hr>
+
+<h2>1. <code>fold</code>: valor inicial e uma regra</h2>
+
+<pre class="file" data-file="dobrar.kt">fun main() {
+    val vendas = listOf(12, 30, 8, 25)
+    val total = vendas.fold(0) { acumulado, venda -&gt; acumulado + venda }
+    println(total)
+    val caixa = vendas.fold(100) { soma, venda -&gt; soma + venda }
+    println(caixa)
+}
+</pre>
+
+<pre class="term">$ kotlinc dobrar.kt -include-runtime -d dobrar.jar
+$ java -jar dobrar.jar
+75
+175
+</pre>
+
+<dl class="anatomy">
+  <dt>vendas.fold(0)</dt><dd>O número entre parênteses é o <strong>valor inicial</strong> do acumulador. Para somar, começa em 0.</dd>
+  <dt>{ acumulado, venda -&gt; … }</dt><dd>Uma <a href="lambdas.html">lambda</a> de dois parâmetros, sempre nesta ordem: primeiro o <strong>acumulador</strong> (o resultado até agora), depois o <strong>item</strong> da vez. Os nomes são seus; dê nomes que digam o que eles são.</dd>
+  <dt>acumulado + venda</dt><dd>O que a lambda devolve vira o novo acumulador, que entra no próximo passo. Depois do último item, ele é a resposta do <code>fold</code>: 75.</dd>
+  <dt>fold(100) → 175</dt><dd>A mesma conta, começando com o troco: 100 + 75.</dd>
+</dl>
+
+<h3>Passo a passo</h3>
+<p>Para ver o acumulador andando, ponha um <code>println</code> dentro da lambda. A <strong>última linha</strong> da lambda continua sendo o que ela devolve:</p>
+
+<pre class="file" data-file="passos.kt">fun main() {
+    val vendas = listOf(12, 30, 8)
+    val total = vendas.fold(0) { acumulado, venda -&gt;
+        println("acumulado = $acumulado, venda = $venda")
+        acumulado + venda
+    }
+    println("Total: $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc passos.kt -include-runtime -d passos.jar
+$ java -jar passos.jar
+acumulado = 0, venda = 12
+acumulado = 12, venda = 30
+acumulado = 42, venda = 8
+Total: 50
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Passo</th><th><code>acumulado</code> (entra)</th><th><code>venda</code></th><th>A lambda devolve</th></tr>
+<tr><td>1</td><td>0 (o valor inicial)</td><td>12</td><td>12</td></tr>
+<tr><td>2</td><td>12</td><td>30</td><td>42</td></tr>
+<tr><td>3</td><td>42</td><td>8</td><td>50 → é o resultado</td></tr>
+</table>
+</div>
+
+<div class="trykotlin" data-goal="out:Caixa: 145;;src:\.fold\(">
+<p class="try-task"><strong>Missão:</strong> o caixa abriu com 50 reais de troco. Troque o <code>?</code> por <code>${vendas.fold(50) { caixa, venda -&gt; caixa + venda }}</code>. Deve aparecer <code>Caixa: 145</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val vendas = listOf(15, 40, 22, 18)
+    println("Caixa: ?")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val vendas = listOf(15, 40, 22, 18)
+    println("Caixa: ${vendas.fold(50) { caixa, venda -&gt; caixa + venda }}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O acumulador pode ser de outro tipo</h2>
+<p>O tipo do resultado é o tipo do <strong>valor inicial</strong>, que não precisa ser o tipo dos itens. Uma lista de textos pode virar um número, e o contrário também.</p>
+
+<pre class="file" data-file="outrotipo.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "sonho")
+    val recibo = produtos.fold("Recibo:") { texto, produto -&gt; "$texto $produto" }
+    println(recibo)
+    val letras = produtos.fold(0) { soma, produto -&gt; soma + produto.length }
+    println(letras)
+    val precos = listOf(0.75, 12.0, 4.5)
+    println(precos.fold(0.0) { soma, preco -&gt; soma + preco })
+    val movimentos = listOf(5, -2, 10, -3)
+    println(movimentos.fold(20) { saldo, mov -&gt; saldo + mov })
+}
+</pre>
+
+<pre class="term">$ kotlinc outrotipo.kt -include-runtime -d outrotipo.jar
+$ java -jar outrotipo.jar
+Recibo: pão bolo sonho
+12
+17.25
+30
+</pre>
+
+<dl class="anatomy">
+  <dt>fold("Recibo:")</dt><dd>O acumulador é um texto. A cada produto, a lambda devolve o texto de antes com um espaço e o produto no fim.</dd>
+  <dt>fold(0) { soma, produto -&gt; soma + produto.length }</dt><dd>A lista é de textos, mas o acumulador é um <code>Int</code>: o total de letras (3 + 4 + 5). Faz o mesmo que <code>sumOf { it.length }</code>.</dd>
+  <dt>fold(0.0)</dt><dd>Para somar <code>Double</code>, o valor inicial também é <code>Double</code>: <code>0.0</code>, e não <code>0</code> (o erro está em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>movimentos.fold(20)</dt><dd>O estoque de pães começou com 20; entraram 5, saíram 2, entraram 10, saíram 3. Saldo: 30.</dd>
+</dl>
+
+<hr>
+
+<h2>3. <code>reduce</code>: sem valor inicial</h2>
+<p>O <code>reduce</code> é um <code>fold</code> que usa o <strong>primeiro item</strong> como valor inicial e começa a regra no segundo.</p>
+
+<pre class="file" data-file="reduzir.kt">fun main() {
+    val vendas = listOf(12, 30, 8, 25)
+    println(vendas.reduce { acumulado, venda -&gt; acumulado + venda })
+    println(vendas.reduce { maior, venda -&gt; if (venda &gt; maior) venda else maior })
+    val nomes = listOf("Bia", "Caio", "Duda")
+    println(nomes.reduce { texto, nome -&gt; "$texto, $nome" })
+    println(listOf(7).reduce { a, b -&gt; a + b })
+}
+</pre>
+
+<pre class="term">$ kotlinc reduzir.kt -include-runtime -d reduzir.jar
+$ java -jar reduzir.jar
+75
+30
+Bia, Caio, Duda
+7
+</pre>
+
+<dl class="anatomy">
+  <dt>reduce { acumulado, venda -&gt; acumulado + venda }</dt><dd>O acumulador começa em 12 (o primeiro item), e a regra roda para 30, 8 e 25. Resultado: 75, igual ao <code>sum()</code>.</dd>
+  <dt>{ maior, venda -&gt; if (…) venda else maior }</dt><dd>O acumulador não precisa ser uma soma: aqui ele guarda o maior visto até agora. A cada venda, fica com quem for maior.</dd>
+  <dt>nomes.reduce { texto, nome -&gt; "$texto, $nome" }</dt><dd>Junta os nomes com vírgula. Com <code>reduce</code>, não sobra vírgula no começo, porque o primeiro nome é o ponto de partida.</dd>
+  <dt>listOf(7).reduce → 7</dt><dd>Com um item só, a regra nem roda: a resposta é o próprio item.</dd>
+</dl>
+
+<p>Como o acumulador do <code>reduce</code> começa sendo um item, ele tem <strong>o mesmo tipo dos itens</strong>. Uma lista de <code>Int</code> só pode ser reduzida a um <code>Int</code>. Para mudar de tipo, use <code>fold</code>.</p>
+
+<hr>
+
+<h2>4. Lista vazia: <code>fold</code> e <code>reduceOrNull</code></h2>
+
+<pre class="file" data-file="vazia.kt">fun main() {
+    val vazia = listOf&lt;Int&gt;()
+    println(vazia.fold(0) { soma, v -&gt; soma + v })
+    println(vazia.reduceOrNull { soma, v -&gt; soma + v })
+    println(vazia.reduceOrNull { soma, v -&gt; soma + v } ?: 0)
+}
+</pre>
+
+<pre class="term">$ kotlinc vazia.kt -include-runtime -d vazia.jar
+$ java -jar vazia.jar
+0
+null
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>fold(0) numa lista vazia → 0</dt><dd>A regra não roda nenhuma vez, e a resposta é o valor inicial. O <code>fold</code> nunca quebra por falta de itens.</dd>
+  <dt>reduceOrNull → null</dt><dd>O <code>reduce</code> precisa do primeiro item para começar. Sem itens, o <code>reduceOrNull</code> devolve <code>null</code>. O <code>reduce</code> comum lança uma exceção (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>?: 0</dt><dd>O <a href="elvis.html">Elvis</a> troca o <code>null</code> por um valor de reserva.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total: 0;;semerro;;src:reduceOrNull|fold">
+<p class="try-task"><strong>Missão:</strong> hoje a padaria não abriu e a lista de vendas está vazia. Rode: o programa quebra. Troque <code>reduce</code> por <code>reduceOrNull</code> e ponha <code>?: 0</code> no fim da linha do <code>total</code>. Deve aparecer <code>Total: 0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val vendasDeHoje = listOf&lt;Int&gt;()
+    val total = vendasDeHoje.reduce { soma, venda -&gt; soma + venda }
+    println("Total: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val vendasDeHoje = listOf&lt;Int&gt;()
+    val total = vendasDeHoje.reduceOrNull { soma, venda -&gt; soma + venda } ?: 0
+    println("Total: $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Todos os passos: <code>runningFold</code>, <code>scan</code> e <code>runningReduce</code></h2>
+<p>O <code>fold</code> devolve só o resultado final. Às vezes a Ana quer ver o caixa <strong>depois de cada venda</strong>, ou o estoque depois de cada movimento. As versões <code>running</code> ("correndo", "em andamento") devolvem uma lista com todos os acumuladores.</p>
+
+<pre class="file" data-file="correndo.kt">fun main() {
+    val vendas = listOf(12, 30, 8, 25)
+    println(vendas.runningFold(0) { acumulado, venda -&gt; acumulado + venda })
+    println(vendas.scan(0) { acumulado, venda -&gt; acumulado + venda })
+    println(vendas.runningReduce { acumulado, venda -&gt; acumulado + venda })
+    val movimentos = listOf(5, -2, 10, -3)
+    println(movimentos.runningFold(20) { saldo, mov -&gt; saldo + mov })
+}
+</pre>
+
+<pre class="term">$ kotlinc correndo.kt -include-runtime -d correndo.jar
+$ java -jar correndo.jar
+[0, 12, 42, 50, 75]
+[0, 12, 42, 50, 75]
+[12, 42, 50, 75]
+[20, 25, 23, 33, 30]
+</pre>
+
+<dl class="anatomy">
+  <dt>runningFold(0) → [0, 12, 42, 50, 75]</dt><dd>O valor inicial e depois o acumulador de cada passo. A lista tem um item a mais que a original (5 para 4 vendas). O último é o mesmo resultado do <code>fold</code>.</dd>
+  <dt>scan(0)</dt><dd><em>Scan</em> = "varrer". É outro nome para o <code>runningFold</code>, com o mesmo resultado. O nome vem de outras linguagens; use o que achar mais claro.</dd>
+  <dt>runningReduce → [12, 42, 50, 75]</dt><dd>A versão "em andamento" do <code>reduce</code>: começa pelo primeiro item, então a lista tem o mesmo tamanho da original.</dd>
+  <dt>runningFold(20) no estoque</dt><dd>O saldo depois de cada movimento: começou com 20, foi a 25, 23, 33 e terminou em 30.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Para somas, prefira as funções prontas: <code>sum()</code> e <code>sumOf { … }</code> são mais curtas e dizem o que fazem. Use <code>fold</code> quando a conta não é uma soma simples (um texto, um saldo com valor inicial, uma regra própria). Há ainda duas variações para casos especiais:</p>
+
+<pre class="file" data-file="direita.kt">fun main() {
+    val letras = listOf("a", "b", "c")
+    println(letras.fold("") { texto, letra -&gt; texto + letra })
+    println(letras.foldRight("") { letra, texto -&gt; texto + letra })
+    println(letras.foldIndexed("") { i, texto, letra -&gt; texto + "$i$letra " })
+}
+</pre>
+
+<pre class="term">$ kotlinc direita.kt -include-runtime -d direita.jar
+$ java -jar direita.jar
+abc
+cba
+0a 1b 2c 
+</pre>
+
+<dl class="anatomy">
+  <dt>foldRight</dt><dd>Percorre do <strong>último</strong> item para o primeiro, por isso <code>cba</code>. Atenção: nele a ordem dos parâmetros se inverte, <strong>item primeiro</strong> e acumulador depois.</dd>
+  <dt>foldIndexed</dt><dd>Recebe também a posição, como primeiro parâmetro: <code>{ i, acumulado, item -&gt; … }</code>.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th></tr>
+<tr><td>somar números</td><td><code>sum()</code> ou <code>sumOf { … }</code></td></tr>
+<tr><td>uma conta com valor inicial, ou que muda de tipo</td><td><code>fold(inicial) { acc, item -&gt; … }</code></td></tr>
+<tr><td>uma conta que começa no primeiro item, e a lista nunca está vazia</td><td><code>reduce { acc, item -&gt; … }</code></td></tr>
+<tr><td>o mesmo, mas a lista pode estar vazia</td><td><code>reduceOrNull { … } ?: reserva</code> ou <code>fold</code></td></tr>
+<tr><td>todos os resultados parciais</td><td><code>runningFold</code> (ou <code>scan</code>) e <code>runningReduce</code></td></tr>
+<tr><td>do fim para o começo</td><td><code>foldRight { item, acc -&gt; … }</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>reduce</code> numa lista vazia</strong>
+<pre class="file" data-file="reduzvazia.kt">fun main() {
+    val vendasDeHoje = listOf&lt;Int&gt;()
+    val total = vendasDeHoje.reduce { soma, venda -&gt; soma + venda }
+    println("Total: $total")
+}
+</pre>
+<pre class="term">$ kotlinc reduzvazia.kt -include-runtime -d reduzvazia.jar
+$ java -jar reduzvazia.jar
+Exception in thread "main" java.lang.UnsupportedOperationException: Empty collection can't be reduced.
+	at ReduzvaziaKt.main(reduzvazia.kt:8)
+	at ReduzvaziaKt.main(reduzvazia.kt)
+$ echo $?
+1
+</pre>
+<ul>
+  <li><code>java.lang.UnsupportedOperationException</code>: "exceção de operação não suportada".</li>
+  <li><code>Empty collection can't be reduced.</code>: "uma coleção vazia não pode ser reduzida". Sem itens, não há primeiro item para começar.</li>
+  <li><code>reduzvazia.kt:8</code>: o arquivo só tem 5 linhas. O <code>reduce</code> é uma função <em>inline</em>: o Kotlin copia o código dele para dentro do <code>main</code>, e essas linhas copiadas ganham números depois do fim do arquivo. Guie-se pela mensagem.</li>
+</ul>
+<p><strong>Como consertar:</strong> <code>reduceOrNull { … } ?: 0</code>, como na missão da seção 4, ou <code>fold(0) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O valor inicial com o tipo errado</strong>
+<pre class="file" data-file="tipoerrado.kt">fun main() {
+    val precos = listOf(0.75, 12.0, 4.5)
+    val total = precos.fold(0) { soma, preco -&gt; soma + preco }
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:3:49: error: return type mismatch: expected 'Int', actual 'Double'.
+    val total = precos.fold(0) { soma, preco -&gt; soma + preco }
+                                                ^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>'Int'</code>, veio <code>'Double'</code>." O <code>0</code> é um <code>Int</code>, então o acumulador é <code>Int</code> e a lambda tem de devolver <code>Int</code>. Mas <code>soma + preco</code> é <code>Double</code> (um <code>Int</code> mais um <code>Double</code>). Os <code>^</code> apontam a conta. <strong>Como consertar:</strong> comece com <code>0.0</code>: <code>precos.fold(0.0) { … }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>println</code> na última linha da lambda</strong>
+<pre class="file" data-file="semretorno.kt">fun main() {
+    val vendas = listOf(12, 30, 8)
+    val total = vendas.fold(0) { acumulado, venda -&gt;
+        acumulado + venda
+        println("somei $venda")
+    }
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc semretorno.kt -include-runtime -d semretorno.jar
+semretorno.kt:5:9: error: return type mismatch: expected 'Int', actual 'Unit'.
+        println("somei $venda")
+        ^^^^^^^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>A lambda devolve o valor da <strong>última linha</strong>. Aqui a última linha é o <code>println</code>, que devolve <code>Unit</code> ("nada"), e o <code>fold</code> esperava o novo acumulador, um <code>Int</code>. A conta <code>acumulado + venda</code> da linha 4 é feita e jogada fora. <strong>Como consertar:</strong> troque as duas linhas de lugar, com o <code>println</code> antes e a conta por último, como no exemplo do passo a passo.</p>
+</div>
+
+<div class="cenario">
+<strong><code>reduce</code> para contar letras (sem erro, resposta errada)</strong>
+<pre class="file" data-file="reduztexto.kt">fun main() {
+    val produtos = listOf("pão", "bolo", "sonho")
+    println(produtos.reduce { soma, produto -&gt; soma + produto.length })
+    println(produtos.fold(0) { soma, produto -&gt; soma + produto.length })
+}
+</pre>
+<pre class="term">$ kotlinc reduztexto.kt -include-runtime -d reduztexto.jar
+$ java -jar reduztexto.jar
+pão45
+12
+</pre>
+<p>A Ana queria o total de letras e recebeu <code>pão45</code>. No <code>reduce</code>, o acumulador começa com o primeiro item, o texto <code>"pão"</code>, e continua sendo texto. Texto + número <strong>junta</strong> (<code>"pão" + 4</code> dá <code>"pão4"</code>, depois <code>"pão45"</code>), então o Kotlin não vê erro nenhum. <strong>Como consertar:</strong> quando o resultado tem outro tipo, use <code>fold</code> com o valor inicial certo, como na segunda linha (<code>12</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>fold(inicial) { acc, x -&gt; … }</code></td><td>Acumula a partir de um valor inicial</td><td><code>listOf(2, 3, 4).fold(10) { a, b -&gt; a + b }</code> → <code>19</code></td></tr>
+<tr><td><code>reduce { acc, x -&gt; … }</code></td><td>Acumula a partir do primeiro item (erro se vazia)</td><td><code>listOf(2, 3, 4).reduce { a, b -&gt; a * b }</code> → <code>24</code></td></tr>
+<tr><td><code>reduceOrNull { … }</code></td><td>Igual, mas <code>null</code> se vazia</td><td><code>listOf&lt;Int&gt;().reduceOrNull { a, b -&gt; a + b }</code> → <code>null</code></td></tr>
+<tr><td><code>runningFold(inicial) { … }</code> / <code>scan</code></td><td>Lista com todos os acumuladores</td><td><code>listOf(1, 2, 3).runningFold(0) { a, b -&gt; a + b }</code> → <code>[0, 1, 3, 6]</code></td></tr>
+<tr><td><code>runningReduce { … }</code></td><td>Idem, a partir do primeiro item</td><td><code>listOf(12, 30, 8, 25).runningReduce { a, b -&gt; a + b }</code> → <code>[12, 42, 50, 75]</code></td></tr>
+<tr><td><code>foldRight(inicial) { x, acc -&gt; … }</code></td><td>Do fim para o começo (item primeiro)</td><td><code>listOf("a", "b", "c").foldRight("") { l, t -&gt; t + l }</code> → <code>cba</code></td></tr>
+<tr><td><code>foldIndexed(inicial) { i, acc, x -&gt; … }</code></td><td>Com a posição</td><td><code>{ i, texto, letra -&gt; texto + "$i$letra " }</code></td></tr>
+</table>
+</div>
+<p>A lista completa fica em <a href="ref-colecoes.html">Funções de List, Set e Map</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para somar as vendas começando com 100 de troco:</p>
+<div class="ex-code">val caixa = vendas.<input data-answer="fold" aria-label="nome da função">(100) { soma, venda -&gt; soma + venda }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(listOf(2, 3, 4).reduce { a, b -&gt; a * b })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="24" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    println(listOf(1, 2, 3).runningFold(0) { a, b -&gt; a + b })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[0, 1, 3, 6]" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que acontece com <code>listOf&lt;Int&gt;().fold(5) { a, b -&gt; a + b }</code>?</p>
+<label><input type="radio" name="q4"> Lança <code>UnsupportedOperationException</code></label>
+<label><input type="radio" name="q4"> Devolve <code>5</code></label>
+<label><input type="radio" name="q4"> Devolve <code>0</code></label>
+<label><input type="radio" name="q4"> Devolve <code>null</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Em <code>vendas.fold(0) { x, y -&gt; x + y }</code>, o que é o <code>x</code>?</p>
+<label><input type="radio" name="q5"> A venda da vez</label>
+<label><input type="radio" name="q5"> A posição da venda na lista</label>
+<label><input type="radio" name="q5"> O acumulador, o resultado até agora</label>
+<label><input type="radio" name="q5"> Sempre 0</label>
+</div>
+
+<h3>Missão final: o estoque depois de cada movimento</h3>
+
+<div class="trykotlin" data-goal="out:[20, 25, 23, 33, 30];;src:runningFold|scan">
+<p class="try-task"><strong>Missão:</strong> o estoque de pães começou com 20, e os movimentos do dia foram <code>5, -2, 10, -3</code>. O programa mostra só o saldo final. Troque o <code>fold</code> por <code>runningFold</code> para ver o saldo depois de cada movimento. Deve aparecer <code>[20, 25, 23, 33, 30]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val movimentos = listOf(5, -2, 10, -3)
+    println(movimentos.fold(20) { saldo, mov -&gt; saldo + mov })
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val movimentos = listOf(5, -2, 10, -3)
+    println(movimentos.runningFold(20) { saldo, mov -&gt; saldo + mov })
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou só <code>30</code>, e a solução mostrou <code>[20, 25, 23, 33, 30]</code>: o estoque inicial e o saldo depois de cada um dos 4 movimentos.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>fold(inicial) { acumulado, item -&gt; … }</code> repete a regra para cada item; o que a lambda devolve vira o novo acumulador.</li>
+  <li>O tipo do resultado do <code>fold</code> é o do valor inicial (<code>0</code> = <code>Int</code>, <code>0.0</code> = <code>Double</code>, <code>""</code> = texto).</li>
+  <li><code>reduce</code> começa pelo primeiro item, devolve o mesmo tipo dos itens e lança <code>UnsupportedOperationException</code> numa lista vazia; <code>reduceOrNull</code> devolve <code>null</code>.</li>
+  <li><code>runningFold</code> (ou <code>scan</code>) e <code>runningReduce</code> devolvem a lista de todos os acumuladores.</li>
+  <li>A última linha da lambda é o que ela devolve: um <code>println</code> no fim dá <code>return type mismatch</code>.</li>
+  <li>Para somas simples, <code>sum()</code> e <code>sumOf</code> são mais claros que o <code>fold</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
