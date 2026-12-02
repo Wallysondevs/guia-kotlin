@@ -17,8 +17,10 @@
         var ast = K.analisar(a.codigo, a.nome);
         arqs.push({ nome: a.nome, src: a.codigo, ast: ast });
       } catch (e) {
-        if (e instanceof K.ErroK) diags.push({ msg: e.msg, p: e.p, f: e.f, arq: a.nome });
-        else throw e;
+        if (e instanceof K.ErroK) {
+          diags.push({ msg: e.msg, p: e.p, f: e.f, arq: a.nome });
+          if (e.extra && e.extra.mais) e.extra.mais.forEach(function (m) { diags.push({ msg: m.msg, p: m.p, f: m.f, arq: a.nome, seq: 1 }); });
+        } else throw e;
       }
     });
     var js = null, g = null, avisos = [];
@@ -34,7 +36,7 @@
     }
     // ordem do kotlinc: por arquivo (na ordem da linha de comando) e posição
     var ordemArq = arquivos.map(function (a) { return a.nome; });
-    function ordenar(l) { return l.slice().sort(function (a, b) { return ordemArq.indexOf(a.arq) - ordemArq.indexOf(b.arq) || a.p - b.p; }); }
+    function ordenar(l) { return l.slice().sort(function (a, b) { return ordemArq.indexOf(a.arq) - ordemArq.indexOf(b.arq) || a.p - b.p || (a.seq || 0) - (b.seq || 0); }); }
     var txtErros = ordenar(diags).map(function (d) { return K.formatarDiag(d, fontes); }).join("");
     var txtAvisos = ordenar(avisos).map(function (d) { return K.formatarDiag(d, fontes); }).join("");
     return { js: diags.length ? null : js, erros: diags.length ? txtErros : null, avisos: txtAvisos, diags: diags, linhaCol: function (arq, p) { return K.linhaCol(fontes[arq] || "", p); } };

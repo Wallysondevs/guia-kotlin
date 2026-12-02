@@ -314,7 +314,13 @@
       }
     });
     var corpo = [];
-    if (d.expr) {
+    if (d.expr && d.mods.tailrec) {
+      // tailrec com corpo de expressão: o destino acha a chamada de cauda dentro do if/when
+      var tt = this.tipoExpr(d.expr, esc, fctx.ret);
+      if (!d.ret) { fctx.retInf = tt; d.retInf = tt; }
+      this.linhaDe(d.expr, corpo);
+      this.destino(d.expr, esc, { k: "return" }, corpo);
+    } else if (d.expr) {
       var e = this.exprTipada(d.expr, esc, fctx.ret);
       if (!d.ret) { fctx.retInf = e.t; d.retInf = e.t; }
       else this.conferirTipo(e.t, fctx.ret, d.expr, "return");
@@ -325,6 +331,7 @@
       if (fctx.ret && fctx.ret.n !== "Unit" && fctx.ret.n !== "Nothing" && !this.terminaSempre(d.corpo.stmts)) {
         this.erro("missing return statement.", d.corpo.f - 1, d.corpo.f);
       }
+      if (fctx.ret && fctx.ret.n === "Unit" && !this.terminaSempre(d.corpo.stmts)) corpo.push("return $U;");
     } else if (!info || (!d.mods.abstract && info.kind !== "interface")) {
       if (!d.mods.external) this.erro("function '" + d.nome + "' without a body must be abstract.", d.pn, d.fn);
     }
@@ -595,7 +602,7 @@
     if (info.data || info.value) {
       var ps = prim.filter(function (p) { return p.prop; }).map(function (p) { return p.nome; });
       out.push("$R.dataClass(" + C + ", " + q(info.nome) + ", " + q(ps) + ");");
-      if (info.objeto) out.push("if (!Object.prototype.hasOwnProperty.call(" + C + ".prototype, \"m_toString\")) " + C + ".prototype.m_toString = function () { return " + q(info.nome) + "; };");
+      if (info.objeto && !info.metodos.toString) out.push(C + ".prototype.m_toString = function () { return " + q(info.nome) + "; };");
     }
     this.thisJs = salvaThis;
   };

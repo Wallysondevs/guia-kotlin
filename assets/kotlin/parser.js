@@ -114,7 +114,7 @@
     var mods = this.modificadores();
     var t = this.ver();
     if (t.t === "kw" && t.v === "fun") {
-      if (this.eh("interface", 1)) { this.prox(); return this.classe(mods, ini, "interface"); }
+      if (this.eh("interface", 1)) { this.prox(); mods.fun = true; return this.classe(mods, ini, "interface"); }
       return this.funcao(mods, ini);
     }
     if (t.t === "kw" && (t.v === "val" || t.v === "var")) return this.propriedade(mods, ini, topo);

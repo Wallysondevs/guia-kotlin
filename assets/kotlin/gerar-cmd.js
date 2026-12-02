@@ -189,7 +189,7 @@
       esc.def(s.nome, { k: "var", js: nj, t: tp, mut: s.mut, deleg: true, nomeK: s.nome });
       return;
     }
-    var info = { k: "var", js: nj, t: tp, mut: s.mut, nomeK: s.nome, decl: s, iniciada: !!s.init };
+    var info = { k: "var", js: nj, t: tp, mut: s.mut, nomeK: s.nome, decl: s, iniciada: !!s.init, ini: { v: !!s.init } };
     if (!s.init) {
       if (!s.tipo) this.erro("this variable must either have an explicit type or be initialized.", s.pn, s.fn);
       out.push("let " + nj + ";");
@@ -262,6 +262,7 @@
           if (v.param || v.iniciada || !v.decl || this.dentroDeLaco(esc, v)) { this.erro("'val' cannot be reassigned.", a.p, a.f); }
         }
         v.iniciada = true;
+        if (v.ini) v.ini.v = true;
         if (v.deleg) { out.push("$R.delegSet(" + v.js + ", null, " + q(v.nomeK) + ", " + valor("$R.delegGet(" + v.js + ", null, " + q(v.nomeK) + ")", v.t) + ");"); return; }
         // var += em lista mutável: plusAssign
         if (op !== "=" && v.t && /^Mutable(List|Set|Map)$|^ArrayList$|^HashMap$/.test(v.t.n) && (op === "+=" || op === "-=")) {
@@ -363,6 +364,9 @@
       if (c.k === "bin" && c.op === "&&" && v) { aplica(c.a, true); aplica(c.b, true); return; }
       if (c.k === "bin" && c.op === "||" && !v) { aplica(c.a, false); aplica(c.b, false); return; }
       if (c.k === "un" && c.op === "!") { aplica(c.e, !v); return; }
+      if (c.k === "bin" && (c.op === "!=" || c.op === "==") && c.a.k === "membro" && c.b.k === "null" && ((c.op === "!=") === v)) {
+        e.smartMembros = (e.smartMembros || []).concat([{ texto: self.trecho(c.a), tipo: null, naoNulo: true, no: c.a }]);
+      }
       if (c.k === "bin" && (c.op === "!=" || c.op === "==") && c.a.k === "id" && c.b.k === "null") {
         var naoNulo = (c.op === "!=") === v;
         var x = esc.busca(c.a.nome);

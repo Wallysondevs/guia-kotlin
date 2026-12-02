@@ -273,7 +273,7 @@
       // fun interface: Conversor { … } vira um objeto com o único método abstrato
       var mAbs = Object.keys(info.metodos).filter(function (n) { return info.metodos[n].some(function (m) { return !m.corpo && !m.expr; }); })[0];
       var mm0 = mAbs ? info.metodos[mAbs][0] : null;
-      var tipos0 = mm0 ? mm0.params.map(function (p) { return self.tipoDecl(p.tipo); }) : [];
+      var g0 = this, tipos0 = mm0 ? mm0.params.map(function (p) { return g0.tipoDecl(p.tipo); }) : [];
       var lj0 = this.lambda(e.lambda || e.args[0].e, esc, { params: tipos0, label: info.nome });
       return R("$R.sam(" + info.js + ", " + q("m_" + jsId(mAbs || "invoke")) + ", " + lj0.j + ")", T(info.nome));
     }
@@ -488,7 +488,7 @@
     }
     var r = prontoRecv || this.expr(f.e, esc);
     var t = r.t;
-    if (t && t.nul && !f.seguro && t.n !== "Null" && !this.extAceitaNulo(nome) && !this.temSmartCast(f.e, esc)) {
+    if (t && t.nul && !f.seguro && t.n !== "Null" && !this.extAceitaNulo(nome) && !this.temSmartCast(f.e, esc) && !this.smartMembroNulo(f.e, t, esc)) {
       var pDot = f.pn - 1;
       while (pDot > 0 && this.arqAtual.src[pDot] !== ".") pDot--;
       this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pDot, pDot + 1);
@@ -552,6 +552,21 @@
   };
   // membro que Any não tem: erro do kotlinc (ou smart cast impossível numa propriedade var)
   var MEMBROS_ANY = { toString: 1, hashCode: 1, equals: 1, let: 1, also: 1, apply: 1, run: 1, takeIf: 1, takeUnless: 1, to: 1, javaClass: 1, runCatching: 1 };
+  // a.prop depois de "if (a.prop != null)": se prop é var, o kotlinc não faz o smart cast
+  G.smartMembroNulo = function (recv, t, esc) {
+    if (!recv || recv.k !== "membro") return false;
+    var txt = this.trecho(recv);
+    for (var x = esc; x; x = x.pai) {
+      var sm = (x.smartMembros || []).filter(function (s) { return s.texto === txt && s.naoNulo; })[0];
+      if (sm) {
+        var tr = null; try { tr = this.tipoExpr(recv.e, esc); } catch (z) {}
+        var ci = tr && this.classes[tr.n], mp = ci ? this.membro(ci, recv.nome) : null;
+        if (mp && mp.k === "prop" && mp.d.mut) this.erro("smart cast to '" + K.nomeT(K.semNul(t)) + "' is impossible, because '" + recv.nome + "' is a mutable property that could be mutated concurrently.", recv.p, recv.f);
+        return true;
+      }
+    }
+    return false;
+  };
   G.membroEmAny = function (recv, t, nome, p, f, esc, chamada) {
     if (!t || t.n !== "Any" || Object.prototype.hasOwnProperty.call(MEMBROS_ANY, nome)) return;
     if (this.exts[nome] || (this.extsProp && this.extsProp[nome])) return;

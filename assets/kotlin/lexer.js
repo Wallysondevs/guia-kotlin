@@ -151,7 +151,13 @@
           }
         } else {
           if (c === '"') { i++; break; }
-          if (c === "\n") throw new ErroK("syntax error: Expecting '\"'.", p, p + 1, { naoFechada: true });
+          if (c === "\n") {
+            // como o kotlinc 2.5: o erro aponta o fim da linha; se a linha tem "(" aberto, também falta o ")"
+            var iniL = src.lastIndexOf("\n", p - 1) + 1, abre = 0;
+            for (var q2 = iniL; q2 < p; q2++) { if (src[q2] === "(") abre++; else if (src[q2] === ")") abre--; }
+            var fimL = i > 0 && src[i - 1] === "\r" ? i - 1 : i;
+            throw new ErroK("syntax error: Expecting '\"'.", fimL, fimL + 1, { naoFechada: true, mais: abre > 0 ? [{ msg: "syntax error: Expecting ')'.", p: fimL, f: fimL + 1 }] : [] });
+          }
           if (c === "\\") { var e = escape(i); atual += e.s; i += e.n; continue; }
         }
         if (c === "$" && src[i + 1] === "{") {

@@ -202,6 +202,7 @@
     var v = this.resolverNome(nome, esc, e);
     if (v) {
       if (v.k === "var") {
+        if (v.ini && !v.ini.v) this.erro("variable '" + nome + "' must be initialized.", e.p, e.f);
         if (v.deleg) return R("$R.delegGet(" + v.js + ", null, " + q(v.nomeK) + ")", v.t);
         if (v.decl && !v.iniciada && v.decl.k === "prop" && !v.mut && false) {}
         return R(v.js, v.t);
@@ -283,6 +284,7 @@
   };
   G.opBin = function (op, ra, rb, e) {
     var ta = ra.t, tb = rb.t;
+    if ((op === "/" || op === "%") && e && e.k === "bin" && e.b && e.b.k === "num" && Number(e.b.v) === 0 && /^(Int|Long|Short|Byte)$/.test(e.b.tipo || "Int") && ta && /^(Int|Long|Short|Byte)$/.test(ta.n)) this.aviso("division by zero.", e.p, e.f);
     if (ta && ta.nul && ta.n !== "String" && K.PRIMITIVOS[ta.n] && e && e.k === "bin") {
       this.erro("unsafe operator call on receiver of nullable type '" + K.nomeT(ta) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", e.po, e.po + 1);
     }
@@ -437,7 +439,7 @@
     var r = this.expr(e.e, esc);
     var t = r.t;
     if (t && t.nul && !e.seguro && t.n !== "Null") {
-      if (!this.temSmartCast(e.e, esc)) { var pd = e.pn - 1; while (pd > 0 && this.arqAtual.src[pd] !== ".") pd--; this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pd, pd + 1); }
+      if (!this.temSmartCast(e.e, esc) && !this.smartMembroNulo(e.e, t, esc)) { var pd = e.pn - 1; while (pd > 0 && this.arqAtual.src[pd] !== ".") pd--; this.erro("unsafe call on receiver of nullable type '" + K.nomeT(t) + "'. Consider using a safe call '?.' or non-null asserted call '!!.'.", pd, pd + 1); }
     }
     var info = t && this.classes[t.n];
     var nome = e.nome;
