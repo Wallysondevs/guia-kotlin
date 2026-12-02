@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Recursão (e tailrec) — uma função que chama a si mesma | Guia Kotlin</title>
+<meta name="description" content="Recursão em Kotlin para quem nunca programou: uma função que chama a si mesma, o caso base que faz parar, o passo que chega mais perto dele, a pilha de chamadas, o StackOverflowError real da JVM (com o começo do stack trace), a versão com acumulador e o tailrec, que vira um laço, com os avisos reais do Kotlin 2.5 quando a chamada não é de cauda.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Recursão (e tailrec)</span></h1>
+
+<p class="intro">Uma função pode chamar outras funções. E pode chamar <strong>a si mesma</strong>. Isso se chama <strong>recursão</strong>: a função resolve um pedaço pequeno do problema e pede a si mesma para resolver o resto, que é o mesmo problema, só que menor. Nesta aula a Ana conta as latas de uma pirâmide de latas no mercadinho e as maneiras de enfileirar bolos na vitrine da padaria, e você vê o que acontece quando a recursão não para: o <code>StackOverflowError</code> da JVM. No fim, o <code>tailrec</code>, que deixa o Kotlin transformar a recursão num laço.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma função recursiva e as duas partes que ela sempre tem: o <strong>caso base</strong> (quando parar) e o <strong>passo</strong> (chamar a si mesma com um problema menor).</li>
+  <li>Como seguir uma recursão chamada por chamada, e o que é a <strong>pilha de chamadas</strong>.</li>
+  <li>O erro real quando a recursão não para, ou desce fundo demais: <code>java.lang.StackOverflowError</code>.</li>
+  <li>A versão com <strong>acumulador</strong> e a palavra <code>tailrec</code>, que faz a recursão funcionar com milhões de chamadas.</li>
+  <li>Os avisos reais do <code>kotlinc</code> quando o <code>tailrec</code> está num lugar onde não funciona.</li>
+  <li>Quando usar recursão e quando um <code>for</code> é melhor.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. Para acompanhar, você precisa de <a href="funcoes.html">Funções</a>, <a href="parametros.html">Parâmetros e Retorno</a> e <a href="if-else.html">if e else</a>.</p>
+
+<hr>
+
+<h2>A ideia: a fila do pão</h2>
+<p>A Ana está no fim de uma fila comprida na padaria e quer saber em que lugar está. Ela não precisa sair da fila para contar. Basta perguntar a quem está na frente: "em que lugar você está?". Essa pessoa faz a mesma pergunta para a da frente dela, e assim por diante, até chegar na primeira da fila, que sabe a resposta sem perguntar nada: "sou a primeira". Aí as respostas voltam: "sou a 2ª", "sou a 3ª"… e a Ana descobre que é a 7ª.</p>
+<p>Cada pessoa faz <strong>a mesma coisa</strong> (pergunta à da frente e soma 1), e existe <strong>uma pessoa que não precisa perguntar</strong> (a primeira). Uma função recursiva funciona assim:</p>
+<dl class="anatomy">
+  <dt>Caso base</dt><dd>A situação em que a resposta é conhecida, sem chamar a si mesma. É a primeira da fila. Sem caso base, a recursão nunca para.</dd>
+  <dt>Passo recursivo</dt><dd>A função chama a si mesma com um problema <strong>menor</strong>, mais perto do caso base, e usa a resposta. É o "pergunto à da frente e somo 1".</dd>
+</dl>
+
+<hr>
+
+<h2>1. A primeira função recursiva</h2>
+<p>A contagem do forno: quando o pão vai ficar pronto, a Ana conta 3, 2, 1. A função <code>contagem</code> mostra o número e chama a si mesma com o número de baixo. Quando chega no zero, o pão está pronto e ela para:</p>
+
+<pre class="file" data-file="contagem.kt">fun contagem(n: Int) {
+    if (n == 0) {
+        println("Pão pronto!")
+        return
+    }
+    println(n)
+    contagem(n - 1)
+}
+
+fun main() {
+    contagem(3)
+}
+</pre>
+
+<pre class="term">$ kotlinc contagem.kt -include-runtime -d contagem.jar
+$ java -jar contagem.jar
+3
+2
+1
+Pão pronto!
+</pre>
+
+<dl class="anatomy">
+  <dt>if (n == 0) { … return }</dt><dd>O <strong>caso base</strong>: com zero, a função mostra "Pão pronto!" e termina com <code>return</code>, sem chamar a si mesma.</dd>
+  <dt>println(n)</dt><dd>O pedaço de trabalho que cada chamada faz: mostrar o seu número.</dd>
+  <dt>contagem(n - 1)</dt><dd>O <strong>passo</strong>: a função chama a si mesma com um número a menos. O problema diminui a cada chamada (3, 2, 1, 0) até cair no caso base.</dd>
+</dl>
+
+<p>Repare que nenhum <code>for</code> nem <code>while</code> aparece no código, e mesmo assim a contagem se repetiu: quem repete é a própria função, chamando a si mesma.</p>
+
+<div class="trykotlin" data-goal="semerro;;src:contagem\(n - 1\);;outre:5\n4\n3\n2\n1\nJá!">
+<p class="try-task"><strong>Missão:</strong> a corrida da turma da Ana começa com uma contagem de 5. A função <code>contagem</code> ainda só mostra "Já!". Complete-a: se <code>n == 0</code>, mostre <code>Já!</code> e dê <code>return</code>; senão, mostre o <code>n</code> e chame <code>contagem(n - 1)</code>.</p>
+<pre class="script" data-file="main.kt">fun contagem(n: Int) {
+    println("Já!")
+}
+
+fun main() {
+    contagem(5)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun contagem(n: Int) {
+    if (n == 0) {
+        println("Já!")
+        return
+    }
+    println(n)
+    contagem(n - 1)
+}
+
+fun main() {
+    contagem(5)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Recursão que devolve um valor</h2>
+<p>No mercadinho, as latas de molho ficam empilhadas numa pirâmide: 1 lata no topo, 2 no andar de baixo, 3 no seguinte… Quantas latas tem uma pirâmide de 4 andares? É o andar de baixo (4 latas) mais a pirâmide de 3 andares que está em cima dele. E a de 3 andares é 3 mais a de 2. O problema se repete, menor. Uma pirâmide de 0 andares tem 0 latas: é o caso base.</p>
+
+<pre class="file" data-file="latas.kt">fun latas(andares: Int): Int {
+    if (andares == 0) {
+        return 0
+    }
+    return andares + latas(andares - 1)
+}
+
+fun main() {
+    println("Pirâmide de 4 andares: ${latas(4)} latas")
+    println("Pirâmide de 10 andares: ${latas(10)} latas")
+}
+</pre>
+
+<pre class="term">$ kotlinc latas.kt -include-runtime -d latas.jar
+$ java -jar latas.jar
+Pirâmide de 4 andares: 10 latas
+Pirâmide de 10 andares: 55 latas
+</pre>
+
+<dl class="anatomy">
+  <dt>fun latas(andares: Int): Int</dt><dd>A função recebe um <code>Int</code> e devolve um <code>Int</code>. Numa função recursiva, o tipo de retorno tem de ser escrito: o Kotlin não consegue adivinhá-lo, porque, para saber o tipo de <code>latas(andares - 1)</code>, precisaria já saber o tipo de <code>latas</code> (o erro está em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>if (andares == 0) return 0</dt><dd>O caso base: pirâmide sem andares, zero latas.</dd>
+  <dt>andares + latas(andares - 1)</dt><dd>O passo: as latas deste andar mais as da pirâmide menor. Para fazer a soma, o Kotlin primeiro precisa da resposta de <code>latas(andares - 1)</code>; esta chamada fica <strong>esperando</strong> enquanto a outra trabalha.</dd>
+</dl>
+
+<h3>Seguindo as chamadas</h3>
+<p>Para ver quem espera quem, a Ana pôs um <code>println</code> na entrada e outro na saída de cada chamada, com um recuo maior a cada nível (o parâmetro <code>recuo</code> tem um valor padrão, de <a href="argumentos-nomeados.html">Valores Padrão</a>):</p>
+
+<pre class="file" data-file="rastro.kt">fun latas(andares: Int, recuo: String = ""): Int {
+    println("${recuo}latas($andares) começou")
+    if (andares == 0) {
+        println("${recuo}latas(0) devolve 0")
+        return 0
+    }
+    val resto = latas(andares - 1, recuo + "    ")
+    val total = andares + resto
+    println("${recuo}latas($andares) devolve $andares + $resto = $total")
+    return total
+}
+
+fun main() {
+    println("Total: ${latas(3)}")
+}
+</pre>
+
+<pre class="term">$ kotlinc rastro.kt -include-runtime -d rastro.jar
+$ java -jar rastro.jar
+latas(3) começou
+    latas(2) começou
+        latas(1) começou
+            latas(0) começou
+            latas(0) devolve 0
+        latas(1) devolve 1 + 0 = 1
+    latas(2) devolve 2 + 1 = 3
+latas(3) devolve 3 + 3 = 6
+Total: 6
+</pre>
+
+<p>Primeiro as chamadas <strong>descem</strong>: <code>latas(3)</code> chama <code>latas(2)</code>, que chama <code>latas(1)</code>, que chama <code>latas(0)</code>. Nenhuma delas terminou ainda. Só o caso base responde na hora (0). Aí as respostas <strong>sobem</strong>, cada chamada termina a sua conta e devolve para a de cima, como as respostas voltando pela fila do pão.</p>
+
+<div class="note">
+<strong>A pilha de chamadas</strong>
+<p>Cada chamada que ainda não terminou precisa guardar os seus dados (o seu <code>andares</code>, o ponto onde parou) em algum lugar. A JVM guarda isso numa <strong>pilha de chamadas</strong> (<em>call stack</em>): cada chamada nova é um prato posto no topo da pilha, e cada chamada que termina tira o seu prato. No rastro acima, a pilha chegou a ter 4 pratos (de <code>latas(3)</code> até <code>latas(0)</code>), mais o do <code>main</code>. A pilha tem um tamanho limitado, e isso vai importar na seção 4.</p>
+</div>
+
+<h3>Os bolos na vitrine (fatorial)</h3>
+<p>De quantas maneiras a Ana pode enfileirar 3 bolos diferentes na vitrine? Para o primeiro lugar ela tem 3 escolhas; para o segundo, sobram 2; para o último, 1: são 3 × 2 × 1 = 6 maneiras. Essa conta se chama <strong>fatorial</strong> (escrito <code>3!</code> na matemática): o fatorial de <em>n</em> é <em>n</em> vezes o fatorial de <em>n</em> − 1, e o fatorial de 1 é 1.</p>
+
+<pre class="file" data-file="fatorial.kt">fun fatorial(n: Int): Long {
+    if (n &lt;= 1) {
+        return 1
+    }
+    return n * fatorial(n - 1)
+}
+
+fun main() {
+    println("3 bolos: ${fatorial(3)} maneiras")
+    println("5 bolos: ${fatorial(5)} maneiras")
+    println("20 bolos: ${fatorial(20)} maneiras")
+}
+</pre>
+
+<pre class="term">$ kotlinc fatorial.kt -include-runtime -d fatorial.jar
+$ java -jar fatorial.jar
+3 bolos: 6 maneiras
+5 bolos: 120 maneiras
+20 bolos: 2432902008176640000 maneiras
+</pre>
+
+<dl class="anatomy">
+  <dt>: Long</dt><dd>O fatorial cresce muito rápido: o de 20 já passa de 2 quintilhões, longe do maior <code>Int</code> (2.147.483.647). Por isso o retorno é <code>Long</code> (<a href="inteiros.html">Números Inteiros</a>). O <code>n * fatorial(n - 1)</code> multiplica um <code>Int</code> por um <code>Long</code> e dá <code>Long</code>.</dd>
+  <dt>n &lt;= 1</dt><dd>O caso base cobre o 1 e também o 0 (o fatorial de 0 é 1, por definição), e não deixa um número negativo descer para sempre.</dd>
+</dl>
+
+<p>A mesma função cabe numa linha só, como <a href="funcao-expressao.html">função de uma expressão</a>, com o <a href="if-expressao.html">if como expressão</a>. O tipo de retorno continua obrigatório:</p>
+
+<pre class="file" data-file="expressao.kt">fun fatorial(n: Int): Long = if (n &lt;= 1) 1 else n * fatorial(n - 1)
+
+fun main() {
+    println(fatorial(5))
+}
+</pre>
+
+<pre class="term">$ kotlinc expressao.kt -include-runtime -d expressao.jar
+$ java -jar expressao.jar
+120
+</pre>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode o rastro e depois troque <code>latas(3)</code> por <code>latas(5)</code>. Conte quantos níveis de recuo aparecem.</p>
+<pre class="script" data-file="main.kt">fun latas(andares: Int, recuo: String = ""): Int {
+    println("${recuo}latas($andares) começou")
+    if (andares == 0) {
+        println("${recuo}latas(0) devolve 0")
+        return 0
+    }
+    val resto = latas(andares - 1, recuo + "    ")
+    val total = andares + resto
+    println("${recuo}latas($andares) devolve $andares + $resto = $total")
+    return total
+}
+
+fun main() {
+    println("Total: ${latas(3)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Quando a recursão não para</h2>
+<p>E se a Ana esquecer o caso base? A função chama a si mesma, que chama a si mesma, que chama… e nunca devolve nada. Cada chamada põe mais um prato na pilha, até a pilha encher:</p>
+
+<pre class="file" data-file="infinita.kt">fun latas(andares: Int): Int {
+    return andares + latas(andares - 1)
+}
+
+fun main() {
+    println(latas(4))
+}
+</pre>
+
+<p>O erro é comprido demais para a tela, então a Ana mandou a saída de erro para um arquivo (o <code>2&gt; erro.txt</code> do terminal guarda as mensagens de erro no arquivo <code>erro.txt</code>) e olhou só o começo (<code>head</code>), o tamanho (<code>wc -l</code>, que conta as linhas) e o fim (<code>tail</code>):</p>
+
+<pre class="term">$ kotlinc infinita.kt -include-runtime -d infinita.jar
+$ java -jar infinita.jar 2&gt; erro.txt
+$ echo $?
+1
+$ head -5 erro.txt
+Exception in thread "main" java.lang.StackOverflowError
+	at InfinitaKt.latas(infinita.kt:2)
+	at InfinitaKt.latas(infinita.kt:2)
+	at InfinitaKt.latas(infinita.kt:2)
+	at InfinitaKt.latas(infinita.kt:2)
+$ wc -l erro.txt
+1025 erro.txt
+$ tail -2 erro.txt
+	at InfinitaKt.latas(infinita.kt:2)
+	at InfinitaKt.latas(infinita.kt:2)
+</pre>
+
+<dl class="anatomy">
+  <dt>compilou sem aviso</dt><dd>O <code>kotlinc</code> não reclamou de nada: para ele, uma função que chama a si mesma é normal. O problema só aparece com o programa rodando.</dd>
+  <dt>Exception in thread "main"</dt><dd>"Exceção na linha de execução <code>main</code>": o programa parou com um erro (veja <a href="erros.html">Lendo uma Mensagem de Erro</a>).</dd>
+  <dt>java.lang.StackOverflowError</dt><dd>"Erro de estouro da pilha": a pilha de chamadas encheu. É daí que vem o nome do site de perguntas Stack Overflow.</dd>
+  <dt>at InfinitaKt.latas(infinita.kt:2)</dt><dd>Cada linha <code>at</code> é um prato da pilha: a função <code>latas</code>, na linha 2 do <code>infinita.kt</code>, a linha da chamada <code>latas(andares - 1)</code>. Ela se repete porque todos os pratos são da mesma função.</dd>
+  <dt>1025 linhas</dt><dd>A primeira linha e mais 1024 linhas <code>at</code>. A pilha tinha muito mais pratos que isso, mas a JVM só mostra os 1024 de cima. Por isso o <code>main</code> nem aparece no fim.</dd>
+  <dt>echo $? → 1</dt><dd>Como em toda exceção não tratada, o <code>java</code> termina com o código de saída 1.</dd>
+</dl>
+
+<p>Quando você vir um stack trace com a <strong>mesma linha repetida</strong> sem parar, procure a recursão sem saída naquela linha.</p>
+
+<hr>
+
+<h2>4. Recursão funda demais</h2>
+<p>Mesmo com o caso base certo, a pilha tem limite. A <code>latas</code> da seção 2 funciona com 10 mil andares. Com 100 mil, não:</p>
+
+<pre class="file" data-file="grande.kt">fun latas(andares: Int): Int {
+    if (andares == 0) {
+        return 0
+    }
+    return andares + latas(andares - 1)
+}
+
+fun main() {
+    println(latas(10_000))
+    println(latas(100_000))
+}
+</pre>
+
+<pre class="term">$ kotlinc grande.kt -include-runtime -d grande.jar
+$ java -jar grande.jar 2&gt; erro2.txt
+50005000
+$ echo $?
+1
+$ head -3 erro2.txt
+Exception in thread "main" java.lang.StackOverflowError
+	at GrandeKt.latas(grande.kt:5)
+	at GrandeKt.latas(grande.kt:5)
+</pre>
+
+<p>A primeira linha saiu (10 mil andares dão 50.005.000 latas). A segunda chamada precisaria de 100 mil pratos ao mesmo tempo na pilha, e a pilha encheu antes de chegar no caso base. O número exato de chamadas que cabem não é fixo: depende de quanta memória a JVM reserva para a pilha e de quantos dados cada chamada guarda. Conte com alguns milhares, não com milhões.</p>
+
+<h3>A ideia do acumulador</h3>
+<p>Na <code>latas</code>, cada chamada fica esperando a de baixo para fazer a soma <code>andares + …</code>. E se a soma fosse feita <strong>antes</strong> de chamar? A Ana leva o total parcial junto, num parâmetro a mais (o <strong>acumulador</strong>), e a última chamada já tem a resposta pronta:</p>
+
+<pre class="file" data-file="acumulador.kt">fun latas(andares: Long, total: Long = 0): Long {
+    if (andares == 0L) {
+        return total
+    }
+    return latas(andares - 1, total + andares)
+}
+
+fun main() {
+    println(latas(4))
+    println(latas(100_000))
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>total: Long = 0</dt><dd>O acumulador começa em 0 (valor padrão: quem chama não precisa passá-lo). Os números agora são <code>Long</code>, porque a soma de 100 mil andares passa do limite do <code>Int</code>.</dd>
+  <dt>andares == 0L</dt><dd>O caso base devolve o total juntado até ali. O <code>0L</code> é o zero do tipo <code>Long</code>.</dd>
+  <dt>return latas(andares - 1, total + andares)</dt><dd>A soma acontece <strong>na ida</strong>, no argumento. A chamada recursiva é a <strong>última coisa</strong> que a função faz: o resultado dela é devolvido do jeito que veio, sem mais conta nenhuma. Isso se chama <strong>chamada de cauda</strong> (<em>tail call</em>).</dd>
+</dl>
+
+<p>Para <code>latas(4)</code>, as chamadas são <code>latas(4, 0)</code> → <code>latas(3, 4)</code> → <code>latas(2, 7)</code> → <code>latas(1, 9)</code> → <code>latas(0, 10)</code>, que devolve 10. Mas só isso não basta:</p>
+
+<pre class="term">$ kotlinc acumulador.kt -include-runtime -d acumulador.jar
+$ java -jar acumulador.jar 2&gt; erro3.txt
+10
+$ echo $?
+1
+$ head -3 erro3.txt
+Exception in thread "main" java.lang.StackOverflowError
+	at AcumuladorKt.latas(acumulador.kt:5)
+	at AcumuladorKt.latas(acumulador.kt:5)
+</pre>
+
+<p>A JVM não aproveita a chamada de cauda sozinha: cada chamada continua pondo um prato na pilha. É aí que entra o <code>tailrec</code>.</p>
+
+<hr>
+
+<h2>5. <code>tailrec</code>: a recursão vira um laço</h2>
+<p>A palavra <code>tailrec</code> (de <em>tail recursive</em>, "recursiva de cauda") antes do <code>fun</code> pede ao <code>kotlinc</code>: "esta função só chama a si mesma como última coisa; troque essas chamadas por um laço". O código continua escrito como recursão, mas o programa compilado usa um laço, com um prato só na pilha:</p>
+
+<pre class="file" data-file="tailrec.kt">tailrec fun latas(andares: Long, total: Long = 0): Long {
+    if (andares == 0L) {
+        return total
+    }
+    return latas(andares - 1, total + andares)
+}
+
+fun main() {
+    println(latas(4))
+    println(latas(100_000))
+    println(latas(10_000_000))
+}
+</pre>
+
+<pre class="term">$ kotlinc tailrec.kt -include-runtime -d tailrec.jar
+$ java -jar tailrec.jar
+10
+5000050000
+50000005000000
+</pre>
+
+<p>A única diferença para o <code>acumulador.kt</code> é a palavra <code>tailrec</code>. Agora 100 mil e até 10 milhões de andares funcionam, sem <code>StackOverflowError</code>.</p>
+
+<h3>O <code>tailrec</code> só funciona com chamada de cauda</h3>
+<p>O <code>tailrec</code> não é mágico. Se a chamada recursiva não é a última coisa da função, o <code>kotlinc</code> não consegue trocá-la por um laço, e avisa. O fatorial da seção 2, com <code>tailrec</code>:</p>
+
+<pre class="file" data-file="naocauda.kt">tailrec fun fatorial(n: Int): Long {
+    if (n &lt;= 1) {
+        return 1
+    }
+    return n * fatorial(n - 1)
+}
+
+fun main() {
+    println(fatorial(5))
+}
+</pre>
+
+<pre class="term">$ kotlinc naocauda.kt -include-runtime -d naocauda.jar
+naocauda.kt:1:1: warning: a function is marked as tail-recursive but no tail calls are found.
+tailrec fun fatorial(n: Int): Long {
+^^^^^^^
+naocauda.kt:5:16: warning: recursive call is not a tail call.
+    return n * fatorial(n - 1)
+               ^^^^^^^^
+$ java -jar naocauda.jar
+120
+</pre>
+
+<dl class="anatomy">
+  <dt>warning:</dt><dd>São <strong>avisos</strong>, não erros: o jar foi gerado e o programa rodou (120). Mas o <code>tailrec</code> não fez nada: a função continua usando a pilha, e um <code>fatorial</code> muito fundo estouraria do mesmo jeito.</dd>
+  <dt>1:1 … no tail calls are found</dt><dd>"A função está marcada como recursiva de cauda, mas nenhuma chamada de cauda foi encontrada." A régua <code>^^^^^^^</code> aponta a palavra <code>tailrec</code>.</dd>
+  <dt>5:16 … is not a tail call</dt><dd>"A chamada recursiva não é uma chamada de cauda." Linha 5, coluna 16: depois de <code>fatorial(n - 1)</code> ainda falta multiplicar por <code>n</code>.</dd>
+</dl>
+
+<p>Para o <code>tailrec</code> valer, o fatorial precisa de um acumulador, como a <code>latas</code>: o "vezes <code>n</code>" vai para o argumento (é a missão do fim da aula).</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>A última linha</th><th>É chamada de cauda?</th><th>Por quê</th></tr>
+<tr><td><code>return latas(andares - 1, total + andares)</code></td><td>Sim</td><td>O resultado da chamada é devolvido sem mexer.</td></tr>
+<tr><td><code>return andares + latas(andares - 1)</code></td><td>Não</td><td>Depois da chamada ainda falta somar.</td></tr>
+<tr><td><code>return n * fatorial(n - 1)</code></td><td>Não</td><td>Depois da chamada ainda falta multiplicar.</td></tr>
+<tr><td><code>contagem(n - 1)</code> no fim de uma função sem retorno</td><td>Sim</td><td>Não sobra nada para fazer depois dela.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer a mesma coisa</h2>
+<p>As latas da pirâmide também saem com um <a href="for.html">for</a>, sem recursão nenhuma:</p>
+
+<pre class="file" data-file="comfor.kt">fun latasRecursiva(andares: Int): Int {
+    if (andares == 0) {
+        return 0
+    }
+    return andares + latasRecursiva(andares - 1)
+}
+
+fun latasComFor(andares: Int): Int {
+    var total = 0
+    for (andar in 1..andares) {
+        total += andar
+    }
+    return total
+}
+
+fun main() {
+    println(latasRecursiva(4))
+    println(latasComFor(4))
+}
+</pre>
+
+<pre class="term">$ kotlinc comfor.kt -include-runtime -d comfor.jar
+$ java -jar comfor.jar
+10
+10
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Jeito</th><th>Quando usar</th></tr>
+<tr><td>Recursão simples (<code>n + f(n - 1)</code>)</td><td>Quando o problema se divide sozinho em pedaços menores do mesmo tipo e a profundidade é pequena (dezenas, centenas): uma pasta com subpastas, um cardápio com submenus, uma árvore genealógica. O código fica parecido com a definição.</td></tr>
+<tr><td><code>tailrec</code> com acumulador</td><td>Quando você quer escrever como recursão e a profundidade pode ser grande. A chamada recursiva tem de ser a última coisa.</td></tr>
+<tr><td><code>for</code> ou <code>while</code></td><td>Para contar, somar e percorrer uma sequência, como as latas: é o jeito mais comum em Kotlin, mais fácil de ler para a maioria das pessoas e sem risco de estourar a pilha.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o caso base</strong>
+<p>Já visto na seção 3: o <code>kotlinc</code> compila sem reclamar e o <code>java</code> para com <code>java.lang.StackOverflowError</code> e 1024 linhas <code>at</code> com a mesma função. <strong>Como consertar:</strong> comece toda função recursiva pelo caso base (<code>if (andares == 0) return 0</code>) e só depois escreva o passo.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem o tipo de retorno</strong>
+<p>A Ana escreveu a <code>latas</code> em uma linha e não pôs o <code>: Int</code>:</p>
+<pre class="file" data-file="semtipo.kt">fun latas(andares: Int) = if (andares == 0) 0 else andares + latas(andares - 1)
+
+fun main() {
+    println(latas(4))
+}
+</pre>
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+semtipo.kt:1:62: error: type checking has run into a recursive problem. Easiest workaround: specify the types of your declarations explicitly.
+fun latas(andares: Int) = if (andares == 0) 0 else andares + latas(andares - 1)
+                                                             ^^^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"A verificação de tipos caiu num problema recursivo. A solução mais fácil: declare os tipos explicitamente." Para saber o tipo da <code>latas</code>, o Kotlin olha a expressão; dentro dela está a própria <code>latas</code>, cujo tipo ele ainda não sabe. A régua aponta a chamada. <strong>Como consertar:</strong> <code>fun latas(andares: Int): Int = …</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O passo pula o caso base</strong>
+<p>A Ana quis contar só os andares pares e escreveu <code>andares - 2</code>. Com 4 deu certo; com 5, não:</p>
+<pre class="file" data-file="nuncachega.kt">fun latas(andares: Int): Int {
+    if (andares == 0) {
+        return 0
+    }
+    return andares + latas(andares - 2)
+}
+
+fun main() {
+    println(latas(4))
+    println(latas(5))
+}
+</pre>
+<pre class="term">$ kotlinc nuncachega.kt -include-runtime -d nuncachega.jar
+$ java -jar nuncachega.jar 2&gt; erro4.txt
+6
+$ echo $?
+1
+$ head -4 erro4.txt
+Exception in thread "main" java.lang.StackOverflowError
+	at NuncachegaKt.latas(nuncachega.kt:5)
+	at NuncachegaKt.latas(nuncachega.kt:5)
+	at NuncachegaKt.latas(nuncachega.kt:5)
+</pre>
+<p>De 4: 4, 2, 0, e parou (4 + 2 + 0 = 6). De 5: 5, 3, 1, −1, −3… o <code>andares</code> passou do zero sem nunca ser <strong>igual</strong> a zero, e a recursão desceu pelos negativos até a pilha encher. <strong>Como consertar:</strong> faça o caso base pegar tudo o que pode chegar lá, com <code>if (andares &lt;= 0) return 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Profunda demais, mesmo com caso base</strong>
+<p>Visto na seção 4: <code>latas(100_000)</code> na versão simples estoura a pilha. O caso base está certo, mas está longe demais. <strong>Como consertar:</strong> use um <code>for</code>, ou reescreva com acumulador e <code>tailrec</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>tailrec</code> numa função que não termina com a chamada</strong>
+<p>Visto na seção 5: os avisos <code>a function is marked as tail-recursive but no tail calls are found</code> e <code>recursive call is not a tail call</code>. O programa roda, mas sem a otimização. O mesmo aviso aparece quando a função nem chama a si mesma:</p>
+<pre class="file" data-file="semrecursao.kt">tailrec fun dobro(x: Int): Int {
+    return x * 2
+}
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="term">$ kotlinc semrecursao.kt -include-runtime -d semrecursao.jar
+semrecursao.kt:1:1: warning: a function is marked as tail-recursive but no tail calls are found.
+tailrec fun dobro(x: Int): Int {
+^^^^^^^
+$ java -jar semrecursao.jar
+42
+</pre>
+<p><strong>Como consertar:</strong> tire o <code>tailrec</code> de funções que não são recursivas de cauda. Ele só serve quando a última coisa da função é chamar a si mesma.</p>
+</div>
+
+<div class="cenario">
+<strong>Chamada dentro de um <code>try</code></strong>
+<p>Uma chamada recursiva dentro de um <code>try</code> (que você vai ver em <a href="excecoes.html">Exceções</a>) nunca é de cauda, porque o <code>catch</code> ainda pode precisar rodar depois dela:</p>
+<pre class="file" data-file="tailrectry.kt">tailrec fun contar(n: Int) {
+    if (n == 0) return
+    try {
+        contar(n - 1)
+    } catch (e: Exception) {
+        println("erro")
+    }
+}
+
+fun main() {
+    contar(3)
+    println("ok")
+}
+</pre>
+<pre class="term">$ kotlinc tailrectry.kt -include-runtime -d tailrectry.jar
+tailrectry.kt:1:1: warning: a function is marked as tail-recursive but no tail calls are found.
+tailrec fun contar(n: Int) {
+^^^^^^^
+tailrectry.kt:4:9: warning: tail recursion optimization inside try/catch/finally is not supported.
+        contar(n - 1)
+        ^^^^^^
+</pre>
+<p>"A otimização de recursão de cauda dentro de <code>try</code>/<code>catch</code>/<code>finally</code> não é suportada." <strong>Como consertar:</strong> deixe o <code>try</code> fora da função recursiva, em quem a chama.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>fun f(n: Int): Int { … f(n - 1) … }</code></td><td>Função recursiva: chama a si mesma. O tipo de retorno é obrigatório.</td></tr>
+<tr><td><code>if (n == 0) return 0</code></td><td>Caso base: responde sem chamar a si mesma.</td></tr>
+<tr><td><code>return n + f(n - 1)</code></td><td>Passo recursivo comum: espera a resposta e ainda faz uma conta.</td></tr>
+<tr><td><code>return f(n - 1, total + n)</code></td><td>Chamada de cauda, com acumulador: a última coisa da função.</td></tr>
+<tr><td><code>tailrec fun f(…)</code></td><td>Pede ao <code>kotlinc</code> para trocar as chamadas de cauda por um laço.</td></tr>
+<tr><td><code>java.lang.StackOverflowError</code></td><td>A pilha de chamadas encheu: recursão sem fim ou funda demais.</td></tr>
+<tr><td><code>warning: recursive call is not a tail call.</code></td><td>Há um <code>tailrec</code> numa chamada que não é de cauda: ele não vale.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o caso base</h3>
+<p>Complete para que <code>somaAte(0)</code> devolva 0 e a recursão pare:</p>
+<div class="ex-code">fun somaAte(n: Int): Int { if (n == 0) return <input data-answer="0" aria-label="valor do caso base"> ; return n + somaAte(n - 1) }</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun potencia(base: Int, expoente: Int): Int {
+    if (expoente == 0) {
+        return 1
+    }
+    return base * potencia(base, expoente - 1)
+}
+
+fun main() {
+    println(potencia(2, 5))
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="32" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A palavra que vira laço</h3>
+<p>Qual palavra, antes do <code>fun</code>, pede ao <code>kotlinc</code> para trocar a chamada de cauda por um laço?</p>
+<div class="ex-code"><input data-answer="tailrec" aria-label="modificador da função"> fun latas(andares: Long, total: Long = 0): Long</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Um programa parou com <code>java.lang.StackOverflowError</code> e muitas linhas <code>at MainKt.contar(main.kt:3)</code> iguais. O que é mais provável?</p>
+<label><input type="radio" name="q4"> Faltou o <code>fun main</code>.</label>
+<label><input type="radio" name="q4"> A função <code>contar</code> chama a si mesma na linha 3 e nunca chega no caso base.</label>
+<label><input type="radio" name="q4"> A linha 3 tem um erro de digitação que o <code>kotlinc</code> não viu.</label>
+<label><input type="radio" name="q4"> O programa ficou sem memória para guardar textos.</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Em qual destas funções o <code>tailrec</code> funciona (sem aviso)?</p>
+<label><input type="radio" name="q5"> <code>tailrec fun f(n: Int): Int = if (n == 0) 0 else n + f(n - 1)</code></label>
+<label><input type="radio" name="q5"> <code>tailrec fun f(n: Int): Int = n * 2</code></label>
+<label><input type="radio" name="q5"> <code>tailrec fun f(n: Int, t: Int = 0): Int = if (n == 0) t else f(n - 1, t + n)</code></label>
+<label><input type="radio" name="q5"> <code>tailrec fun f(n: Int): Long = if (n &lt;= 1) 1 else n * f(n - 1)</code></label>
+</div>
+
+<h3>Missão final: o fatorial com <code>tailrec</code></h3>
+
+<div class="trykotlin" data-goal="semerro;;src:tailrec\s+fun\s+fatorial;;out:5 bolos: 120 maneiras;;out:10 bolos: 3628800 maneiras">
+<p class="try-task"><strong>Missão:</strong> reescreva o <code>fatorial</code> com um acumulador e marque-o com <code>tailrec</code>: <code>tailrec fun fatorial(n: Int, produto: Long = 1): Long</code>. No caso base (<code>n &lt;= 1</code>), devolva o <code>produto</code>; no passo, devolva <code>fatorial(n - 1, produto * n)</code>. O <code>main</code> não muda.</p>
+<pre class="script" data-file="main.kt">fun fatorial(n: Int): Long {
+    if (n &lt;= 1) {
+        return 1
+    }
+    return n * fatorial(n - 1)
+}
+
+fun main() {
+    println("5 bolos: ${fatorial(5)} maneiras")
+    println("10 bolos: ${fatorial(10)} maneiras")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">tailrec fun fatorial(n: Int, produto: Long = 1): Long {
+    if (n &lt;= 1) {
+        return produto
+    }
+    return fatorial(n - 1, produto * n)
+}
+
+fun main() {
+    println("5 bolos: ${fatorial(5)} maneiras")
+    println("10 bolos: ${fatorial(10)} maneiras")
+}
+</pre>
+</div>
+
+<p>No lab, o fatorial mostrou <code>5 bolos: 120 maneiras</code> e <code>10 bolos: 3628800 maneiras</code>. Se o <code>kotlinc</code> mostrar o aviso <code>recursive call is not a tail call</code>, a multiplicação ainda está fora do argumento.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma função recursiva chama a si mesma com um problema menor. Ela precisa de um <strong>caso base</strong>, que responde sem chamar a si mesma, e de um <strong>passo</strong> que chegue nele.</li>
+  <li>O tipo de retorno de uma função recursiva tem de ser escrito.</li>
+  <li>Cada chamada que espera fica na <strong>pilha de chamadas</strong>. Sem caso base, ou com recursão funda demais, a pilha enche e a JVM para com <code>java.lang.StackOverflowError</code> (código de saída 1), com a mesma linha <code>at</code> repetida.</li>
+  <li>Com um <strong>acumulador</strong>, a chamada recursiva vira a última coisa da função (chamada de cauda). Com <code>tailrec</code>, o <code>kotlinc</code> a transforma num laço e a profundidade deixa de importar.</li>
+  <li>Se a chamada não é de cauda, o <code>tailrec</code> não vale e o <code>kotlinc</code> avisa (<code>recursive call is not a tail call</code>).</li>
+  <li>Para contar e somar, um <code>for</code> costuma ser mais simples. Guarde a recursão para problemas que se dividem sozinhos em pedaços do mesmo tipo.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
