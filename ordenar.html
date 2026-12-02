@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin sorted e sortedBy — ordenando listas | Guia Kotlin</title>
+<meta name="description" content="Ordenar listas no Kotlin para quem nunca programou: sorted, sortedDescending, sortedBy, sortedByDescending, sortedWith com compareBy e thenBy (desempate), sort em lista mutável, reversed, textos com acento (Collator do português) e os erros reais do Kotlin 2.5 (sort numa List, cannot infer type, unused return value of 'sorted').">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Ordenando (sorted e sortedBy)</span></h1>
+
+<p class="intro">A Ana quer o ranking das notas da turma, do maior para o menor; a lista de chamada em ordem alfabética; os produtos da padaria do nome mais curto para o mais comprido. Tudo isso é <strong>ordenar</strong>: pôr os itens de uma lista numa ordem. O Kotlin tem uma família de funções para isso, e quase todas começam com <code>sorted</code> ("ordenado").</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>sorted</code> e <code>sortedDescending</code>: do menor para o maior, e o contrário.</li>
+  <li><code>sortedBy</code> e <code>sortedByDescending</code>: ordenar por uma regra (o tamanho do nome, o valor do número).</li>
+  <li><code>sortedWith(compareBy { … }.thenBy { … })</code>: um critério de desempate.</li>
+  <li><code>sort()</code>: ordenar a própria lista, quando ela é mutável.</li>
+  <li><code>reversed</code>: inverter a ordem, sem ordenar.</li>
+  <li>Por que <code>"Érica"</code> vai para o fim e como ordenar textos com acento do jeito do português.</li>
+  <li>Os erros reais: <code>sort</code> numa <code>List</code>, o <code>cannot infer type</code> do <code>compareBy</code> e o <code>sorted()</code> jogado fora.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a foto e o armário</h2>
+<p>Pense numa prateleira de pães. Há duas formas de "ver os pães em ordem":</p>
+<ul>
+  <li>tirar uma <strong>foto</strong> e arrumar a foto: a prateleira continua como estava. É o que faz o <code>sorted()</code>: devolve uma <strong>lista nova</strong>, ordenada, e não mexe na original;</li>
+  <li>arrumar a <strong>própria prateleira</strong>. É o que faz o <code>sort()</code>: muda a lista. Só funciona numa lista que pode mudar (<code>mutableListOf</code>).</li>
+</ul>
+<p>Regra de nome: com <code>-ed</code> no fim (<code>sorted</code>, <code>reversed</code>) = devolve uma cópia; sem <code>-ed</code> (<code>sort</code>, <code>reverse</code>) = muda a lista.</p>
+
+<hr>
+
+<h2>1. <code>sorted</code> e <code>sortedDescending</code></h2>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6, 7)
+    println(notas.sorted())
+    println(notas.sortedDescending())
+    println(notas)
+    val produtos = listOf("pão", "café", "bolo", "leite")
+    println(produtos.sorted())
+    println(produtos.sortedDescending())
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+[5, 6, 7, 8, 10]
+[10, 8, 7, 6, 5]
+[8, 5, 10, 6, 7]
+[bolo, café, leite, pão]
+[pão, leite, café, bolo]
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.sorted()</dt><dd>Uma lista nova, do menor para o maior (ordem <strong>crescente</strong>).</dd>
+  <dt>sortedDescending()</dt><dd>Do maior para o menor (ordem <strong>decrescente</strong>; <em>descending</em> = "descendo"). É o ranking.</dd>
+  <dt>println(notas) → [8, 5, 10, 6, 7]</dt><dd>A lista original continua na ordem em que foi escrita. O <code>sorted</code> fez uma cópia.</dd>
+  <dt>produtos.sorted()</dt><dd>Textos ficam em ordem alfabética, letra por letra: <code>bolo</code>, <code>café</code>, <code>leite</code>, <code>pão</code>. Mais à frente você vai ver que maiúsculas e acentos complicam isso.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:[10, 9, 7, 6, 4];;src:sorted">
+<p class="try-task"><strong>Missão:</strong> mostre o ranking das notas, da maior para a menor. Troque <code>println(notas)</code> por <code>println(notas.sortedDescending())</code>. Deve aparecer <code>[10, 9, 7, 6, 4]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas = listOf(7, 10, 4, 9, 6)
+    println(notas)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas = listOf(7, 10, 4, 9, 6)
+    println(notas.sortedDescending())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>sortedBy</code>: ordenar por uma regra</h2>
+<p>Às vezes a ordem não é a do próprio item, e sim de alguma coisa dele: o tamanho do nome, o número escrito num texto. O <code>sortedBy</code> ("ordenado por") recebe uma <a href="lambdas.html">lambda</a> que diz <strong>o que comparar</strong>.</p>
+
+<pre class="file" data-file="porregra.kt">fun main() {
+    val produtos = listOf("pão", "café", "bolo de milho", "sonho", "rosca")
+    println(produtos.sortedBy { it.length })
+    println(produtos.sortedByDescending { it.length })
+    val pedidos = listOf("12", "3", "100", "25")
+    println(pedidos.sorted())
+    println(pedidos.sortedBy { it.toInt() })
+}
+</pre>
+
+<pre class="term">$ kotlinc porregra.kt -include-runtime -d porregra.jar
+$ java -jar porregra.jar
+[pão, café, sonho, rosca, bolo de milho]
+[bolo de milho, sonho, rosca, café, pão]
+[100, 12, 25, 3]
+[3, 12, 25, 100]
+</pre>
+
+<dl class="anatomy">
+  <dt>sortedBy { it.length }</dt><dd>Compara os tamanhos (3, 4, 5, 5, 13), mas a lista nova tem os <strong>nomes</strong>, do mais curto para o mais comprido.</dd>
+  <dt>sonho antes de rosca</dt><dd>Os dois têm 5 letras. Quando a regra empata, o Kotlin mantém a ordem em que eles já estavam (<code>sonho</code> vinha antes). Isso tem nome: ordenação <strong>estável</strong>.</dd>
+  <dt>sortedByDescending { it.length }</dt><dd>A mesma regra, do maior para o menor.</dd>
+  <dt>pedidos.sorted() → [100, 12, 25, 3]</dt><dd>Parece errado, mas não é: são <strong>textos</strong>, e textos se comparam letra por letra. <code>"100"</code> começa com <code>1</code>, que vem antes de <code>2</code> e de <code>3</code>, então vai primeiro, como "abacate" vem antes de "bola".</dd>
+  <dt>sortedBy { it.toInt() }</dt><dd>Compara os <strong>números</strong> que os textos representam: <code>[3, 12, 25, 100]</code>. A lista continua de textos; só a comparação usa o <code>Int</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:[5, 20, 35, 120];;src:sortedBy">
+<p class="try-task"><strong>Missão:</strong> os valores das encomendas chegaram como texto e o <code>sorted()</code> pôs o <code>120</code> primeiro. Troque por <code>sortedBy { it.toInt() }</code>. Deve aparecer <code>[5, 20, 35, 120]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val encomendas = listOf("35", "120", "5", "20")
+    println(encomendas.sorted())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val encomendas = listOf("35", "120", "5", "20")
+    println(encomendas.sortedBy { it.toInt() })
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Desempate: <code>sortedWith</code>, <code>compareBy</code> e <code>thenBy</code></h2>
+<p>Ordenando os produtos pelo tamanho, vários empatam. A Ana quer que, no empate, eles fiquem em ordem alfabética. Para isso, monte um <strong>comparador</strong> com dois critérios e passe para o <code>sortedWith</code> ("ordenado com").</p>
+
+<pre class="file" data-file="desempate.kt">fun main() {
+    val produtos = listOf("sonho", "pão", "rosca", "café", "bolo", "mel")
+    println(produtos.sortedBy { it.length })
+    val porTamanhoENome = produtos.sortedWith(compareBy&lt;String&gt; { it.length }.thenBy { it })
+    println(porTamanhoENome)
+    val maioresPrimeiro = produtos.sortedWith(compareByDescending&lt;String&gt; { it.length }.thenBy { it })
+    println(maioresPrimeiro)
+    println(produtos.sortedWith(compareBy({ it.length }, { it })))
+}
+</pre>
+
+<pre class="term">$ kotlinc desempate.kt -include-runtime -d desempate.jar
+$ java -jar desempate.jar
+[pão, mel, café, bolo, sonho, rosca]
+[mel, pão, bolo, café, rosca, sonho]
+[rosca, sonho, bolo, café, mel, pão]
+[mel, pão, bolo, café, rosca, sonho]
+</pre>
+
+<dl class="anatomy">
+  <dt>sortedBy { it.length }</dt><dd>Só o tamanho: <code>pão</code> e <code>mel</code> empatam (3 letras) e ficam na ordem original.</dd>
+  <dt>compareBy&lt;String&gt; { it.length }</dt><dd>Cria um comparador ("quem vem antes?") que olha o tamanho. O <code>&lt;String&gt;</code> diz que ele compara textos (veja o erro de quando ele falta em <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>.thenBy { it }</dt><dd>"E depois por": só é usado quando o primeiro critério empata. Aqui, o próprio texto, em ordem alfabética. Por isso <code>mel</code> passou à frente de <code>pão</code>.</dd>
+  <dt>compareByDescending&lt;String&gt;</dt><dd>O primeiro critério ao contrário (maiores primeiro); o desempate continua de A a Z. Também existe <code>.thenByDescending { … }</code>.</dd>
+  <dt>compareBy({ it.length }, { it })</dt><dd>A forma curta: vários critérios, em ordem, separados por vírgula. O resultado é igual ao da segunda linha.</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>sort()</code>: ordenar a própria lista</h2>
+
+<pre class="file" data-file="mutavel.kt">fun main() {
+    val fila = mutableListOf("Duda", "Bia", "Caio")
+    fila.sort()
+    println(fila)
+    fila.sortDescending()
+    println(fila)
+    fila.sortBy { it.length }
+    println(fila)
+    val original = listOf(3, 1, 2)
+    val copia = original.sorted()
+    println(original)
+    println(copia)
+}
+</pre>
+
+<pre class="term">$ kotlinc mutavel.kt -include-runtime -d mutavel.jar
+$ java -jar mutavel.jar
+[Bia, Caio, Duda]
+[Duda, Caio, Bia]
+[Bia, Duda, Caio]
+[3, 1, 2]
+[1, 2, 3]
+</pre>
+
+<dl class="anatomy">
+  <dt>fila.sort()</dt><dd>Muda a própria <code>fila</code>: depois dele, ela está em ordem alfabética. Não devolve lista nenhuma.</dd>
+  <dt>sortDescending()</dt><dd>Muda a lista para a ordem decrescente.</dd>
+  <dt>sortBy { it.length }</dt><dd>Muda a lista, ordenando por uma regra. <code>Duda</code> e <code>Caio</code> empatam (4 letras) e ficam como estavam.</dd>
+  <dt>original.sorted()</dt><dd>Numa <code>List</code> comum (que não muda), use as versões com <code>-ed</code>: a original fica intacta e a cópia vem ordenada.</dd>
+</dl>
+
+<hr>
+
+<h2>5. <code>reversed</code>: inverter a ordem</h2>
+<p><code>reversed</code> ("invertido") não compara nada: só vira a lista de trás para a frente.</p>
+
+<pre class="file" data-file="inverter.kt">fun main() {
+    val chegada = listOf("Bia", "Duda", "Caio")
+    println(chegada.reversed())
+    println(chegada.sorted().reversed())
+    println(chegada.sortedDescending())
+    val numeros = mutableListOf(1, 2, 3)
+    numeros.reverse()
+    println(numeros)
+}
+</pre>
+
+<pre class="term">$ kotlinc inverter.kt -include-runtime -d inverter.jar
+$ java -jar inverter.jar
+[Caio, Duda, Bia]
+[Duda, Caio, Bia]
+[Duda, Caio, Bia]
+[3, 2, 1]
+</pre>
+
+<dl class="anatomy">
+  <dt>chegada.reversed()</dt><dd>A última a chegar vira a primeira: <code>[Caio, Duda, Bia]</code>. Não é ordem alfabética nenhuma.</dd>
+  <dt>sorted().reversed()</dt><dd>Ordenar e depois inverter dá o mesmo que <code>sortedDescending()</code>. Prefira o <code>sortedDescending()</code>: é uma chamada só e diz logo o que você quer.</dd>
+  <dt>numeros.reverse()</dt><dd>Sem o <code>-d</code>: inverte a própria lista mutável.</dd>
+</dl>
+
+<hr>
+
+<h2 id="acentos">6. Textos com acento e maiúsculas</h2>
+<p>O <code>sorted()</code> compara os textos pelo <strong>código</strong> de cada letra no computador (o Unicode). Nessa tabela, todas as maiúsculas vêm antes de todas as minúsculas, e as letras com acento vêm depois do <code>z</code>. Veja o que acontece com a lista de chamada:</p>
+
+<pre class="file" data-file="acentos.kt">import java.text.Collator
+import java.util.Locale
+
+fun main() {
+    val nomes = listOf("Érica", "bia", "Ana", "Zé", "álvaro", "Caio")
+    println(nomes.sorted())
+    println(nomes.sortedBy { it.lowercase() })
+    val portugues = Collator.getInstance(Locale.of("pt", "BR"))
+    println(nomes.sortedWith(portugues))
+}
+</pre>
+
+<pre class="term">$ kotlinc acentos.kt -include-runtime -d acentos.jar
+$ java -jar acentos.jar
+[Ana, Caio, Zé, bia, Érica, álvaro]
+[Ana, bia, Caio, Zé, álvaro, Érica]
+[álvaro, Ana, bia, Caio, Érica, Zé]
+</pre>
+
+<dl class="anatomy">
+  <dt>sorted()</dt><dd><code>Zé</code> antes de <code>bia</code> (maiúscula antes de minúscula) e <code>Érica</code> e <code>álvaro</code> no fim (acento depois do z). Nada disso é o que a Ana espera de uma lista de chamada.</dd>
+  <dt>sortedBy { it.lowercase() }</dt><dd>Compara tudo em minúsculas: resolve o <code>bia</code>, mas os nomes com acento continuam no fim.</dd>
+  <dt>import java.text.Collator</dt><dd>O <code>Collator</code> ("ordenador") vem do Java e conhece as regras de ordem de cada idioma. Os <code>import</code> no topo do arquivo trazem as duas classes do Java que o programa usa.</dd>
+  <dt>Locale.of("pt", "BR")</dt><dd>O idioma: português (<code>pt</code>) do Brasil (<code>BR</code>). Com ele, <code>á</code> conta como <code>a</code> e <code>É</code> como <code>e</code>.</dd>
+  <dt>sortedWith(portugues)</dt><dd>O <code>Collator</code> é um comparador, então entra no <code>sortedWith</code>. Agora sim: <code>álvaro</code>, <code>Ana</code>, <code>bia</code>, <code>Caio</code>, <code>Érica</code>, <code>Zé</code>.</dd>
+</dl>
+
+<div class="tip"><strong>Dica:</strong> você pode encontrar <code>Locale("pt", "BR")</code> em textos mais antigos. No JDK 25 esse jeito está marcado como velho, e o <code>kotlinc</code> avisa: <code>warning: 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.</code> O programa roda igual, mas prefira <code>Locale.of("pt", "BR")</code>.</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Lista que não muda (<code>List</code>): devolve cópia</th><th>Lista mutável: muda ela mesma</th></tr>
+<tr><td>do menor para o maior</td><td><code>sorted()</code></td><td><code>sort()</code></td></tr>
+<tr><td>do maior para o menor</td><td><code>sortedDescending()</code></td><td><code>sortDescending()</code></td></tr>
+<tr><td>por uma regra</td><td><code>sortedBy { … }</code></td><td><code>sortBy { … }</code></td></tr>
+<tr><td>por uma regra, do maior para o menor</td><td><code>sortedByDescending { … }</code></td><td><code>sortByDescending { … }</code></td></tr>
+<tr><td>com desempate (ou um <code>Collator</code>)</td><td><code>sortedWith(compareBy&lt;T&gt; { … }.thenBy { … })</code></td><td><code>sortWith(…)</code></td></tr>
+<tr><td>de trás para a frente, sem ordenar</td><td><code>reversed()</code></td><td><code>reverse()</code></td></tr>
+</table>
+</div>
+<p>Qual escolher: use as versões com <code>-ed</code> sempre que der. Elas funcionam em qualquer lista e não mudam a original, o que evita surpresas em outra parte do programa que usa a mesma lista. Use <code>sort()</code> quando a lista já é mutável e você quer de propósito que ela fique ordenada.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>sort()</code> numa lista que não muda</strong>
+<pre class="file" data-file="sortlista.kt">fun main() {
+    val notas = listOf(8, 5, 10)
+    notas.sort()
+    println(notas)
+}
+</pre>
+<pre class="term">$ kotlinc sortlista.kt -include-runtime -d sortlista.jar
+sortlista.kt:3:11: error: unresolved reference 'sort' on receiver of type 'List&lt;Int&gt;'.
+    notas.sort()
+          ^^^^
+$ echo $?
+1
+</pre>
+<p>"Referência não encontrada: <code>sort</code> num valor do tipo <code>List&lt;Int&gt;</code>." O <code>listOf</code> cria uma lista que só se lê (veja <a href="listas-metodos.html">Métodos de Lista</a>), e o <code>sort()</code> só existe para listas mutáveis, porque ele muda a lista. <strong>Como consertar:</strong> guarde uma cópia ordenada, <code>val ordenadas = notas.sorted()</code>, ou crie a lista com <code>mutableListOf</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou o resultado do <code>sort()</code></strong>
+<pre class="file" data-file="sortunit.kt">fun main() {
+    val fila = mutableListOf("Duda", "Bia", "Caio")
+    val ordenada = fila.sort()
+    println(ordenada)
+}
+</pre>
+<pre class="term">$ kotlinc sortunit.kt -include-runtime -d sortunit.jar
+$ java -jar sortunit.jar
+kotlin.Unit
+</pre>
+<p>Sem erro e sem aviso. O <code>sort()</code> ordena a <code>fila</code> e devolve <code>Unit</code> ("nada"); o <code>println</code> de um <code>Unit</code> mostra <code>kotlin.Unit</code>. <strong>Como consertar:</strong> ou <code>fila.sort()</code> numa linha e <code>println(fila)</code> na outra, ou <code>val ordenada = fila.sorted()</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Ordenou e jogou fora</strong>
+<pre class="file" data-file="naoguardou.kt">fun main() {
+    val notas = listOf(8, 5, 10)
+    notas.sorted()
+    println(notas)
+}
+</pre>
+<pre class="term">$ kotlinc naoguardou.kt -include-runtime -d naoguardou.jar
+naoguardou.kt:3:11: warning: unused return value of 'sorted'.
+    notas.sorted()
+          ^^^^^^
+$ java -jar naoguardou.jar
+[8, 5, 10]
+</pre>
+<p>O erro do lado oposto: o <code>sorted()</code> fez a cópia ordenada e ninguém a guardou. O <code>kotlinc</code> avisa: "valor devolvido pelo <code>sorted</code> não foi usado". É só um aviso, então o programa roda e mostra a lista fora de ordem. <strong>Como consertar:</strong> <code>println(notas.sorted())</code>, ou guarde numa variável.</p>
+</div>
+
+<div class="cenario">
+<strong><code>compareBy</code> sem o tipo, antes do <code>thenBy</code></strong>
+<pre class="file" data-file="semtipo.kt">fun main() {
+    val produtos = listOf("sonho", "pão", "mel")
+    println(produtos.sortedWith(compareBy { it.length }.thenBy { it }))
+}
+</pre>
+<pre class="term">$ kotlinc semtipo.kt -include-runtime -d semtipo.jar
+semtipo.kt:3:33: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    println(produtos.sortedWith(compareBy { it.length }.thenBy { it }))
+                                ^^^^^^^^^
+semtipo.kt:3:43: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    println(produtos.sortedWith(compareBy { it.length }.thenBy { it }))
+                                          ^^^^^^^^^^^^^
+semtipo.kt:3:48: error: unresolved reference 'length'.
+    println(produtos.sortedWith(compareBy { it.length }.thenBy { it }))
+                                               ^^^^^^
+$ echo $?
+1
+</pre>
+<p>Três erros, uma causa só.</p>
+<ul>
+  <li><code>cannot infer type for type parameter 'T'. Specify it explicitly.</code>: "não consegui descobrir o tipo <code>T</code>; escreva-o você". O <code>compareBy</code> serve para comparar qualquer coisa, e o <code>T</code> é "o tipo das coisas comparadas". Como o <code>.thenBy</code> vem logo depois, o Kotlin monta o comparador antes de saber que ele vai para uma lista de <code>String</code>.</li>
+  <li>O mesmo erro de novo, na coluna 43, apontando o <code>{ it.length }</code>.</li>
+  <li><code>unresolved reference 'length'</code>: sem saber o tipo do <code>it</code>, o Kotlin não sabe se ele tem <code>length</code>.</li>
+</ul>
+<p><strong>Como consertar:</strong> diga o tipo, <code>compareBy&lt;String&gt; { it.length }.thenBy { it }</code>. Sozinho, sem o <code>.thenBy</code>, <code>sortedWith(compareBy { it.length })</code> compila: aí o Kotlin descobre o tipo pela lista.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>sorted()</code></td><td>Cópia em ordem crescente</td><td><code>listOf(8, 5, 10).sorted()</code> → <code>[5, 8, 10]</code></td></tr>
+<tr><td><code>sortedDescending()</code></td><td>Cópia em ordem decrescente</td><td><code>listOf(4, 9, 2).sortedDescending()</code> → <code>[9, 4, 2]</code></td></tr>
+<tr><td><code>sortedBy { … }</code></td><td>Cópia ordenada por uma regra</td><td><code>listOf("bolo", "pão", "sonho").sortedBy { it.length }</code> → <code>[pão, bolo, sonho]</code></td></tr>
+<tr><td><code>sortedByDescending { … }</code></td><td>Idem, do maior para o menor</td><td><code>produtos.sortedByDescending { it.length }</code></td></tr>
+<tr><td><code>sortedWith(…)</code></td><td>Cópia ordenada por um comparador</td><td><code>sortedWith(compareBy&lt;String&gt; { it.length }.thenBy { it })</code></td></tr>
+<tr><td><code>compareBy</code> / <code>compareByDescending</code></td><td>Cria um comparador</td><td><code>compareBy&lt;String&gt; { it.length }</code></td></tr>
+<tr><td><code>thenBy</code> / <code>thenByDescending</code></td><td>Critério de desempate</td><td><code>.thenBy { it }</code></td></tr>
+<tr><td><code>reversed()</code></td><td>Cópia de trás para a frente</td><td><code>listOf(1, 3, 2).reversed()</code> → <code>[2, 3, 1]</code></td></tr>
+<tr><td><code>sort()</code>, <code>sortBy</code>, <code>sortDescending()</code>, <code>reverse()</code></td><td>Mudam a própria lista mutável</td><td><code>fila.sort()</code></td></tr>
+<tr><td><code>Collator.getInstance(Locale.of("pt", "BR"))</code></td><td>Comparador de textos do português</td><td><code>nomes.sortedWith(portugues)</code></td></tr>
+</table>
+</div>
+<p>Arrays têm as mesmas funções (veja <a href="arrays.html">Arrays</a>). A lista completa fica em <a href="ref-colecoes.html">Funções de List, Set e Map</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para ordenar os produtos do nome mais curto para o mais comprido:</p>
+<div class="ex-code">val curtos = produtos.<input data-answer="sortedBy" aria-label="nome da função"> { it.length }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(listOf("10", "9", "100").sorted())
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[10, 100, 9]" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    println(listOf(1, 3, 2).reversed())
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[2, 3, 1]" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>val fila = listOf("Duda", "Bia")</code>, qual linha <strong>não compila</strong>?</p>
+<label><input type="radio" name="q4"> <code>println(fila.sorted())</code></label>
+<label><input type="radio" name="q4"> <code>fila.sort()</code></label>
+<label><input type="radio" name="q4"> <code>println(fila.sortedDescending())</code></label>
+<label><input type="radio" name="q4"> <code>println(fila.reversed())</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que mostra <code>println(listOf("bia", "Caio", "Ana").sorted())</code>?</p>
+<label><input type="radio" name="q5"> <code>[Ana, bia, Caio]</code></label>
+<label><input type="radio" name="q5"> <code>[Ana, Caio, bia]</code></label>
+<label><input type="radio" name="q5"> <code>[bia, Ana, Caio]</code></label>
+<label><input type="radio" name="q5"> <code>[Caio, bia, Ana]</code></label>
+</div>
+
+<h3>Missão final: a lista de chamada</h3>
+
+<div class="trykotlin" data-goal="out:[Lu, Ana, Bia, Caio, Duda];;src:thenBy">
+<p class="try-task"><strong>Missão:</strong> a professora quer a chamada pelos nomes mais curtos primeiro e, no empate, em ordem alfabética. Hoje o programa só olha o tamanho, e <code>Bia</code> fica antes de <code>Ana</code>. Troque o <code>sortedBy { it.length }</code> por <code>sortedWith(compareBy&lt;String&gt; { it.length }.thenBy { it })</code>. Deve aparecer <code>[Lu, Ana, Bia, Caio, Duda]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nomes = listOf("Duda", "Bia", "Caio", "Ana", "Lu")
+    println(nomes.sortedBy { it.length })
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nomes = listOf("Duda", "Bia", "Caio", "Ana", "Lu")
+    println(nomes.sortedWith(compareBy&lt;String&gt; { it.length }.thenBy { it }))
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>[Lu, Ana, Bia, Caio, Duda]</code>: <code>Lu</code> tem 2 letras; <code>Ana</code> e <code>Bia</code> têm 3 e foram desempatadas pelo nome; <code>Caio</code> e <code>Duda</code>, com 4, também.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>sorted()</code> e <code>sortedDescending()</code> devolvem uma cópia ordenada; a lista original não muda.</li>
+  <li><code>sortedBy { … }</code> ordena por uma regra; no empate, a ordem original fica (ordenação estável).</li>
+  <li>Para desempatar, <code>sortedWith(compareBy&lt;String&gt; { … }.thenBy { … })</code>; sem o <code>&lt;String&gt;</code>, dá <code>cannot infer type</code>.</li>
+  <li><code>sort()</code>, <code>sortBy</code> e <code>reverse()</code> mudam a própria lista e só existem em listas mutáveis.</li>
+  <li><code>reversed()</code> inverte sem ordenar; <code>sortedDescending()</code> é melhor que <code>sorted().reversed()</code>.</li>
+  <li>Textos são comparados pelo código das letras: maiúsculas antes de minúsculas e acentos depois do z. Para o português, use <code>sortedWith(Collator.getInstance(Locale.of("pt", "BR")))</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
