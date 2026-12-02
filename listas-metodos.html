@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Métodos de Lista — add, remove, contains, indexOf, joinToString | Guia Kotlin</title>
+<meta name="description" content="Os métodos de lista do Kotlin para quem nunca programou: add, addAll, remove, removeAt, clear, contains e in, indexOf, first e last, isEmpty, subList, take e drop, os operadores + e -, joinToString, e os erros reais do Kotlin 2.5 (first em lista vazia, removeAt fora da lista, subList, ConcurrentModificationException, resultado do + que ninguém guardou).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Métodos de Lista</span></h1>
+
+<p class="intro">Na aula de <a href="listas.html">Listas</a> você criou listas, pegou itens pela posição e usou o <code>add</code>. Uma lista sabe fazer muito mais: tirar itens, procurar, dizer quem é o primeiro e o último, cortar um pedaço, juntar tudo num texto. São os <strong>métodos</strong> da lista, que você chama com um ponto, <code>lista.metodo()</code>, como os <a href="strings-metodos.html">métodos de String</a>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Pôr itens: <code>add()</code>, <code>add(posição, item)</code> e <code>addAll()</code>.</li>
+  <li>Tirar itens: <code>remove()</code>, <code>removeAt()</code> e <code>clear()</code>.</li>
+  <li>Procurar: <code>contains()</code>, <code>in</code> e <code>indexOf()</code>.</li>
+  <li>As pontas: <code>first()</code>, <code>last()</code>, <code>isEmpty()</code> e <code>firstOrNull()</code>.</li>
+  <li>Pedaços: <code>subList()</code>, <code>take()</code> e <code>drop()</code>.</li>
+  <li>Listas novas com <code>+</code> e <code>-</code>, e a lista virando texto com <code>joinToString()</code>.</li>
+  <li>Os erros reais: <code>first()</code> numa lista vazia, <code>removeAt</code> fora da lista, o <code>+</code> que ninguém guardou e remover dentro do <code>for</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: quem pode mudar, e quem só olha</h2>
+<p>Os métodos desta aula são de dois tipos. Uns <strong>mudam</strong> a lista: põem, tiram, apagam. Esses só existem na lista mutável (<code>mutableListOf</code>), como o caderno a lápis da aula anterior. Os outros só <strong>olham</strong> a lista e respondem uma pergunta ("tem café?", "quem é o primeiro?") ou devolvem uma lista <strong>nova</strong>. Esses funcionam nas duas, <code>listOf</code> e <code>mutableListOf</code>, e nunca mexem na original.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mudam a lista (só <code>mutableListOf</code>)</th><th>Só olham ou fazem uma nova (as duas)</th></tr>
+<tr><td><code>add</code>, <code>addAll</code>, <code>remove</code>, <code>removeAt</code>, <code>removeAll</code>, <code>clear</code>, <code>+=</code>, <code>-=</code></td><td><code>contains</code>, <code>indexOf</code>, <code>first</code>, <code>last</code>, <code>isEmpty</code>, <code>subList</code>, <code>take</code>, <code>drop</code>, <code>+</code>, <code>-</code>, <code>joinToString</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>1. Pondo itens: <code>add</code> e <code>addAll</code></h2>
+
+<pre class="file" data-file="adicionar.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite")
+    pedido.add("café")
+    println(pedido)
+    pedido.add(0, "sonho")
+    println(pedido)
+    pedido.addAll(listOf("bolo", "broa"))
+    println(pedido)
+    println(pedido.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc adicionar.kt -include-runtime -d adicionar.jar
+$ java -jar adicionar.jar
+[pão, leite, café]
+[sonho, pão, leite, café]
+[sonho, pão, leite, café, bolo, broa]
+6
+</pre>
+
+<dl class="anatomy">
+  <dt>add("café")</dt><dd>"Adicionar": põe o item no <strong>fim</strong> da lista.</dd>
+  <dt>add(0, "sonho")</dt><dd>Com dois valores, o primeiro é a <strong>posição</strong>: o sonho entra na posição 0, o começo, e todo mundo anda uma casa para a direita.</dd>
+  <dt>addAll(listOf("bolo", "broa"))</dt><dd>"Adicionar todos": põe no fim todos os itens de outra lista, na ordem dela.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Tirando itens: <code>remove</code>, <code>removeAt</code> e <code>clear</code></h2>
+
+<pre class="file" data-file="remover.kt">fun main() {
+    val pedido = mutableListOf("sonho", "pão", "leite", "café", "pão")
+    println(pedido.remove("pão"))
+    println(pedido)
+    println(pedido.remove("bolo"))
+    val tirado = pedido.removeAt(0)
+    println(tirado)
+    println(pedido)
+    pedido.clear()
+    println(pedido)
+}
+</pre>
+
+<pre class="term">$ kotlinc remover.kt -include-runtime -d remover.jar
+$ java -jar remover.jar
+true
+[sonho, leite, café, pão]
+false
+sonho
+[leite, café, pão]
+[]
+</pre>
+
+<dl class="anatomy">
+  <dt>remove("pão") → true</dt><dd>"Remover": tira o item com esse <strong>valor</strong> e devolve <code>true</code> ("consegui"). Repare que só o <strong>primeiro</strong> pão saiu; o do fim ficou.</dd>
+  <dt>remove("bolo") → false</dt><dd>Não havia bolo: nada muda e o <code>remove</code> devolve <code>false</code>. Não é erro.</dd>
+  <dt>removeAt(0)</dt><dd>"Remover na posição": tira o item da posição 0 e <strong>devolve o item tirado</strong>. Guardamos em <code>tirado</code>: era o <code>sonho</code>.</dd>
+  <dt>clear()</dt><dd>"Limpar": tira tudo. A lista continua existindo, vazia: <code>[]</code>.</dd>
+</dl>
+
+<div class="warning"><strong>Lista de números: valor ou posição?</strong> Numa lista de <code>Int</code>, o <code>remove(2)</code> tira o <strong>valor</strong> 2, e o <code>removeAt(2)</code> tira o que está na <strong>posição</strong> 2. Leia sempre o nome inteiro do método antes de usar.
+<pre class="file" data-file="numeros.kt">fun main() {
+    val senhas = mutableListOf(10, 20, 30, 2)
+    senhas.remove(2)
+    println(senhas)
+    senhas.removeAt(2)
+    println(senhas)
+}
+</pre>
+<pre class="term">$ kotlinc numeros.kt -include-runtime -d numeros.jar
+$ java -jar numeros.jar
+[10, 20, 30]
+[10, 20]
+</pre>
+</div>
+
+<div class="trykotlin" data-goal="out:[pão, leite, manteiga]">
+<p class="try-task"><strong>Missão:</strong> a Ana quer o pão no <strong>começo</strong> da lista, e desistiu do café. Ponha <code>"pão"</code> na posição 0 com <code>add(0, …)</code> e tire o <code>"café"</code> com <code>remove</code>. Deve sair <code>[pão, leite, manteiga]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val compras = mutableListOf("leite", "café", "manteiga")
+    compras.add("pão")
+    println(compras)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compras = mutableListOf("leite", "café", "manteiga")
+    compras.add(0, "pão")
+    compras.remove("café")
+    println(compras)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Procurando: <code>contains</code>, <code>in</code> e <code>indexOf</code></h2>
+
+<pre class="file" data-file="procurar.kt">fun main() {
+    val compras = listOf("pão", "leite", "café", "pão")
+    println(compras.contains("café"))
+    println("bolo" in compras)
+    println("bolo" !in compras)
+    println(compras.indexOf("pão"))
+    println(compras.lastIndexOf("pão"))
+    println(compras.indexOf("bolo"))
+}
+</pre>
+
+<pre class="term">$ kotlinc procurar.kt -include-runtime -d procurar.jar
+$ java -jar procurar.jar
+true
+false
+true
+0
+3
+-1
+</pre>
+
+<dl class="anatomy">
+  <dt>contains("café")</dt><dd>"Contém?": <code>true</code> se o item está na lista.</dd>
+  <dt>"bolo" in compras</dt><dd>A mesma pergunta, escrita como se lê: "bolo <strong>em</strong> compras?". É o jeito preferido no Kotlin. O <code>!in</code> é o contrário: "não está em".</dd>
+  <dt>indexOf("pão") → 0</dt><dd>"Índice de": a posição da <strong>primeira</strong> vez que o item aparece.</dd>
+  <dt>lastIndexOf("pão") → 3</dt><dd>A posição da <strong>última</strong> vez.</dd>
+  <dt>indexOf("bolo") → -1</dt><dd>Não achou: <code>-1</code>, uma posição que não existe. Confira o <code>-1</code> antes de usar o resultado como posição.</dd>
+</dl>
+
+<hr>
+
+<h2>4. As pontas: <code>first</code>, <code>last</code> e <code>isEmpty</code></h2>
+
+<pre class="file" data-file="pontas.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    println(fila.first())
+    println(fila.last())
+    println(fila.isEmpty())
+    println(fila.isNotEmpty())
+    val vazia = listOf&lt;String&gt;()
+    println(vazia.isEmpty())
+    println(vazia.firstOrNull())
+    println(vazia.lastOrNull() ?: "ninguém")
+}
+</pre>
+
+<pre class="term">$ kotlinc pontas.kt -include-runtime -d pontas.jar
+$ java -jar pontas.jar
+Bia
+Duda
+false
+true
+true
+null
+ninguém
+</pre>
+
+<dl class="anatomy">
+  <dt>first() / last()</dt><dd>"Primeiro" e "último": o mesmo que <code>fila[0]</code> e <code>fila[fila.lastIndex]</code>, mais fácil de ler.</dd>
+  <dt>isEmpty() / isNotEmpty()</dt><dd>"Está vazia?" e "não está vazia?". Leia como uma pergunta: <code>if (fila.isEmpty())</code>. É mais claro que <code>fila.size == 0</code>.</dd>
+  <dt>firstOrNull() / lastOrNull()</dt><dd>Numa lista vazia não há primeiro nem último. O <code>first()</code> para o programa (veja em <a href="#errado">Quando dá errado</a>); o <code>firstOrNull()</code> devolve <code>null</code>, e o <a href="elvis.html">Elvis</a> (<code>?:</code>) escolhe o valor que vai no lugar.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Pedaços: <code>subList</code>, <code>take</code> e <code>drop</code></h2>
+
+<pre class="file" data-file="pedacos.kt">fun main() {
+    val semana = listOf("seg", "ter", "qua", "qui", "sex", "sáb")
+    println(semana.subList(1, 4))
+    println(semana.subList(0, 2))
+    println(semana.take(3))
+    println(semana.drop(4))
+    println(semana.takeLast(2))
+}
+</pre>
+
+<pre class="term">$ kotlinc pedacos.kt -include-runtime -d pedacos.jar
+$ java -jar pedacos.jar
+[ter, qua, qui]
+[seg, ter]
+[seg, ter, qua]
+[sex, sáb]
+[sex, sáb]
+</pre>
+
+<dl class="anatomy">
+  <dt>subList(1, 4)</dt><dd>"Sublista": da posição 1 <strong>até antes</strong> da 4, ou seja, 1, 2 e 3. Igual ao <code>substring</code> dos textos: o fim nunca entra.</dd>
+  <dt>take(3) / drop(4)</dt><dd>"Pegar" os 3 primeiros / "largar" os 4 primeiros e ficar com o resto.</dd>
+  <dt>takeLast(2)</dt><dd>Os 2 últimos.</dd>
+</dl>
+<p>A diferença: o <code>subList</code> para o programa se você pedir além do fim; o <code>take</code> pega <strong>até</strong> aquela quantidade e não reclama se a lista for menor.</p>
+
+<hr>
+
+<h2>6. Listas novas com <code>+</code> e <code>-</code></h2>
+<p>O <code>+</code> e o <code>-</code> não mudam a lista: eles fazem uma lista <strong>nova</strong>, com um item a mais ou a menos. Por isso funcionam até no <code>listOf</code>.</p>
+
+<pre class="file" data-file="maismenos.kt">fun main() {
+    val compras = listOf("pão", "leite")
+    val mais = compras + "café"
+    println(mais)
+    println(compras)
+    println(compras + listOf("bolo", "broa"))
+    println(mais - "leite")
+    println(listOf("pão", "leite", "pão") - "pão")
+    val pedido = mutableListOf("sonho")
+    pedido += "pão"
+    pedido -= "sonho"
+    println(pedido)
+}
+</pre>
+
+<pre class="term">$ kotlinc maismenos.kt -include-runtime -d maismenos.jar
+$ java -jar maismenos.jar
+[pão, leite, café]
+[pão, leite]
+[pão, leite, bolo, broa]
+[pão, café]
+[leite, pão]
+[pão]
+</pre>
+
+<dl class="anatomy">
+  <dt>compras + "café"</dt><dd>Uma lista nova, com o café no fim. Guardamos em <code>mais</code>.</dd>
+  <dt>println(compras) → [pão, leite]</dt><dd>A prova: a original não mudou.</dd>
+  <dt>compras + listOf(…)</dt><dd>Juntar duas listas: os itens da segunda vêm depois.</dd>
+  <dt>mais - "leite"</dt><dd>Uma lista nova sem o leite.</dd>
+  <dt>[leite, pão]</dt><dd>O <code>-</code> com um item só tira a <strong>primeira</strong> vez que ele aparece, como o <code>remove</code>.</dd>
+  <dt>pedido += "pão" / pedido -= "sonho"</dt><dd>Numa lista mutável, o <code>+=</code> e o <code>-=</code> mudam a própria lista: são o <code>add</code> e o <code>remove</code> escritos como na <a href="atribuicao.html">atribuição</a>.</dd>
+</dl>
+
+<hr>
+
+<h2>7. A lista virando texto: <code>joinToString</code></h2>
+<p>O <code>println(lista)</code> mostra os colchetes, que são bons para conferir o programa, mas feios para a cliente. O <code>joinToString</code> ("juntar num texto") monta o texto do jeito que você quiser:</p>
+
+<pre class="file" data-file="juntar.kt">fun main() {
+    val compras = listOf("pão", "leite", "café")
+    println(compras.joinToString())
+    println(compras.joinToString(" | "))
+    println(compras.joinToString("\n"))
+    println(compras.joinToString(", ", "Levar: ", "."))
+    println(compras.joinToString(separator = " e ", prefix = "[", postfix = "]"))
+    val precos = listOf(0.8, 5.5, 12.0)
+    println(precos.joinToString(" + ") { "R$ $it" })
+}
+</pre>
+
+<pre class="term">$ kotlinc juntar.kt -include-runtime -d juntar.jar
+$ java -jar juntar.jar
+pão, leite, café
+pão | leite | café
+pão
+leite
+café
+Levar: pão, leite, café.
+[pão e leite e café]
+R$ 0.8 + R$ 5.5 + R$ 12.0
+</pre>
+
+<dl class="anatomy">
+  <dt>joinToString()</dt><dd>Sem nada: os itens separados por vírgula e espaço, sem colchetes.</dd>
+  <dt>joinToString(" | ")</dt><dd>O primeiro valor é o <strong>separador</strong>, o que vai entre um item e outro.</dd>
+  <dt>joinToString("\n")</dt><dd>Separar com uma quebra de linha: um item por linha.</dd>
+  <dt>joinToString(", ", "Levar: ", ".")</dt><dd>O segundo e o terceiro valores são o <strong>prefixo</strong> (o que vem antes de tudo) e o <strong>sufixo</strong> (o que vem depois de tudo).</dd>
+  <dt>separator = …, prefix = …, postfix = …</dt><dd>Os mesmos três, com os nomes escritos (<a href="argumentos-nomeados.html">argumentos nomeados</a>): mais fácil de ler.</dd>
+  <dt>{ "R$ $it" }</dt><dd>Uma <a href="lambdas.html">lambda</a> no fim diz como cada item vira texto; o <code>it</code> é o item. Repare que <code>0.8</code> saiu com ponto: o <code>toString</code> de um <code>Double</code> não usa a vírgula do Brasil. Para mostrar <code>R$ 0,80</code>, use o <a href="format.html">format</a>: <code>{ "R$ %.2f".format(it) }</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:pão / leite / café;;src:joinToString">
+<p class="try-task"><strong>Missão:</strong> a etiqueta da sacola não pode ter colchetes. Use <code>joinToString</code> com o separador <code>" / "</code> para sair <code>pão / leite / café</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val sacola = listOf("pão", "leite", "café")
+    println(sacola)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val sacola = listOf("pão", "leite", "café")
+    println(sacola.joinToString(" / "))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Quero…</th><th>Use</th><th>Também funciona</th></tr>
+<tr><td>Saber se tem o item</td><td><code>"café" in lista</code></td><td><code>lista.contains("café")</code>, <code>lista.indexOf("café") != -1</code></td></tr>
+<tr><td>O primeiro / o último</td><td><code>lista.first()</code> / <code>lista.last()</code></td><td><code>lista[0]</code> / <code>lista[lista.lastIndex]</code></td></tr>
+<tr><td>Saber se está vazia</td><td><code>lista.isEmpty()</code></td><td><code>lista.size == 0</code></td></tr>
+<tr><td>Pôr no fim (mutável)</td><td><code>lista.add(x)</code></td><td><code>lista += x</code></td></tr>
+<tr><td>Uma lista nova com mais um item</td><td><code>lista + x</code></td><td>—</td></tr>
+<tr><td>Os primeiros itens</td><td><code>lista.take(3)</code></td><td><code>lista.subList(0, 3)</code> (este para o programa se faltar item)</td></tr>
+<tr><td>Mostrar para a cliente</td><td><code>lista.joinToString(", ")</code></td><td>um <code>for</code> com <code>print</code></td></tr>
+</table>
+</div>
+<p><strong>Qual usar:</strong> a forma da primeira coluna é a mais curta e a que diz melhor o que você quer. Quando a lista pode estar vazia, prefira os que não param o programa: <code>firstOrNull()</code>, <code>getOrNull()</code>, <code>take()</code>.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong><code>first()</code> numa lista vazia</strong>
+<pre class="file" data-file="e_first.kt">fun main() {
+    val fila = mutableListOf&lt;String&gt;()
+    println(fila.first())
+}
+</pre>
+<pre class="term">$ kotlinc e_first.kt -include-runtime -d e_first.jar
+$ java -jar e_first.jar
+Exception in thread "main" java.util.NoSuchElementException: List is empty.
+	at kotlin.collections.CollectionsKt___CollectionsKt.first(_Collections.kt:226)
+	at E_firstKt.main(e_first.kt:3)
+	at E_firstKt.main(e_first.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.util.NoSuchElementException: List is empty.</dt><dd>"Exceção de elemento que não existe: a lista está vazia." Não há primeiro numa fila sem ninguém.</dd>
+  <dt>at kotlin.collections…first(_Collections.kt:226)</dt><dd>O erro foi descoberto dentro do <code>first</code>, na biblioteca do Kotlin.</dd>
+  <dt>at E_firstKt.main(e_first.kt:3)</dt><dd>A linha do seu programa. O <code>java</code> terminou com código 1.</dd>
+</dl>
+<p><strong>Como consertar:</strong> confira antes (<code>if (fila.isNotEmpty())</code>) ou use <code>fila.firstOrNull() ?: "ninguém"</code>. O <code>last()</code> dá o mesmo erro.</p>
+</div>
+
+<div class="cenario">
+<strong><code>removeAt</code> numa posição que não existe</strong>
+<pre class="file" data-file="e_removeat.kt">fun main() {
+    val pedido = mutableListOf("pão", "leite")
+    pedido.removeAt(2)
+}
+</pre>
+<pre class="term">$ kotlinc e_removeat.kt -include-runtime -d e_removeat.jar
+$ java -jar e_removeat.jar
+Exception in thread "main" java.lang.IndexOutOfBoundsException: Index 2 out of bounds for length 2
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:365)
+	at java.base/java.util.ArrayList.remove(ArrayList.java:552)
+	at E_removeatKt.main(e_removeat.kt:3)
+	at E_removeatKt.main(e_removeat.kt)
+</pre>
+<p>"Índice 2 fora dos limites para o comprimento 2." A lista tem as posições 0 e 1. O <code>at java.util.ArrayList.remove</code> mostra que o erro saiu do <code>removeAt</code> (a lista mutável do Kotlin é um <code>ArrayList</code> do Java). <strong>Como consertar:</strong> use posições de <code>0</code> até <code>lastIndex</code>, ou, se você sabe o valor, <code>remove("leite")</code>, que só devolve <code>false</code> quando não acha.</p>
+</div>
+
+<div class="cenario">
+<strong><code>subList</code> além do fim</strong>
+<pre class="file" data-file="e_sub.kt">fun main() {
+    val semana = listOf("seg", "ter", "qua")
+    println(semana.subList(1, 5))
+}
+</pre>
+<pre class="term">$ kotlinc e_sub.kt -include-runtime -d e_sub.jar
+$ java -jar e_sub.jar
+Exception in thread "main" java.lang.IndexOutOfBoundsException: toIndex = 5
+	at java.base/java.util.AbstractList.subListRangeCheck(AbstractList.java:509)
+	at java.base/java.util.AbstractList.subList(AbstractList.java:499)
+	at E_subKt.main(e_sub.kt:3)
+	at E_subKt.main(e_sub.kt)
+</pre>
+<p>"Índice fora dos limites: <code>toIndex = 5</code>" (o "índice final" é 5, e a lista só tem 3 itens). <strong>Como consertar:</strong> <code>semana.drop(1).take(4)</code> pega o que houver, sem parar o programa.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou o <code>+</code> e não guardou</strong>
+<pre class="file" data-file="e_mais.kt">fun main() {
+    val compras = listOf("pão", "leite")
+    compras + "café"
+    println(compras)
+}
+</pre>
+<pre class="term">$ kotlinc e_mais.kt -include-runtime -d e_mais.jar
+e_mais.kt:3:13: warning: unused return value of 'plus'.
+    compras + "café"
+            ^
+$ java -jar e_mais.jar
+[pão, leite]
+</pre>
+<p>"Valor de retorno não usado de <code>plus</code>" (<code>plus</code>, "mais", é o nome do operador <code>+</code>). O <code>+</code> fez uma lista nova com o café, e ninguém a guardou. É só um aviso: o programa roda, e a lista continua <code>[pão, leite]</code>. <strong>Como consertar:</strong> guarde a lista nova (<code>val nova = compras + "café"</code>) ou, para mudar a própria lista, use <code>mutableListOf</code> com <code>add</code> ou <code>+=</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Remover dentro do <code>for</code> que percorre a lista</strong>
+<pre class="file" data-file="e_for.kt">fun main() {
+    val pedido = mutableListOf("pão", "queimado", "leite", "café")
+    for (item in pedido) {
+        if (item == "queimado") {
+            pedido.remove(item)
+        }
+    }
+    println(pedido)
+}
+</pre>
+<pre class="term">$ kotlinc e_for.kt -include-runtime -d e_for.jar
+$ java -jar e_for.jar
+Exception in thread "main" java.util.ConcurrentModificationException
+	at java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1096)
+	at java.base/java.util.ArrayList$Itr.next(ArrayList.java:1050)
+	at E_forKt.main(e_for.kt:3)
+	at E_forKt.main(e_for.kt)
+</pre>
+<dl class="anatomy">
+  <dt>ConcurrentModificationException</dt><dd>"Exceção de modificação simultânea." O <code>for</code> estava andando pela lista e, no meio do caminho, a lista mudou. Quando o <code>for</code> foi pegar o próximo item (<code>ArrayList$Itr.next</code>), percebeu a mudança e parou o programa, em vez de pular itens sem avisar.</dd>
+  <dt>at E_forKt.main(e_for.kt:3)</dt><dd>A linha 3 é a do <code>for</code>, não a do <code>remove</code>: é ali que o problema foi descoberto.</dd>
+</dl>
+<p><strong>Como consertar:</strong> não mude a lista dentro do <code>for</code> que a percorre. Para tirar todos os itens que atendem a uma condição, use o <code>removeAll</code> com uma <a href="lambdas.html">lambda</a>:</p>
+<pre class="file" data-file="e_for3.kt">fun main() {
+    val pedido = mutableListOf("pão", "queimado", "leite", "queimado")
+    pedido.removeAll { it == "queimado" }
+    println(pedido)
+    pedido.remove("leite")
+    println(pedido)
+}
+</pre>
+<pre class="term">$ kotlinc e_for3.kt -include-runtime -d e_for3.jar
+$ java -jar e_for3.jar
+[pão, leite]
+[pão]
+</pre>
+<p>O <code>removeAll { it == "queimado" }</code> tirou os <strong>dois</strong> queimados de uma vez: a lambda responde, para cada item, se ele sai.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Método</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>add(x)</code>, <code>add(i, x)</code></td><td>Põe no fim / na posição <code>i</code></td><td><code>pedido.add(0, "sonho")</code></td></tr>
+<tr><td><code>addAll(outra)</code></td><td>Põe todos os itens de outra lista</td><td><code>pedido.addAll(listOf("a", "b"))</code></td></tr>
+<tr><td><code>remove(x)</code></td><td>Tira o primeiro <code>x</code>; devolve <code>true</code>/<code>false</code></td><td><code>pedido.remove("pão")</code></td></tr>
+<tr><td><code>removeAt(i)</code></td><td>Tira a posição <code>i</code>; devolve o item</td><td><code>val t = pedido.removeAt(0)</code></td></tr>
+<tr><td><code>removeAll { … }</code></td><td>Tira os que atendem à condição</td><td><code>removeAll { it == "queimado" }</code></td></tr>
+<tr><td><code>clear()</code></td><td>Tira tudo</td><td><code>pedido.clear()</code> → <code>[]</code></td></tr>
+<tr><td><code>contains(x)</code>, <code>x in lista</code></td><td>Tem o item?</td><td><code>"pão" in compras</code> → <code>true</code></td></tr>
+<tr><td><code>indexOf(x)</code>, <code>lastIndexOf(x)</code></td><td>Posição (ou <code>-1</code>)</td><td><code>listOf("a", "b").indexOf("b")</code> → <code>1</code></td></tr>
+<tr><td><code>first()</code>, <code>last()</code></td><td>O primeiro / o último</td><td><code>listOf("a", "b").last()</code> → <code>b</code></td></tr>
+<tr><td><code>firstOrNull()</code>, <code>lastOrNull()</code></td><td>O mesmo, ou <code>null</code> se vazia</td><td><code>listOf&lt;String&gt;().firstOrNull()</code> → <code>null</code></td></tr>
+<tr><td><code>isEmpty()</code>, <code>isNotEmpty()</code></td><td>Está vazia? / Tem algum item?</td><td><code>listOf&lt;String&gt;().isEmpty()</code> → <code>true</code></td></tr>
+<tr><td><code>subList(i, f)</code></td><td>De <code>i</code> até antes de <code>f</code></td><td><code>listOf("a", "b", "c").subList(0, 2)</code> → <code>[a, b]</code></td></tr>
+<tr><td><code>take(n)</code>, <code>drop(n)</code>, <code>takeLast(n)</code></td><td>Os <code>n</code> primeiros / o resto / os últimos</td><td><code>listOf("a", "b", "c").drop(1)</code> → <code>[b, c]</code></td></tr>
+<tr><td><code>lista + x</code>, <code>lista - x</code></td><td>Lista nova com / sem o item</td><td><code>listOf("a") + "b"</code> → <code>[a, b]</code></td></tr>
+<tr><td><code>joinToString(sep, pre, pos)</code></td><td>Texto com os itens</td><td><code>listOf("a", "b").joinToString(" e ")</code> → <code>a e b</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>NoSuchElementException: List is empty.</code></td><td><code>first()</code> ou <code>last()</code> numa lista vazia</td></tr>
+<tr><td><code>IndexOutOfBoundsException: Index 2 out of bounds for length 2</code></td><td><code>removeAt</code> (ou <code>[i]</code>) numa posição que não existe</td></tr>
+<tr><td><code>IndexOutOfBoundsException: toIndex = 5</code></td><td><code>subList</code> além do fim</td></tr>
+<tr><td><code>warning: unused return value of 'plus'.</code></td><td>A lista nova do <code>+</code> não foi guardada</td></tr>
+<tr><td><code>ConcurrentModificationException</code></td><td>A lista mudou dentro do <code>for</code> que a percorre</td></tr>
+<tr><td><code>unresolved reference 'add' on receiver of type 'List&lt;String&gt;'</code></td><td>Lista do <code>listOf</code> (<a href="listas.html">Listas</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual a saída?</h3>
+<p>O que mostra <code>println(listOf("pão", "bolo", "pão").indexOf("pão"))</code>?</p>
+<div class="ex-code"><input data-answer="0" aria-label="saída do indexOf"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para tirar o item da posição 0 e guardar o nome de quem foi atendido:</p>
+<div class="ex-code">val atendida = fila.<input data-answer="removeAt" aria-label="nome do método">(0)</div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<p>O que mostra <code>println(listOf("a", "b", "c").joinToString("-"))</code>?</p>
+<div class="ex-code"><input data-answer="a-b-c" aria-label="saída do joinToString"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Depois de <code>val compras = listOf("pão")</code> e <code>val nova = compras + "leite"</code>, quanto vale <code>compras</code>?</p>
+<label><input type="radio" name="q4"> <code>[pão, leite]</code></label>
+<label><input type="radio" name="q4"> <code>[pão]</code></label>
+<label><input type="radio" name="q4"> <code>[leite]</code></label>
+<label><input type="radio" name="q4"> Não compila: <code>listOf</code> não aceita <code>+</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Numa <code>mutableListOf(10, 20, 30, 2)</code>, o que o <code>remove(2)</code> tira?</p>
+<label><input type="radio" name="q5"> O <code>30</code> (a posição 2)</label>
+<label><input type="radio" name="q5"> O <code>20</code> (o segundo item)</label>
+<label><input type="radio" name="q5"> O <code>2</code> (o valor 2)</label>
+<label><input type="radio" name="q5"> Nada: dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">6. O que acontece com <code>listOf&lt;String&gt;().first()</code>?</p>
+<label><input type="radio" name="q6"> O programa para com <code>NoSuchElementException: List is empty.</code></label>
+<label><input type="radio" name="q6"> Devolve <code>null</code></label>
+<label><input type="radio" name="q6"> Devolve um texto vazio</label>
+<label><input type="radio" name="q6"> Não compila</label>
+</div>
+
+<h3>Missão final: a fila da padaria</h3>
+
+<div class="trykotlin" data-goal="out:Atendida: Bia;;out:Na fila: Caio, Duda;;out:Próxima: Caio">
+<p class="try-task"><strong>Missão:</strong> siga os comentários. (1) A Duda chegou: ponha <code>"Duda"</code> no fim da <code>fila</code>. (2) Atenda a primeira: tire a posição 0 com <code>removeAt</code> e guarde o nome em <code>atendida</code>. (3) Mostre a fila com <code>joinToString()</code> e a próxima com <code>first()</code>. Deve sair <code>Atendida: Bia</code>, <code>Na fila: Caio, Duda</code> e <code>Próxima: Caio</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val fila = mutableListOf("Bia", "Caio")
+    // 1. a Duda chegou
+
+    // 2. atenda a primeira da fila
+    val atendida = ""
+    println("Atendida: $atendida")
+    // 3. mostre a fila e a próxima
+    println("Na fila: $fila")
+    println("Próxima: ")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val fila = mutableListOf("Bia", "Caio")
+    // 1. a Duda chegou
+    fila.add("Duda")
+    // 2. atenda a primeira da fila
+    val atendida = fila.removeAt(0)
+    println("Atendida: $atendida")
+    // 3. mostre a fila e a próxima
+    println("Na fila: ${fila.joinToString()}")
+    println("Próxima: ${fila.first()}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Os métodos que <strong>mudam</strong> a lista (<code>add</code>, <code>remove</code>, <code>removeAt</code>, <code>clear</code>) só existem na <code>mutableListOf</code>.</li>
+  <li><code>remove(x)</code> tira pelo valor (e devolve <code>true</code>/<code>false</code>); <code>removeAt(i)</code> tira pela posição (e devolve o item).</li>
+  <li><code>x in lista</code> pergunta se tem; <code>indexOf</code> diz onde (ou <code>-1</code>).</li>
+  <li><code>first()</code> e <code>last()</code> param o programa numa lista vazia; <code>firstOrNull()</code> e <code>isEmpty()</code> evitam isso.</li>
+  <li><code>subList(i, f)</code> não inclui o <code>f</code>; <code>take</code> e <code>drop</code> não reclamam se faltar item.</li>
+  <li><code>+</code> e <code>-</code> fazem uma lista <strong>nova</strong>: guarde o resultado.</li>
+  <li><code>joinToString(separador)</code> transforma a lista num texto sem colchetes.</li>
+  <li>Não mude a lista dentro do <code>for</code> que a percorre: use <code>removeAll { … }</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
