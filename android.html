@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin e Android — Android Studio e Jetpack Compose | Guia Kotlin</title>
+<meta name="description" content="Kotlin e Android para quem nunca programou: por que o Android é Kotlin-first desde 2019, o que é o Android Studio, como é um projeto Android (manifests, kotlin+java, res, build.gradle.kts), como ler uma função @Composable do Jetpack Compose com remember e mutableStateOf, a ideia de 'a tela é uma função do estado' rodada em Kotlin puro, e o erro real do kotlinc quando o Compose não está no projeto.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">e Android</span></h1>
+
+<p class="intro">A padaria da Ana vai ganhar um aplicativo de celular: a cliente abre, escolhe os pães e faz o pedido. Para os celulares <strong>Android</strong>, a linguagem que o Google põe em primeiro lugar é justamente o Kotlin. Tudo que você aprendeu neste guia (variáveis, funções, classes, listas, null safety, coroutines) vale igual dentro de um app. Esta aula é uma visão geral: o que é o Android Studio, como é um projeto Android e como ler o código de uma tela feita com o <strong>Jetpack Compose</strong>.</p>
+
+<div class="warning">
+<strong>Página ilustrativa</strong>
+<p>A máquina da Ana usada nas aulas não tem o Android Studio, o SDK do Android nem um emulador de celular. O que é de Android nesta página vem da documentação oficial (<code>kotlinlang.org/docs/android-overview.html</code> e <code>developer.android.com</code>) e é para <strong>ler</strong>, não para rodar. Os programas em Kotlin puro e as saídas do terminal foram rodados de verdade no Kotlin 2.5.0 da máquina da Ana.</p>
+</div>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Por que o Android é "Kotlin primeiro" desde 2019.</li>
+  <li>O que é o Android Studio e como um projeto Android é organizado.</li>
+  <li>Como ler uma função <code>@Composable</code> do Jetpack Compose: <code>Text</code>, <code>Column</code>, <code>remember</code> e <code>mutableStateOf</code>.</li>
+  <li>A ideia central do Compose, "a tela é uma função do estado", rodada em Kotlin puro.</li>
+  <li>O erro real do <code>kotlinc</code> quando o código do Compose é compilado sem a biblioteca.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>A ideia: o cardápio na parede</h2>
+<p>Na padaria, o cardápio da parede é um quadro onde a Ana escreve os preços do dia. Quando o preço do pão muda, ela não pinta uma parede nova: apaga e reescreve o quadro a partir da lista de preços atual. O quadro é sempre um reflexo da lista.</p>
+<p>Um app feito com o Jetpack Compose funciona assim. Você escreve funções que dizem "com estes dados, a tela é assim". Quando os dados mudam, o Compose chama a função de novo e redesenha o que mudou. Você não mexe na tela à mão; você muda os dados.</p>
+
+<hr>
+
+<h2>1. Android "Kotlin primeiro"</h2>
+<p>A página oficial "Kotlin for Android" resume a história e os números:</p>
+<ul>
+  <li>O desenvolvimento para Android é <strong>Kotlin-first</strong> ("Kotlin primeiro") desde o <strong>Google I/O de 2019</strong>, a conferência anual do Google.</li>
+  <li>Mais de 50% dos desenvolvedores Android profissionais usam Kotlin como linguagem principal, contra 30% que usam Java.</li>
+  <li>Mais de 95% dos mil apps Android mais populares usam Kotlin.</li>
+  <li>O <strong>Jetpack Compose</strong> é o kit moderno recomendado pelo Android para construir telas nativas em Kotlin.</li>
+  <li>Kotlin e Java convivem no mesmo app: dá para usar os dois sem converter o código antigo.</li>
+</ul>
+<p>Os <code>.kt</code> de um app são escritos no mesmo Kotlin deste guia e compilados pelo mesmo compilador; o build do Android (com Gradle) empacota o resultado num app para o celular. A diferença está nas <strong>bibliotecas</strong>: em vez de <code>println</code> no terminal, um app usa as peças de tela do Android.</p>
+
+<hr>
+
+<h2>2. O Android Studio</h2>
+<p>Segundo a documentação do Android, o <strong>Android Studio</strong> é a IDE oficial para criar apps Android, feita sobre o editor e as ferramentas do <a href="intellij.html">IntelliJ IDEA</a>. Quem já usou o IntelliJ reconhece os menus, os atalhos e o ícone verde de rodar. O Android Studio acrescenta:</p>
+<ul>
+  <li>um <strong>emulador</strong>: um celular de mentira, numa janela do computador, para testar o app;</li>
+  <li>o build com <strong>Gradle</strong> (o mesmo de <a href="gradle.html">Gradle</a>), com o plugin do Android;</li>
+  <li>o <strong>Live Edit</strong>, que atualiza as telas do Compose no emulador ou no celular enquanto você edita;</li>
+  <li>ferramentas de teste e o <strong>Lint</strong>, que procura problemas de desempenho, de uso e de compatibilidade entre versões do Android.</li>
+</ul>
+
+<h3>Como um projeto Android é organizado</h3>
+<p>Na visão <strong>Android</strong> do Android Studio, cada módulo de app tem três pastas, e os arquivos de build ficam em <strong>Gradle Scripts</strong>:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Pasta ou arquivo</th><th>O que tem</th></tr>
+<tr><td><code>manifests</code></td><td>O <code>AndroidManifest.xml</code>, a "ficha" do app: nome, ícone, telas, permissões</td></tr>
+<tr><td><code>kotlin+java</code></td><td>Os arquivos <code>.kt</code> (e <code>.java</code>, se houver), inclusive os testes</td></tr>
+<tr><td><code>res</code></td><td>Tudo que não é código: textos da interface, imagens, cores</td></tr>
+<tr><td><code>build.gradle.kts</code></td><td>A configuração do build, escrita em Kotlin (a forma recomendada; existe também o <code>build.gradle</code>, em Groovy). Um para o projeto e um para cada módulo, como em <a href="build-gradle-kts.html">O build.gradle.kts</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>3. Lendo uma tela do Jetpack Compose</h2>
+<p>No Compose, uma tela (ou um pedaço dela) é uma <strong>função</strong> marcada com <code>@Composable</code>. A mais simples mostra um texto:</p>
+
+<pre class="file" data-file="Saudacao.kt">@Composable
+fun Saudacao(nome: String) {
+    Text(text = "Olá, $nome!")
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>@Composable</dt><dd>Uma <strong>anotação</strong> (o <code>@</code> na frente): uma etiqueta que avisa ao Compose "esta função desenha um pedaço da tela".</dd>
+  <dt>fun Saudacao(nome: String)</dt><dd>Uma função comum do Kotlin, com um parâmetro. Repare no nome com <strong>maiúscula</strong>: as <a href="estilo.html">convenções do Kotlin</a> abrem uma exceção para as funções <code>@Composable</code> que não devolvem nada, que levam nome de classe (<code>UpperCamelCase</code>), porque na prática elas são "peças" da tela.</dd>
+  <dt>Text(text = "Olá, $nome!")</dt><dd>Chama outra função <code>@Composable</code>, a <code>Text</code>, do Compose, que desenha um texto. O <code>text =</code> é um <a href="argumentos-nomeados.html">argumento nomeado</a> e o <code>$nome</code> é o template de sempre.</dd>
+</dl>
+
+<p>Fora do Compose, uma função com nome maiúsculo é só uma função. No terminal da Ana, com um <code>println</code> no lugar do <code>Text</code>:</p>
+
+<pre class="file" data-file="tela.kt">fun Saudacao(nome: String) {
+    println("Olá, $nome!")
+}
+
+fun main() {
+    Saudacao("Ana")
+}
+</pre>
+
+<pre class="term">$ kotlinc tela.kt -include-runtime -d tela.jar
+$ java -jar tela.jar
+Olá, Ana!
+</pre>
+
+<h3>Uma tela que muda: <code>remember</code> e <code>mutableStateOf</code></h3>
+<p>Este exemplo é o da página "State and Jetpack Compose" da documentação do Android, com os nomes e os textos em português. A tela tem um campo para a cliente digitar o nome e, quando o nome não está vazio, um cumprimento em cima:</p>
+
+<pre class="file" data-file="TelaOla.kt">@Composable
+fun TelaOla() {
+    Column(modifier = Modifier.padding(16.dp)) {
+        var nome by remember { mutableStateOf("") }
+        if (nome.isNotEmpty()) {
+            Text(
+                text = "Olá, $nome!",
+                modifier = Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        OutlinedTextField(
+            value = nome,
+            onValueChange = { nome = it },
+            label = { Text("Nome") }
+        )
+    }
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>Column(…) { … }</dt><dd>Uma "coluna": põe o que está dentro das chaves um embaixo do outro. As chaves são uma <a href="lambdas.html">lambda</a> passada fora dos parênteses, do jeito que as convenções pedem.</dd>
+  <dt>Modifier.padding(16.dp)</dt><dd>Uma margem interna de 16 <code>dp</code> (a unidade de tamanho do Android, que se ajusta à tela do aparelho). No código, o <code>.dp</code> depois do número diz a unidade.</dd>
+  <dt>var nome by remember { mutableStateOf("") }</dt><dd>O <strong>estado</strong> da tela. O <code>mutableStateOf("")</code> cria um valor "observado", que começa vazio. O <code>remember</code> ("lembrar") guarda esse valor entre um desenho e outro da tela. O <code>by</code> é a <a href="delegacao.html">delegação</a> do Kotlin: deixa usar <code>nome</code> como uma variável comum (e pede os <code>import</code> de <code>androidx.compose.runtime.getValue</code> e <code>setValue</code>).</dd>
+  <dt>if (nome.isNotEmpty()) { Text(…) }</dt><dd>Um <code>if</code> comum decide se o cumprimento aparece. Não existe "esconder o texto": ou a função chama o <code>Text</code>, ou não chama.</dd>
+  <dt>OutlinedTextField(value = nome, …)</dt><dd>O campo de texto com borda. Ele mostra o <code>value</code> que recebeu; não muda sozinho.</dd>
+  <dt>onValueChange = { nome = it }</dt><dd>Quando a cliente digita, o campo chama esta lambda com o texto novo (<code>it</code>). A lambda muda o estado, e a mudança faz o Compose rodar a <code>TelaOla</code> de novo. A documentação chama isso de <strong>recomposição</strong>.</dd>
+</dl>
+
+<div class="tip">
+<strong>Kotlin que você já conhece</strong>
+<p>Nessa tela não tem nada de linguagem nova: anotação, função, lambda fora dos parênteses, argumentos nomeados, <code>var</code> com <code>by</code>, template de string, <code>if</code>. O que é novo são as <strong>bibliotecas</strong> (<code>Column</code>, <code>Text</code>, <code>remember</code>…), que vêm do Jetpack Compose.</p>
+</div>
+
+<hr>
+
+<h2>4. A ideia do Compose em Kotlin puro</h2>
+<p>Dá para sentir a ideia "a tela é uma função do estado" no terminal. A tela vira um texto, e o estado, uma <a href="data-class.html">data class</a> que não muda: a cada clique, nasce um estado novo com <code>copy</code>, e a tela é "desenhada" de novo a partir dele.</p>
+
+<pre class="file" data-file="estado.kt">data class EstadoDoContador(val cliques: Int = 0)
+
+fun desenharTela(estado: EstadoDoContador): String {
+    return "Você clicou ${estado.cliques} vezes"
+}
+
+fun main() {
+    var estado = EstadoDoContador()
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+}
+</pre>
+
+<pre class="term">$ kotlinc estado.kt -include-runtime -d estado.jar
+$ java -jar estado.jar
+Você clicou 0 vezes
+Você clicou 1 vezes
+Você clicou 2 vezes
+</pre>
+
+<dl class="anatomy">
+  <dt>data class EstadoDoContador(val cliques: Int = 0)</dt><dd>Tudo que a tela precisa saber, num lugar só, com <code>val</code>.</dd>
+  <dt>desenharTela(estado)</dt><dd>Recebe o estado e devolve como a tela fica. Não guarda nada e não muda nada: com o mesmo estado, sempre a mesma tela.</dd>
+  <dt>estado.copy(cliques = estado.cliques + 1)</dt><dd>O "clique": um estado novo, com um clique a mais. Num app, quem faria isso é a lambda do botão.</dd>
+</dl>
+
+<p>A documentação do Android dá um conselho que combina com isso: não use objetos mutáveis que o Compose não observa (como um <code>mutableListOf()</code> ou uma data class com <code>var</code>) como estado, porque a tela não fica sabendo da mudança. Prefira um estado observado com valores que não mudam, como o <code>listOf()</code>.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode o contador. Depois acrescente mais um "clique" e mais uma linha de <code>println(desenharTela(estado))</code> e veja a terceira contagem.</p>
+<pre class="script" data-file="main.kt">data class EstadoDoContador(val cliques: Int = 0)
+
+fun desenharTela(estado: EstadoDoContador): String {
+    return "Você clicou ${estado.cliques} vezes"
+}
+
+fun main() {
+    var estado = EstadoDoContador()
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Por onde começar</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Caminho</th></tr>
+<tr><td>Aprender a linguagem</td><td>Este guia, no terminal: tudo vale igual no Android</td></tr>
+<tr><td>Fazer o primeiro app Android</td><td>Android Studio e a documentação do Google sobre apps Android com Kotlin (<code>developer.android.com</code>)</td></tr>
+<tr><td>Desenhar as telas</td><td>Jetpack Compose (funções <code>@Composable</code>)</td></tr>
+<tr><td>Fazer tarefas demoradas (internet, banco de dados) sem travar a tela</td><td><a href="coroutines.html">Coroutines</a>, que o Android usa muito</td></tr>
+<tr><td>Um app para Android e iPhone com o mesmo código</td><td><a href="multiplataforma.html">Kotlin Multiplatform</a> (e o Compose Multiplatform, para as telas)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Compilar uma tela do Compose sem o Compose</strong>
+<p>A Ana copiou a <code>Saudacao</code> do Compose para um arquivo e tentou compilar no terminal, como os programas do guia:</p>
+<pre class="file" data-file="anot.kt">@Composable
+fun Saudacao(nome: String) {
+    Text(text = "Olá, $nome!")
+}
+
+fun main() {
+    Saudacao("Ana")
+}
+</pre>
+<pre class="term">$ kotlinc anot.kt -include-runtime -d anot.jar
+anot.kt:1:2: error: unresolved reference 'Composable'.
+@Composable
+ ^^^^^^^^^^
+anot.kt:3:5: error: unresolved reference 'Text'.
+    Text(text = "Olá, $nome!")
+    ^^^^
+$ echo $?
+1
+</pre>
+<p>"Referência não resolvida": o <code>kotlinc</code> não sabe o que são <code>Composable</code> e <code>Text</code>. Eles não fazem parte da linguagem nem da biblioteca padrão; vêm das bibliotecas do Jetpack Compose, que um projeto Android declara no <code>build.gradle.kts</code> (e o arquivo também precisa dos <code>import</code> delas). <strong>Como consertar:</strong> o código do Compose roda dentro de um projeto Android, criado pelo Android Studio. No terminal, fique com o Kotlin puro.</p>
+</div>
+
+<div class="cenario">
+<strong>A tela que não atualiza (ilustrativo)</strong>
+<p>A documentação do Android mostra um campo de texto com <code>value = ""</code> fixo: a pessoa digita e nada acontece. O campo não muda sozinho; ele mostra o <code>value</code> que recebeu. Sem um estado (<code>remember { mutableStateOf("") }</code>) e sem o <code>onValueChange</code> que muda esse estado, a tela nunca é redesenhada com o texto novo.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Termo</th><th>O que é</th></tr>
+<tr><td>Android Studio</td><td>A IDE oficial do Android, feita sobre o IntelliJ IDEA</td></tr>
+<tr><td>Emulador</td><td>Um celular Android simulado no computador</td></tr>
+<tr><td>Jetpack</td><td>O conjunto de bibliotecas do Android</td></tr>
+<tr><td>Jetpack Compose</td><td>O kit recomendado para criar telas em Kotlin</td></tr>
+<tr><td><code>@Composable</code></td><td>Marca uma função que desenha um pedaço da tela</td></tr>
+<tr><td><code>Text</code>, <code>Column</code>, <code>OutlinedTextField</code></td><td>Peças prontas do Compose: texto, coluna, campo de texto</td></tr>
+<tr><td><code>remember { mutableStateOf(x) }</code></td><td>Um estado observado, guardado entre um desenho e outro</td></tr>
+<tr><td>Recomposição</td><td>O Compose rodar de novo as funções que leem um estado que mudou</td></tr>
+<tr><td><code>AndroidManifest.xml</code></td><td>A ficha do app (nome, telas, permissões)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Desde quando?</h3>
+<p>Em que ano, no Google I/O, o Android passou a ser "Kotlin-first"?</p>
+<div class="ex-code"><input data-answer="2019" aria-label="ano"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A etiqueta da tela</h3>
+<p>Que anotação marca uma função do Jetpack Compose que desenha um pedaço da tela? (Escreva com o <code>@</code>.)</p>
+<div class="ex-code"><input data-answer="@Composable" aria-label="anotação"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O Android Studio é feito sobre qual IDE?</p>
+<label><input type="radio" name="q3"> Visual Studio Code</label>
+<label><input type="radio" name="q3"> IntelliJ IDEA</label>
+<label><input type="radio" name="q3"> Eclipse</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Num app com Compose, a cliente digitou no campo. O que faz a tela mostrar o texto novo?</p>
+<label><input type="radio" name="q4"> O campo muda o próprio texto, sozinho</label>
+<label><input type="radio" name="q4"> Um <code>println</code> com o texto</label>
+<label><input type="radio" name="q4"> A lambda <code>onValueChange</code> muda o estado, e o Compose roda a função de novo</label>
+</div>
+
+<h3>Missão final: "1 vez", não "1 vezes"</h3>
+
+<div class="trykotlin" data-goal="outre:^Você clicou 0 vezes\nVocê clicou 1 vez\nVocê clicou 2 vezes\n?$">
+<p class="try-task"><strong>Missão:</strong> a tela do contador escreve "Você clicou 1 vezes". Mude a <code>desenharTela</code> para escrever <code>vez</code> quando houver 1 clique e <code>vezes</code> nos outros casos. Dica: <code>val palavra = if (estado.cliques == 1) "vez" else "vezes"</code>.</p>
+<pre class="script" data-file="main.kt">data class EstadoDoContador(val cliques: Int = 0)
+
+fun desenharTela(estado: EstadoDoContador): String {
+    return "Você clicou ${estado.cliques} vezes"
+}
+
+fun main() {
+    var estado = EstadoDoContador()
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class EstadoDoContador(val cliques: Int = 0)
+
+fun desenharTela(estado: EstadoDoContador): String {
+    val palavra = if (estado.cliques == 1) "vez" else "vezes"
+    return "Você clicou ${estado.cliques} $palavra"
+}
+
+fun main() {
+    var estado = EstadoDoContador()
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+    estado = estado.copy(cliques = estado.cliques + 1)
+    println(desenharTela(estado))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>O Android é <strong>Kotlin-first</strong> desde o Google I/O de 2019; mais de 95% dos mil apps Android mais populares usam Kotlin.</li>
+  <li>O <strong>Android Studio</strong> é a IDE oficial, feita sobre o IntelliJ IDEA, com emulador e build em Gradle (<code>build.gradle.kts</code>).</li>
+  <li>Um projeto Android tem <code>manifests</code>, <code>kotlin+java</code> e <code>res</code>.</li>
+  <li>No <strong>Jetpack Compose</strong>, a tela é feita de funções <code>@Composable</code>; o estado (<code>remember { mutableStateOf(…) }</code>) muda, e o Compose redesenha (recomposição).</li>
+  <li>O código do Compose não compila com o <code>kotlinc</code> sozinho (<code>unresolved reference 'Composable'</code>): ele precisa das bibliotecas, num projeto Android.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
