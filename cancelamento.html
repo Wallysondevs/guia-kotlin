@@ -345,7 +345,7 @@ $ echo $?
 
 <dl class="anatomy">
   <dt>Esperando 1 a 4</dt><dd>Aos 0, 100, 200 e 300 ms. Aos 350 ms o prazo acabou, no meio do <code>delay</code> da espera 4.</dd>
-  <dt>kotlinx.coroutines.TimeoutCancellationException</dt><dd>"Exceção de cancelamento por prazo", uma prima da <code>CancellationException</code>. A diferença: ela <strong>sai</strong> do <code>withTimeout</code> e chega a quem o chamou. Ninguém tratou, e o programa parou com código 1; o "Chegou!" nunca apareceu.</dd>
+  <dt>TimeoutCancellationException</dt><dd>"Exceção de cancelamento por prazo", do pacote <code>kotlinx.coroutines</code>, uma prima da <code>CancellationException</code>. A diferença: ela <strong>sai</strong> do <code>withTimeout</code> e chega a quem o chamou. Ninguém tratou, e o programa parou com código 1; o "Chegou!" nunca apareceu.</dd>
   <dt>Timed out waiting for 350 ms</dt><dd>"O prazo acabou esperando por 350 ms": a mensagem traz o prazo que você deu.</dd>
   <dt>as linhas at …</dt><dd>Todas de dentro da biblioteca: mostram o relógio interno que disparou o prazo, e não a linha do seu programa. Nesta exceção, procure o seu <code>withTimeout</code> pelo número da mensagem.</dd>
 </dl>

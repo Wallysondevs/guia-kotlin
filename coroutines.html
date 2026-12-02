@@ -165,7 +165,7 @@ kotlinx-coroutines-core-jvm-1.11.0.jar
 
 <dl class="anatomy">
   <dt>curl -sO endereço</dt><dd><code>-s</code> = silencioso (sem a barra de progresso); <code>-O</code> = salvar com o nome do arquivo do endereço. O arquivo foi parar na pasta atual (<code>/home/ana</code>).</dd>
-  <dt>kotlinx-coroutines-core-jvm-1.11.0.jar</dt><dd>A versão da biblioteca para a JVM (o <code>-jvm</code> do nome). No Gradle você escreve só <code>kotlinx-coroutines-core</code>, e ele escolhe a versão <code>-jvm</code> sozinho.</dd>
+  <dt>o nome do jar</dt><dd><code>kotlinx-coroutines-core-jvm-1.11.0.jar</code> é a versão da biblioteca para a JVM (o <code>-jvm</code> do nome). No Gradle você escreve só <code>kotlinx-coroutines-core</code>, e ele escolhe a versão <code>-jvm</code> sozinho.</dd>
 </dl>
 
 <p>Agora o primeiro programa com coroutines. Não se preocupe com cada palavra: <code>runBlocking</code> e <code>launch</code> são a próxima aula, e <code>delay</code>, a seguinte. Por enquanto, leia assim: "dentro do mundo das coroutines, lance uma tarefa que espera 1 segundo e avisa que o bolo ficou pronto".</p>
@@ -189,8 +189,8 @@ Bolo pronto!
 
 <dl class="anatomy">
   <dt>import kotlinx.coroutines.*</dt><dd>Traz tudo do pacote <code>kotlinx.coroutines</code> (o <code>*</code> = "tudo"). Sem essa linha, o Kotlin não conhece <code>runBlocking</code>, <code>launch</code> nem <code>delay</code>.</dd>
-  <dt>kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar ola.kt …</dt><dd><code>-cp</code> = <em>classpath</em>, "o caminho das classes": onde o compilador procura as bibliotecas. É a única novidade no comando de compilar.</dd>
-  <dt>java -cp ola.jar:kotlinx-coroutines-core-jvm-1.11.0.jar OlaKt</dt><dd>Para rodar, o <code>java</code> também precisa dos dois jars: o do programa e o da biblioteca, separados por <code>:</code> (no Windows, por <code>;</code>). Com <code>-cp</code>, o <code>java</code> não adivinha onde está o <code>main</code>: você diz o nome da classe, <code>OlaKt</code> (o Kotlin chama a classe do arquivo <code>ola.kt</code> de <code>OlaKt</code>).</dd>
+  <dt>kotlinc -cp … ola.kt</dt><dd><code>-cp</code> = <em>classpath</em>, "o caminho das classes": onde o compilador procura as bibliotecas. É a única novidade no comando de compilar.</dd>
+  <dt>java -cp ola.jar:… OlaKt</dt><dd>Para rodar, o <code>java</code> também precisa dos dois jars: o do programa e o da biblioteca, separados por <code>:</code> (no Windows, por <code>;</code>). Com <code>-cp</code>, o <code>java</code> não adivinha onde está o <code>main</code>: você diz o nome da classe, <code>OlaKt</code> (o Kotlin chama a classe do arquivo <code>ola.kt</code> de <code>OlaKt</code>).</dd>
   <dt>Bolo no forno. / Bolo pronto!</dt><dd>A ordem é a do bolo com timer: o <code>launch</code> deixou o bolo esperando, o programa seguiu e escreveu "Bolo no forno."; um segundo depois, o timer tocou e saiu "Bolo pronto!".</dd>
 </dl>
 
@@ -449,8 +449,8 @@ $ echo $?
 
 <div class="exercise">
 <h3>1. A linha do Gradle</h3>
-<p>Complete o nome da biblioteca de coroutines no <code>build.gradle.kts</code>:</p>
-<div class="ex-code">implementation("org.jetbrains.kotlinx:<input data-answer="kotlinx-coroutines-core" aria-label="nome da biblioteca">:1.11.0")</div>
+<p>No <code>build.gradle.kts</code>, a linha é <code>implementation("org.jetbrains.kotlinx:???:1.11.0")</code>. Complete o nome da biblioteca, que vai no lugar dos <code>???</code>:</p>
+<div class="ex-code">org.jetbrains.kotlinx:<input data-answer="kotlinx-coroutines-core" aria-label="nome da biblioteca">:1.11.0</div>
 </div>
 
 <div class="exercise">
