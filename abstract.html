@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Classes Abstratas — o molde que as filhas completam | Guia Kotlin</title>
+<meta name="description" content="Classes abstratas em Kotlin para quem nunca programou: abstract class, abstract fun sem corpo, funções comuns que usam as abstratas, propriedades abstratas, filha abstrata no meio da família, e os erros reais do Kotlin 2.5 (cannot create an instance of an abstract class; is not abstract and does not implement abstract base class member; function with a body cannot be abstract; abstract function in non-abstract class; abstract member cannot be accessed directly).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Classes Abstratas</span></h1>
+
+<p class="intro">Na lojinha da Ana, a cliente paga com Pix, com cartão ou em dinheiro. Ninguém paga "com um pagamento": <em>pagamento</em> é a ideia geral, e só as formas concretas existem de verdade. Mesmo assim, todo pagamento tem coisas em comum: um valor, uma taxa, um total, um recibo. Uma <strong>classe abstrata</strong> guarda exatamente isso: o que é comum fica escrito nela, o que muda de forma para forma fica <strong>em branco</strong>, e cada filha é obrigada a preencher. E o Kotlin não deixa ninguém criar um objeto da classe abstrata sozinha. Nesta aula você vai ver como isso funciona e os erros reais de quem tenta pular essas regras.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma classe abstrata (<code>abstract class</code>) e por que ela não pode ser criada com <code>Pagamento(50.0)</code>.</li>
+  <li>Funções abstratas (<code>abstract fun</code>): sem corpo na mãe, obrigatórias nas filhas.</li>
+  <li>Funções comuns da mãe que usam as abstratas, e por que isso evita repetir código.</li>
+  <li>Propriedades abstratas (<code>abstract val</code>) e uma filha que também é abstrata.</li>
+  <li>Os erros reais: <code>cannot create an instance of an abstract class</code>, <code>does not implement abstract base class member</code>, função abstrata com corpo, função sem corpo que não é abstrata, e o <code>super</code> numa função abstrata.</li>
+</ul>
+</div>
+
+<p>Esta aula continua <a href="heranca.html">Herança</a> e <a href="override.html">Sobrescrevendo</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o formulário com campos em branco</h2>
+<p>A Ana imprimiu um formulário de recibo. Uma parte já vem pronta: "Valor", "Total = valor + taxa", a linha da assinatura. Mas dois campos dizem <em>"preencher conforme a forma de pagamento"</em>: a taxa e a descrição. O formulário sozinho não serve como recibo: alguém precisa preencher os campos em branco. E cada forma de pagamento preenche do seu jeito.</p>
+<ul>
+  <li>O formulário é a <strong>classe abstrata</strong>: <code>abstract class Pagamento</code>.</li>
+  <li>Os campos em branco são as <strong>funções abstratas</strong>: <code>abstract fun taxa()</code>, sem corpo.</li>
+  <li>A parte pronta são as funções comuns: <code>fun total()</code>, que já sabe somar.</li>
+  <li>Cada forma de pagamento (<code>Pix</code>, <code>Cartao</code>) é uma filha que preenche os campos com <code>override</code>.</li>
+</ul>
+
+<hr>
+
+<h2>1. A primeira classe abstrata</h2>
+
+<pre class="file" data-file="pagamento.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+
+    abstract fun descricao(): String
+
+    fun total(): Double {
+        return valor + taxa()
+    }
+
+    fun recibo(): String {
+        val t = "%.2f".format(total())
+        return "${descricao()}: R$ $t"
+    }
+}
+
+class Pix(valor: Double) : Pagamento(valor) {
+    override fun taxa(): Double = 0.0
+    override fun descricao(): String = "Pix"
+}
+
+class Cartao(valor: Double, val parcelas: Int) : Pagamento(valor) {
+    override fun taxa(): Double = valor * 0.03 * parcelas
+    override fun descricao(): String = "Cartão em ${parcelas}x"
+}
+
+fun main() {
+    val pagamentos: List&lt;Pagamento&gt; = listOf(Pix(50.0), Cartao(50.0, 1), Cartao(50.0, 3))
+    for (p in pagamentos) {
+        println(p.recibo())
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc pagamento.kt -include-runtime -d pagamento.jar
+$ java -jar pagamento.jar
+Pix: R$ 50,00
+Cartão em 1x: R$ 51,50
+Cartão em 3x: R$ 54,50
+</pre>
+
+<dl class="anatomy">
+  <dt>abstract class Pagamento</dt><dd><code>abstract</code> quer dizer "abstrata", só uma ideia. A classe pode ter filhas sem precisar de <code>open</code>: uma classe abstrata já nasce aberta, porque sem filhas ela não serviria para nada.</dd>
+  <dt>(val valor: Double)</dt><dd>Classe abstrata tem construtor e propriedades como qualquer outra. As filhas passam o valor no <code>: Pagamento(valor)</code>, como em <a href="heranca.html">Herança</a>.</dd>
+  <dt>abstract fun taxa(): Double</dt><dd>Uma função <strong>sem corpo</strong>: só o nome, os parâmetros e o tipo do resultado. É a promessa "todo pagamento sabe dizer a sua taxa", sem dizer qual. Toda filha <strong>tem</strong> de escrever a sua (e a função já é aberta, sem <code>open</code>).</dd>
+  <dt>fun total()</dt><dd>Uma função comum, com corpo, escrita uma vez só na mãe. Ela usa a <code>taxa()</code> sem saber qual é: na hora de rodar, o Kotlin chama a da filha (como em <a href="override.html">Sobrescrevendo</a>).</dd>
+  <dt>override fun taxa(): Double = 0.0</dt><dd>No Pix, o campo preenchido: taxa zero. A forma curta com <code>=</code> é a de <a href="funcao-expressao.html">Funções de Uma Expressão</a>.</dd>
+  <dt>valor * 0.03 * parcelas</dt><dd>No cartão, 3% por parcela: 1,50 em 1x e 4,50 em 3x, sobre 50 reais.</dd>
+  <dt>R$ 51,50</dt><dd>A vírgula vem do <code>"%.2f".format</code>, que segue o português do Brasil da máquina da Ana (<a href="format.html">Formatando Números</a>).</dd>
+</dl>
+
+<p>A função <code>recibo()</code> foi escrita uma vez, no <code>Pagamento</code>, e funcionou para as três formas. Para aceitar boleto amanhã, basta uma filha nova com <code>taxa()</code> e <code>descricao()</code>: o total e o recibo vêm de graça.</p>
+
+<hr>
+
+<h2>2. Não dá para criar a classe abstrata sozinha</h2>
+<p>Como o formulário em branco, um <code>Pagamento</code> puro não tem taxa nem descrição. O Kotlin recusa:</p>
+
+<pre class="file" data-file="instancia.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+}
+
+fun main() {
+    val p = Pagamento(50.0)
+    println(p.valor)
+}
+</pre>
+
+<pre class="term">$ kotlinc instancia.kt -include-runtime -d instancia.jar
+instancia.kt:6:13: error: cannot create an instance of an abstract class.
+    val p = Pagamento(50.0)
+            ^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+
+<p>"Não é possível criar uma instância de uma classe abstrata." <em>Instância</em> é o objeto criado a partir da classe. Se o Kotlin deixasse, o que <code>p.taxa()</code> responderia? <strong>Como consertar:</strong> crie uma das filhas (<code>Pix(50.0)</code>). Uma variável ou lista <strong>do tipo</strong> <code>Pagamento</code> continua valendo, como a <code>List&lt;Pagamento&gt;</code> da seção 1: o que não pode é o objeto ser só um <code>Pagamento</code>.</p>
+
+<h3>A filha é obrigada a preencher tudo</h3>
+<p>Se uma filha esquecer uma função abstrata, ela não compila. O <code>Dinheiro</code> abaixo escreveu a descrição, mas esqueceu a taxa. Rode, leia o erro e conserte:</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Dinheiro: R$ 20,00">
+<p class="try-task"><strong>Missão:</strong> o erro diz que <code>Dinheiro</code> não implementa <code>fun taxa(): Double</code>. Escreva no <code>Dinheiro</code> a taxa dele, zero: <code>override fun taxa(): Double = 0.0</code>. A saída deve ser <code>Dinheiro: R$ 20,00</code>.</p>
+<pre class="script" data-file="main.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+    abstract fun descricao(): String
+
+    fun recibo(): String {
+        val t = "%.2f".format(valor + taxa())
+        return "${descricao()}: R$ $t"
+    }
+}
+
+class Dinheiro(valor: Double) : Pagamento(valor) {
+    override fun descricao(): String = "Dinheiro"
+}
+
+fun main() {
+    println(Dinheiro(20.0).recibo())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+    abstract fun descricao(): String
+
+    fun recibo(): String {
+        val t = "%.2f".format(valor + taxa())
+        return "${descricao()}: R$ $t"
+    }
+}
+
+class Dinheiro(valor: Double) : Pagamento(valor) {
+    override fun taxa(): Double = 0.0
+    override fun descricao(): String = "Dinheiro"
+}
+
+fun main() {
+    println(Dinheiro(20.0).recibo())
+}
+</pre>
+</div>
+
+<p>Veja o mesmo esquecimento num programa menor, <code>falta.kt</code>, e o erro real, que ocupa duas linhas antes do código:</p>
+
+<pre class="file" data-file="falta.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+    abstract fun descricao(): String
+}
+
+class Dinheiro(valor: Double) : Pagamento(valor) {
+    override fun descricao(): String = "Dinheiro"
+}
+
+fun main() {
+    println(Dinheiro(20.0).descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc falta.kt -include-runtime -d falta.jar
+falta.kt:6:1: error: class 'Dinheiro' is not abstract and does not implement abstract base class member:
+fun taxa(): Double
+class Dinheiro(valor: Double) : Pagamento(valor) {
+^^^^^^^^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>class 'Dinheiro' is not abstract</dt><dd>"A classe <code>'Dinheiro'</code> não é abstrata…": ela é uma classe comum, que pode virar objeto.</dd>
+  <dt>and does not implement abstract base class member:</dt><dd>"…e não implementa um membro abstrato da classe base (a mãe):". <em>Implementar</em> é escrever o corpo que faltava.</dd>
+  <dt>fun taxa(): Double</dt><dd>A linha seguinte diz <strong>qual</strong> membro falta, do jeito que a mãe declarou. É o molde para você copiar, com <code>override</code> na frente.</dd>
+  <dt>^^^^^^^^^^^^^^</dt><dd>O <code>^</code> marca o começo da classe (<code>class Dinheiro</code>), na linha 6.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Propriedades abstratas</h2>
+<p>Uma propriedade também pode ficar em branco, com <code>abstract val</code>. Na padaria, todo funcionário tem um cargo e um salário, mas cada tipo de funcionário define os seus:</p>
+
+<pre class="file" data-file="propriedade.kt">abstract class Funcionario(val nome: String) {
+    abstract val cargo: String
+    abstract val salario: Double
+
+    fun apresentar() {
+        val s = "%.2f".format(salario)
+        println("$nome, $cargo, ganha R$ $s")
+    }
+}
+
+class Padeiro(nome: String) : Funcionario(nome) {
+    override val cargo = "padeiro"
+    override val salario = 2800.0
+}
+
+class Caixa(nome: String, override val salario: Double) : Funcionario(nome) {
+    override val cargo: String = "caixa"
+}
+
+fun main() {
+    val equipe = listOf(Padeiro("Caio"), Caixa("Bia", 2100.0))
+    for (f in equipe) {
+        f.apresentar()
+    }
+    val folha = equipe.sumOf { it.salario }
+    println("Folha: R$ " + "%.2f".format(folha))
+}
+</pre>
+
+<pre class="term">$ kotlinc propriedade.kt -include-runtime -d propriedade.jar
+$ java -jar propriedade.jar
+Caio, padeiro, ganha R$ 2800,00
+Bia, caixa, ganha R$ 2100,00
+Folha: R$ 4900,00
+</pre>
+
+<dl class="anatomy">
+  <dt>abstract val cargo: String</dt><dd>Sem valor: só o nome e o tipo. Cada filha dá o seu.</dd>
+  <dt>override val cargo = "padeiro"</dt><dd>No padeiro, um valor fixo: todo padeiro tem esse cargo e esse salário.</dd>
+  <dt>class Caixa(nome: String, override val salario: Double)</dt><dd>No caixa, o salário vem no construtor: cada caixa pode ganhar um valor.</dd>
+  <dt>listOf(Padeiro(…), Caixa(…))</dt><dd>O Kotlin deduziu o tipo da lista como <code>List&lt;Funcionario&gt;</code>, a mãe que os dois têm em comum. Por isso o <code>it.salario</code> funciona no <code>sumOf</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Uma filha que também é abstrata</h2>
+<p>Uma filha pode preencher só parte dos campos e deixar o resto para as netas. Para isso, ela também é <code>abstract</code>. Crédito e débito são cartões; todo cartão tem 3% de taxa, mas o débito cobra um valor fixo:</p>
+
+<pre class="file" data-file="meio.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+    abstract fun descricao(): String
+}
+
+abstract class Cartao(valor: Double) : Pagamento(valor) {
+    override fun taxa(): Double = valor * 0.03
+}
+
+class Credito(valor: Double) : Cartao(valor) {
+    override fun descricao(): String = "Crédito"
+}
+
+class Debito(valor: Double) : Cartao(valor) {
+    override fun taxa(): Double = 0.5
+    override fun descricao(): String = "Débito"
+}
+
+fun main() {
+    val lista: List&lt;Pagamento&gt; = listOf(Credito(100.0), Debito(100.0))
+    for (p in lista) {
+        println("${p.descricao()}: taxa ${p.taxa()}")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc meio.kt -include-runtime -d meio.jar
+$ java -jar meio.jar
+Crédito: taxa 3.0
+Débito: taxa 0.5
+</pre>
+
+<p>O <code>Cartao</code> preencheu a taxa e deixou a descrição em branco; como continua abstrato, ninguém cria um "cartão" genérico. O <code>Credito</code> herdou a taxa do cartão e só escreveu a descrição. O <code>Debito</code> preferiu trocar a taxa também: uma função que veio preenchida da mãe continua aberta para <code>override</code>. (Aqui os números saíram com ponto porque foram direto para o texto, sem <code>format</code>.)</p>
+
+<hr>
+
+<h2 id="formas"><code>open</code> ou <code>abstract</code>?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>A mãe também é um objeto de verdade (um "produto" comum, como o café)</td><td><code>open class</code> e <code>open fun</code> com um corpo padrão (<a href="override.html">Sobrescrevendo</a>)</td></tr>
+<tr><td>A mãe é só uma ideia, e não faz sentido criar um objeto dela</td><td><code>abstract class</code></td></tr>
+<tr><td>A mãe tem um bom jeito padrão de fazer, e a filha pode mudar</td><td><code>open fun</code> com corpo</td></tr>
+<tr><td>Não existe jeito padrão: cada filha <strong>tem</strong> de fazer o seu</td><td><code>abstract fun</code>, sem corpo</td></tr>
+<tr><td>Só uma lista de capacidades, sem construtor nem estado guardado, e a classe precisa de várias</td><td><a href="interfaces.html">Interfaces</a></td></tr>
+<tr><td>A lista de filhas é fechada e conhecida (Pix, cartão, dinheiro, e mais nenhuma)</td><td><a href="sealed.html">Classes sealed</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Função abstrata com corpo</strong>
+<pre class="file" data-file="corpo.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double {
+        return 0.0
+    }
+}
+
+fun main() {
+    println("oi")
+}
+</pre>
+<pre class="term">$ kotlinc corpo.kt -include-runtime -d corpo.jar
+corpo.kt:2:5: error: function 'taxa' with a body cannot be abstract.
+    abstract fun taxa(): Double {
+    ^^^^^^^^
+</pre>
+<p>"A função <code>'taxa'</code>, com corpo, não pode ser abstrata." <code>abstract</code> quer dizer "em branco", e as chaves com o <code>return</code> preenchem o campo: as duas coisas se contradizem. <strong>Como consertar:</strong> se existe uma taxa padrão, troque <code>abstract</code> por <code>open</code> (a filha pode mudar, mas não é obrigada); se não existe, apague o corpo.</p>
+</div>
+
+<div class="cenario">
+<strong>Função sem corpo e sem <code>abstract</code></strong>
+<pre class="file" data-file="semcorpo.kt">abstract class Pagamento(val valor: Double) {
+    fun taxa(): Double
+}
+
+fun main() {
+    println("oi")
+}
+</pre>
+<pre class="term">$ kotlinc semcorpo.kt -include-runtime -d semcorpo.jar
+semcorpo.kt:2:5: error: function 'taxa' without a body must be abstract.
+    fun taxa(): Double
+    ^^^^^^^^^^^^^^^^^^
+</pre>
+<p>O contrário: "a função <code>'taxa'</code>, sem corpo, precisa ser abstrata". Uma função sem chaves só existe como campo em branco, e isso precisa estar escrito. <strong>Como consertar:</strong> <code>abstract fun taxa(): Double</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Função abstrata numa classe que não é abstrata</strong>
+<pre class="file" data-file="naoabstrata.kt">open class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+}
+
+fun main() {
+    println("oi")
+}
+</pre>
+<pre class="term">$ kotlinc naoabstrata.kt -include-runtime -d naoabstrata.jar
+naoabstrata.kt:2:5: error: abstract function 'taxa' in non-abstract class 'Pagamento'.
+    abstract fun taxa(): Double
+    ^^^^^^^^
+</pre>
+<p>"Função abstrata <code>'taxa'</code> numa classe não abstrata, <code>'Pagamento'</code>." Uma <code>open class</code> pode virar objeto, e esse objeto teria um campo em branco. <strong>Como consertar:</strong> <code>abstract class Pagamento</code> (o <code>open</code> pode sair: a classe abstrata já é aberta).</p>
+</div>
+
+<div class="cenario">
+<strong><code>super</code> numa função que a mãe não escreveu</strong>
+<pre class="file" data-file="superabs.kt">abstract class Pagamento(val valor: Double) {
+    abstract fun taxa(): Double
+}
+
+class Pix(valor: Double) : Pagamento(valor) {
+    override fun taxa(): Double = super.taxa() + 1.0
+}
+
+fun main() {
+    println(Pix(10.0).taxa())
+}
+</pre>
+<pre class="term">$ kotlinc superabs.kt -include-runtime -d superabs.jar
+superabs.kt:6:41: error: abstract member cannot be accessed directly.
+    override fun taxa(): Double = super.taxa() + 1.0
+                                        ^^^^
+</pre>
+<p>"Um membro abstrato não pode ser acessado diretamente." O <code>super.taxa()</code> pede a versão da mãe, e a mãe não tem versão: o campo está em branco. <strong>Como consertar:</strong> escreva a taxa inteira no Pix (<code>= 1.0</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>abstract class Pagamento(…)</code></td><td>Classe que não vira objeto sozinha; já é aberta para filhas</td></tr>
+<tr><td><code>abstract fun taxa(): Double</code></td><td>Função sem corpo; toda filha comum tem de escrever a sua</td></tr>
+<tr><td><code>abstract val cargo: String</code></td><td>Propriedade sem valor; cada filha dá o seu</td></tr>
+<tr><td><code>fun total() = valor + taxa()</code></td><td>Função comum na mãe que usa a abstrata (roda a versão da filha)</td></tr>
+<tr><td><code>override fun taxa(): Double = 0.0</code></td><td>A filha preenche o campo</td></tr>
+<tr><td><code>class Caixa(…, override val salario: Double)</code></td><td>A filha preenche a propriedade no construtor</td></tr>
+<tr><td><code>abstract class Cartao(…) : Pagamento(…)</code></td><td>Filha abstrata: preenche uma parte e deixa o resto para as netas</td></tr>
+<tr><td><code>val lista: List&lt;Pagamento&gt;</code></td><td>Variáveis e listas do tipo abstrato valem; o objeto é sempre de uma filha</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Declare a classe</h3>
+<p>Complete para que <code>Forma</code> não possa ser criada sozinha:</p>
+<div class="ex-code"><input data-answer="abstract" aria-label="palavra da classe abstrata"> class Forma(val nome: String)</div>
+</div>
+
+<div class="exercise">
+<h3>2. O campo em branco</h3>
+<p>Complete a função que cada forma de pagamento é obrigada a escrever:</p>
+<div class="ex-code"><input data-answer="abstract fun" aria-label="começo da declaração abstrata"> taxa(): Double</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que falta?</h3>
+<p>O <code>kotlinc</code> respondeu <code>class 'Boleto' is not abstract and does not implement abstract base class member:</code> e, na linha de baixo, <code>fun descricao(): String</code>. Qual palavra vem antes de <code>fun descricao()</code> no <code>Boleto</code>, para consertar?</p>
+<div class="ex-code"><input data-answer="override" aria-label="palavra que falta"> fun descricao(): String = "Boleto"</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Com <code>abstract class Pagamento</code> e <code>class Pix : Pagamento()</code>, qual linha <strong>não</strong> compila?</p>
+<label><input type="radio" name="q4"> <code>val p: Pagamento = Pix()</code></label>
+<label><input type="radio" name="q4"> <code>val lista: List&lt;Pagamento&gt; = listOf(Pix())</code></label>
+<label><input type="radio" name="q4"> <code>val p = Pagamento()</code></label>
+<label><input type="radio" name="q4"> <code>val p = Pix()</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Uma classe abstrata precisa de <code>open</code> para ter filhas?</p>
+<label><input type="radio" name="q5"> Sim, como toda classe</label>
+<label><input type="radio" name="q5"> Não: uma classe abstrata já nasce aberta</label>
+<label><input type="radio" name="q5"> Só se tiver funções abstratas</label>
+<label><input type="radio" name="q5"> Uma classe abstrata não pode ter filhas</label>
+</div>
+
+<h3>Missão final: o entregador da padaria</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Davi, entregador, ganha R$ 1900,00;;src:class\s+Entregador\s*\([^)]*\)\s*:\s*Funcionario\s*\(">
+<p class="try-task"><strong>Missão:</strong> o <code>main</code> já contratou o Davi, mas a classe <code>Entregador</code> não existe. Crie <code>class Entregador(nome: String) : Funcionario(nome)</code> com o cargo <code>"entregador"</code> e o salário <code>1900.0</code> (as duas propriedades abstratas). A saída deve terminar com <code>Davi, entregador, ganha R$ 1900,00</code>.</p>
+<pre class="script" data-file="main.kt">abstract class Funcionario(val nome: String) {
+    abstract val cargo: String
+    abstract val salario: Double
+
+    fun apresentar() {
+        val s = "%.2f".format(salario)
+        println("$nome, $cargo, ganha R$ $s")
+    }
+}
+
+class Padeiro(nome: String) : Funcionario(nome) {
+    override val cargo = "padeiro"
+    override val salario = 2800.0
+}
+
+// crie a classe Entregador aqui
+
+fun main() {
+    val equipe = listOf(Padeiro("Caio"), Entregador("Davi"))
+    for (f in equipe) {
+        f.apresentar()
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">abstract class Funcionario(val nome: String) {
+    abstract val cargo: String
+    abstract val salario: Double
+
+    fun apresentar() {
+        val s = "%.2f".format(salario)
+        println("$nome, $cargo, ganha R$ $s")
+    }
+}
+
+class Padeiro(nome: String) : Funcionario(nome) {
+    override val cargo = "padeiro"
+    override val salario = 2800.0
+}
+
+class Entregador(nome: String) : Funcionario(nome) {
+    override val cargo = "entregador"
+    override val salario = 1900.0
+}
+
+fun main() {
+    val equipe = listOf(Padeiro("Caio"), Entregador("Davi"))
+    for (f in equipe) {
+        f.apresentar()
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Caio, padeiro, ganha R$ 2800,00</code> e <code>Davi, entregador, ganha R$ 1900,00</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma classe abstrata (<code>abstract class</code>) é um molde: guarda o que é comum e deixa campos em branco. Ela não vira objeto: <code>cannot create an instance of an abstract class</code>.</li>
+  <li><code>abstract fun</code> e <code>abstract val</code> não têm corpo nem valor; toda filha comum tem de preencher com <code>override</code>, senão <code>is not abstract and does not implement abstract base class member</code>.</li>
+  <li>As funções comuns da mãe podem usar as abstratas; na hora de rodar, vale a versão da filha. Assim o código comum fica num lugar só.</li>
+  <li>A classe abstrata e os membros abstratos já são abertos (sem <code>open</code>). Uma filha pode ser abstrata também e deixar o resto para as netas.</li>
+  <li>Abstrato com corpo, corpo faltando sem <code>abstract</code>, <code>abstract</code> numa classe comum e <code>super</code> num membro abstrato são erros de compilação.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
