@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Variáveis (val e var) — guardando valores com um nome | Guia Kotlin</title>
+<meta name="description" content="Variáveis em Kotlin para quem nunca programou: val (valor que não muda) e var (valor que muda), dar o valor depois, por que usar val por padrão, o aviso do -Wextra e os erros reais do kotlinc 2.5 ('val' cannot be reassigned, variable must be initialized, conflicting declarations, assignment type mismatch).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Variáveis (val e var)</span></h1>
+
+<p class="intro">Um programa precisa <strong>lembrar</strong> das coisas: o nome da cliente, quantos pães ainda há no cesto, a nota da prova. Para lembrar, ele guarda cada valor numa <strong>variável</strong>: um espaço na memória do computador com um <strong>nome</strong> escrito na frente. Em Kotlin há dois jeitos de criar uma variável: <code>val</code> (de <em>value</em>, "valor"), para o que <strong>não muda</strong>, e <code>var</code> (de <em>variable</em>, "variável"), para o que <strong>muda</strong>. Nesta aula você vai usar os dois e ver o erro que o Kotlin mostra quando alguém tenta mudar um <code>val</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma variável e como se cria uma com <code>val</code>.</li>
+  <li>Como criar uma variável que muda com <code>var</code> e como trocar o valor dela (<code>paes = 17</code>).</li>
+  <li>O erro real de mudar um <code>val</code>: <code>'val' cannot be reassigned.</code></li>
+  <li>Como criar a variável agora e dar o valor depois.</li>
+  <li>Por que a regra é "<strong><code>val</code> por padrão, <code>var</code> só quando precisa mudar</strong>".</li>
+  <li>Os outros erros reais: variável sem valor, nome repetido, valor de outro tipo e variável que não existe.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a placa pintada e o quadro de giz</h2>
+<p>Na padaria do bairro há dois tipos de aviso:</p>
+<ul>
+  <li>A <strong>placa pintada</strong> na fachada: <em>Padaria do Bairro</em>. Foi pintada uma vez e ninguém troca. Isso é um <code>val</code>.</li>
+  <li>O <strong>quadro de giz</strong> do balcão: <em>Pães no cesto: 20</em>. A cada venda, o padeiro apaga o número e escreve outro. Isso é um <code>var</code>.</li>
+</ul>
+<p>Nos dois casos há uma <strong>etiqueta</strong> (o nome da variável, como <code>paes</code>) e um <strong>conteúdo</strong> (o valor, como <code>20</code>). Quando o programa usa o nome, o Kotlin vai lá e pega o valor que está guardado.</p>
+
+<hr>
+
+<h2>1. <code>val</code>: um valor que não muda</h2>
+
+<pre class="file" data-file="nome.kt">fun main() {
+    val nome = "Ana"
+    val idade = 30
+    println(nome)
+    println(idade)
+    println("$nome tem $idade anos")
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>val</dt><dd>A palavra que cria uma variável que <strong>não pode receber outro valor</strong> depois. Em inglês, <em>value</em> = "valor".</dd>
+  <dt>nome</dt><dd>O <strong>nome</strong> da variável, a etiqueta. Você escolhe (as regras estão em <a href="nomes-variaveis.html">Nomes de Variáveis</a>).</dd>
+  <dt>=</dt><dd>Aqui o <code>=</code> <strong>não</strong> é "igual" da matemática. Ele quer dizer "guarde": <em>guarde <code>"Ana"</code> na variável <code>nome</code></em>. Isso se chama <strong>atribuição</strong>.</dd>
+  <dt>"Ana"</dt><dd>O valor guardado: um texto (entre aspas). Em <code>val idade = 30</code>, o valor é um número (sem aspas).</dd>
+  <dt>println(nome)</dt><dd>Usa a variável: o Kotlin troca o nome pelo valor guardado e mostra <code>Ana</code>. Sem aspas! <code>println("nome")</code> mostraria a palavra <code>nome</code>.</dd>
+  <dt>"$nome tem $idade anos"</dt><dd>Dentro das aspas, o <code>$</code> seguido do nome encaixa o valor da variável no texto. Esse recurso tem uma aula só para ele: <a href="templates.html">String Templates</a>.</dd>
+</dl>
+
+<pre class="term">$ kotlinc nome.kt -include-runtime -d nome.jar
+$ java -jar nome.jar
+Ana
+30
+Ana tem 30 anos
+</pre>
+
+<p>Repare que não foi preciso dizer que <code>nome</code> é um texto e <code>idade</code> é um número: o Kotlin descobriu sozinho, olhando o valor. Isso se chama <strong>inferência de tipo</strong> e é o assunto da próxima aula, <a href="tipos.html">Os Tipos Básicos e a Inferência</a>.</p>
+
+<hr>
+
+<h2>2. <code>var</code>: um valor que muda</h2>
+<p>O cesto começa com 20 pães. Sai uma fornada de vendas e ficam 17. Depois, a Ana vende mais 5. Como o número muda, a variável é <code>var</code>:</p>
+
+<pre class="file" data-file="cesto.kt">fun main() {
+    var paes = 20
+    println("Pães no cesto: $paes")
+    paes = 17
+    println("Pães no cesto: $paes")
+    paes = paes - 5
+    println("Pães no cesto: $paes")
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>var paes = 20</dt><dd>Cria a variável <code>paes</code>, que <strong>pode</strong> mudar, e já guarda <code>20</code> nela. O <code>var</code> só aparece <strong>uma vez</strong>, na criação.</dd>
+  <dt>paes = 17</dt><dd>Troca o valor: o <code>20</code> é apagado e o <code>17</code> entra no lugar, como no quadro de giz. Sem <code>var</code> na frente, porque a variável já existe.</dd>
+  <dt>paes = paes - 5</dt><dd>Parece estranho na matemática, mas lembre que <code>=</code> é "guarde". O Kotlin primeiro calcula o lado <strong>direito</strong> com o valor atual (<code>17 - 5</code> = <code>12</code>) e depois guarda o resultado no lado esquerdo.</dd>
+  <dt>paes e "Pães"</dt><dd>O nome da variável vai sem acento, como pedem as boas práticas (veja <a href="nomes-variaveis.html">Nomes de Variáveis</a>); dentro das aspas, o texto pode ter acento à vontade.</dd>
+</dl>
+
+<pre class="term">$ kotlinc cesto.kt -include-runtime -d cesto.jar
+$ java -jar cesto.jar
+Pães no cesto: 20
+Pães no cesto: 17
+Pães no cesto: 12
+</pre>
+
+<p>O programa roda de cima para baixo. Cada <code>println</code> mostra o valor que a variável tem <strong>naquele momento</strong>. Existe um jeito mais curto de escrever <code>paes = paes - 5</code> (<code>paes -= 5</code>), que fica para a aula <a href="atribuicao.html">Atribuição e Incremento</a>.</p>
+
+<div class="trykotlin" data-goal="out:Pães no cesto: 12;;semerro">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque tenta mudar um <code>val</code>. Rode, leia a mensagem de erro e troque a palavra certa para que ele mostre <code>Pães no cesto: 12</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 20
+    paes = paes - 8
+    println("Pães no cesto: $paes")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var paes = 20
+    paes = paes - 8
+    println("Pães no cesto: $paes")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Tentando mudar um <code>val</code></h2>
+<p>O que acontece se alguém tenta repintar a placa? O Kotlin não deixa, e avisa <strong>antes</strong> de o programa rodar, na hora de compilar:</p>
+
+<pre class="file" data-file="errval.kt">fun main() {
+    val nome = "Ana"
+    nome = "Bia"
+    println(nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc errval.kt -include-runtime -d errval.jar
+errval.kt:3:5: error: 'val' cannot be reassigned.
+    nome = "Bia"
+    ^^^^
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>errval.kt:3:5</dt><dd>Onde está o problema: arquivo <code>errval.kt</code>, <strong>linha 3</strong>, <strong>coluna 5</strong> (a 5ª letra da linha, contando os 4 espaços do recuo).</dd>
+  <dt>error:</dt><dd>É um erro de compilação: o <code>kotlinc</code> <strong>não gera</strong> o <code>errval.jar</code>, e não há programa para rodar.</dd>
+  <dt>'val' cannot be reassigned.</dt><dd>"Um <code>val</code> não pode receber outro valor." A variável <code>nome</code> foi criada com <code>val</code> na linha 2, então a linha 3 é proibida.</dd>
+  <dt>nome = "Bia" e os ^^^^</dt><dd>O <code>kotlinc</code> repete a linha com problema e sublinha com <code>^^^^</code> o pedaço exato: o nome da variável que você tentou mudar.</dd>
+  <dt>echo $? → 1</dt><dd>O <code>echo $?</code> mostra o <strong>código de saída</strong> do último comando. <code>0</code> é "deu certo"; o <code>kotlinc</code> devolveu <code>1</code>, "deu errado".</dd>
+</dl>
+
+<p><strong>Como consertar</strong> depende do que você quer:</p>
+<ul>
+  <li>Se o valor <strong>precisa</strong> mudar (o número de pães, o saldo, o placar), crie com <code>var</code>: <code>var nome = "Ana"</code>.</li>
+  <li>Se é outra coisa (outra cliente), crie <strong>outra</strong> variável: <code>val outraCliente = "Bia"</code>.</li>
+</ul>
+
+<div class="tip">
+<strong>Isso é uma vantagem, não um castigo</strong>
+<p>Num programa grande, saber que <code>nome</code> é <code>val</code> quer dizer que você não precisa procurar, em centenas de linhas, quem mudou o valor dela: ninguém mudou. O erro acima aparece <strong>antes</strong> de o programa chegar a um cliente, que é a melhor hora para achar um engano.</p>
+</div>
+
+<hr>
+
+<h2>4. Criar agora, dar o valor depois</h2>
+<p>Às vezes você sabe que vai precisar da variável, mas o valor só fica pronto algumas linhas depois. Dá para criar a variável <strong>sem valor</strong>, desde que você diga o <strong>tipo</strong> dela (que tipo de coisa ela guarda; aqui, <code>Int</code> = número inteiro):</p>
+
+<pre class="file" data-file="depois.kt">fun main() {
+    val total: Int
+    total = 3 * 5
+    println(total)
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>val total: Int</dt><dd>Cria a variável <code>total</code>, do tipo <code>Int</code>, ainda <strong>vazia</strong>. O <code>: Int</code> é obrigatório aqui: sem valor, o Kotlin não tem de onde descobrir o tipo.</dd>
+  <dt>total = 3 * 5</dt><dd>A <strong>primeira</strong> atribuição. Num <code>val</code> criado vazio, ela é permitida <strong>uma vez</strong>. O <code>*</code> é a multiplicação.</dd>
+  <dt>println(total)</dt><dd>Agora sim a variável tem valor: <code>15</code>.</dd>
+</dl>
+
+<pre class="term">$ kotlinc depois.kt -include-runtime -d depois.jar
+$ java -jar depois.jar
+15
+</pre>
+
+<p>Três regras, todas conferidas pelo <code>kotlinc</code> (os erros estão em <a href="#errado">Quando dá errado</a>):</p>
+<ol>
+  <li>Sem valor na criação, o tipo é obrigatório (<code>val total: Int</code>).</li>
+  <li>A variável precisa receber um valor <strong>antes</strong> de ser usada.</li>
+  <li>Um <code>val</code> recebe valor uma vez só, mesmo quando criado vazio.</li>
+</ol>
+<p>Na maior parte das vezes, porém, o melhor é criar e dar o valor na mesma linha (<code>val total = 3 * 5</code>): fica mais curto e não tem como esquecer.</p>
+
+<hr>
+
+<h2>5. <code>val</code> ou <code>var</code>?</h2>
+<p>As convenções oficiais do Kotlin (<em>Kotlin Coding Conventions</em>, em kotlinlang.org) recomendam: <strong>use <code>val</code> por padrão</strong> e troque por <code>var</code> só quando a variável <strong>realmente</strong> precisa mudar. O motivo é o da dica acima: quanto menos coisas mudam, mais fácil é entender o programa.</p>
+
+<p>O <code>kotlinc</code> pode até apontar os <code>var</code> que nunca mudam. Ele não faz isso sozinho, mas com a opção <code>-Wextra</code> ("avisos extras") ele faz. Veja este programa, em que <code>preco</code> nunca muda e <code>sobra</code> nunca é usada:</p>
+
+<pre class="file" data-file="avisos.kt">fun main() {
+    var preco = 5
+    val sobra = 2
+    println(preco)
+}
+</pre>
+
+<pre class="term">$ kotlinc avisos.kt -include-runtime -d avisos.jar
+$ java -jar avisos.jar
+5
+$ kotlinc -Wextra avisos.kt -include-runtime -d avisos.jar
+avisos.kt:2:5: warning: this 'var' property is never written to, it can be declared as 'val'.
+    var preco = 5
+    ^^^
+avisos.kt:3:9: warning: variable is unused.
+    val sobra = 2
+        ^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>sem -Wextra</dt><dd>O <code>kotlinc</code> compila em silêncio: não é erro.</dd>
+  <dt>warning:</dt><dd>Um <strong>aviso</strong>, não um erro: o jar é gerado e o programa roda. É o compilador dando um conselho.</dd>
+  <dt>this 'var' property is never written to, it can be declared as 'val'.</dt><dd>"Este <code>var</code> nunca recebe outro valor; ele pode ser declarado como <code>val</code>."</dd>
+  <dt>variable is unused.</dt><dd>"A variável não é usada." Uma variável criada e esquecida costuma ser sinal de engano (ou de sobra de uma versão antiga do programa).</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>O valor…</th><th>Use</th><th>Exemplos da Ana</th></tr>
+<tr><td>é decidido uma vez e fica</td><td><code>val</code></td><td>nome da cliente, preço do dia, nota de uma prova já corrigida</td></tr>
+<tr><td>muda enquanto o programa roda</td><td><code>var</code></td><td>pães no cesto, total da conta somando item por item, placar do jogo</td></tr>
+<tr><td>não sei ainda</td><td>comece com <code>val</code></td><td>se precisar mudar, o <code>kotlinc</code> avisa com <code>'val' cannot be reassigned.</code>, e aí você troca</td></tr>
+</table>
+</div>
+
+<div class="note">
+<strong>E as constantes?</strong>
+<p>Há ainda um terceiro jeito, <code>const val</code>, para valores fixos conhecidos antes de o programa rodar (como a taxa de entrega da padaria). Ele tem regras próprias e uma aula própria: <a href="const-val.html">Constantes (const val)</a>.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>A mesma variável, criada de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val total = 15          // valor na hora; o Kotlin descobre o tipo (preferido)
+val total: Int = 15     // valor na hora, com o tipo escrito
+val total: Int          // tipo agora...
+total = 15              // ...e o valor depois (uma vez só)
+</pre>
+<p>(São três alternativas: num programa de verdade, escolha uma, porque o mesmo nome não pode ser criado duas vezes no mesmo bloco.)</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>O valor já é conhecido</td><td><code>val total = 15</code></td></tr>
+<tr><td>Quer deixar o tipo claro para quem lê</td><td><code>val total: Int = 15</code> (veja <a href="tipos.html">Os Tipos Básicos</a>)</td></tr>
+<tr><td>O valor só fica pronto mais adiante</td><td><code>val total: Int</code> e depois <code>total = …</code></td></tr>
+<tr><td>O valor vai mudar várias vezes</td><td><code>var paes = 20</code> e depois <code>paes = …</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Usou a variável antes de ela ter valor</strong>
+<pre class="file" data-file="errinit.kt">fun main() {
+    val total: Int
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errinit.kt -include-runtime -d errinit.jar
+errinit.kt:3:13: error: variable 'total' must be initialized.
+    println(total)
+            ^^^^^
+</pre>
+<p>"A variável <code>total</code> precisa ser inicializada" (receber o primeiro valor). Linha 3, coluna 13: o <code>total</code> dentro do <code>println</code>. A variável foi criada vazia e ninguém guardou nada nela antes de usar. <strong>Como consertar:</strong> dê o valor antes (<code>total = 15</code> entre as duas linhas) ou, melhor, na criação: <code>val total = 15</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Criou a variável sem valor e sem tipo</strong>
+<pre class="file" data-file="errsemtipo.kt">fun main() {
+    val total
+    total = 15
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errsemtipo.kt -include-runtime -d errsemtipo.jar
+errsemtipo.kt:2:9: error: this variable must either have an explicit type or be initialized.
+    val total
+        ^^^^^
+</pre>
+<p>"Esta variável precisa ter um tipo escrito ou ser inicializada." O Kotlin precisa saber, já na linha 2, que tipo de coisa <code>total</code> vai guardar. Sem valor ali, ele não tem como adivinhar (ele não olha a linha 3 para descobrir). <strong>Como consertar:</strong> <code>val total: Int</code> ou <code>val total = 15</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Deu valor duas vezes a um <code>val</code> criado vazio</strong>
+<pre class="file" data-file="errdois.kt">fun main() {
+    val total: Int
+    total = 10
+    total = 20
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc errdois.kt -include-runtime -d errdois.jar
+errdois.kt:4:5: error: 'val' cannot be reassigned.
+    total = 20
+    ^^^^^
+</pre>
+<p>O mesmo erro da seção 3, agora na <strong>linha 4</strong>: a linha 3 foi a primeira atribuição (permitida); a linha 4 seria a segunda. <strong>Como consertar:</strong> se o total muda, use <code>var total = 10</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Criou duas variáveis com o mesmo nome</strong>
+<pre class="file" data-file="errdup.kt">fun main() {
+    val nome = "Ana"
+    val nome = "Bia"
+    println(nome)
+}
+</pre>
+<pre class="term">$ kotlinc errdup.kt -include-runtime -d errdup.jar
+errdup.kt:2:9: error: conflicting declarations:
+local val nome: String
+local val nome: String
+    val nome = "Ana"
+        ^^^^
+errdup.kt:3:9: error: conflicting declarations:
+local val nome: String
+local val nome: String
+    val nome = "Bia"
+        ^^^^
+</pre>
+<dl class="anatomy">
+  <dt>conflicting declarations:</dt><dd>"Declarações em conflito": duas criações brigando pelo mesmo nome.</dd>
+  <dt>local val nome: String (duas vezes)</dt><dd>As duas variáveis que conflitam: ambas são <code>val</code>, locais (criadas dentro do <code>main</code>), com o nome <code>nome</code> e o tipo <code>String</code> (texto).</dd>
+  <dt>2:9 e 3:9</dt><dd>O erro aparece <strong>nas duas linhas</strong>, porque o <code>kotlinc</code> não sabe qual das duas você queria.</dd>
+</dl>
+<p>Se a ideia era trocar o valor, use <code>var nome = "Ana"</code> e depois <code>nome = "Bia"</code> (sem <code>val</code> na segunda vez). Se são duas pessoas, use dois nomes: <code>cliente1</code> e <code>cliente2</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou num <code>var</code> um valor de outro tipo</strong>
+<pre class="file" data-file="errtipo.kt">fun main() {
+    var paes = 20
+    paes = "vinte"
+    println(paes)
+}
+</pre>
+<pre class="term">$ kotlinc errtipo.kt -include-runtime -d errtipo.jar
+errtipo.kt:3:10: error: assignment type mismatch: actual type is 'String', but 'Int' was expected.
+    paes = "vinte"
+         ^
+</pre>
+<p>"Tipo errado na atribuição: o tipo de verdade é <code>String</code> (texto), mas era esperado <code>Int</code> (número inteiro)." Um <code>var</code> pode mudar de <strong>valor</strong>, mas nunca de <strong>tipo</strong>: <code>paes</code> nasceu guardando um número (<code>20</code>) e só aceita números. A coluna 10 é o <code>=</code>. <strong>Como consertar:</strong> <code>paes = 20</code>. Mais sobre tipos em <a href="tipos.html">Os Tipos Básicos e a Inferência</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>val</code> ou o <code>var</code></strong>
+<pre class="file" data-file="errsemvar.kt">fun main() {
+    paes = 20
+    println(paes)
+}
+</pre>
+<pre class="term">$ kotlinc errsemvar.kt -include-runtime -d errsemvar.jar
+errsemvar.kt:2:5: error: unresolved reference 'paes'.
+    paes = 20
+    ^^^^
+errsemvar.kt:3:13: error: unresolved reference 'paes'.
+    println(paes)
+            ^^^^
+</pre>
+<p>"Referência não resolvida: <code>paes</code>", ou seja, "não sei quem é <code>paes</code>". Sem <code>val</code> ou <code>var</code>, a linha 2 não <strong>cria</strong> nada: ela tenta trocar o valor de uma variável que não existe. O mesmo erro aparece quando você escreve o nome errado (<code>pae</code> em vez de <code>paes</code>). <strong>Como consertar:</strong> <code>var paes = 20</code> (ou <code>val</code>, se não muda).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>val nome = "Ana"</code></td><td>Cria uma variável que não muda, com valor</td></tr>
+<tr><td><code>var paes = 20</code></td><td>Cria uma variável que muda, com valor</td></tr>
+<tr><td><code>paes = 17</code></td><td>Troca o valor de um <code>var</code> que já existe</td></tr>
+<tr><td><code>paes = paes - 5</code></td><td>Calcula com o valor atual e guarda o resultado</td></tr>
+<tr><td><code>val total: Int</code></td><td>Cria vazia, com o tipo escrito; o valor vem depois, uma vez</td></tr>
+<tr><td><code>kotlinc -Wextra …</code></td><td>Mostra avisos extras, como <code>var</code> que poderia ser <code>val</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem do <code>kotlinc</code></th><th>Causa provável</th></tr>
+<tr><td><code>'val' cannot be reassigned.</code></td><td>Tentou mudar um <code>val</code>: use <code>var</code> ou outra variável</td></tr>
+<tr><td><code>variable 'x' must be initialized.</code></td><td>Usou antes de dar o primeiro valor</td></tr>
+<tr><td><code>this variable must either have an explicit type or be initialized.</code></td><td>Criou sem valor e sem tipo</td></tr>
+<tr><td><code>conflicting declarations:</code></td><td>Dois <code>val</code>/<code>var</code> com o mesmo nome no mesmo bloco</td></tr>
+<tr><td><code>assignment type mismatch: actual type is 'String', but 'Int' was expected.</code></td><td>Guardou um valor de outro tipo num <code>var</code></td></tr>
+<tr><td><code>unresolved reference 'x'.</code></td><td>Esqueceu o <code>val</code>/<code>var</code> ou escreveu o nome errado</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>O placar começa em 0 e depois vira 3. Complete com a palavra certa para o programa compilar:</p>
+<div class="ex-code"><input data-answer="var" aria-label="val ou var"> placar = 0<br>placar = 3</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual o valor?</h3>
+<p>Depois destas linhas, o que <code>println(paes)</code> mostra?</p>
+<div class="ex-code">var paes = 10<br>paes = paes - 4<br>paes = paes + 1<br>println(paes) <span>→ </span><input data-answer="7" aria-label="valor de paes"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Qual programa o <code>kotlinc</code> recusa com <code>'val' cannot be reassigned.</code>?</p>
+<label><input type="radio" name="q3"> <code>var preco = 5</code> e depois <code>preco = 6</code></label>
+<label><input type="radio" name="q3"> <code>val preco: Int</code> e depois <code>preco = 6</code></label>
+<label><input type="radio" name="q3"> <code>val preco = 5</code> e depois <code>preco = 6</code></label>
+<label><input type="radio" name="q3"> <code>val preco = 5</code> e depois <code>val outroPreco = 6</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Pelas convenções do Kotlin, como se cria o nome da cliente, que não vai mudar?</p>
+<label><input type="radio" name="q4"> <code>var cliente = "Bia"</code></label>
+<label><input type="radio" name="q4"> <code>val cliente = "Bia"</code></label>
+<label><input type="radio" name="q4"> <code>cliente = "Bia"</code></label>
+<label><input type="radio" name="q4"> <code>val cliente</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. <code>var paes = 20</code> e depois <code>paes = "vinte"</code>. O que acontece?</p>
+<label><input type="radio" name="q5"> Erro de compilação: um <code>var</code> muda de valor, mas não de tipo</label>
+<label><input type="radio" name="q5"> Compila, e <code>paes</code> passa a guardar o texto <code>vinte</code></label>
+<label><input type="radio" name="q5"> Compila, e o Kotlin converte <code>"vinte"</code> em <code>20</code></label>
+<label><input type="radio" name="q5"> Erro só quando o programa roda</label>
+</div>
+
+<h3>Missão final: o estoque da lojinha</h3>
+
+<div class="trykotlin" data-goal="out:Lojinha da Ana;;out:Estoque: 47;;out:Estoque: 40;;src:^\s*val\s+loja\b;;src:^\s*var\s+estoque\b">
+<p class="try-task"><strong>Missão:</strong> a lojinha da Ana começa o dia com 50 cadernos. De manhã ela vende 3, à tarde vende 7. Crie um <code>val loja</code> com o texto <code>"Lojinha da Ana"</code> e um <code>var estoque</code> começando em <code>50</code>. Mostre o nome da loja e, depois de cada venda, a linha <code>Estoque: …</code>, tirando a venda do estoque com <code>estoque = estoque - …</code>. A saída deve ter <code>Estoque: 47</code> e <code>Estoque: 40</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    // crie aqui o val loja e o var estoque
+    println("Lojinha da Ana")
+    println("Estoque: 50")
+    // venda da manhã: 3 cadernos
+    // venda da tarde: 7 cadernos
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val loja = "Lojinha da Ana"
+    var estoque = 50
+    println(loja)
+    println("Estoque: $estoque")
+    estoque = estoque - 3
+    println("Estoque: $estoque")
+    estoque = estoque - 7
+    println("Estoque: $estoque")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou:</p>
+<pre class="term">$ kotlinc loja.kt -include-runtime -d loja.jar
+$ java -jar loja.jar
+Lojinha da Ana
+Estoque: 50
+Estoque: 47
+Estoque: 40
+$ echo $?
+0
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma variável é um valor guardado com um nome. O <code>=</code> quer dizer "guarde".</li>
+  <li><code>val</code> cria uma variável que <strong>não muda</strong>; <code>var</code>, uma que <strong>muda</strong>. O <code>val</code>/<code>var</code> aparece só na criação.</li>
+  <li>Mudar um <code>val</code> dá o erro de compilação <code>'val' cannot be reassigned.</code>, e o jar não é gerado.</li>
+  <li>Dá para criar vazia e dar o valor depois, mas aí o tipo é obrigatório (<code>val total: Int</code>) e o valor precisa vir antes do primeiro uso.</li>
+  <li>Um <code>var</code> muda de valor, nunca de tipo.</li>
+  <li>Regra de ouro: <strong><code>val</code> por padrão</strong>, <code>var</code> só quando precisa mudar. O <code>kotlinc -Wextra</code> aponta os <code>var</code> que poderiam ser <code>val</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
