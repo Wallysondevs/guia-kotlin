@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Genéricos (List&lt;T&gt;) — o tipo que vai entre &lt; e &gt; | Guia Kotlin</title>
+<meta name="description" content="Genéricos no Kotlin para quem nunca programou: por que existem, List&lt;String&gt; × List&lt;Int&gt;, a inferência, listas vazias com mutableListOf&lt;String&gt;(), Map&lt;String, Double&gt; e Pair, List&lt;String?&gt;, o ClassCastException de uma List&lt;Any&gt;, o apagamento de tipos e os erros reais do Kotlin 2.5 ao pôr um tipo errado numa lista tipada.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Genéricos (List&lt;T&gt;)</span></h1>
+
+<p class="intro">Desde a aula de <a href="listas.html">Listas</a>, você escreve coisas como <code>List&lt;String&gt;</code> e <code>MutableList&lt;Int&gt;</code>. O pedaço entre <code>&lt;</code> e <code>&gt;</code> diz <strong>o que vai dentro</strong> da lista. Isso tem nome: <strong>genéricos</strong>. A lista é uma só, escrita uma vez na biblioteca do Kotlin, e serve para guardar qualquer tipo; você escolhe o tipo na hora de usar, e o Kotlin passa a conferir tudo o que entra e sai. Nesta aula você vai ver por que isso existe e o que acontece quando o tipo não combina.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é o <code>&lt;String&gt;</code> de <code>List&lt;String&gt;</code> (o "argumento de tipo") e a letra <code>T</code> da documentação.</li>
+  <li>Por que os genéricos existem: a <code>List&lt;Any&gt;</code>, o <code>as</code> e o <code>ClassCastException</code>.</li>
+  <li>A inferência: quando o Kotlin descobre o tipo sozinho, e quando você precisa escrever (<code>mutableListOf&lt;String&gt;()</code>).</li>
+  <li>Outros genéricos que você já usa: <code>Map&lt;String, Double&gt;</code>, <code>Pair&lt;String, Int&gt;</code>, <code>Result&lt;Int&gt;</code>, <code>List&lt;String?&gt;</code>.</li>
+  <li>Os erros reais de pôr o tipo errado numa lista tipada.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: potes com etiqueta</h2>
+<p>Na cozinha da padaria há vários potes iguais, do mesmo modelo, comprados juntos. A diferença está na <strong>etiqueta</strong>: "açúcar", "sal", "farinha". O pote é o mesmo; a etiqueta diz o que pode ir dentro. E a etiqueta protege: ninguém despeja sal no pote do açúcar sem perceber, e quem pega o pote do açúcar sabe que vai sair açúcar.</p>
+<ul>
+  <li>o <strong>pote</strong> é a <code>List</code>, escrita uma vez só;</li>
+  <li>a <strong>etiqueta</strong> é o tipo entre <code>&lt;</code> e <code>&gt;</code>: <code>List&lt;String&gt;</code>, <code>List&lt;Int&gt;</code>;</li>
+  <li>o <strong>Kotlin</strong> é o padeiro atento: confere a etiqueta toda vez que algo entra ou sai, ainda na compilação.</li>
+</ul>
+
+<hr>
+
+<h2>1. Uma lista para cada tipo</h2>
+
+<pre class="file" data-file="g1.kt">fun main() {
+    val nomes: List&lt;String&gt; = listOf("Ana", "Bia", "Caio")
+    val notas: List&lt;Int&gt; = listOf(8, 7, 10)
+    println(nomes[0].uppercase())
+    println(notas.sum())
+    val precos = listOf(0.75, 4.5, 12.0)
+    println(precos.sum())
+    val primeiro = nomes.first()
+    println("$primeiro tem ${primeiro.length} letras")
+}
+</pre>
+
+<pre class="term">$ kotlinc g1.kt -include-runtime -d g1.jar
+$ java -jar g1.jar
+ANA
+25
+17.25
+Ana tem 3 letras
+</pre>
+
+<dl class="anatomy">
+  <dt>List&lt;String&gt;</dt><dd>"Lista de <code>String</code>". O <code>String</code> entre os sinais de menor e maior é o <strong>argumento de tipo</strong>: o que vai dentro. Lê-se "lista de string".</dd>
+  <dt>nomes[0].uppercase()</dt><dd>O Kotlin sabe que <code>nomes[0]</code> é uma <code>String</code> (a etiqueta disse), então aceita o <code>uppercase()</code>, que só os textos têm.</dd>
+  <dt>notas.sum()</dt><dd>Numa <code>List&lt;Int&gt;</code>, o <code>sum()</code> existe e devolve um <code>Int</code> (25).</dd>
+  <dt>val precos = listOf(0.75, …)</dt><dd>Sem etiqueta escrita: o Kotlin olhou os valores e <strong>inferiu</strong> <code>List&lt;Double&gt;</code>, como infere o tipo de um <code>val</code> (<a href="tipos.html">Os Tipos Básicos e a Inferência</a>).</dd>
+  <dt>nomes.first()</dt><dd>O primeiro item sai como <code>String</code>, e não como "alguma coisa": <code>primeiro.length</code> compila.</dd>
+</dl>
+
+<p>Repare: <code>listOf</code> é <strong>uma função só</strong>. Ela fez uma lista de textos, uma de inteiros e uma de decimais. É isso que "genérico" quer dizer: escrito uma vez, serve para qualquer tipo.</p>
+
+<hr>
+
+<h2>2. Por que existem: a lista de "qualquer coisa"</h2>
+<p>Dá para fazer uma lista sem etiqueta específica: <code>List&lt;Any&gt;</code>, "lista de qualquer coisa" (<code>Any</code> é o tipo de onde todos os outros vêm). Parece prático, mas o Kotlin passa a não saber o que sai dela:</p>
+
+<pre class="file" data-file="g2b.kt">fun main() {
+    val coisas: List&lt;Any&gt; = listOf("Ana", 8, 4.5)
+    println(coisas[0].length)
+}
+</pre>
+
+<pre class="term">$ kotlinc g2b.kt -include-runtime -d g2b.jar
+g2b.kt:3:23: error: unresolved reference 'length' on receiver of type 'Any'.
+    println(coisas[0].length)
+                      ^^^^^^
+</pre>
+
+<p>"Não achei <code>length</code> num valor do tipo <code>'Any'</code>." Você sabe que o primeiro item é o texto <code>"Ana"</code>, mas a etiqueta diz só "qualquer coisa", e "qualquer coisa" não tem tamanho. Para usar, você teria de <strong>converter na mão</strong> com <code>as</code> (<a href="is-as.html">is, as e Smart Cast</a>), e torcer para acertar:</p>
+
+<pre class="file" data-file="g2.kt">fun main() {
+    val coisas: List&lt;Any&gt; = listOf("Ana", 8, 4.5)
+    val nome = coisas[0] as String
+    println(nome.length)
+    val outro = coisas[1] as String
+    println(outro.length)
+}
+</pre>
+
+<pre class="term">$ kotlinc g2.kt -include-runtime -d g2.jar
+$ java -jar g2.jar
+3
+Exception in thread "main" java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+	at G2Kt.main(g2.kt:5)
+	at G2Kt.main(g2.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>coisas[0] as String → 3</dt><dd>Acertou: o item 0 era mesmo um texto.</dd>
+  <dt>ClassCastException</dt><dd>"Exceção de conversão de classe". O item 1 era o número 8, e não dá para tratar um número como texto.</dd>
+  <dt>class java.lang.Integer cannot be cast to class java.lang.String</dt><dd>"A classe <code>Integer</code> (o <code>Int</code> na JVM) não pode ser convertida para <code>String</code>." O resto, entre parênteses, diz onde essas classes moram dentro do Java; pode ignorar.</dd>
+  <dt>at G2Kt.main(g2.kt:5)</dt><dd>O erro só apareceu <strong>rodando</strong>, na linha 5. O <code>kotlinc</code> compilou sem reclamar.</dd>
+</dl>
+
+<p>Esse é o problema que os genéricos resolvem: com <code>List&lt;String&gt;</code>, o erro aparece <strong>antes</strong> de rodar, no <code>kotlinc</code>, e não na mão da cliente.</p>
+
+<hr>
+
+<h2>3. O que a etiqueta garante</h2>
+<p>Numa lista tipada, o Kotlin recusa o que não combina, na hora de compilar:</p>
+
+<pre class="file" data-file="g3.kt">fun main() {
+    val notas = mutableListOf(8, 7)
+    notas.add(10)
+    notas.add("dez")
+    println(notas)
+}
+</pre>
+
+<pre class="term">$ kotlinc g3.kt -include-runtime -d g3.jar
+g3.kt:4:15: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    notas.add("dez")
+              ^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf(8, 7)</dt><dd>O Kotlin inferiu <code>MutableList&lt;Int&gt;</code> pelos valores iniciais.</dd>
+  <dt>notas.add(10)</dt><dd>Aceito: 10 é um <code>Int</code>.</dd>
+  <dt>argument type mismatch: actual type is 'String', but 'Int' was expected</dt><dd>"O argumento não combina: veio <code>'String'</code>, esperava <code>'Int'</code>." Na lista de notas, o <code>add</code> só aceita <code>Int</code>. O texto <code>"dez"</code> foi barrado na porta.</dd>
+</dl>
+
+<p>E o que sai também é conferido: <code>val n: Int = nomes[0]</code> numa <code>List&lt;String&gt;</code> dá <code>initializer type mismatch: expected 'Int', actual 'String'</code> (está em <a href="#errado">Quando dá errado</a>).</p>
+
+<div class="trykotlin" data-goal="semerro;;out:[8, 7, 10]">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: alguém tentou pôr o texto <code>"10"</code> na lista de notas. Rode, leia o erro e troque <code>"10"</code> pelo número <code>10</code> (sem aspas). A saída deve ser <code>[8, 7, 10]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val notas: MutableList&lt;Int&gt; = mutableListOf(8, 7)
+    notas.add("10")
+    println(notas)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val notas: MutableList&lt;Int&gt; = mutableListOf(8, 7)
+    notas.add(10)
+    println(notas)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Quando você precisa escrever o tipo</h2>
+<p>A inferência olha os valores. Numa lista <strong>vazia</strong>, não há valor nenhum para olhar:</p>
+
+<pre class="file" data-file="g5.kt">fun main() {
+    val vazia = listOf()
+    println(vazia)
+}
+</pre>
+
+<pre class="term">$ kotlinc g5.kt -include-runtime -d g5.jar
+g5.kt:2:17: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    val vazia = listOf()
+                ^^^^^^
+</pre>
+
+<p>"Não consigo deduzir o tipo do parâmetro de tipo <code>'T'</code>. Diga qual é." O <code>T</code> é o nome que a biblioteca dá ao "tipo que vai dentro" (veja a seção 6). Há dois jeitos de dizer:</p>
+
+<pre class="file" data-file="g5b.kt">fun main() {
+    val compras = mutableListOf&lt;String&gt;()
+    compras.add("leite")
+    val vazia: List&lt;Int&gt; = listOf()
+    val pesos = listOf&lt;Double&gt;(1.5, 2.0)
+    println(compras)
+    println(vazia)
+    println(pesos)
+    println(vazia.size)
+}
+</pre>
+
+<pre class="term">$ kotlinc g5b.kt -include-runtime -d g5b.jar
+$ java -jar g5b.jar
+[leite]
+[]
+[1.5, 2.0]
+0
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf&lt;String&gt;()</dt><dd>O tipo logo depois do nome da função, antes dos parênteses. É o jeito mais comum de começar uma lista vazia que vai crescer.</dd>
+  <dt>val vazia: List&lt;Int&gt; = listOf()</dt><dd>O tipo na variável. O Kotlin vê a etiqueta do lado esquerdo e entende o <code>listOf()</code>.</dd>
+  <dt>listOf&lt;Double&gt;(1.5, 2.0)</dt><dd>Com valores, o tipo é opcional; escrito, ele vira uma conferência: <code>listOf&lt;Double&gt;(1, 2)</code> é recusado, porque <code>1</code> é <code>Int</code> (veja <a href="#errado">Quando dá errado</a>).</dd>
+</dl>
+
+<h3>Misturou os tipos? O Kotlin acha um tipo comum</h3>
+<p>Uma lista com um número e um texto não dá erro sozinha: o Kotlin procura um tipo que sirva para os dois. Mas esse tipo raramente é o que você queria:</p>
+
+<pre class="file" data-file="g4.kt">fun main() {
+    val notas: List&lt;Int&gt; = listOf(8, "dez")
+    println(notas)
+}
+</pre>
+
+<pre class="term">$ kotlinc g4.kt -include-runtime -d g4.jar
+g4.kt:2:28: error: initializer type mismatch: expected 'List&lt;Int&gt;', actual 'List&lt;Comparable&lt;*&gt; &amp; Serializable&gt;'.
+    val notas: List&lt;Int&gt; = listOf(8, "dez")
+                           ^^^^^^
+</pre>
+
+<p>A lista <code>listOf(8, "dez")</code> virou uma <code>List&lt;Comparable&lt;*&gt; &amp; Serializable&gt;</code>: "lista de coisas comparáveis e serializáveis", o que <code>Int</code> e <code>String</code> têm em comum (os dois podem ser comparados e gravados). Não é uma <code>List&lt;Int&gt;</code>, e o Kotlin recusa. É a mesma mensagem esquisita que aparece no <a href="elvis.html">Elvis</a> com plano B de outro tipo.</p>
+
+<hr>
+
+<h2>5. Outros genéricos que você já usa</h2>
+<p>A <code>List</code> não é a única. Muita coisa no Kotlin tem etiqueta, às vezes mais de uma:</p>
+
+<pre class="file" data-file="g6.kt">fun main() {
+    val precos: Map&lt;String, Double&gt; = mapOf("pão" to 0.75, "café" to 4.5)
+    val cafe: Double? = precos["café"]
+    println(cafe)
+    val par: Pair&lt;String, Int&gt; = Pair("Bia", 9)
+    println("${par.first} tirou ${par.second}")
+    val apelidos: List&lt;String?&gt; = listOf("Bibi", null, "Cacá")
+    println(apelidos)
+    val talvez: List&lt;String&gt;? = null
+    println(talvez)
+}
+</pre>
+
+<pre class="term">$ kotlinc g6.kt -include-runtime -d g6.jar
+$ java -jar g6.jar
+4.5
+Bia tirou 9
+[Bibi, null, Cacá]
+null
+</pre>
+
+<dl class="anatomy">
+  <dt>Map&lt;String, Double&gt;</dt><dd>Duas etiquetas, separadas por vírgula: o tipo das chaves (<code>String</code>) e o dos valores (<code>Double</code>). Veja <a href="maps.html">Mapas</a>.</dd>
+  <dt>Pair&lt;String, Int&gt;</dt><dd>Um par com um texto e um número (<a href="pair-desestruturacao.html">Pair e Triple</a>): <code>par.first</code> é <code>String</code>, <code>par.second</code> é <code>Int</code>.</dd>
+  <dt>List&lt;String?&gt;</dt><dd>O <code>?</code> <strong>dentro</strong> da etiqueta: a lista existe, mas cada item pode ser <code>null</code>.</dd>
+  <dt>List&lt;String&gt;?</dt><dd>O <code>?</code> <strong>fora</strong>: os itens são textos de verdade, mas a lista inteira pode faltar (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Lê-se</th><th>Exemplo</th></tr>
+<tr><td><code>List&lt;String&gt;</code></td><td>lista de textos</td><td><code>listOf("Ana", "Bia")</code></td></tr>
+<tr><td><code>MutableList&lt;Int&gt;</code></td><td>lista de inteiros que muda</td><td><code>mutableListOf(8, 7)</code></td></tr>
+<tr><td><code>Set&lt;Char&gt;</code></td><td>conjunto de caracteres</td><td><code>setOf('a', 'b')</code> (<a href="sets.html">Conjuntos</a>)</td></tr>
+<tr><td><code>Map&lt;String, Double&gt;</code></td><td>mapa de texto para decimal</td><td><code>mapOf("pão" to 0.75)</code></td></tr>
+<tr><td><code>Pair&lt;String, Int&gt;</code></td><td>par de texto e inteiro</td><td><code>"Bia" to 9</code></td></tr>
+<tr><td><code>Result&lt;Int&gt;</code></td><td>resultado com um inteiro</td><td><code>runCatching { "7".toInt() }</code> (<a href="runcatching.html">runCatching</a>)</td></tr>
+<tr><td><code>Array&lt;String&gt;</code></td><td>array de textos</td><td><code>arrayOf("a", "b")</code> (<a href="arrays.html">Arrays</a>)</td></tr>
+</table>
+</div>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> acrescente um item de outro tipo a cada coleção (um número em <code>nomes</code>, um texto em <code>estoque</code>) e veja qual erro o Kotlin dá. Depois, desfaça e tente <code>val total: Int = estoque["ovos"]</code>: o que o erro diz sobre o <code>Int?</code>?</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nomes: MutableList&lt;String&gt; = mutableListOf("Ana", "Bia")
+    val estoque: MutableMap&lt;String, Int&gt; = mutableMapOf("ovos" to 30)
+    nomes.add("Caio")
+    estoque["leite"] = 12
+    println(nomes)
+    println(estoque)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>6. A letra <code>T</code> da documentação</h2>
+<p>Na documentação oficial (kotlinlang.org), a função <code>listOf</code> aparece assim:</p>
+
+<pre class="file" data-file="assinatura.kt">fun &lt;T&gt; listOf(vararg elements: T): List&lt;T&gt;
+</pre>
+
+<p>(É só a assinatura, para ler.) O <code>T</code> (de <em>type</em>, "tipo") é um <strong>parâmetro de tipo</strong>: um nome provisório para "o tipo que vai ser escolhido na hora". Lê-se: "para qualquer tipo <code>T</code>, <code>listOf</code> recebe vários elementos do tipo <code>T</code> e devolve uma lista de <code>T</code>". Quando a Ana escreve <code>listOf("Ana", "Bia")</code>, o <code>T</code> vira <code>String</code> e o resultado vira <code>List&lt;String&gt;</code>. Por isso o erro da seção 4 falava em <code>type parameter 'T'</code>.</p>
+<p>Na próxima aula, <a href="genericos-classes.html">Classes e Funções Genéricas</a>, você escreve as suas próprias, com o seu <code>T</code>.</p>
+
+<div class="tip">
+<strong>A etiqueta só existe na compilação</strong>
+<p>Na JVM, depois de compilado, uma <code>List&lt;String&gt;</code> e uma <code>List&lt;Int&gt;</code> são o mesmo tipo de objeto: o Kotlin confere as etiquetas e depois as <strong>apaga</strong> (em inglês, <em>type erasure</em>). Por isso <code>coisa is List&lt;String&gt;</code>, perguntado com o programa rodando, dá o erro <code>cannot check for instance of erased type 'List&lt;String&gt;'</code> ("não dá para conferir um tipo apagado"). A pergunta possível é <code>coisa is List&lt;*&gt;</code> ("é uma lista de alguma coisa?"; o <code>*</code> fica para <a href="variancia.html">Variância</a>). Para os casos em que a etiqueta precisa sobreviver, o Kotlin tem <a href="inline-reified.html">inline e reified</a>.</p>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Tirou um texto e guardou como número</strong>
+<pre class="file" data-file="g9.kt">fun main() {
+    val nomes = listOf("Ana", "Bia")
+    val n: Int = nomes[0]
+    println(n)
+}
+</pre>
+<pre class="term">$ kotlinc g9.kt -include-runtime -d g9.jar
+g9.kt:3:16: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val n: Int = nomes[0]
+               ^
+</pre>
+<p>"O valor inicial não combina: esperava <code>'Int'</code>, veio <code>'String'</code>." A lista é de textos, então o que sai dela é texto. <strong>Como consertar:</strong> declare <code>n</code> como <code>String</code>, ou converta, se o texto for um número (<code>toInt()</code>, de <a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Uma lista de um tipo no lugar de outra</strong>
+<pre class="file" data-file="g8.kt">fun main() {
+    val notas: List&lt;Int&gt; = listOf(8, 7)
+    val textos: List&lt;String&gt; = notas
+    println(textos)
+}
+</pre>
+<pre class="term">$ kotlinc g8.kt -include-runtime -d g8.jar
+g8.kt:3:32: error: initializer type mismatch: expected 'List&lt;String&gt;', actual 'List&lt;Int&gt;'.
+    val textos: List&lt;String&gt; = notas
+                               ^^^^^
+</pre>
+<p>Lista de inteiros não é lista de textos: as etiquetas são diferentes. <strong>Como consertar:</strong> transforme cada item, <code>val textos: List&lt;String&gt; = notas.map { it.toString() }</code> (o <code>map</code> é de <a href="map-filter.html">map, filter e forEach</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>O tipo escrito não combina com os valores</strong>
+<pre class="file" data-file="g7.kt">fun main() {
+    val pesos = listOf&lt;Double&gt;(1, 2)
+    println(pesos)
+}
+</pre>
+<pre class="term">$ kotlinc g7.kt -include-runtime -d g7.jar
+g7.kt:2:32: error: argument type mismatch: actual type is 'Int', but 'Double' was expected.
+    val pesos = listOf&lt;Double&gt;(1, 2)
+                               ^
+g7.kt:2:35: error: argument type mismatch: actual type is 'Int', but 'Double' was expected.
+    val pesos = listOf&lt;Double&gt;(1, 2)
+                                  ^
+</pre>
+<p>Um erro para cada valor. O Kotlin não transforma <code>1</code> em <code>1.0</code> sozinho (<a href="decimais.html">Números Decimais</a>). <strong>Como consertar:</strong> <code>listOf&lt;Double&gt;(1.0, 2.0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Lista vazia sem etiqueta</strong>
+<p>É o erro da seção 4: <code>val vazia = listOf()</code> dá <code>cannot infer type for type parameter 'T'. Specify it explicitly.</code> <strong>Como consertar:</strong> <code>listOf&lt;String&gt;()</code> ou <code>val vazia: List&lt;String&gt; = listOf()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que quer dizer</th></tr>
+<tr><td><code>List&lt;String&gt;</code></td><td>Lista em que cada item é <code>String</code></td></tr>
+<tr><td><code>listOf("a", "b")</code></td><td>O Kotlin infere <code>List&lt;String&gt;</code></td></tr>
+<tr><td><code>mutableListOf&lt;Int&gt;()</code></td><td>Lista vazia de <code>Int</code>, com o tipo escrito na função</td></tr>
+<tr><td><code>val v: List&lt;Int&gt; = listOf()</code></td><td>Lista vazia, com o tipo escrito na variável</td></tr>
+<tr><td><code>Map&lt;K, V&gt;</code></td><td>Duas etiquetas: chave e valor</td></tr>
+<tr><td><code>List&lt;String?&gt;</code> × <code>List&lt;String&gt;?</code></td><td>Itens que podem ser nulos × lista que pode ser nula</td></tr>
+<tr><td><code>List&lt;Any&gt;</code></td><td>Lista de qualquer coisa: o Kotlin não sabe o que sai</td></tr>
+<tr><td><code>fun &lt;T&gt; …</code></td><td><code>T</code> é o parâmetro de tipo, escolhido na hora de usar</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A etiqueta</h3>
+<p>Complete o tipo de uma lista de preços decimais:</p>
+<div class="ex-code">val precos: List&lt;<input data-answer="Double" aria-label="tipo">&gt; = listOf(0.75, 4.5)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Lista vazia</h3>
+<p>Complete para começar uma lista vazia de textos:</p>
+<div class="ex-code">val compras = mutableListOf<input data-answer="&lt;String&gt;" aria-label="argumento de tipo">()</div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas etiquetas?</h3>
+<p>Quantos argumentos de tipo tem <code>Map&lt;String, Int&gt;</code>? (Responda com um número.)</p>
+<div class="ex-code"><input data-answer="2" aria-label="quantidade"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Numa <code>MutableList&lt;Int&gt;</code>, o que acontece com <code>notas.add("dez")</code>?</p>
+<label><input type="radio" name="q4"> O texto entra na lista</label>
+<label><input type="radio" name="q4"> Erro de compilação: <code>argument type mismatch</code></label>
+<label><input type="radio" name="q4"> <code>ClassCastException</code> ao rodar</label>
+<label><input type="radio" name="q4"> O Kotlin converte "dez" em 10</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual é a vantagem de <code>List&lt;String&gt;</code> sobre <code>List&lt;Any&gt;</code>?</p>
+<label><input type="radio" name="q5"> O programa fica mais rápido de compilar</label>
+<label><input type="radio" name="q5"> A lista aceita mais tipos</label>
+<label><input type="radio" name="q5"> O Kotlin confere os tipos ao compilar e você não precisa de <code>as</code></label>
+<label><input type="radio" name="q5"> Nenhuma: são iguais</label>
+</div>
+
+<h3>Missão final: a lista de compras que começa vazia</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:[farinha, ovos];;out:2 itens">
+<p class="try-task"><strong>Missão:</strong> a Ana começa a lista de compras vazia e vai acrescentando. O programa não compila: o Kotlin não sabe o que vai dentro. Diga a etiqueta, trocando <code>mutableListOf()</code> por <code>mutableListOf&lt;String&gt;()</code>. A saída deve ter <code>[farinha, ovos]</code> e <code>2 itens</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val compras = mutableListOf()
+    compras.add("farinha")
+    compras.add("ovos")
+    println(compras)
+    println("${compras.size} itens")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val compras = mutableListOf&lt;String&gt;()
+    compras.add("farinha")
+    compras.add("ovos")
+    println(compras)
+    println("${compras.size} itens")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Genéricos são classes e funções escritas uma vez para qualquer tipo. O tipo escolhido vai entre <code>&lt;</code> e <code>&gt;</code>: <code>List&lt;String&gt;</code>, <code>Map&lt;String, Double&gt;</code>.</li>
+  <li>Com a etiqueta, o Kotlin confere ao compilar o que entra (<code>argument type mismatch</code>) e o que sai, e você não precisa de <code>as</code>.</li>
+  <li>Uma <code>List&lt;Any&gt;</code> obriga a converter na mão e pode dar <code>ClassCastException</code> rodando.</li>
+  <li>O Kotlin infere a etiqueta pelos valores; numa lista vazia, escreva: <code>mutableListOf&lt;String&gt;()</code>.</li>
+  <li>O <code>T</code> da documentação é um parâmetro de tipo: um nome provisório para o tipo escolhido na hora.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
