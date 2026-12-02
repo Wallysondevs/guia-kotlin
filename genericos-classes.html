@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Classes e Funções Genéricas — escrevendo o seu próprio &lt;T&gt; | Guia Kotlin</title>
+<meta name="description" content="Classes e funções genéricas no Kotlin para quem nunca programou: class Caixa&lt;T&gt;, fun &lt;T&gt; repetir(…), dois parâmetros de tipo, a restrição T : Comparable&lt;T&gt;, T : Number, várias restrições com where, uma classe Ranking&lt;T&gt; e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Classes e Funções Genéricas</span></h1>
+
+<p class="intro">Em <a href="genericos.html">Genéricos</a>, você usou classes e funções genéricas prontas: <code>List&lt;T&gt;</code>, <code>listOf</code>, <code>Map&lt;K, V&gt;</code>. Agora é a sua vez de escrever as suas. A Ana quer uma <code>Caixa</code> para a padaria que guarde um bolo, um troco ou uma dúzia de ovos, sem escrever uma classe para cada coisa, e sem perder a conferência de tipos do Kotlin. A resposta é um <strong>parâmetro de tipo</strong>: <code>class Caixa&lt;T&gt;</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Escrever uma classe genérica: <code>class Caixa&lt;T&gt;(val conteudo: T)</code>.</li>
+  <li>Escrever uma função genérica: <code>fun &lt;T&gt; repetir(item: T, vezes: Int): List&lt;T&gt;</code>.</li>
+  <li>Usar mais de um parâmetro de tipo: <code>class Etiqueta&lt;A, B&gt;</code>.</li>
+  <li>Restringir o tipo: <code>T : Comparable&lt;T&gt;</code> (só o que pode ser comparado) e <code>T : Number</code>.</li>
+  <li>Várias restrições ao mesmo tempo, com <code>where</code>.</li>
+  <li>Os erros reais: <code>T</code> não declarado, tipo fora da restrição, comparação sem restrição.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a forma de bolo</h2>
+<p>Uma forma de bolo tem um formato só, mas serve para massas diferentes: de chocolate, de cenoura, de fubá. A forma não precisa saber qual massa vai receber. Mas, depois que a Ana despejou a massa de cenoura, o que sai do forno é bolo <strong>de cenoura</strong>, e não "um bolo qualquer".</p>
+<ul>
+  <li>a <strong>forma</strong> é a classe genérica, escrita uma vez: <code>class Caixa&lt;T&gt;</code>;</li>
+  <li>a <strong>massa</strong> é o tipo escolhido na hora: <code>Caixa&lt;String&gt;</code>, <code>Caixa&lt;Double&gt;</code>;</li>
+  <li>o <strong><code>T</code></strong> é o espaço vazio da forma, que diz "aqui vai a massa que você escolher".</li>
+</ul>
+
+<hr>
+
+<h2>1. A primeira classe genérica</h2>
+
+<pre class="file" data-file="gc1.kt">class Caixa&lt;T&gt;(val conteudo: T) {
+    fun abrir(): T {
+        println("Abrindo a caixa...")
+        return conteudo
+    }
+}
+
+fun main() {
+    val bolo = Caixa("bolo de cenoura")
+    val troco = Caixa(12.5)
+    println(bolo.abrir().uppercase())
+    println(troco.abrir() + 1)
+    val ovos = Caixa&lt;Int&gt;(12)
+    println(ovos.conteudo * 2)
+}
+</pre>
+
+<pre class="term">$ kotlinc gc1.kt -include-runtime -d gc1.jar
+$ java -jar gc1.jar
+Abrindo a caixa...
+BOLO DE CENOURA
+Abrindo a caixa...
+13.5
+24
+</pre>
+
+<dl class="anatomy">
+  <dt>class Caixa&lt;T&gt;</dt><dd>O <code>&lt;T&gt;</code> logo depois do nome <strong>declara</strong> o parâmetro de tipo: "esta classe tem um tipo <code>T</code>, que quem usar vai escolher". <code>T</code> (de <em>type</em>) é só um nome, como o de uma variável; o costume é uma letra maiúscula.</dd>
+  <dt>(val conteudo: T)</dt><dd>O conteúdo é "do tipo <code>T</code>": de um tipo que ainda não se sabe, mas que vai ser o mesmo em toda a caixa.</dd>
+  <dt>fun abrir(): T</dt><dd>O que sai da caixa é do mesmo tipo <code>T</code> que entrou.</dd>
+  <dt>Caixa("bolo de cenoura")</dt><dd>O Kotlin inferiu <code>T = String</code> pelo argumento: a variável <code>bolo</code> é uma <code>Caixa&lt;String&gt;</code>. Por isso <code>bolo.abrir().uppercase()</code> compila: o que sai é <code>String</code>.</dd>
+  <dt>Caixa(12.5)</dt><dd>Aqui <code>T = Double</code>, e <code>troco.abrir() + 1</code> é uma conta de <code>Double</code> (13.5).</dd>
+  <dt>Caixa&lt;Int&gt;(12)</dt><dd>O tipo escrito à mão, como em <code>mutableListOf&lt;Int&gt;()</code>. Com um argumento, é opcional.</dd>
+</dl>
+
+<h3>Por que não <code>Any</code>?</h3>
+<p>Uma caixa com <code>val conteudo: Any</code> também guarda qualquer coisa. Mas perde a etiqueta, como a <code>List&lt;Any&gt;</code> da aula anterior:</p>
+
+<pre class="file" data-file="gc2.kt">class CaixaQualquer(val conteudo: Any)
+
+fun main() {
+    val bolo = CaixaQualquer("bolo de cenoura")
+    println(bolo.conteudo.uppercase())
+}
+</pre>
+
+<pre class="term">$ kotlinc gc2.kt -include-runtime -d gc2.jar
+gc2.kt:5:27: error: unresolved reference 'uppercase' on receiver of type 'Any'.
+    println(bolo.conteudo.uppercase())
+                          ^^^^^^^^^
+</pre>
+
+<p>"Não achei <code>uppercase</code> num <code>'Any'</code>." A <code>CaixaQualquer</code> esqueceu que guardava um texto. A <code>Caixa&lt;T&gt;</code> lembra, porque o <code>T</code> carrega o tipo de quem entrou até quem sai.</p>
+
+<hr>
+
+<h2>2. Funções genéricas</h2>
+<p>Uma função também pode ter o seu <code>T</code>. Ele vai <strong>antes do nome</strong> da função: <code>fun &lt;T&gt; nome(…)</code>.</p>
+
+<pre class="file" data-file="gc3.kt">fun &lt;T&gt; primeiroOuPadrao(lista: List&lt;T&gt;, padrao: T): T {
+    if (lista.isEmpty()) return padrao
+    return lista[0]
+}
+
+fun &lt;T&gt; repetir(item: T, vezes: Int): List&lt;T&gt; {
+    val resultado = mutableListOf&lt;T&gt;()
+    repeat(vezes) { resultado.add(item) }
+    return resultado
+}
+
+fun main() {
+    println(primeiroOuPadrao(listOf("Ana", "Bia"), "ninguém"))
+    println(primeiroOuPadrao(listOf&lt;Int&gt;(), 0))
+    println(repetir("pão", 3))
+    println(repetir(0.5, 2))
+    println(repetir&lt;Char&gt;('*', 5).joinToString(""))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc3.kt -include-runtime -d gc3.jar
+$ java -jar gc3.jar
+Ana
+0
+[pão, pão, pão]
+[0.5, 0.5]
+*****
+</pre>
+
+<dl class="anatomy">
+  <dt>fun &lt;T&gt; primeiroOuPadrao</dt><dd>"Para qualquer tipo <code>T</code>": a função recebe uma lista de <code>T</code> e um padrão do mesmo <code>T</code>, e devolve um <code>T</code>.</dd>
+  <dt>primeiroOuPadrao(listOf("Ana", "Bia"), "ninguém")</dt><dd><code>T = String</code>: a lista tinha itens, saiu <code>Ana</code>.</dd>
+  <dt>primeiroOuPadrao(listOf&lt;Int&gt;(), 0)</dt><dd><code>T = Int</code>: a lista estava vazia, saiu o padrão <code>0</code>. A lista vazia precisou do <code>&lt;Int&gt;</code>, como em <a href="genericos.html">Genéricos</a>.</dd>
+  <dt>mutableListOf&lt;T&gt;()</dt><dd>Dentro da função, o <code>T</code> é usado como qualquer tipo: aqui, para criar a lista do resultado.</dd>
+  <dt>repetir&lt;Char&gt;('*', 5)</dt><dd>O tipo escrito na chamada, depois do nome da função. <code>joinToString("")</code> junta os itens sem separador.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Caio;;out:10;;src:fun\s*&lt;T&gt;">
+<p class="try-task"><strong>Missão:</strong> a função <code>ultimo</code> só aceita listas de <code>String</code>, e a chamada com as notas não compila. Torne-a genérica: <code>fun &lt;T&gt; ultimo(lista: List&lt;T&gt;): T</code>. A saída deve ter <code>Caio</code> e <code>10</code>.</p>
+<pre class="script" data-file="main.kt">fun ultimo(lista: List&lt;String&gt;): String {
+    return lista[lista.size - 1]
+}
+
+fun main() {
+    println(ultimo(listOf("Ana", "Bia", "Caio")))
+    println(ultimo(listOf(8, 7, 10)))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun &lt;T&gt; ultimo(lista: List&lt;T&gt;): T {
+    return lista[lista.size - 1]
+}
+
+fun main() {
+    println(ultimo(listOf("Ana", "Bia", "Caio")))
+    println(ultimo(listOf(8, 7, 10)))
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial foi recusado com <code>error: argument type mismatch: actual type is 'List&lt;Int&gt;', but 'List&lt;String&gt;' was expected.</code> (na linha 7, a das notas), e a solução mostrou <code>Caio</code> e <code>10</code>.</p>
+
+<hr>
+
+<h2>3. Mais de um parâmetro de tipo</h2>
+<p>Como o <code>Map&lt;K, V&gt;</code>, uma classe pode ter vários tipos, separados por vírgula. Uma etiqueta de prateleira tem um nome e um valor, cada um do seu tipo:</p>
+
+<pre class="file" data-file="gc4.kt">class Etiqueta&lt;A, B&gt;(val nome: A, val valor: B) {
+    override fun toString(): String = "[$nome = $valor]"
+}
+
+fun main() {
+    val pao = Etiqueta("pão", 0.75)
+    val estoque = Etiqueta("ovos", 30)
+    val ok = Etiqueta(1, true)
+    println(pao)
+    println(estoque)
+    println(ok)
+    println(estoque.valor + 6)
+}
+</pre>
+
+<pre class="term">$ kotlinc gc4.kt -include-runtime -d gc4.jar
+$ java -jar gc4.jar
+[pão = 0.75]
+[ovos = 30]
+[1 = true]
+36
+</pre>
+
+<p><code>pao</code> é uma <code>Etiqueta&lt;String, Double&gt;</code>; <code>estoque</code>, uma <code>Etiqueta&lt;String, Int&gt;</code>; <code>ok</code>, uma <code>Etiqueta&lt;Int, Boolean&gt;</code>. Os nomes mais comuns na biblioteca são <code>T</code> (tipo), <code>E</code> (elemento de coleção), <code>K</code> e <code>V</code> (<em>key</em> e <em>value</em>, chave e valor) e <code>R</code> (resultado). O <code>override fun toString()</code> é de <a href="tostring-equals.html">toString, equals e hashCode</a>. Na prática, para dois valores soltos o Kotlin já tem o <code>Pair&lt;A, B&gt;</code> (<a href="pair-desestruturacao.html">Pair e Triple</a>).</p>
+
+<hr>
+
+<h2>4. Restrições: <code>T : Comparable&lt;T&gt;</code></h2>
+<p>Um <code>T</code> sem nada pode ser qualquer tipo, e por isso a função só pode fazer com ele o que <strong>qualquer</strong> tipo faz: guardar, devolver, imprimir. A Ana quer uma função <code>maior(a, b)</code>, e para isso os valores precisam poder ser comparados com <code>&gt;</code>:</p>
+
+<pre class="file" data-file="gc5.kt">fun &lt;T : Comparable&lt;T&gt;&gt; maior(a: T, b: T): T {
+    return if (a &gt; b) a else b
+}
+
+fun main() {
+    println(maior(3, 7))
+    println(maior("Ana", "Bia"))
+    println(maior(2.5, 1.0))
+    println(maior('x', 'b'))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc5.kt -include-runtime -d gc5.jar
+$ java -jar gc5.jar
+7
+Bia
+2.5
+x
+</pre>
+
+<dl class="anatomy">
+  <dt>&lt;T : Comparable&lt;T&gt;&gt;</dt><dd>A <strong>restrição</strong> (em inglês, <em>upper bound</em>, "limite de cima"): "<code>T</code> pode ser qualquer tipo, <strong>desde que</strong> seja comparável com ele mesmo". Os dois-pontos lembram os da <a href="heranca.html">herança</a>: "<code>T</code> é um <code>Comparable</code>".</dd>
+  <dt>Comparable&lt;T&gt;</dt><dd>Uma <a href="interfaces.html">interface</a> da biblioteca: quem a tem sabe se comparar com <code>&lt;</code> e <code>&gt;</code> (pela função <code>compareTo</code>). <code>Int</code>, <code>Double</code>, <code>String</code> e <code>Char</code> têm.</dd>
+  <dt>a &gt; b</dt><dd>Agora compila: o Kotlin sabe que todo <code>T</code> possível é comparável.</dd>
+  <dt>Bia, x</dt><dd>Textos e caracteres se comparam em ordem alfabética: "Bia" vem depois de "Ana", e <code>'x'</code> depois de <code>'b'</code>.</dd>
+</dl>
+
+<p>Sem a restrição, o mesmo código não compila:</p>
+
+<pre class="file" data-file="gc6.kt">fun &lt;T&gt; maior(a: T, b: T): T {
+    return if (a &gt; b) a else b
+}
+
+fun main() {
+    println(maior(3, 7))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc6.kt -include-runtime -d gc6.jar
+gc6.kt:2:18: error: candidate 'fun String.compareTo(other: String, ignoreCase: Boolean = ...): Int' is inapplicable because of a receiver type mismatch. Actual receiver type is 'T (of fun &lt;T&gt; maior)'.
+    return if (a &gt; b) a else b
+                 ^
+</pre>
+
+<p>A mensagem é comprida, mas a ideia é simples. O <code>&gt;</code> chama uma função <code>compareTo</code>. O Kotlin procurou uma que servisse, achou a de <code>String</code> e disse que ela "não se aplica porque o tipo não combina: o tipo é <code>'T (of fun &lt;T&gt; maior)'</code>". Um <code>T</code> qualquer pode ser algo que não se compara (uma caixa, um pão). <strong>Como consertar:</strong> a restrição, <code>fun &lt;T : Comparable&lt;T&gt;&gt; maior(…)</code>.</p>
+
+<h3>Um tipo que não cumpre a restrição</h3>
+<p>E se a Ana chamar <code>maior</code> com uma classe dela, que não é comparável?</p>
+
+<pre class="file" data-file="gc7.kt">fun &lt;T : Comparable&lt;T&gt;&gt; maior(a: T, b: T): T {
+    return if (a &gt; b) a else b
+}
+
+class Pao(val peso: Int)
+
+fun main() {
+    println(maior(Pao(50), Pao(80)))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc7.kt -include-runtime -d gc7.jar
+gc7.kt:8:13: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    println(maior(Pao(50), Pao(80)))
+            ^^^^^
+gc7.kt:8:19: error: argument type mismatch: actual type is 'Pao', but 'Nothing' was expected.
+    println(maior(Pao(50), Pao(80)))
+                  ^^^^^^^
+gc7.kt:8:28: error: argument type mismatch: actual type is 'Pao', but 'Nothing' was expected.
+    println(maior(Pao(50), Pao(80)))
+                           ^^^^^^^
+</pre>
+
+<p>A restrição barrou o <code>Pao</code> na <strong>chamada</strong>. O Kotlin não achou nenhum <code>T</code> que fosse, ao mesmo tempo, <code>Pao</code> e <code>Comparable</code>: "não consigo deduzir <code>T</code>". As outras duas linhas são cascata (o <code>'Nothing'</code> aparece porque, sem um <code>T</code> possível, sobrou o tipo "nada"). <strong>Como consertar:</strong> compare pelo que é comparável, <code>maior(pao1.peso, pao2.peso)</code>, ou faça a classe ser comparável (<code>class Pao(val peso: Int) : Comparable&lt;Pao&gt;</code>, com um <code>compareTo</code>, assunto de <a href="interfaces.html">Interfaces</a>).</p>
+
+<h3><code>T : Number</code></h3>
+<p>Outra restrição comum: "qualquer número". <code>Number</code> é a classe mãe de <code>Int</code>, <code>Long</code>, <code>Double</code>…, e todos têm <code>toDouble()</code>:</p>
+
+<pre class="file" data-file="gc8b.kt">fun &lt;T : Number&gt; dobro(x: T): Double {
+    return x.toDouble() * 2
+}
+
+fun main() {
+    println(dobro(4))
+    println(dobro(2.5))
+    println(dobro(3L))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc8b.kt -include-runtime -d gc8b.jar
+$ java -jar gc8b.jar
+8.0
+5.0
+6.0
+</pre>
+
+<p>Com um texto, <code>dobro("4")</code>, o <code>kotlinc</code> recusou: <code>argument type mismatch: actual type is 'String', but 'Number' was expected.</code></p>
+
+<hr>
+
+<h2>5. Várias restrições: <code>where</code></h2>
+<p>Às vezes o <code>T</code> precisa ter duas qualidades. A Ana quer o nome de doce mais comprido da lista e, no empate, o primeiro em ordem alfabética. O <code>T</code> precisa ter tamanho (<code>CharSequence</code>, "sequência de caracteres", que a <code>String</code> é) <strong>e</strong> ser comparável. As restrições vão numa lista, depois da palavra <code>where</code> ("onde"):</p>
+
+<pre class="file" data-file="gc9.kt">fun &lt;T&gt; maisComprido(itens: List&lt;T&gt;): T where T : CharSequence, T : Comparable&lt;T&gt; {
+    var escolhido = itens[0]
+    for (item in itens) {
+        if (item.length &gt; escolhido.length || (item.length == escolhido.length &amp;&amp; item &lt; escolhido)) {
+            escolhido = item
+        }
+    }
+    return escolhido
+}
+
+fun main() {
+    println(maisComprido(listOf("pão", "sonho", "broa", "bolo", "rosca")))
+}
+</pre>
+
+<pre class="term">$ kotlinc gc9.kt -include-runtime -d gc9.jar
+$ java -jar gc9.jar
+rosca
+</pre>
+
+<dl class="anatomy">
+  <dt>where T : CharSequence, T : Comparable&lt;T&gt;</dt><dd>"Onde <code>T</code> é uma sequência de caracteres e também é comparável". Fica depois do tipo de retorno, antes da chave <code>{</code>.</dd>
+  <dt>item.length</dt><dd>Permitido pela primeira restrição.</dd>
+  <dt>item &lt; escolhido</dt><dd>Permitido pela segunda.</dd>
+  <dt>rosca</dt><dd>"sonho" e "rosca" têm 5 letras; no empate, "rosca" vem antes em ordem alfabética.</dd>
+</dl>
+
+<p>Com uma restrição só, o <code>where</code> é desnecessário: <code>&lt;T : Comparable&lt;T&gt;&gt;</code> basta.</p>
+
+<hr>
+
+<h2>6. Uma classe genérica com restrição</h2>
+<p>Tudo junto: um <code>Ranking</code> da turma que guarda itens comparáveis e diz qual é o melhor. Serve para notas e para nomes:</p>
+
+<pre class="file" data-file="gc10.kt">class Ranking&lt;T : Comparable&lt;T&gt;&gt; {
+    private val itens = mutableListOf&lt;T&gt;()
+
+    fun adicionar(item: T) {
+        itens.add(item)
+    }
+
+    fun melhor(): T = itens.max()
+
+    fun ordem(): List&lt;T&gt; = itens.sortedDescending()
+}
+
+fun main() {
+    val notas = Ranking&lt;Int&gt;()
+    notas.adicionar(7)
+    notas.adicionar(10)
+    notas.adicionar(8)
+    println(notas.melhor())
+    println(notas.ordem())
+    val nomes = Ranking&lt;String&gt;()
+    nomes.adicionar("Caio")
+    nomes.adicionar("Ana")
+    println(nomes.ordem())
+}
+</pre>
+
+<pre class="term">$ kotlinc gc10.kt -include-runtime -d gc10.jar
+$ java -jar gc10.jar
+10
+[10, 8, 7]
+[Caio, Ana]
+</pre>
+
+<p>O <code>max()</code> e o <code>sortedDescending()</code> (<a href="ordenar.html">Ordenando</a>) só existem para listas de coisas comparáveis; graças à restrição na classe, o Kotlin sabe que <code>itens</code> é uma delas. <code>Ranking&lt;Int&gt;()</code> e <code>Ranking&lt;String&gt;()</code> precisam do tipo escrito, porque o construtor não recebe nenhum valor para o Kotlin olhar.</p>
+
+<hr>
+
+<h2 id="formas">Quando usar cada forma</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Use</th></tr>
+<tr><td>Uma classe que guarda "uma coisa qualquer" e devolve a mesma coisa</td><td><code>class Caixa&lt;T&gt;(val conteudo: T)</code></td></tr>
+<tr><td>Uma função que funciona igual para qualquer tipo</td><td><code>fun &lt;T&gt; repetir(item: T, vezes: Int): List&lt;T&gt;</code></td></tr>
+<tr><td>Dois tipos independentes</td><td><code>class Etiqueta&lt;A, B&gt;</code> (ou o <code>Pair</code> pronto)</td></tr>
+<tr><td>A função precisa comparar os valores</td><td><code>&lt;T : Comparable&lt;T&gt;&gt;</code></td></tr>
+<tr><td>A função faz conta com qualquer número</td><td><code>&lt;T : Number&gt;</code></td></tr>
+<tr><td>Duas ou mais exigências</td><td><code>where T : A, T : B</code></td></tr>
+<tr><td>Só um tipo faz sentido (só textos, só <code>Int</code>)</td><td>Nada de genérico: escreva o tipo direto</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Usou o <code>T</code> sem declarar</strong>
+<pre class="file" data-file="gc11.kt">fun primeiro(lista: List&lt;T&gt;): T {
+    return lista[0]
+}
+
+fun main() {
+    println(primeiro(listOf(1, 2)))
+}
+</pre>
+<pre class="term">$ kotlinc gc11.kt -include-runtime -d gc11.jar
+gc11.kt:1:26: error: unresolved reference 'T'.
+fun primeiro(lista: List&lt;T&gt;): T {
+                         ^
+gc11.kt:1:31: error: unresolved reference 'T'.
+fun primeiro(lista: List&lt;T&gt;): T {
+                              ^
+gc11.kt:6:22: error: argument type mismatch: actual type is 'List&lt;Int&gt;', but 'List&lt;??? (Unresolved qualified name: T)&gt;' was expected.
+    println(primeiro(listOf(1, 2)))
+                     ^^^^^^^^^^^^
+</pre>
+<p>"Referência não resolvida: <code>'T'</code>." Sem o <code>&lt;T&gt;</code> antes do nome, o Kotlin procura um tipo chamado <code>T</code> de verdade, e não acha. O terceiro erro é cascata (o <code>???</code> é o tipo que ele não conseguiu entender). <strong>Como consertar:</strong> declare, <code>fun &lt;T&gt; primeiro(lista: List&lt;T&gt;): T</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A etiqueta escrita não combina com o conteúdo</strong>
+<pre class="file" data-file="gc12.kt">class Caixa&lt;T&gt;(val conteudo: T)
+
+fun main() {
+    val bolo: Caixa&lt;String&gt; = Caixa(12)
+    println(bolo.conteudo)
+}
+</pre>
+<pre class="term">$ kotlinc gc12.kt -include-runtime -d gc12.jar
+gc12.kt:4:31: error: initializer type mismatch: expected 'Caixa&lt;String&gt;', actual 'Caixa&lt;Int&gt;'.
+    val bolo: Caixa&lt;String&gt; = Caixa(12)
+                              ^^^^^
+</pre>
+<p>"Esperava <code>'Caixa&lt;String&gt;'</code>, veio <code>'Caixa&lt;Int&gt;'</code>." O <code>12</code> fez o <code>T</code> virar <code>Int</code>, e uma caixa de <code>Int</code> não é uma caixa de <code>String</code>. <strong>Como consertar:</strong> ponha um texto (<code>Caixa("12")</code>) ou mude a etiqueta (<code>Caixa&lt;Int&gt;</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Comparou um <code>T</code> sem restrição, ou passou um tipo fora dela</strong>
+<p>São os dois erros da seção 4: <code>a &gt; b</code> com um <code>T</code> qualquer dá <code>candidate 'fun String.compareTo…' is inapplicable because of a receiver type mismatch</code>, e <code>maior(Pao(50), Pao(80))</code> dá <code>cannot infer type for type parameter 'T'</code>. <strong>Como consertar:</strong> no primeiro, acrescente <code>: Comparable&lt;T&gt;</code>; no segundo, passe um tipo que cumpra a restrição.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>class Caixa&lt;T&gt;(val conteudo: T)</code></td><td>Classe genérica com um parâmetro de tipo</td></tr>
+<tr><td><code>Caixa("bolo")</code> / <code>Caixa&lt;Int&gt;(12)</code></td><td><code>T</code> inferido / escrito à mão</td></tr>
+<tr><td><code>fun &lt;T&gt; nome(x: T): T</code></td><td>Função genérica (o <code>&lt;T&gt;</code> vai antes do nome)</td></tr>
+<tr><td><code>repetir&lt;Char&gt;('*', 5)</code></td><td>Chamada com o tipo escrito</td></tr>
+<tr><td><code>class Etiqueta&lt;A, B&gt;</code></td><td>Dois parâmetros de tipo</td></tr>
+<tr><td><code>&lt;T : Comparable&lt;T&gt;&gt;</code></td><td><code>T</code> tem de ser comparável (libera <code>&lt;</code>, <code>&gt;</code>, <code>max()</code>, <code>sorted()</code>)</td></tr>
+<tr><td><code>&lt;T : Number&gt;</code></td><td><code>T</code> tem de ser um número (libera <code>toDouble()</code>…)</td></tr>
+<tr><td><code>where T : A, T : B</code></td><td>Várias restrições ao mesmo tempo</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Declare o tipo</h3>
+<p>Complete a classe genérica:</p>
+<div class="ex-code">class Pote<input data-answer="&lt;T&gt;" aria-label="parâmetro de tipo">(val conteudo: T)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Onde vai o <code>&lt;T&gt;</code> numa função?</h3>
+<p>Complete:</p>
+<div class="ex-code">fun <input data-answer="&lt;T&gt;" aria-label="parâmetro de tipo"> duplicar(item: T): List&lt;T&gt; = listOf(item, item)</div>
+</div>
+
+<div class="exercise">
+<h3>3. A restrição</h3>
+<p>Complete para que a função aceite só tipos comparáveis:</p>
+<div class="ex-code">fun &lt;T : <input data-answer="Comparable&lt;T&gt;" aria-label="restrição">&gt; menor(a: T, b: T): T = if (a &lt; b) a else b</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Com <code>class Caixa&lt;T&gt;(val conteudo: T)</code>, qual é o tipo de <code>Caixa(4.5)</code>?</p>
+<label><input type="radio" name="q4"> <code>Caixa&lt;Any&gt;</code></label>
+<label><input type="radio" name="q4"> <code>Caixa&lt;Double&gt;</code></label>
+<label><input type="radio" name="q4"> <code>Caixa&lt;T&gt;</code></label>
+<label><input type="radio" name="q4"> <code>Caixa&lt;Int&gt;</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Para que serve o <code>where</code>?</p>
+<label><input type="radio" name="q5"> Para escolher o tipo na hora da chamada</label>
+<label><input type="radio" name="q5"> Para criar um laço sobre os itens</label>
+<label><input type="radio" name="q5"> Para listar mais de uma restrição para o mesmo parâmetro de tipo</label>
+<label><input type="radio" name="q5"> Para declarar dois parâmetros de tipo</label>
+</div>
+
+<h3>Missão final: o maior de dois</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bia;;out:7;;src:T\s*:\s*Comparable">
+<p class="try-task"><strong>Missão:</strong> a função <code>maior</code> não compila, porque um <code>T</code> qualquer não pode ser comparado com <code>&gt;</code>. Acrescente a restrição: troque <code>fun &lt;T&gt;</code> por <code>fun &lt;T : Comparable&lt;T&gt;&gt;</code>. A saída deve ter <code>Bia</code> e <code>7</code>.</p>
+<pre class="script" data-file="main.kt">fun &lt;T&gt; maior(a: T, b: T): T {
+    return if (a &gt; b) a else b
+}
+
+fun main() {
+    println(maior("Ana", "Bia"))
+    println(maior(3, 7))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun &lt;T : Comparable&lt;T&gt;&gt; maior(a: T, b: T): T {
+    return if (a &gt; b) a else b
+}
+
+fun main() {
+    println(maior("Ana", "Bia"))
+    println(maior(3, 7))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>class Caixa&lt;T&gt;</code> declara um parâmetro de tipo; quem usa escolhe o tipo (ou o Kotlin infere pelo argumento), e o que sai tem o mesmo tipo do que entrou.</li>
+  <li>Numa função, o <code>&lt;T&gt;</code> vai antes do nome: <code>fun &lt;T&gt; repetir(item: T, vezes: Int): List&lt;T&gt;</code>.</li>
+  <li>Vários tipos vão separados por vírgula: <code>&lt;A, B&gt;</code>.</li>
+  <li>Um <code>T</code> sem restrição só pode ser guardado e devolvido. <code>T : Comparable&lt;T&gt;</code> libera as comparações; <code>T : Number</code>, as contas.</li>
+  <li><code>where T : A, T : B</code> junta várias restrições.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
