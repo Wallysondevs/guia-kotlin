@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Tipos Anuláveis (String?) — o tipo que aceita null | Guia Kotlin</title>
+<meta name="description" content="Tipos anuláveis em Kotlin para quem nunca programou: String?, Int?, Double?, como declarar, mostrar e trocar um valor que pode ser null, comparar com == null e != null, o if que transforma String? em String (smart cast), funções com parâmetro e retorno anulável, List&lt;String?&gt; × List&lt;String&gt;? e os erros reais do Kotlin 2.5 (initializer type mismatch, argument type mismatch, unsafe call).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Tipos Anuláveis (String?)</span></h1>
+
+<p class="intro">Na aula <a href="null-safety.html">Null Safety: o que é</a> você viu que o Kotlin recusa o <code>null</code> num <code>String</code> comum. Quando um valor <strong>pode</strong> faltar de verdade (o telefone da cliente, o apelido, a idade que ninguém informou), você avisa o Kotlin com um ponto de interrogação depois do tipo: <code>String?</code>. Esse é um <strong>tipo anulável</strong> (em inglês, <em>nullable type</em>): "o valor, ou <code>null</code>". Nesta aula você vai declarar, mostrar e trocar valores anuláveis, e aprender o jeito mais simples de usá-los com segurança: perguntar antes com <code>if (x != null)</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como declarar um tipo anulável: <code>String?</code>, <code>Int?</code>, <code>Double?</code>, <code>Boolean?</code>.</li>
+  <li>Que um <code>var</code> anulável pode ganhar um valor e depois voltar a ser <code>null</code>.</li>
+  <li>Como perguntar se um valor é nulo com <code>== null</code> e <code>!= null</code>.</li>
+  <li>O <code>if (x != null)</code> que faz o <code>String?</code> virar <code>String</code> dentro do bloco.</li>
+  <li>Funções que recebem e devolvem valores anuláveis, e a diferença entre <code>List&lt;String?&gt;</code> e <code>List&lt;String&gt;?</code>.</li>
+  <li>Os erros reais: <code>initializer type mismatch</code>, <code>argument type mismatch</code>, <code>unsafe call</code> e a cascata de <code>overload resolution ambiguity</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o campo "opcional" do formulário</h2>
+<p>No cadastro da lojinha, alguns campos têm um asterisco e são <strong>obrigatórios</strong> (o nome); outros vêm marcados como <strong>opcional</strong> (o apelido, o telefone). Quem preenche sabe que pode deixar o opcional em branco, e quem lê a ficha sabe que precisa conferir se tem alguma coisa ali antes de usar.</p>
+<p>No Kotlin é igual:</p>
+<ul>
+  <li><code>String</code> é o campo <strong>obrigatório</strong>: sempre tem um texto.</li>
+  <li><code>String?</code> é o campo <strong>opcional</strong>: pode ter um texto ou estar vazio (<code>null</code>).</li>
+</ul>
+<p>O <code>?</code> não muda o que o valor <strong>é</strong> quando ele existe (um texto continua sendo um texto); ele só acrescenta a possibilidade de "nada".</p>
+
+<hr>
+
+<h2>1. Declarando valores anuláveis</h2>
+<p>Qualquer tipo ganha a sua versão anulável com um <code>?</code> no fim. A ficha da Bia:</p>
+
+<pre class="file" data-file="ficha.kt">fun main() {
+    val nome: String = "Bia"
+    val apelido: String? = null
+    val idade: Int? = 30
+    val altura: Double? = null
+    println("Nome: $nome")
+    println("Apelido: $apelido")
+    println("Idade: $idade")
+    println("Altura: $altura")
+}
+</pre>
+
+<pre class="term">$ kotlinc ficha.kt -include-runtime -d ficha.jar
+$ java -jar ficha.jar
+Nome: Bia
+Apelido: null
+Idade: 30
+Altura: null
+</pre>
+
+<dl class="anatomy">
+  <dt>val nome: String = "Bia"</dt><dd>Campo obrigatório: <code>String</code> sem <code>?</code>. Aqui nunca vai ter <code>null</code>.</dd>
+  <dt>val apelido: String? = null</dt><dd>Campo opcional: <code>String?</code> ("texto ou nulo"). A Bia não tem apelido, então ele começa como <code>null</code>.</dd>
+  <dt>val idade: Int? = 30</dt><dd>Um <code>Int?</code> ("número inteiro ou nulo") que, desta vez, <strong>tem</strong> valor. Um tipo anulável aceita o valor normal também.</dd>
+  <dt>val altura: Double? = null</dt><dd>Um <code>Double?</code> vazio: a Bia não informou a altura.</dd>
+  <dt>"Apelido: $apelido" → Apelido: null</dt><dd>Dentro de um texto (veja <a href="templates.html">String Templates</a>), um valor nulo aparece como a palavra <code>null</code>. Mostrar é sempre permitido; o cuidado é na hora de <strong>usar</strong> o valor (seção 3).</dd>
+</dl>
+
+<div class="tip">
+<strong>Quando usar o <code>?</code></strong>
+<p>Só quando o "nada" faz sentido para aquele dado. A Kotlin Coding Conventions e o bom senso dizem o mesmo: prefira o tipo sem <code>?</code> sempre que der, porque cada <code>?</code> obriga quem usa o valor a tratar o caso nulo. O nome da cliente é obrigatório (<code>String</code>); o apelido é opcional (<code>String?</code>).</p>
+</div>
+
+<h3>Um <code>var</code> anulável vai e volta</h3>
+<p>Com <code>var</code> (veja <a href="val-var.html">Variáveis</a>), o valor pode mudar: de <code>null</code> para um texto e de volta para <code>null</code>. A Bia deu o telefone e, depois, pediu para apagar:</p>
+
+<pre class="file" data-file="troca.kt">fun main() {
+    var telefone: String? = null
+    println("Antes: $telefone")
+    telefone = "99999-1234"
+    println("Depois: $telefone")
+    telefone = null
+    println("Apagado: $telefone")
+}
+</pre>
+
+<pre class="term">$ kotlinc troca.kt -include-runtime -d troca.jar
+$ java -jar troca.jar
+Antes: null
+Depois: 99999-1234
+Apagado: null
+</pre>
+
+<p>O tipo escrito (<code>String?</code>) é o que permite isso. Sem ele, o Kotlin olharia o primeiro valor e decidiria sozinho o tipo, sem o <code>?</code>; você vê o erro que isso dá em <a href="#errado">Quando dá errado</a>.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Telefone: null">
+<p class="try-task"><strong>Missão:</strong> este programa não compila. O Kotlin decidiu que <code>telefone</code> é <code>String</code> (pelo primeiro valor), e um <code>String</code> não aceita <code>null</code>. Escreva o tipo <code>String?</code> na declaração para a Bia poder apagar o telefone.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var telefone = "99999-1234"
+    println("Telefone: $telefone")
+    telefone = null
+    println("Telefone: $telefone")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var telefone: String? = "99999-1234"
+    println("Telefone: $telefone")
+    telefone = null
+    println("Telefone: $telefone")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Perguntando: é nulo ou não é?</h2>
+<p>Para saber se um valor anulável tem alguma coisa, compare com <code>null</code> usando <code>==</code> ("é igual a") ou <code>!=</code> ("é diferente de"). A resposta é um <a href="boolean.html">Boolean</a>: <code>true</code> ou <code>false</code>.</p>
+
+<pre class="file" data-file="compara.kt">fun main() {
+    val apelido: String? = null
+    val nome: String? = "Ana"
+    println(apelido == null)
+    println(apelido != null)
+    println(nome == null)
+    println(nome != null)
+}
+</pre>
+
+<pre class="term">$ kotlinc compara.kt -include-runtime -d compara.jar
+$ java -jar compara.jar
+true
+false
+false
+true
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Pergunta</th><th>Lê-se</th><th><code>apelido</code> (null)</th><th><code>nome</code> ("Ana")</th></tr>
+<tr><td><code>x == null</code></td><td>"x é nulo?"</td><td><code>true</code></td><td><code>false</code></td></tr>
+<tr><td><code>x != null</code></td><td>"x tem valor?"</td><td><code>false</code></td><td><code>true</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>3. O <code>if (x != null)</code>: dentro do bloco, o valor existe</h2>
+<p>Mostrar um <code>String?</code> é permitido, mas pegar o tamanho dele (<code>.length</code>) ou passar para maiúsculas (<code>.uppercase()</code>) não: se ele for nulo, não há tamanho nem letras. A saída é perguntar antes, com um <a href="if-else.html">if</a> ("se"). O <code>else</code> ("senão") cuida do caso nulo:</p>
+
+<pre class="file" data-file="smart.kt">fun main() {
+    val apelido: String? = "Bibi"
+    if (apelido != null) {
+        println("O apelido tem ${apelido.length} letras.")
+        println("Em maiúsculas: ${apelido.uppercase()}")
+    } else {
+        println("Sem apelido.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc smart.kt -include-runtime -d smart.jar
+$ java -jar smart.jar
+O apelido tem 4 letras.
+Em maiúsculas: BIBI
+</pre>
+
+<dl class="anatomy">
+  <dt>val apelido: String? = "Bibi"</dt><dd>Fora do <code>if</code>, o <code>apelido</code> é <code>String?</code>: pode ser nulo.</dd>
+  <dt>if (apelido != null) {</dt><dd>"Se o apelido tiver valor". O Kotlin <strong>anota</strong> essa conferência.</dd>
+  <dt>apelido.length, apelido.uppercase()</dt><dd>Dentro das chaves, o Kotlin trata o <code>apelido</code> como <code>String</code> (sem <code>?</code>), porque o <code>if</code> acabou de garantir que ele não é nulo. Por isso o ponto comum é aceito. Esse truque do compilador se chama <strong>smart cast</strong> ("conversão esperta"; mais em <a href="is-as.html">is, as e Smart Cast</a>).</dd>
+  <dt>} else {</dt><dd>O caminho do "nada": aqui o <code>apelido</code> é <code>null</code> com certeza, e o programa faz outra coisa.</dd>
+</dl>
+
+<p>Troque <code>"Bibi"</code> por <code>null</code> e o programa mostra <code>Sem apelido.</code>. Em nenhum dos dois casos ele quebra.</p>
+
+<div class="warning">
+<strong>O smart cast vale só dentro do bloco</strong>
+<p>Depois do <code>}</code> do <code>if</code>, o valor volta a ser <code>String?</code>. Este programa usa o <code>.length</code> dentro (aceito) e fora (recusado):</p>
+<pre class="file" data-file="fora.kt">fun main() {
+    val apelido: String? = "Bibi"
+    if (apelido != null) {
+        println(apelido.length)
+    }
+    println(apelido.length)
+}
+</pre>
+<pre class="term">$ kotlinc fora.kt -include-runtime -d fora.jar
+fora.kt:6:20: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(apelido.length)
+                   ^
+</pre>
+<p>O erro aponta a <strong>linha 6</strong>, a de fora. A linha 4, dentro do <code>if</code>, passou sem reclamação.</p>
+</div>
+
+<h3>Conferir e testar mais coisa ao mesmo tempo</h3>
+<p>O <code>&amp;&amp;</code> ("e"; veja <a href="operadores-logicos.html">Operadores Lógicos</a>) só olha o lado direito se o esquerdo for verdadeiro. Por isso, depois de <code>apelido != null &amp;&amp;</code>, o Kotlin já sabe que o apelido existe e deixa usar o <code>.length</code> na mesma linha:</p>
+
+<pre class="file" data-file="smartand.kt">fun main() {
+    val apelido: String? = "Lu"
+    if (apelido != null &amp;&amp; apelido.length &gt;= 3) {
+        println("Apelido comprido: $apelido")
+    } else {
+        println("Apelido curto ou vazio.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc smartand.kt -include-runtime -d smartand.jar
+$ java -jar smartand.jar
+Apelido curto ou vazio.
+</pre>
+
+<p>"Lu" tem 2 letras: a primeira parte deu <code>true</code> e a segunda, <code>false</code>. Se o apelido fosse <code>null</code>, a primeira parte daria <code>false</code> e o <code>.length</code> nem seria olhado.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:O apelido tem 4 letras.">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque usa <code>apelido.length</code> num <code>String?</code>. Envolva o <code>println</code> num <code>if (apelido != null) { … }</code> e, no <code>else</code>, mostre <code>Sem apelido.</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println("O apelido tem ${apelido.length} letras.")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val apelido: String? = "Bibi"
+    if (apelido != null) {
+        println("O apelido tem ${apelido.length} letras.")
+    } else {
+        println("Sem apelido.")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. <code>String</code> cabe em <code>String?</code>, mas não o contrário</h2>
+<p>Um texto de verdade pode ir para um campo opcional sem problema: o opcional aceita "texto ou nada", e texto é texto. O caminho contrário é que o Kotlin barra:</p>
+
+<pre class="file" data-file="sobe.kt">fun main() {
+    val nome: String = "Ana"
+    val talvez: String? = nome
+    println(talvez)
+    val certeza: String = talvez
+    println(certeza)
+}
+</pre>
+
+<pre class="term">$ kotlinc sobe.kt -include-runtime -d sobe.jar
+sobe.kt:5:27: error: initializer type mismatch: expected 'String', actual 'String?'.
+    val certeza: String = talvez
+                          ^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>val talvez: String? = nome</dt><dd>Linha 3, aceita: um <code>String</code> sempre cabe num <code>String?</code>.</dd>
+  <dt>initializer type mismatch: expected 'String', actual 'String?'.</dt><dd>Linha 5, recusada: "tipo do valor inicial não combina: esperado <code>'String'</code>, veio <code>'String?'</code>". O <code>talvez</code> <strong>pode</strong> ser nulo (o tipo diz isso), e o <code>certeza</code> não aceita nulo.</dd>
+  <dt>Mas o talvez é "Ana"!</dt><dd>Você sabe disso lendo o programa, mas o Kotlin julga pelo <strong>tipo</strong> que você escreveu (<code>String?</code>). Quem escreveu <code>?</code> disse "pode ser nulo", e ele leva isso a sério. Para passar de <code>String?</code> para <code>String</code>, confira antes com o <code>if</code> da seção 3.</dd>
+</dl>
+
+<p>O mesmo vale ao chamar uma função. O parâmetro <code>telefone: String</code> não aceita um <code>String?</code>:</p>
+
+<pre class="file" data-file="argumento.kt">fun ligar(telefone: String) {
+    println("Ligando para $telefone...")
+}
+
+fun main() {
+    val telefone: String? = "99999-1234"
+    ligar(telefone)
+}
+</pre>
+
+<pre class="term">$ kotlinc argumento.kt -include-runtime -d argumento.jar
+argumento.kt:7:11: error: argument type mismatch: actual type is 'String?', but 'String' was expected.
+    ligar(telefone)
+          ^^^^^^^^
+</pre>
+
+<p>"Tipo do argumento não combina: o tipo de verdade é <code>'String?'</code>, mas era esperado <code>'String'</code>." <strong>Como consertar:</strong> <code>if (telefone != null) { ligar(telefone) }</code>; dentro do bloco, o <code>telefone</code> já é <code>String</code>.</p>
+
+<hr>
+
+<h2>5. Funções com valores anuláveis</h2>
+<p>O <code>?</code> também vai nos parâmetros e no retorno de uma <a href="funcoes.html">função</a>. Assim, quem lê a primeira linha da função já sabe o que pode faltar:</p>
+
+<pre class="file" data-file="funcoes.kt">fun telefoneDa(cliente: String): String? {
+    if (cliente == "Ana") return "99999-1234"
+    return null
+}
+
+fun mostrar(cliente: String, telefone: String?) {
+    if (telefone != null) {
+        println("$cliente: $telefone")
+    } else {
+        println("$cliente: sem telefone")
+    }
+}
+
+fun main() {
+    mostrar("Ana", telefoneDa("Ana"))
+    mostrar("Bia", telefoneDa("Bia"))
+    mostrar("Caio", null)
+}
+</pre>
+
+<pre class="term">$ kotlinc funcoes.kt -include-runtime -d funcoes.jar
+$ java -jar funcoes.jar
+Ana: 99999-1234
+Bia: sem telefone
+Caio: sem telefone
+</pre>
+
+<dl class="anatomy">
+  <dt>fun telefoneDa(cliente: String): String?</dt><dd>Recebe um nome obrigatório e devolve "um telefone <strong>ou nada</strong>". O <code>?</code> no retorno é o que permite o <code>return null</code> (sem ele, era o erro da aula <a href="null-safety.html">Null Safety</a>).</dd>
+  <dt>fun mostrar(cliente: String, telefone: String?)</dt><dd>O <code>cliente</code> é obrigatório; o <code>telefone</code>, opcional. Lá dentro, a função trata os dois casos com <code>if</code>/<code>else</code>.</dd>
+  <dt>mostrar("Caio", null)</dt><dd>Passar <code>null</code> direto é aceito, porque o parâmetro é <code>String?</code>. Passar <code>null</code> no lugar do <code>cliente</code> daria erro.</dd>
+</dl>
+
+<h3>Funções prontas que devolvem tipos anuláveis</h3>
+<p>Muitas funções da biblioteca do Kotlin devolvem um tipo com <code>?</code> quando a resposta pode não existir. O nome costuma avisar, com <code>OrNull</code> no fim: <code>toIntOrNull()</code>, <code>firstOrNull()</code>, <code>readlnOrNull()</code>. O acesso a um mapa (<code>precos["bolo"]</code>) também. O Kotlin descobre o tipo sozinho, com o <code>?</code>:</p>
+
+<pre class="file" data-file="tipos.kt">fun main() {
+    val idade = "30".toIntOrNull()
+    val nada = "trinta".toIntOrNull()
+    println(idade)
+    println(nada)
+    println(idade + 1)
+}
+</pre>
+
+<pre class="term">$ kotlinc tipos.kt -include-runtime -d tipos.jar
+tipos.kt:6:19: error: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(idade + 1)
+                  ^
+</pre>
+
+<p>Ninguém escreveu <code>Int?</code>, mas o erro mostra que é esse o tipo de <code>idade</code>: o <code>toIntOrNull()</code> devolve <code>Int?</code>, e o <code>val</code> herdou o tipo. Tirando a linha 6, o programa mostra <code>30</code> e <code>null</code>.</p>
+
+<hr>
+
+<h2>6. Onde fica o <code>?</code> numa lista</h2>
+<p>Com <a href="listas.html">listas</a>, a posição do <code>?</code> muda o sentido:</p>
+
+<pre class="file" data-file="listas.kt">fun main() {
+    val presentes: List&lt;String?&gt; = listOf("Ana", null, "Bia")
+    val turma: List&lt;String&gt;? = null
+    println(presentes)
+    println(presentes.size)
+    println(turma)
+    println(presentes.filterNotNull())
+}
+</pre>
+
+<pre class="term">$ kotlinc listas.kt -include-runtime -d listas.jar
+$ java -jar listas.jar
+[Ana, null, Bia]
+3
+null
+[Ana, Bia]
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tipo</th><th>Lê-se</th><th>Exemplo</th></tr>
+<tr><td><code>List&lt;String?&gt;</code></td><td>uma lista que <strong>existe</strong>, e cada item pode ser nulo</td><td>a chamada da turma com uma carteira vazia: <code>[Ana, null, Bia]</code> (3 posições)</td></tr>
+<tr><td><code>List&lt;String&gt;?</code></td><td>a lista inteira pode não existir; se existir, os itens não são nulos</td><td>a turma que ainda não foi montada: <code>null</code></td></tr>
+<tr><td><code>List&lt;String?&gt;?</code></td><td>as duas coisas</td><td>raro; evite quando der</td></tr>
+</table>
+</div>
+
+<p>O <code>filterNotNull()</code> ("filtrar os não nulos") devolve uma lista nova sem os <code>null</code>, já com o tipo <code>List&lt;String&gt;</code>. Você vai ver mais funções assim em <a href="map-filter.html">map, filter e forEach</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de usar um valor anulável</h2>
+<p>O <code>if (x != null)</code> desta aula é o jeito mais claro. O Kotlin tem atalhos para os casos que se repetem muito, cada um com a sua aula:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Fazer coisas diferentes quando tem valor e quando não tem</td><td><code>if (x != null) { … } else { … }</code> (esta aula)</td></tr>
+<tr><td>Pegar uma informação do valor, ou <code>null</code> se ele faltar</td><td><code>x?.length</code> (<a href="chamada-segura.html">Chamada Segura</a>)</td></tr>
+<tr><td>Usar um valor padrão quando faltar</td><td><code>x ?: "sem apelido"</code> (<a href="elvis.html">O Operador Elvis</a>)</td></tr>
+<tr><td>Você tem certeza absoluta de que não é nulo</td><td><code>x!!</code> (<a href="nao-nulo.html">O Operador !!</a>), sabendo que, se errar, vem a <code>NullPointerException</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O <code>var</code> nasceu sem <code>?</code> (e o erro em cascata)</strong>
+<pre class="file" data-file="inferido2.kt">fun main() {
+    var nome = "Ana"
+    nome = null
+    println(nome)
+}
+</pre>
+<pre class="term">$ kotlinc inferido2.kt -include-runtime -d inferido2.jar
+inferido2.kt:3:12: error: null cannot be a value of a non-null type 'String'.
+    nome = null
+           ^^^^
+inferido2.kt:4:5: error: overload resolution ambiguity between candidates:
+fun println(message: Any?): Unit
+fun println(message: Int): Unit
+fun println(message: Long): Unit
+fun println(message: Byte): Unit
+fun println(message: Short): Unit
+fun println(message: Char): Unit
+fun println(message: Boolean): Unit
+fun println(message: Float): Unit
+fun println(message: Double): Unit
+fun println(message: CharArray): Unit
+    println(nome)
+    ^^^^^^^
+</pre>
+<p>Linha por linha:</p>
+<dl class="anatomy">
+  <dt>inferido2.kt:3:12: error: null cannot be a value of a non-null type 'String'.</dt><dd>O erro de verdade. Sem tipo escrito, o <code>"Ana"</code> fez o <code>nome</code> virar <code>String</code> (sem <code>?</code>), e o <code>null</code> não entra.</dd>
+  <dt>inferido2.kt:4:5: error: overload resolution ambiguity between candidates:</dt><dd>"Ambiguidade na escolha entre candidatos." Existem vários <code>println</code> (um para <code>Int</code>, um para <code>Double</code>, um para qualquer coisa, <code>Any?</code>…), e a lista mostra todos. Confuso com o <code>null</code> da linha 3, o compilador não soube qual escolher. É um erro <strong>em cascata</strong>, consequência do primeiro.</dd>
+</dl>
+<p><strong>Como consertar:</strong> conserte sempre o <strong>primeiro</strong> erro. Escreva o tipo: <code>var nome: String? = "Ana"</code>, e os dois somem.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou um <code>String?</code> num <code>String</code></strong>
+<pre class="term">$ kotlinc sobe.kt -include-runtime -d sobe.jar
+sobe.kt:5:27: error: initializer type mismatch: expected 'String', actual 'String?'.
+    val certeza: String = talvez
+                          ^^^^^^
+</pre>
+<p>"Esperado <code>String</code>, veio <code>String?</code>." <strong>Como consertar:</strong> se a variável também pode ficar vazia, declare-a como <code>String?</code>; se ela precisa de um valor, confira com <code>if (talvez != null)</code> e use o valor lá dentro.</p>
+</div>
+
+<div class="cenario">
+<strong>Passou um <code>String?</code> para um parâmetro <code>String</code></strong>
+<pre class="term">$ kotlinc argumento.kt -include-runtime -d argumento.jar
+argumento.kt:7:11: error: argument type mismatch: actual type is 'String?', but 'String' was expected.
+    ligar(telefone)
+          ^^^^^^^^
+</pre>
+<p>O mesmo problema, na chamada de uma função. <strong>Como consertar:</strong> <code>if (telefone != null) { ligar(telefone) }</code>, ou mude o parâmetro para <code>String?</code> se a função souber lidar com a falta do telefone.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou o valor fora do <code>if</code></strong>
+<pre class="term">$ kotlinc fora.kt -include-runtime -d fora.jar
+fora.kt:6:20: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(apelido.length)
+                   ^
+</pre>
+<p>O <code>if (apelido != null)</code> protege só o que está entre as chaves dele. <strong>Como consertar:</strong> leve a linha para dentro do bloco.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>val apelido: String? = null</code></td><td>Declara um texto que pode faltar, começando vazio</td></tr>
+<tr><td><code>var telefone: String? = "99999-1234"</code></td><td>Um texto anulável que pode mudar, inclusive para <code>null</code></td></tr>
+<tr><td><code>Int?</code>, <code>Double?</code>, <code>Boolean?</code>, <code>List&lt;String&gt;?</code></td><td>A versão anulável de qualquer tipo</td></tr>
+<tr><td><code>x == null</code> / <code>x != null</code></td><td>Pergunta se é nulo / se tem valor (dá <code>true</code> ou <code>false</code>)</td></tr>
+<tr><td><code>if (x != null) { … }</code></td><td>Dentro do bloco, <code>x</code> é tratado como não nulo (smart cast)</td></tr>
+<tr><td><code>fun f(x: String?): Int?</code></td><td>Parâmetro e retorno que podem ser nulos</td></tr>
+<tr><td><code>List&lt;String?&gt;</code> × <code>List&lt;String&gt;?</code></td><td>Itens que podem ser nulos × lista inteira que pode ser nula</td></tr>
+<tr><td><code>lista.filterNotNull()</code></td><td>Uma lista nova sem os <code>null</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Causa provável</th></tr>
+<tr><td><code>null cannot be a value of a non-null type 'String'.</code></td><td>Faltou o <code>?</code> no tipo (ou o tipo foi deduzido de um valor sem <code>null</code>)</td></tr>
+<tr><td><code>initializer type mismatch: expected 'String', actual 'String?'.</code></td><td>Guardou um <code>String?</code> numa variável <code>String</code></td></tr>
+<tr><td><code>argument type mismatch: actual type is 'String?', but 'String' was expected.</code></td><td>Passou um <code>String?</code> para um parâmetro <code>String</code></td></tr>
+<tr><td><code>unsafe call on receiver of nullable type 'String?'.</code></td><td>Ponto comum num valor anulável, fora de um <code>if (x != null)</code></td></tr>
+<tr><td><code>overload resolution ambiguity</code> logo depois de um erro de <code>null</code></td><td>Erro em cascata: conserte o primeiro</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Declare a idade opcional</h3>
+<p>Complete para a idade poder ficar vazia:</p>
+<div class="ex-code">val idade: <input data-answer="Int?" aria-label="tipo da idade"> = null</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a resposta?</h3>
+<p>O que este programa mostra?</p>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val apelido: String? = "Bibi"
+    println(apelido == null)
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="false" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Qual destas linhas <strong>não</strong> compila? (Considere <code>val nome: String = "Ana"</code> e <code>val talvez: String? = "Bia"</code>.)</p>
+<label><input type="radio" name="q3"> <code>val a: String? = nome</code></label>
+<label><input type="radio" name="q3"> <code>val b: String? = null</code></label>
+<label><input type="radio" name="q3"> <code>val c: String = talvez</code></label>
+<label><input type="radio" name="q3"> <code>println(talvez)</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que quer dizer <code>List&lt;String?&gt;</code>?</p>
+<label><input type="radio" name="q4"> A lista inteira pode ser <code>null</code></label>
+<label><input type="radio" name="q4"> A lista existe, e cada item pode ser um texto ou <code>null</code></label>
+<label><input type="radio" name="q4"> A lista só aceita textos, nunca <code>null</code></label>
+<label><input type="radio" name="q4"> É um erro de sintaxe</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Dentro de <code>if (apelido != null) { … }</code>, com <code>apelido: String?</code>, como o Kotlin trata o <code>apelido</code>?</p>
+<label><input type="radio" name="q5"> Como <code>String</code>: o ponto comum (<code>apelido.length</code>) é aceito</label>
+<label><input type="radio" name="q5"> Continua <code>String?</code>: o <code>.length</code> dá erro</label>
+<label><input type="radio" name="q5"> Como <code>null</code></label>
+<label><input type="radio" name="q5"> Como <code>Int</code></label>
+</div>
+
+<h3>Missão final: quem tem telefone?</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bia: sem telefone">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, por dois motivos. (1) A função promete devolver <code>String</code>, mas devolve <code>null</code> para quem não tem telefone: mude o retorno para <code>String?</code>. (2) No <code>main</code>, use <code>if (telefone != null)</code> para mostrar <code>Ligar para …</code> quando houver telefone e, no <code>else</code>, mostre <code>Bia: sem telefone</code>.</p>
+<pre class="script" data-file="main.kt">fun telefoneDa(cliente: String): String {
+    if (cliente == "Ana") return "99999-1234"
+    return null
+}
+
+fun main() {
+    val telefone = telefoneDa("Bia")
+    println("Ligar para ${telefone.uppercase()}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun telefoneDa(cliente: String): String? {
+    if (cliente == "Ana") return "99999-1234"
+    return null
+}
+
+fun main() {
+    val telefone = telefoneDa("Bia")
+    if (telefone != null) {
+        println("Ligar para $telefone")
+    } else {
+        println("Bia: sem telefone")
+    }
+}
+</pre>
+</div>
+
+<p>Depois de cumprir a missão, troque <code>telefoneDa("Bia")</code> por <code>telefoneDa("Ana")</code>: o programa mostra <code>Ligar para 99999-1234</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um <code>?</code> depois do tipo cria a versão <strong>anulável</strong>: <code>String?</code> é "texto ou <code>null</code>"; vale para qualquer tipo (<code>Int?</code>, <code>Double?</code>, <code>List&lt;String&gt;?</code>).</li>
+  <li>Use o <code>?</code> só quando o "nada" faz sentido; sem ele, o valor é obrigatório.</li>
+  <li>Sem tipo escrito, o Kotlin deduz o tipo do primeiro valor, <strong>sem</strong> <code>?</code>: <code>var nome = "Ana"</code> não aceita <code>null</code> depois.</li>
+  <li><code>x == null</code> e <code>x != null</code> perguntam se tem valor. Dentro de <code>if (x != null) { … }</code>, o <code>x</code> é tratado como não nulo (smart cast).</li>
+  <li><code>String</code> cabe em <code>String?</code>; o contrário dá <code>type mismatch</code> até você conferir com <code>if</code>.</li>
+  <li><code>List&lt;String?&gt;</code> tem itens que podem ser nulos; <code>List&lt;String&gt;?</code> é a lista que pode não existir.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
