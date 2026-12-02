@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Estilo de Código — as convenções oficiais do Kotlin | Guia Kotlin</title>
+<meta name="description" content="As convenções de código do Kotlin (Kotlin Coding Conventions) para quem nunca programou: nomes em lowerCamelCase e UpperCamelCase, constantes em MAIÚSCULAS, recuo de 4 espaços, chaves no fim da linha, espaços em volta dos operadores, sem ponto e vírgula, val por padrão, vírgula no fim da lista, e os erros reais do Kotlin 2.5 quando a quebra de linha fica no lugar errado.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Estilo de Código (Convenções do Kotlin)</span></h1>
+
+<p class="intro">Dois programas podem fazer exatamente a mesma coisa e ter uma cara bem diferente: um arrumado, que qualquer pessoa lê de cima a baixo, e outro todo grudado, com nomes estranhos e recuo torto. O <code>kotlinc</code> aceita os dois. Quem sofre é quem vai ler depois, e quase sempre é você mesma, semanas mais tarde. Para todo mundo escrever do mesmo jeito, a equipe do Kotlin publicou as <strong>Kotlin Coding Conventions</strong> ("convenções de código do Kotlin"), em <code>kotlinlang.org/docs/coding-conventions.html</code>. Nesta aula você vê as regras que mais aparecem no dia a dia, e por que cada uma existe.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Que o estilo não muda o resultado do programa, mas muda muito a leitura.</li>
+  <li>Os nomes: <code>lowerCamelCase</code> para variáveis e funções, <code>UpperCamelCase</code> para classes, <code>MAIUSCULAS_COM_SUBLINHADO</code> para constantes.</li>
+  <li>O recuo de <strong>4 espaços</strong>, a chave <code>{</code> no fim da linha e a <code>}</code> sozinha na sua linha.</li>
+  <li>Onde vão os espaços (<code>a + b</code>, <code>if (x)</code>, <code>0..10</code>, <code>String?</code>) e onde quebrar uma linha comprida.</li>
+  <li>Sem <code>;</code> no fim das linhas, <code>val</code> por padrão e a vírgula no fim de uma lista em várias linhas.</li>
+  <li>Os erros e avisos reais do Kotlin 2.5 quando a quebra de linha fica no lugar errado.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>. As regras vêm da página oficial das convenções.</p>
+
+<hr>
+
+<h2>A ideia: a receita escrita para os outros</h2>
+<p>A Ana anota as receitas da padaria num caderno. Se ela escreve tudo numa linha só, sem separar ingredientes de modo de fazer, ela mesma entende hoje. Mas a funcionária nova, amanhã, vai errar a receita. Por isso a padaria tem um jeito combinado de escrever: um ingrediente por linha, os passos numerados, as medidas sempre em gramas.</p>
+<p>O estilo de código é esse combinado. O computador não liga para ele; as pessoas, sim. E, como todo programador Kotlin segue o mesmo combinado, você abre o código de qualquer projeto e já se sente em casa.</p>
+
+<hr>
+
+<h2>1. O mesmo programa, escrito de dois jeitos</h2>
+<p>Os dois programas abaixo calculam o preço de 4 pães. O primeiro ignora as convenções; o segundo as segue.</p>
+
+<pre class="file" data-file="feio.kt">fun main(){
+val Preco_Pao=0.75;val QTD=4
+var Total_Compra=Preco_Pao*QTD;
+println("Total: "+Total_Compra);
+}
+</pre>
+
+<pre class="file" data-file="bonito.kt">fun main() {
+    val precoPao = 0.75
+    val quantidade = 4
+    val total = precoPao * quantidade
+    println("Total: $total")
+}
+</pre>
+
+<pre class="term">$ kotlinc feio.kt -include-runtime -d feio.jar
+$ java -jar feio.jar
+Total: 3.0
+$ kotlinc bonito.kt -include-runtime -d bonito.jar
+$ java -jar bonito.jar
+Total: 3.0
+</pre>
+
+<p>A mesma saída, e nenhum aviso nos dois. O <code>kotlinc</code> não reclama de estilo. Veja o que mudou no segundo, uma regra por vez:</p>
+
+<dl class="anatomy">
+  <dt>precoPao, quantidade, total</dt><dd>Nomes em <code>lowerCamelCase</code> ("camelo com a primeira letra minúscula"): começa minúsculo e cada palavra nova ganha uma maiúscula, sem <code>_</code>. Nada de <code>Preco_Pao</code> nem de abreviações como <code>QTD</code>.</dd>
+  <dt>4 espaços antes de cada linha</dt><dd>O que está dentro das chaves do <code>main</code> fica recuado 4 espaços. Assim, só de bater o olho, você vê o que pertence a quê.</dd>
+  <dt>fun main() {</dt><dd>Um espaço antes da <code>{</code>, que fica no fim da linha. A <code>}</code> de fechar fica sozinha na última linha, alinhada com o <code>fun</code>.</dd>
+  <dt>precoPao * quantidade</dt><dd>Espaços em volta dos operadores (<code>=</code>, <code>*</code>, <code>+</code>).</dd>
+  <dt>sem ;</dt><dd>Uma instrução por linha, sem ponto e vírgula. A regra oficial é "omita o ponto e vírgula sempre que possível".</dd>
+  <dt>val total</dt><dd><code>val</code> em vez de <code>var</code>: o total nunca muda depois de calculado (veja <a href="val-var.html">val e var</a>).</dd>
+  <dt>"Total: $total"</dt><dd>Um <a href="templates.html">template de string</a> em vez de somar textos com <code>+</code>. Para uma variável simples, sem chaves: <code>$total</code>, e não <code>${total}</code>.</dd>
+</dl>
+
+<h3>O <code>kotlinc</code> pode apontar uma parte</h3>
+<p>Com a opção <code>-Wextra</code> ("avisos extras"), o compilador faz verificações a mais. No programa feio, ele achou o <code>var</code> que devia ser <code>val</code>:</p>
+
+<pre class="term">$ kotlinc -Wextra feio.kt -include-runtime -d feio2.jar
+feio.kt:3:1: warning: this 'var' property is never written to, it can be declared as 'val'.
+var Total_Compra=Preco_Pao*QTD;
+^^^
+</pre>
+
+<p>"Esta propriedade <code>var</code> nunca é alterada; ela pode ser declarada como <code>val</code>." É só um aviso: o programa compila. Sobre os nomes, o recuo e os <code>;</code>, o <code>kotlinc</code> não diz nada. Quem confere essas regras é o editor de código: o IntelliJ IDEA e o Android Studio já vêm com o estilo oficial e reformatam o arquivo para você (veja <a href="intellij.html">Kotlin no IntelliJ IDEA</a>).</p>
+
+<hr>
+
+<h2>2. Os nomes</h2>
+<p>Cada tipo de coisa tem o seu jeito de escrever o nome. Assim, só pelo nome, você já sabe se é uma classe, uma função ou uma constante:</p>
+
+<pre class="file" data-file="nomes.kt">const val PRECO_MAXIMO = 100.0
+
+enum class Tamanho { PEQUENO, MEDIO, GRANDE }
+
+class ItemDoPedido(val nome: String, val preco: Double)
+
+fun calcularTotal(itens: List&lt;ItemDoPedido&gt;): Double {
+    return itens.sumOf { it.preco }
+}
+
+fun main() {
+    val itens = listOf(
+        ItemDoPedido("pão", 0.75),
+        ItemDoPedido("bolo", 12.0),
+    )
+    val total = calcularTotal(itens)
+    println("Total: $total")
+    println("Abaixo do máximo? ${total &lt; PRECO_MAXIMO}")
+    println("Tamanho: ${Tamanho.MEDIO}")
+}
+</pre>
+
+<pre class="term">$ kotlinc nomes.kt -include-runtime -d nomes.jar
+$ java -jar nomes.jar
+Total: 12.75
+Abaixo do máximo? true
+Tamanho: MEDIO
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>O que é</th><th>Estilo</th><th>Exemplo</th></tr>
+<tr><td>Variável, parâmetro, propriedade</td><td><code>lowerCamelCase</code></td><td><code>precoPao</code>, <code>nome</code>, <code>itens</code></td></tr>
+<tr><td>Função</td><td><code>lowerCamelCase</code>, de preferência um verbo</td><td><code>calcularTotal</code>, <code>lerQuantidade</code></td></tr>
+<tr><td>Classe, interface, <code>object</code>, <code>enum class</code></td><td><code>UpperCamelCase</code>, de preferência um substantivo</td><td><code>ItemDoPedido</code>, <code>Tamanho</code></td></tr>
+<tr><td>Constante (<code>const val</code>, ou um <code>val</code> do topo do arquivo com um valor que nunca muda)</td><td><code>MAIUSCULAS_COM_SUBLINHADO</code></td><td><code>PRECO_MAXIMO</code></td></tr>
+<tr><td>Valores de um <code>enum</code></td><td><code>MAIUSCULAS</code> ou <code>UpperCamelCase</code> (as duas são aceitas)</td><td><code>PEQUENO</code>, <code>MEDIO</code></td></tr>
+<tr><td>Pacote (<code>package</code>)</td><td>tudo minúsculo, sem <code>_</code></td><td><code>padaria.pedidos</code></td></tr>
+<tr><td>Arquivo com uma classe só</td><td>o nome da classe + <code>.kt</code></td><td><code>ItemDoPedido.kt</code></td></tr>
+</table>
+</div>
+
+<p>Mais três conselhos da página oficial sobre nomes:</p>
+<ul>
+  <li><strong>Diga o que a coisa é ou faz.</strong> Evite palavras vazias como <code>Gerenciador</code> ou <code>Util</code>: <code>calcularTotal</code> diz mais que <code>processar</code>.</li>
+  <li><strong>Siglas:</strong> com duas letras, as duas maiúsculas (<code>IOStream</code>); com mais de duas, só a primeira (<code>XmlFormatter</code>, <code>HttpInputStream</code>).</li>
+  <li><strong>Nomes com espaço entre crases</strong> (<code>fun `soma dois numeros`()</code>) são permitidos <strong>só em testes</strong> (veja <a href="testes.html">Testes</a>).</li>
+</ul>
+<p>Neste guia, o combinado é dar nomes em português e sem acento (<code>preco</code>, <code>quantidade</code>). O texto dentro das aspas pode ter acento à vontade.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode o programa. Depois crie uma constante <code>const val PRECO_MINIMO = 1.0</code> no topo e mostre <code>${total &gt; PRECO_MINIMO}</code>. Repare como o nome em maiúsculas avisa a quem lê: "isto nunca muda".</p>
+<pre class="script" data-file="main.kt">const val PRECO_MAXIMO = 100.0
+
+class ItemDoPedido(val nome: String, val preco: Double)
+
+fun calcularTotal(itens: List&lt;ItemDoPedido&gt;): Double {
+    return itens.sumOf { it.preco }
+}
+
+fun main() {
+    val itens = listOf(
+        ItemDoPedido("pão", 0.75),
+        ItemDoPedido("bolo", 12.0),
+    )
+    val total = calcularTotal(itens)
+    println("Total: $total")
+    println("Abaixo do máximo? ${total &lt; PRECO_MAXIMO}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Recuo, chaves e espaços</h2>
+
+<h3>Recuo de 4 espaços</h3>
+<p>A regra oficial: <strong>quatro espaços</strong> por nível de recuo, e <strong>nada de tabulação</strong> (a tecla Tab). Cada bloco dentro de outro anda mais 4 espaços para a direita:</p>
+
+<pre class="file" data-file="recuo.kt">fun main() {
+    val notas = listOf(7.5, 4.0, 9.0)
+    for (nota in notas) {
+        if (nota &gt;= 6.0) {
+            println("$nota: aprovada")
+        }
+    }
+}
+</pre>
+
+<p>A <code>{</code> fica no fim da linha que abre o bloco (<code>for (…) {</code>), e a <code>}</code> fica sozinha, alinhada com a palavra que abriu (<code>for</code>, <code>if</code>). Isso não é só gosto: em Kotlin, a quebra de linha pode mudar o sentido do código, como você vê em <a href="#errado">Quando dá errado</a>.</p>
+
+<h3>Onde vão os espaços</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Regra</th><th>Certo</th><th>Evite</th></tr>
+<tr><td>Espaço em volta dos operadores de duas pontas</td><td><code>a + b</code>, <code>x = 1</code>, <code>a &amp;&amp; b</code></td><td><code>a+b</code>, <code>x=1</code></td></tr>
+<tr><td>Sem espaço no intervalo <code>..</code></td><td><code>0..10</code></td><td><code>0 .. 10</code></td></tr>
+<tr><td>Sem espaço nos operadores de uma ponta</td><td><code>i++</code>, <code>!pronto</code></td><td><code>i ++</code></td></tr>
+<tr><td>Espaço entre <code>if</code>, <code>when</code>, <code>for</code>, <code>while</code> e o <code>(</code></td><td><code>if (x &gt; 0)</code></td><td><code>if(x &gt; 0)</code></td></tr>
+<tr><td>Sem espaço antes do <code>(</code> de uma função</td><td><code>fun dobro(x: Int)</code>, <code>dobro(2)</code></td><td><code>dobro (2)</code></td></tr>
+<tr><td>Sem espaço depois de <code>(</code> e <code>[</code>, nem antes de <code>)</code> e <code>]</code></td><td><code>lista[0]</code>, <code>dobro(2)</code></td><td><code>lista[ 0 ]</code></td></tr>
+<tr><td>Sem espaço em volta de <code>.</code> e <code>?.</code></td><td><code>nome.length</code>, <code>apelido?.length</code></td><td><code>nome . length</code></td></tr>
+<tr><td><code>:</code> do tipo: colado no nome, com espaço depois</td><td><code>val preco: Double</code></td><td><code>val preco : Double</code></td></tr>
+<tr><td><code>:</code> da herança: espaço dos dois lados</td><td><code>class Bolo : Produto()</code></td><td><code>class Bolo: Produto()</code></td></tr>
+<tr><td>Sem espaço antes do <code>?</code> de um tipo</td><td><code>String?</code></td><td><code>String ?</code></td></tr>
+<tr><td>Espaço depois de <code>//</code></td><td><code>// soma os pães</code></td><td><code>//soma os pães</code></td></tr>
+<tr><td>Lambdas: espaço dentro das chaves e em volta da seta</td><td><code>{ x -&gt; x * 2 }</code>, <code>{ it &gt; 2 }</code></td><td><code>{x-&gt;x*2}</code></td></tr>
+</table>
+</div>
+
+<p>Mais uma regra geral: <strong>não alinhe</strong> as coisas na horizontal com espaços extras (por exemplo, todos os <code>=</code> de várias linhas na mesma coluna). Se um nome mudar de tamanho, todo o alinhamento quebra.</p>
+
+<h3>Linhas compridas: onde quebrar</h3>
+<p>Uma corrente de chamadas fica melhor com um passo por linha. O <code>.</code> (ou o <code>?.</code>, ou o <code>?:</code>) vai <strong>no começo</strong> da linha nova, com 4 espaços a mais de recuo:</p>
+
+<pre class="file" data-file="corrente.kt">fun main() {
+    val precos = listOf(0.75, 12.0, 4.5, 30.0)
+    val baratos = precos
+        .filter { it &lt; 10.0 }
+        .map { it * 2 }
+    println(baratos)
+    val apelido: String? = null
+    val letras = apelido
+        ?.length
+        ?: 0
+    println(letras)
+}
+</pre>
+
+<pre class="term">$ kotlinc corrente.kt -include-runtime -d corrente.jar
+$ java -jar corrente.jar
+[1.5, 9.0]
+0
+</pre>
+
+<p>Com os operadores de conta (<code>+</code>, <code>-</code>, <code>*</code>…), é o contrário: o operador fica no <strong>fim</strong> da linha de cima. A seção <a href="#errado">Quando dá errado</a> mostra o que acontece se você puser o <code>+</code> no começo.</p>
+
+<h3>Listas em várias linhas: vírgula no fim</h3>
+<p>Em <code>nomes.kt</code>, a lista de itens termina com uma vírgula depois do último item (<code>ItemDoPedido("bolo", 12.0),</code>). É a <strong>vírgula final</strong> (em inglês, <em>trailing comma</em>). Ela é opcional, e o programa funciona sem ela. A vantagem: para acrescentar um item, você só escreve uma linha nova, sem mexer na de cima. As convenções incentivam a vírgula final nas declarações (parâmetros de uma função, valores de um <code>enum</code>) e deixam a seu critério nas chamadas.</p>
+
+<hr>
+
+<h2>4. Pequenas escolhas com regra</h2>
+
+<h3>Corpo de expressão</h3>
+<p>Uma função cujo corpo é <strong>uma expressão só</strong> pode ser escrita com <code>=</code> (veja <a href="funcao-expressao.html">Funções de Uma Expressão</a>). As convenções preferem essa forma:</p>
+
+<pre class="file" data-file="expressao.kt">fun dobro(x: Int): Int {
+    return x * 2
+}
+
+fun triplo(x: Int) = x * 3
+
+fun main() {
+    println(dobro(21))
+    println(triplo(5))
+}
+</pre>
+
+<pre class="term">$ kotlinc expressao.kt -include-runtime -d expressao.jar
+$ java -jar expressao.jar
+42
+15
+</pre>
+
+<h3>Outras regras da página oficial</h3>
+<ul>
+  <li><strong><code>val</code> por padrão.</strong> Use <code>var</code> só quando o valor muda depois. E, para uma coleção que não muda, declare com o tipo que não muda (<code>List</code>, <code>Set</code>, <code>Map</code>) e crie com <code>listOf</code>, <code>setOf</code>, <code>mapOf</code>.</li>
+  <li><strong>Lambda fora dos parênteses.</strong> Se a função recebe uma lambda só, escreva <code>precos.filter { it &lt; 10.0 }</code>, e não <code>precos.filter({ it &lt; 10.0 })</code>.</li>
+  <li><strong>Modificadores numa ordem fixa</strong>, como <code>private</code> antes de <code>const</code>, <code>override</code> antes de <code>suspend</code>; e anotações (<code>@Test</code>) antes dos modificadores.</li>
+  <li><strong>Dentro de uma classe</strong>, primeiro as propriedades e os blocos <code>init</code>, depois os construtores secundários, depois as funções, e por último o <code>companion object</code>.</li>
+  <li><strong>Omita o que é redundante:</strong> o <code>public</code> (já é o padrão, veja <a href="visibilidade.html">Visibilidade</a>), o <code>;</code>, as chaves em <code>${total}</code>.</li>
+</ul>
+
+<div class="trykotlin" data-goal="out:Total: 15;;src:pao \+\s*$">
+<p class="try-task"><strong>Missão:</strong> a Ana quebrou a conta em duas linhas, e o total saiu 10, não 15. Mude o <code>+</code> de lugar: ele tem de ficar no <strong>fim</strong> da linha do <code>pao</code>, para o Kotlin saber que a conta continua. O total deve sair <code>Total: 15</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pao = 10
+    val bolo = 5
+    val total = pao
+        + bolo
+    println("Total: $total")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pao = 10
+    val bolo = 5
+    val total = pao +
+        bolo
+    println("Total: $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Quase todas as regras de estilo são para as pessoas. Mas a quebra de linha é diferente: em Kotlin, o fim da linha pode encerrar uma instrução (é por isso que não precisa de <code>;</code>). Por isso, uma quebra no lugar errado muda o programa.</p>
+
+<div class="cenario">
+<strong>O <code>+</code> no começo da linha: a conta parou no meio</strong>
+<pre class="file" data-file="soma.kt">fun main() {
+    val pao = 10
+    val bolo = 5
+    val total = pao
+        + bolo
+    println("Total: $total")
+}
+</pre>
+<pre class="term">$ kotlinc soma.kt -include-runtime -d soma.jar
+soma.kt:5:9: warning: unused return value of 'unaryPlus'.
+        + bolo
+        ^
+$ java -jar soma.jar
+Total: 10
+</pre>
+<p>Compilou com um <strong>aviso</strong>, e o total saiu <strong>10</strong>. A linha <code>val total = pao</code> está completa sozinha, então o Kotlin a encerrou ali. A linha de baixo, <code>+ bolo</code>, virou outra instrução: o <code>+</code> "de uma ponta" (como em <code>+5</code>), cujo nome interno é <code>unaryPlus</code>. O aviso diz: "o valor devolvido por <code>unaryPlus</code> não foi usado". <strong>Como consertar:</strong> deixe o operador no fim da linha de cima (<code>val total = pao +</code>). Uma linha que termina em <code>+</code> não está completa, e o Kotlin continua lendo a próxima.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>return</code> sozinho na linha</strong>
+<pre class="file" data-file="retorno.kt">fun dobro(x: Int): Int {
+    return
+        x * 2
+}
+
+fun main() {
+    println(dobro(21))
+}
+</pre>
+<pre class="term">$ kotlinc retorno.kt -include-runtime -d retorno.jar
+retorno.kt:2:5: error: return type mismatch: expected 'Int', actual 'Unit'.
+    return
+    ^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>'Int'</code>, veio <code>'Unit'</code>." Um <code>return</code> sozinho na linha quer dizer "saia da função sem devolver nada" (<code>Unit</code>, veja <a href="any-unit-nothing.html">Any, Unit e Nothing</a>). O <code>x * 2</code> da linha de baixo ficou de fora. Como a função promete um <code>Int</code>, o <code>kotlinc</code> recusa, termina com código 1 e não gera o jar. <strong>Como consertar:</strong> o valor na mesma linha do <code>return</code>: <code>return x * 2</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A chave da lambda na linha de baixo</strong>
+<pre class="file" data-file="lambda.kt">fun main() {
+    val precos = listOf(0.75, 12.0)
+    precos.forEach
+    { println(it) }
+}
+</pre>
+<pre class="term">$ kotlinc lambda.kt -include-runtime -d lambda.jar
+lambda.kt:3:12: error: function invocation 'forEach(...)' expected.
+    precos.forEach
+           ^^^^^^^
+lambda.kt:3:12: error: no value passed for parameter 'p0'.
+    precos.forEach
+           ^^^^^^^
+lambda.kt:4:15: error: unresolved reference 'it'.
+    { println(it) }
+              ^^
+</pre>
+<p>Três erros por causa de uma quebra de linha:</p>
+<ul>
+  <li><code>function invocation 'forEach(...)' expected</code>: "esperava uma chamada da função <code>forEach</code>". A linha <code>precos.forEach</code> terminou sem nada para o <code>forEach</code> fazer.</li>
+  <li><code>no value passed for parameter 'p0'</code>: "nenhum valor para o parâmetro". O <code>forEach</code> precisa de uma lambda, e ela não veio na mesma linha.</li>
+  <li><code>unresolved reference 'it'</code>: a <code>{ println(it) }</code> de baixo virou uma lambda solta, que não é de ninguém, e lá o <code>it</code> não existe.</li>
+</ul>
+<p><strong>Como consertar:</strong> a <code>{</code> no fim da linha, como manda a convenção: <code>precos.forEach { println(it) }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O código "feio" que compila</strong>
+<p>O <code>feio.kt</code> da seção 1 compilou sem erro e sem aviso. Isso também é um "quando dá errado": o compilador não protege você do código difícil de ler. Quem protege é o hábito, e as ferramentas de formatação do editor.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Assunto</th><th>Regra</th><th>Exemplo</th></tr>
+<tr><td>Variáveis e funções</td><td><code>lowerCamelCase</code></td><td><code>precoTotal</code>, <code>calcularTotal()</code></td></tr>
+<tr><td>Classes e objetos</td><td><code>UpperCamelCase</code></td><td><code>ItemDoPedido</code></td></tr>
+<tr><td>Constantes</td><td><code>MAIUSCULAS_COM_SUBLINHADO</code></td><td><code>const val PRECO_MAXIMO = 100.0</code></td></tr>
+<tr><td>Recuo</td><td>4 espaços, sem Tab</td><td></td></tr>
+<tr><td>Chaves</td><td><code>{</code> no fim da linha; <code>}</code> sozinha, alinhada com quem abriu</td><td><code>if (x &gt; 0) {</code></td></tr>
+<tr><td>Ponto e vírgula</td><td>não use</td><td></td></tr>
+<tr><td>Templates</td><td>sem chaves para uma variável simples</td><td><code>"Total: $total"</code></td></tr>
+<tr><td>Corrente de chamadas</td><td>o <code>.</code> no começo da linha nova</td><td><code>.filter { … }</code></td></tr>
+<tr><td>Conta em duas linhas</td><td>o operador no fim da linha de cima</td><td><code>val total = pao +</code></td></tr>
+<tr><td>Lista em várias linhas</td><td>vírgula no fim (opcional)</td><td><code>ItemDoPedido("bolo", 12.0),</code></td></tr>
+<tr><td>Função de uma expressão</td><td>prefira o <code>=</code></td><td><code>fun triplo(x: Int) = x * 3</code></td></tr>
+<tr><td>Valores</td><td><code>val</code> por padrão</td><td></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Renomeie no estilo do Kotlin</h3>
+<p>Como fica o nome da variável <code>preco_total_do_pedido</code>?</p>
+<div class="ex-code">val <input data-answer="precoTotalDoPedido" aria-label="nome da variável"> = 12.75</div>
+</div>
+
+<div class="exercise">
+<h3>2. E o de uma constante?</h3>
+<p>Uma constante com a "quantidade máxima de pães" (em português, sem acento):</p>
+<div class="ex-code">const val <input data-answer="QUANTIDADE_MAXIMA_DE_PAES|QUANTIDADE_MAXIMA" aria-label="nome da constante"> = 50</div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantos espaços?</h3>
+<p>Quantos espaços tem cada nível de recuo nas convenções do Kotlin?</p>
+<div class="ex-code"><input data-answer="4" aria-label="número de espaços"> espaços</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual destas linhas segue as convenções?</p>
+<label><input type="radio" name="q4"> <code>class item_do_pedido(val Nome: String)</code></label>
+<label><input type="radio" name="q4"> <code>class ItemDoPedido (val nome : String)</code></label>
+<label><input type="radio" name="q4"> <code>class ItemDoPedido(val nome: String)</code></label>
+<label><input type="radio" name="q4"> <code>class itemDoPedido(val nome: String);</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que o <code>kotlinc</code> faz com um programa que usa <code>Preco_Pao</code> como nome de variável e <code>;</code> no fim das linhas?</p>
+<label><input type="radio" name="q5"> Dá erro de compilação</label>
+<label><input type="radio" name="q5"> Compila normalmente, sem aviso</label>
+<label><input type="radio" name="q5"> Troca o nome sozinho para <code>precoPao</code></label>
+<label><input type="radio" name="q5"> Compila, mas o programa roda mais devagar</label>
+</div>
+
+<h3>Missão final: arrume a receita</h3>
+
+<div class="trykotlin" data-goal="out:Total: 3.0;;src:^    val precoPao = 0\.75$;;src:^    val quantidade = 4$;;src:^    println\(&quot;Total: \$total&quot;\)$">
+<p class="try-task"><strong>Missão:</strong> reescreva o programa no estilo do Kotlin, sem mudar o que ele faz: uma instrução por linha, recuo de 4 espaços, sem <code>;</code>, espaços em volta do <code>=</code> e do <code>*</code>, os nomes <code>precoPao</code>, <code>quantidade</code> e <code>total</code> (com <code>val</code>), e o texto com template: <code>println("Total: $total")</code>.</p>
+<pre class="script" data-file="main.kt">fun main(){
+val Preco_Pao=0.75;val QTD=4
+var Total_Compra=Preco_Pao*QTD;
+println("Total: "+Total_Compra);
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precoPao = 0.75
+    val quantidade = 4
+    val total = precoPao * quantidade
+    println("Total: $total")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>As <strong>Kotlin Coding Conventions</strong> são o jeito combinado de escrever Kotlin. O <code>kotlinc</code> não confere a maioria delas (o <code>-Wextra</code> aponta algumas, como o <code>var</code> que podia ser <code>val</code>); o editor confere e reformata.</li>
+  <li>Nomes: <code>lowerCamelCase</code> para variáveis e funções, <code>UpperCamelCase</code> para classes, <code>MAIUSCULAS_COM_SUBLINHADO</code> para constantes.</li>
+  <li>Recuo de 4 espaços, <code>{</code> no fim da linha, <code>}</code> sozinha, espaços em volta dos operadores, sem <code>;</code>.</li>
+  <li>Linha comprida: o <code>.</code> vai no começo da linha nova; o <code>+</code> de uma conta fica no fim da linha de cima. A quebra no lugar errado muda o programa (o <code>+ bolo</code> sozinho, o <code>return</code> sozinho, a lambda na linha de baixo).</li>
+  <li><code>val</code> por padrão, templates sem chaves desnecessárias, função de uma expressão com <code>=</code> e vírgula no fim das listas em várias linhas.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
