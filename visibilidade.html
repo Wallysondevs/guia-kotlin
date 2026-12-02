@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Visibilidade (private, internal e public) — quem pode ver o quê | Guia Kotlin</title>
+<meta name="description" content="Visibilidade em Kotlin para quem nunca programou: public (o padrão), private na classe e no arquivo, protected para as subclasses, internal para o módulo, e os erros reais do Kotlin 2.5 (cannot access … it is private in 'Conta', it is protected in, it is internal, 'public' function exposes its 'private-in-file' return type, modifier 'private' is not applicable to 'local variable').">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Visibilidade (private, internal e public)</span></h1>
+
+<p class="intro">A conta da Ana tem um <code>saldo</code>, e qualquer linha do programa pode escrever <code>conta.saldo = -1000.0</code>. Para proteger o que é delicado, o Kotlin tem os <strong>modificadores de visibilidade</strong>: palavras que vêm antes de uma propriedade, de um método ou de uma classe e dizem <strong>quem pode ver e usar</strong> aquilo. São quatro: <code>public</code> (todo mundo, o padrão), <code>private</code> (só ali dentro), <code>protected</code> (ali dentro e nas classes filhas) e <code>internal</code> (só o mesmo módulo). Nesta aula você vê cada um, com os erros reais que o <code>kotlinc</code> dá quando alguém passa do limite.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Que, sem nada escrito, tudo é <code>public</code>.</li>
+  <li><code>private</code> numa propriedade e num método, e por que isso protege a classe.</li>
+  <li>Que o <code>private</code> vale para a classe, não para cada objeto.</li>
+  <li><code>private</code> fora de uma classe: visível só no próprio arquivo.</li>
+  <li><code>protected</code>: a classe e as suas filhas.</li>
+  <li><code>internal</code>: o mesmo módulo (o que é compilado junto).</li>
+  <li>Os erros reais: <code>cannot access … it is private in</code>, <code>protected in</code>, <code>internal in</code>, e as regras que o <code>kotlinc</code> confere sozinho.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as partes da padaria</h2>
+<p>Na padaria da Ana, cada parte tem a sua regra de entrada:</p>
+<ul>
+  <li>A <strong>vitrine</strong> é para todo mundo: qualquer cliente olha. É o <code>public</code>.</li>
+  <li>A <strong>cozinha</strong> é só da equipe da padaria: o cliente não entra, mas pede o bolo no balcão e a cozinha faz. É o <code>private</code>.</li>
+  <li>A <strong>receita de família</strong> passa da Ana para os filhos, que abriram padarias deles. É o <code>protected</code>.</li>
+  <li>O <strong>quadro de avisos dos funcionários</strong> é para quem trabalha naquela loja, não para a loja do outro bairro. É o <code>internal</code>.</li>
+</ul>
+
+<hr>
+
+<h2>1. <code>public</code>: o padrão</h2>
+<p>Sem modificador nenhum, tudo é <code>public</code> ("público"): qualquer parte do programa lê e muda. Às vezes isso é um problema:</p>
+
+<pre class="file" data-file="publico.kt">class Conta(val dona: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        saldo += valor
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(50.0)
+    conta.saldo = -1000.0
+    println("${conta.dona}: R$ ${conta.saldo}")
+}
+</pre>
+
+<pre class="term">$ kotlinc publico.kt -include-runtime -d publico.jar
+$ java -jar publico.jar
+Ana: R$ -1000.0
+</pre>
+
+<p>A conta tinha 50 reais e, numa linha, virou -1000. Nada obrigou ninguém a passar pelo <code>depositar</code>. Escrever <code>public</code> na frente é permitido, mas não muda nada (e o estilo do Kotlin é não escrever):</p>
+
+<pre class="file" data-file="publicoexpl.kt">public class Produto(public val nome: String)
+
+public fun main() {
+    println(Produto("Pão").nome)
+}
+</pre>
+
+<pre class="term">$ kotlinc publicoexpl.kt -include-runtime -d publicoexpl.jar
+$ java -jar publicoexpl.jar
+Pão
+</pre>
+
+<hr>
+
+<h2>2. <code>private</code> numa propriedade</h2>
+<p>Com <code>private</code> ("particular") na frente, a propriedade só pode ser usada <strong>dentro da classe</strong>. Quem está fora conversa com a conta pelos métodos, que conferem tudo:</p>
+
+<pre class="file" data-file="privado.kt">class Conta(val dona: String) {
+    private var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        if (valor &gt; 0) saldo += valor
+    }
+
+    fun extrato(): String {
+        return "$dona: R$ $saldo"
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(50.0)
+    conta.depositar(-20.0)
+    println(conta.extrato())
+}
+</pre>
+
+<pre class="term">$ kotlinc privado.kt -include-runtime -d privado.jar
+$ java -jar privado.jar
+Ana: R$ 50.0
+</pre>
+
+<dl class="anatomy">
+  <dt>private var saldo = 0.0</dt><dd>O saldo é particular da classe <code>Conta</code>.</dd>
+  <dt>saldo += valor (no depositar)</dt><dd>Dentro da classe, o <code>saldo</code> é usado normalmente.</dd>
+  <dt>conta.depositar(-20.0)</dt><dd>O depósito negativo foi ignorado pela conferência. E agora não há outro caminho: só pelo <code>depositar</code>.</dd>
+  <dt>conta.extrato()</dt><dd>Para mostrar o saldo, a classe oferece um método. Ela decide o que mostrar e como.</dd>
+</dl>
+
+<p>E se o <code>main</code> tentar mexer no saldo direto? O <code>kotlinc</code> recusa, tanto a mudança quanto a leitura:</p>
+
+<pre class="file" data-file="privado-erro.kt">class Conta(val dona: String) {
+    private var saldo = 0.0
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.saldo = 1000.0
+    println(conta.saldo)
+}
+</pre>
+
+<pre class="term">$ kotlinc privado-erro.kt -include-runtime -d privado-erro.jar
+privado-erro.kt:7:11: error: cannot access 'var saldo: Double': it is private in 'Conta'.
+    conta.saldo = 1000.0
+          ^^^^^
+privado-erro.kt:8:19: error: cannot access 'var saldo: Double': it is private in 'Conta'.
+    println(conta.saldo)
+                  ^^^^^
+</pre>
+
+<p>"Não é possível acessar <code>'var saldo: Double'</code>: ele é particular em <code>'Conta'</code>." O <code>kotlinc</code> mostra a declaração inteira (<code>var saldo: Double</code>) para você achar de qual <code>saldo</code> ele fala, e diz onde ele é particular. Para deixar ler e proibir só a mudança, use o <code>private set</code> de <a href="propriedades.html">Propriedades, get e set</a>.</p>
+
+<div class="trykotlin" data-goal="out:Ana: R$ 50.0;;src:private var saldo">
+<p class="try-task"><strong>Missão:</strong> proteja o saldo: escreva <code>private</code> na frente do <code>var saldo</code>. O Kotlin vai recusar a linha <code>conta.saldo = -1000.0</code> do <code>main</code>: apague-a. A saída deve ser <code>Ana: R$ 50.0</code>.</p>
+<pre class="script" data-file="main.kt">class Conta(val dona: String) {
+    var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        if (valor &gt; 0) saldo += valor
+    }
+
+    fun extrato() = "$dona: R$ $saldo"
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(50.0)
+    conta.saldo = -1000.0
+    println(conta.extrato())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Conta(val dona: String) {
+    private var saldo = 0.0
+
+    fun depositar(valor: Double) {
+        if (valor &gt; 0) saldo += valor
+    }
+
+    fun extrato() = "$dona: R$ $saldo"
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(50.0)
+    println(conta.extrato())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. <code>private</code> num método</h2>
+<p>Um método também pode ser particular: é um ajudante que a classe usa por dentro, e que quem está fora não precisa conhecer. Aqui a taxa do saque é um detalhe interno da conta:</p>
+
+<pre class="file" data-file="metodo.kt">class Conta(val dona: String) {
+    private var saldo = 0.0
+
+    fun sacar(valor: Double) {
+        val total = valor + taxa(valor)
+        if (total &lt;= saldo) {
+            saldo -= total
+            println("Saque de $valor (taxa ${taxa(valor)})")
+        } else {
+            println("Saldo insuficiente")
+        }
+    }
+
+    fun depositar(valor: Double) {
+        saldo += valor
+    }
+
+    fun extrato() = "$dona: R$ $saldo"
+
+    private fun taxa(valor: Double): Double {
+        return if (valor &gt; 100) 2.0 else 0.0
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    conta.depositar(300.0)
+    conta.sacar(50.0)
+    conta.sacar(200.0)
+    println(conta.extrato())
+}
+</pre>
+
+<pre class="term">$ kotlinc metodo.kt -include-runtime -d metodo.jar
+$ java -jar metodo.jar
+Saque de 50.0 (taxa 0.0)
+Saque de 200.0 (taxa 2.0)
+Ana: R$ 48.0
+</pre>
+
+<p>300 − 50 − (200 + 2) = 48. O <code>sacar</code> usa o <code>taxa</code> à vontade. Se amanhã a regra da taxa mudar, só a classe <code>Conta</code> muda: ninguém de fora dependia dela. Chamar de fora dá o mesmo erro da propriedade, agora com a assinatura da função:</p>
+
+<pre class="file" data-file="metodo-erro.kt">class Conta(val dona: String) {
+    private fun taxa(valor: Double): Double {
+        return if (valor &gt; 100) 2.0 else 0.0
+    }
+}
+
+fun main() {
+    val conta = Conta("Ana")
+    println(conta.taxa(200.0))
+}
+</pre>
+
+<pre class="term">$ kotlinc metodo-erro.kt -include-runtime -d metodo-erro.jar
+metodo-erro.kt:9:19: error: cannot access 'fun taxa(valor: Double): Double': it is private in 'Conta'.
+    println(conta.taxa(200.0))
+                  ^^^^
+</pre>
+
+<div class="tip">
+<strong>Boa prática: comece fechado</strong>
+<p>Deixe <code>private</code> tudo o que a classe usa só por dentro, e público só o que os outros precisam chamar. Fica mais fácil mudar a classe depois, e mais difícil usá-la do jeito errado.</p>
+</div>
+
+<h3>O <code>private</code> vale para a classe, não para o objeto</h3>
+<p>Um método da <code>Conta</code> pode mexer no <code>saldo</code> particular de <strong>outra</strong> conta: a regra é "código de dentro da classe <code>Conta</code>", não "o próprio objeto".</p>
+
+<pre class="file" data-file="outra.kt">class Conta(val dona: String, private var saldo: Double) {
+    fun transferir(valor: Double, destino: Conta) {
+        saldo -= valor
+        destino.saldo += valor
+    }
+
+    fun extrato() = "$dona: R$ $saldo"
+}
+
+fun main() {
+    val ana = Conta("Ana", 100.0)
+    val bia = Conta("Bia", 10.0)
+    ana.transferir(30.0, bia)
+    println(ana.extrato())
+    println(bia.extrato())
+}
+</pre>
+
+<pre class="term">$ kotlinc outra.kt -include-runtime -d outra.jar
+$ java -jar outra.jar
+Ana: R$ 70.0
+Bia: R$ 40.0
+</pre>
+
+<p><code>destino.saldo += valor</code> compilou, porque está dentro da classe <code>Conta</code>. Repare também no <code>private var saldo</code> <strong>no construtor</strong>: o modificador pode ir ali, antes do <code>val</code>/<code>var</code>.</p>
+
+<hr>
+
+<h2>4. <code>private</code> fora de uma classe: só no arquivo</h2>
+<p>Funções e constantes escritas fora de qualquer classe (no "topo" do arquivo) também podem ser <code>private</code>. Aí elas só são vistas <strong>no próprio arquivo</strong>. A Ana separou as contas de preço num arquivo <code>Precos.kt</code> (programas em vários arquivos estão em <a href="varios-arquivos.html">Um Programa em Vários Arquivos</a>):</p>
+
+<pre class="file" data-file="Precos.kt">private const val TAXA = 0.1
+
+private fun arredondar(valor: Double): Double {
+    return Math.round(valor * 100) / 100.0
+}
+
+fun comTaxa(valor: Double): Double {
+    return arredondar(valor + valor * TAXA)
+}
+</pre>
+
+<pre class="file" data-file="main.kt">fun main() {
+    println(comTaxa(4.5))
+    println(arredondar(4.567))
+}
+</pre>
+
+<pre class="term">$ kotlinc main.kt Precos.kt -include-runtime -d main.jar
+main.kt:3:13: error: cannot access 'fun arredondar(valor: Double): Double': it is private in file.
+    println(arredondar(4.567))
+            ^^^^^^^^^^
+</pre>
+
+<p>"É particular no arquivo." O <code>comTaxa</code> é público e funciona de qualquer arquivo; o <code>arredondar</code> e a <code>TAXA</code> são ajudantes do <code>Precos.kt</code>. Sem a linha 3, o programa compila:</p>
+
+<pre class="term">$ kotlinc main.kt Precos.kt -include-runtime -d main.jar
+$ java -jar main.jar
+4.95
+</pre>
+
+<p>4.5 + 10% = 4.95. A <a href="const-val.html"><code>const val</code></a> particular é o jeito comum de guardar um número fixo que só aquele arquivo usa.</p>
+
+<hr>
+
+<h2>5. <code>protected</code>: a classe e as filhas</h2>
+<p>Uma classe pode ser a "mãe" de outras: <code>class Gerente : Funcionario(…)</code> diz que todo gerente é um funcionário, e herda tudo o que o funcionário tem. Isso é o assunto da próxima parte, <a href="heranca.html">Herança (open)</a>; aqui, só o que importa para a visibilidade. O <code>protected</code> ("protegido") é visto dentro da classe <strong>e nas filhas</strong>, mas não de fora:</p>
+
+<pre class="file" data-file="protegido.kt">open class Funcionario(val nome: String) {
+    protected val salario = 2000.0
+}
+
+class Gerente(nome: String) : Funcionario(nome) {
+    fun bonus(): Double {
+        return salario * 0.2
+    }
+}
+
+fun main() {
+    val bia = Gerente("Bia")
+    println("Bônus da ${bia.nome}: ${bia.bonus()}")
+    println(bia.salario)
+}
+</pre>
+
+<pre class="term">$ kotlinc protegido.kt -include-runtime -d protegido.jar
+protegido.kt:14:17: error: cannot access 'val salario: Double': it is protected in 'Funcionario'.
+    println(bia.salario)
+                ^^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>open class Funcionario</dt><dd>O <code>open</code> ("aberta") deixa outras classes serem filhas desta (explicado em <a href="heranca.html">Herança</a>).</dd>
+  <dt>protected val salario</dt><dd>O salário é protegido.</dd>
+  <dt>return salario * 0.2 (no Gerente)</dt><dd>A filha <code>Gerente</code> usa o <code>salario</code> sem problema: essa linha compilou.</dd>
+  <dt>println(bia.salario)</dt><dd>O <code>main</code> não é a classe nem filha dela: erro, "é protegido em <code>'Funcionario'</code>".</dd>
+</dl>
+
+<p>Sem a última linha do <code>main</code>, o programa roda:</p>
+
+<pre class="term">$ kotlinc protegido2.kt -include-runtime -d protegido2.jar
+$ java -jar protegido2.jar
+Bônus da Bia: 400.0
+</pre>
+
+<p>O <code>protected</code> só existe dentro de classes: fora delas (no topo do arquivo), ele não faz sentido.</p>
+
+<hr>
+
+<h2>6. <code>internal</code>: o mesmo módulo</h2>
+<p>Um <strong>módulo</strong> é um conjunto de arquivos Kotlin compilados juntos: tudo o que vai numa mesma chamada do <code>kotlinc</code>, ou um projeto do Gradle (em <a href="gradle.html">Projetos com Gradle</a>). O <code>internal</code> ("interno") é visto por todo o módulo, e por ninguém de fora. Num programa pequeno, compilado de uma vez, o <code>internal</code> funciona igual ao <code>public</code>:</p>
+
+<pre class="file" data-file="interno.kt">internal class Caixa(val dono: String)
+
+internal fun abrirCaixa() = Caixa("Ana")
+
+fun main() {
+    println(abrirCaixa().dono)
+}
+</pre>
+
+<pre class="term">$ kotlinc interno.kt -include-runtime -d interno.jar
+$ java -jar interno.jar
+Ana
+</pre>
+
+<p>A diferença aparece quando um código usa uma <strong>biblioteca</strong>, um jar compilado antes, separado. A Ana compilou a "biblioteca da padaria" sozinha, num <code>padaria.jar</code> (o <code>package</code> dá um sobrenome ao código, veja <a href="pacotes.html">Pacotes e import</a>):</p>
+
+<pre class="file" data-file="padaria.kt">package padaria
+
+fun precoDoDia(): Double = 0.75 + ajuste()
+
+internal fun ajuste(): Double = 0.05
+</pre>
+
+<pre class="file" data-file="main.kt">import padaria.precoDoDia
+import padaria.ajuste
+
+fun main() {
+    println(precoDoDia())
+    println(ajuste())
+}
+</pre>
+
+<pre class="term" data-cwd="~/modulo">$ kotlinc padaria.kt -d padaria.jar
+$ kotlinc -cp padaria.jar main.kt -include-runtime -d main.jar
+main.kt:2:16: error: cannot access 'fun ajuste(): Double': it is internal in file.
+import padaria.ajuste
+               ^^^^^^
+main.kt:6:13: error: cannot access 'fun ajuste(): Double': it is internal in file.
+    println(ajuste())
+            ^^^^^^
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlinc padaria.kt -d padaria.jar</dt><dd>Compila só a biblioteca (sem <code>-include-runtime</code>: ela não roda sozinha). Este é um módulo.</dd>
+  <dt>kotlinc -cp padaria.jar main.kt …</dt><dd>Compila o programa, outro módulo, usando a biblioteca pronta (<code>-cp</code> = <em>classpath</em>, "onde procurar as classes").</dd>
+  <dt>it is internal in file</dt><dd>"É interno." O <code>ajuste</code> é interno do módulo da biblioteca, e o <code>main.kt</code> é de outro módulo: nem o <code>import</code> é aceito. O Kotlin 2.5 escreve "in file" nessa mensagem, mas a regra é a do módulo: dentro do <code>padaria.jar</code>, o <code>precoDoDia</code> (de outro trecho) usa o <code>ajuste</code> sem problema.</dd>
+</dl>
+
+<p>Sem o <code>ajuste</code> no <code>main.kt</code>, compila e roda (a biblioteca vai junto no <code>-cp</code>):</p>
+
+<pre class="term" data-cwd="~/modulo">$ kotlinc -cp padaria.jar main.kt -include-runtime -d main.jar
+$ java -cp main.jar:padaria.jar MainKt
+0.8
+</pre>
+
+<p>O <code>precoDoDia</code> público usou o <code>ajuste</code> interno por dentro da biblioteca (0.75 + 0.05). É para isso que o <code>internal</code> serve: quem escreve uma biblioteca deixa as peças internas à vontade para os seus arquivos, sem que os usuários da biblioteca dependam delas.</p>
+
+<hr>
+
+<h2 id="formas">Os quatro, lado a lado</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Modificador</th><th>Num membro da classe (propriedade, método)</th><th>Fora de classe (topo do arquivo)</th></tr>
+<tr><td><code>public</code> (o padrão)</td><td>Todo mundo</td><td>Todo mundo</td></tr>
+<tr><td><code>private</code></td><td>Só dentro da classe</td><td>Só dentro do arquivo</td></tr>
+<tr><td><code>protected</code></td><td>A classe e as filhas</td><td>Não existe</td></tr>
+<tr><td><code>internal</code></td><td>Todo o módulo</td><td>Todo o módulo</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>O que os outros precisam chamar (<code>depositar</code>, <code>extrato</code>)</td><td><code>public</code> (sem escrever nada)</td></tr>
+<tr><td>Dados que só podem mudar com conferência (<code>saldo</code>)</td><td><code>private</code> + métodos, ou <code>private set</code></td></tr>
+<tr><td>Ajudantes internos (<code>taxa</code>, <code>arredondar</code>)</td><td><code>private</code></td></tr>
+<tr><td>Algo que as classes filhas precisam, e o resto não</td><td><code>protected</code></td></tr>
+<tr><td>Peças da sua biblioteca que os usuários não devem usar</td><td><code>internal</code></td></tr>
+<tr><td>Proibir que criem o objeto direto</td><td><code>private constructor</code> (veja abaixo e <a href="companion.html">companion object</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Construtor particular</strong>
+<pre class="file" data-file="privconstr.kt">class Senha private constructor(val texto: String)
+
+fun main() {
+    val s = Senha("1234")
+    println(s.texto)
+}
+</pre>
+<pre class="term">$ kotlinc privconstr.kt -include-runtime -d privconstr.jar
+privconstr.kt:4:13: error: cannot access 'constructor(texto: String): Senha': it is private in 'Senha'.
+    val s = Senha("1234")
+            ^^^^^
+</pre>
+<p>Com <code>private constructor</code> (aqui a palavra <code>constructor</code> é obrigatória, veja <a href="construtores.html">Construtor Primário</a>), só a própria classe cria objetos. Serve para obrigar todo mundo a passar por uma função que confere os dados, escrita num <a href="companion.html">companion object</a>. <strong>Como consertar:</strong> se não era essa a ideia, tire o <code>private</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma função pública que entrega algo particular</strong>
+<pre class="file" data-file="expoe.kt">private class Segredo(val codigo: Int)
+
+fun pegarSegredo(): Segredo = Segredo(42)
+
+fun main() {
+    println(pegarSegredo().codigo)
+}
+</pre>
+<pre class="term">$ kotlinc expoe.kt -include-runtime -d expoe.jar
+expoe.kt:3:5: error: 'public' function exposes its 'private-in-file' return type 'Segredo'.
+fun pegarSegredo(): Segredo = Segredo(42)
+    ^^^^^^^^^^^^
+</pre>
+<p>"A função <code>'public'</code> expõe o seu tipo de retorno, <code>'Segredo'</code>, que é particular do arquivo." Qualquer um poderia chamar <code>pegarSegredo()</code>, mas não poderia nem escrever o nome do tipo que recebeu. O Kotlin não deixa. <strong>Como consertar:</strong> deixe a função tão fechada quanto o tipo (<code>private fun pegarSegredo()</code>) ou abra a classe.</p>
+</div>
+
+<div class="cenario">
+<strong><code>private</code> numa variável dentro de uma função</strong>
+<pre class="file" data-file="local.kt">fun main() {
+    private val senha = "1234"
+    println(senha)
+}
+</pre>
+<pre class="term">$ kotlinc local.kt -include-runtime -d local.jar
+local.kt:2:5: error: modifier 'private' is not applicable to 'local variable'.
+    private val senha = "1234"
+    ^^^^^^^
+$ echo $?
+1
+</pre>
+<p>"O modificador <code>'private'</code> não se aplica a uma variável local." Uma variável criada dentro de uma função já é invisível fora dela: os modificadores de visibilidade são para o que fica numa classe ou no topo do arquivo. <strong>Como consertar:</strong> tire o <code>private</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Os outros "cannot access", juntos</strong>
+<p>Todos seguem o mesmo molde: <code>cannot access 'DECLARAÇÃO': it is ONDE</code>. Os que apareceram nesta aula:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Final da mensagem</th><th>Quer dizer</th></tr>
+<tr><td><code>it is private in 'Conta'</code></td><td>Particular da classe <code>Conta</code>; use um método público dela</td></tr>
+<tr><td><code>it is private in file</code></td><td>Particular de outro arquivo</td></tr>
+<tr><td><code>it is protected in 'Funcionario'</code></td><td>Só a classe e as filhas</td></tr>
+<tr><td><code>it is internal in file</code></td><td>Interno de outro módulo (uma biblioteca)</td></tr>
+</table>
+</div>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>private var saldo = 0.0</code></td><td>Propriedade só da classe</td></tr>
+<tr><td><code>class Conta(private var saldo: Double)</code></td><td>Propriedade particular declarada no construtor</td></tr>
+<tr><td><code>private fun taxa(…)</code></td><td>Método ajudante, só da classe (ou do arquivo, se estiver fora de classe)</td></tr>
+<tr><td><code>var vendidos = 0</code> + <code>private set</code></td><td>Todos leem, só a classe muda</td></tr>
+<tr><td><code>protected val salario</code></td><td>A classe e as filhas</td></tr>
+<tr><td><code>internal fun ajuste()</code></td><td>O módulo inteiro (o que é compilado junto)</td></tr>
+<tr><td><code>class Senha private constructor(…)</code></td><td>Só a classe cria objetos</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O padrão</h3>
+<p>Sem nenhum modificador escrito, qual é a visibilidade de uma função?</p>
+<div class="ex-code"><input data-answer="public" aria-label="visibilidade padrão"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Só a classe</h3>
+<p>Complete para que só a classe enxergue a senha:</p>
+<div class="ex-code">class Cofre(<input data-answer="private" aria-label="modificador"> val senha: String)</div>
+</div>
+
+<div class="exercise">
+<h3>3. Para as filhas</h3>
+<p>Qual modificador deixa uma propriedade visível na classe e nas classes filhas, mas não no <code>main</code>?</p>
+<div class="ex-code"><input data-answer="protected" aria-label="modificador"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Um método da classe <code>Conta</code> pode mudar o <code>private var saldo</code> de <strong>outra</strong> conta (<code>destino.saldo += valor</code>)?</p>
+<label><input type="radio" name="q4"> Não: cada objeto só mexe no próprio <code>private</code></label>
+<label><input type="radio" name="q4"> Sim: o <code>private</code> vale para o código da classe, não para cada objeto</label>
+<label><input type="radio" name="q4"> Só se o saldo for <code>val</code></label>
+<label><input type="radio" name="q4"> Só com <code>internal</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Num programa pequeno, compilado com um só <code>kotlinc main.kt</code>, uma função <code>internal</code>…</p>
+<label><input type="radio" name="q5"> … só pode ser chamada no próprio arquivo</label>
+<label><input type="radio" name="q5"> … dá erro de compilação</label>
+<label><input type="radio" name="q5"> … funciona igual a uma pública, porque tudo está no mesmo módulo</label>
+<label><input type="radio" name="q5"> … só funciona em classes filhas</label>
+</div>
+
+<h3>Missão final: o cofre com senha</h3>
+
+<div class="trykotlin" data-goal="out:Com 0000: false;;out:Com 1234: true;;src:private val senha">
+<p class="try-task"><strong>Missão:</strong> o programa não compila, porque o <code>main</code> lê a senha particular do cofre. Deixe a senha <code>private</code> e escreva na classe um método público <code>fun abrir(tentativa: String): Boolean = tentativa == senha</code>. No <code>main</code>, troque <code>cofre.senha == "0000"</code> por <code>cofre.abrir("0000")</code> (e o mesmo para <code>"1234"</code>). A saída deve ter <code>Com 0000: false</code> e <code>Com 1234: true</code>.</p>
+<pre class="script" data-file="main.kt">class Cofre(private val senha: String) {
+}
+
+fun main() {
+    val cofre = Cofre("1234")
+    println("Com 0000: ${cofre.senha == "0000"}")
+    println("Com 1234: ${cofre.senha == "1234"}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Cofre(private val senha: String) {
+    fun abrir(tentativa: String): Boolean = tentativa == senha
+}
+
+fun main() {
+    val cofre = Cofre("1234")
+    println("Com 0000: ${cofre.abrir("0000")}")
+    println("Com 1234: ${cofre.abrir("1234")}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Sem modificador, tudo é <code>public</code>: qualquer parte do programa usa.</li>
+  <li><code>private</code> numa classe: só o código da classe (de qualquer objeto dela); no topo do arquivo: só aquele arquivo.</li>
+  <li><code>protected</code>: a classe e as filhas (com <a href="heranca.html">herança</a>).</li>
+  <li><code>internal</code>: o módulo, ou seja, o que é compilado junto; uma biblioteca separada não enxerga.</li>
+  <li>Comece fechado: <code>private</code> no que é detalhe interno, público só o que os outros precisam.</li>
+  <li>Passou do limite? <code>cannot access 'DECLARAÇÃO': it is private in 'Classe'</code> (ou <code>protected in</code>, <code>internal in</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
