@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Interfaces — contratos que várias classes cumprem | Guia Kotlin</title>
+<meta name="description" content="Interfaces em Kotlin para quem nunca programou: interface com funções sem corpo, funções com corpo padrão, propriedades abstratas e com get(), uma classe com uma mãe e várias interfaces, o conflito de duas interfaces resolvido com super&lt;A&gt;, e os erros reais do Kotlin 2.5 (does not implement abstract member; does not have constructors; this type does not have a constructor; property initializers in interfaces are prohibited; only one class can appear in a supertype list; must override because it inherits multiple interface methods).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Interfaces</span></h1>
+
+<p class="intro">Na lojinha da Ana, a impressora imprime recibos, etiquetas de produto e a lista de compras do dia. São coisas bem diferentes, sem nenhuma mãe em comum: um recibo não <em>é um</em> produto. Mesmo assim, todas têm uma capacidade igual: <strong>sabem ser impressas</strong>. Uma <strong>interface</strong> descreve uma capacidade assim, como um contrato: "quem assinar, promete ter estas funções". Qualquer classe pode assinar, e pode assinar vários contratos ao mesmo tempo, coisa que a <a href="heranca.html">herança</a> (uma mãe só) não permite. Nesta aula você vai escrever as primeiras interfaces da lojinha e ver os erros reais de quem quebra o contrato.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma interface e como uma classe a implementa (<code>class Recibo : Imprimivel</code>).</li>
+  <li>Funções sem corpo (obrigatórias) e funções com <strong>corpo padrão</strong> (opcionais).</li>
+  <li>Propriedades numa interface: sem valor guardado, só com <code>get()</code>.</li>
+  <li>Uma classe com uma mãe e várias interfaces: <code>class Bolo(…) : Produto(…), Imprimivel, Vendavel</code>.</li>
+  <li>O conflito de duas interfaces com a mesma função, resolvido com <code>super&lt;Vendavel&gt;</code>.</li>
+  <li>Os erros reais: função do contrato esquecida, interface com parênteses, tentar criar uma interface, valor guardado numa interface e duas mães.</li>
+</ul>
+</div>
+
+<p>Esta aula usa <a href="override.html">override</a> e compara com <a href="abstract.html">Classes Abstratas</a>. Todos os programas rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a carteira de motorista</h2>
+<p>A carteira de motorista não diz quem você é (professora, padeiro, estudante). Ela diz uma coisa que você <strong>sabe fazer</strong>: dirigir. A Ana pode ter carteira de motorista <em>e</em> certificado de primeiros socorros <em>e</em> diploma de confeiteira. Cada documento é uma capacidade, e uma pessoa junta quantas quiser.</p>
+<p>Uma interface é um desses documentos:</p>
+<ul>
+  <li>a interface <code>Imprimivel</code> diz: "quem tiver este documento sabe <code>imprimir()</code>";</li>
+  <li>a classe <code>Recibo</code> "tira o documento" escrevendo <code>: Imprimivel</code> e cumprindo o que ele exige;</li>
+  <li>a regra de leitura é "<strong>sabe fazer</strong>" ou "<strong>pode ser</strong>": um recibo <em>pode ser</em> impresso. A herança é "é um"; a interface é "sabe fazer".</li>
+</ul>
+
+<hr>
+
+<h2>1. A primeira interface</h2>
+
+<pre class="file" data-file="imprimir.kt">interface Imprimivel {
+    fun imprimir()
+}
+
+class Recibo(val cliente: String, val total: Double) : Imprimivel {
+    override fun imprimir() {
+        println("Recibo de $cliente: R$ $total")
+    }
+}
+
+class Etiqueta(val produto: String) : Imprimivel {
+    override fun imprimir() {
+        println("[ $produto ]")
+    }
+}
+
+fun main() {
+    val fila: List&lt;Imprimivel&gt; = listOf(Recibo("Bia", 12.5), Etiqueta("Bolo de fubá"))
+    for (item in fila) {
+        item.imprimir()
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc imprimir.kt -include-runtime -d imprimir.jar
+$ java -jar imprimir.jar
+Recibo de Bia: R$ 12.5
+[ Bolo de fubá ]
+</pre>
+
+<dl class="anatomy">
+  <dt>interface Imprimivel</dt><dd>Declara o contrato. O nome costuma dizer a capacidade (<em>Imprimível</em>, <em>Vendável</em>), em <code>UpperCamelCase</code> como as classes.</dd>
+  <dt>fun imprimir()</dt><dd>Uma função sem corpo: é o que o contrato exige. Numa interface, isso já quer dizer "abstrata" e "aberta", sem precisar escrever <code>abstract</code> nem <code>open</code>.</dd>
+  <dt>class Recibo(…) : Imprimivel</dt><dd>O recibo assina o contrato. Repare: <strong>sem parênteses</strong> depois de <code>Imprimivel</code>. Uma interface não tem construtor, então não há o que chamar (com parênteses, dá erro; veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>override fun imprimir()</dt><dd>O recibo cumpre o contrato do jeito dele. O <code>override</code> é obrigatório, como em <a href="override.html">Sobrescrevendo</a>.</dd>
+  <dt>List&lt;Imprimivel&gt;</dt><dd>Uma fila de impressão aceita qualquer coisa que saiba ser impressa: um recibo e uma etiqueta, que não têm nada mais em comum. O <code>item.imprimir()</code> roda a versão de cada um.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Funções com corpo padrão</h2>
+<p>Uma interface também pode trazer funções <strong>prontas</strong>. Elas valem para todas as classes que assinam, e cada classe pode trocar a sua com <code>override</code>, se quiser. Aqui o contrato exige só o <code>texto()</code>, e o <code>imprimir()</code> já vem com uma moldura de asteriscos:</p>
+
+<pre class="file" data-file="padrao.kt">interface Imprimivel {
+    fun texto(): String
+
+    fun imprimir() {
+        println("*** ${texto()} ***")
+    }
+}
+
+class Recibo(val cliente: String, val total: Double) : Imprimivel {
+    override fun texto(): String = "Recibo de $cliente: R$ $total"
+}
+
+class Etiqueta(val produto: String) : Imprimivel {
+    override fun texto(): String = produto
+
+    override fun imprimir() {
+        println("[ ${texto()} ]")
+    }
+}
+
+fun main() {
+    Recibo("Bia", 12.5).imprimir()
+    Etiqueta("Bolo de fubá").imprimir()
+}
+</pre>
+
+<pre class="term">$ kotlinc padrao.kt -include-runtime -d padrao.jar
+$ java -jar padrao.jar
+*** Recibo de Bia: R$ 12.5 ***
+[ Bolo de fubá ]
+</pre>
+
+<dl class="anatomy">
+  <dt>fun texto(): String</dt><dd>Sem corpo: obrigatória. Toda classe que assina tem de dizer qual é o seu texto.</dd>
+  <dt>fun imprimir() { … }</dt><dd>Com corpo: o jeito padrão. Ela usa o <code>texto()</code> sem saber qual é; na hora de rodar, vale o da classe.</dd>
+  <dt>Recibo</dt><dd>Escreveu só o <code>texto()</code> e ganhou o <code>imprimir()</code> com asteriscos de graça.</dd>
+  <dt>Etiqueta</dt><dd>Escreveu o <code>texto()</code> e preferiu a sua própria moldura, com <code>override fun imprimir()</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:*** Pão de queijo ***">
+<p class="try-task"><strong>Missão:</strong> a <code>Etiqueta</code> assinou o contrato, mas não cumpriu: rode e veja o erro. Dê à classe um corpo com a função obrigatória: <code>{ override fun texto(): String = produto }</code>. A saída deve ser <code>*** Pão de queijo ***</code>.</p>
+<pre class="script" data-file="main.kt">interface Imprimivel {
+    fun texto(): String
+
+    fun imprimir() {
+        println("*** ${texto()} ***")
+    }
+}
+
+class Etiqueta(val produto: String) : Imprimivel
+
+fun main() {
+    Etiqueta("Pão de queijo").imprimir()
+}
+</pre>
+<pre class="solucao" data-file="main.kt">interface Imprimivel {
+    fun texto(): String
+
+    fun imprimir() {
+        println("*** ${texto()} ***")
+    }
+}
+
+class Etiqueta(val produto: String) : Imprimivel {
+    override fun texto(): String = produto
+}
+
+fun main() {
+    Etiqueta("Pão de queijo").imprimir()
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Propriedades numa interface</h2>
+<p>Uma interface pode exigir propriedades. Mas ela é só um contrato, sem gaveta para guardar valores: a propriedade fica sem valor (quem assina dá o seu) ou é calculada por um <code>get()</code> (de <a href="propriedades.html">Propriedades, get e set</a>):</p>
+
+<pre class="file" data-file="propriedades.kt">interface Identificavel {
+    val nome: String
+    val apresentacao: String
+        get() = "Sou $nome"
+}
+
+class Cliente(override val nome: String) : Identificavel
+
+class Fornecedor(val empresa: String) : Identificavel {
+    override val nome: String
+        get() = empresa.uppercase()
+}
+
+fun main() {
+    val pessoas: List&lt;Identificavel&gt; = listOf(Cliente("Bia"), Fornecedor("Moinho Sul"))
+    for (p in pessoas) {
+        println(p.apresentacao)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc propriedades.kt -include-runtime -d propriedades.jar
+$ java -jar propriedades.jar
+Sou Bia
+Sou MOINHO SUL
+</pre>
+
+<dl class="anatomy">
+  <dt>val nome: String</dt><dd>Sem valor: o contrato exige que todo identificável tenha um nome.</dd>
+  <dt>val apresentacao … get() = "Sou $nome"</dt><dd>Uma propriedade calculada na hora, a partir do <code>nome</code>. Não guarda nada; por isso a interface pode tê-la.</dd>
+  <dt>class Cliente(override val nome: String)</dt><dd>O cliente cumpre no construtor: guarda o nome que recebeu.</dd>
+  <dt>override val nome … get() = empresa.uppercase()</dt><dd>O fornecedor cumpre de outro jeito: calcula o nome a partir da empresa, em maiúsculas.</dd>
+</dl>
+
+<p>Tentar guardar um valor direto na interface (<code>val total: Int = 0</code>) dá erro; veja <a href="#errado">Quando dá errado</a>.</p>
+
+<hr>
+
+<h2>4. Uma mãe e vários contratos</h2>
+<p>Uma classe tem no máximo <strong>uma</strong> mãe, mas assina quantas interfaces quiser. O bolo é um produto (herança), pode ser impresso e pode ser vendido (interfaces):</p>
+
+<pre class="file" data-file="varias.kt">open class Produto(val nome: String, val preco: Double)
+
+interface Imprimivel {
+    fun imprimir() {
+        println("[ etiqueta ]")
+    }
+}
+
+interface Vendavel {
+    val preco: Double
+    fun vender(quantidade: Int): Double = preco * quantidade
+}
+
+class Bolo(nome: String, preco: Double) : Produto(nome, preco), Imprimivel, Vendavel {
+    override fun imprimir() {
+        println("[ $nome ]")
+    }
+}
+
+fun main() {
+    val bolo = Bolo("Bolo de fubá", 25.0)
+    bolo.imprimir()
+    println(bolo.vender(2))
+    println(bolo is Imprimivel)
+    val v: Vendavel = bolo
+    println(v.vender(3))
+}
+</pre>
+
+<pre class="term">$ kotlinc varias.kt -include-runtime -d varias.jar
+varias.kt:24:13: warning: check for instance is always 'true'.
+    println(bolo is Imprimivel)
+            ^^^^^^^^^^^^^^^^^^
+$ java -jar varias.jar
+[ Bolo de fubá ]
+50.0
+true
+75.0
+</pre>
+
+<dl class="anatomy">
+  <dt>: Produto(nome, preco), Imprimivel, Vendavel</dt><dd>Depois do dois-pontos, separados por vírgula: a mãe (com parênteses, porque tem construtor) e as interfaces (sem parênteses). A ordem não importa para o Kotlin, mas o costume é a classe primeiro.</dd>
+  <dt>val preco: Double (no Vendavel)</dt><dd>O contrato pede um preço. O bolo não escreveu nada: o <code>preco</code> que veio do <code>Produto</code> já cumpre essa exigência.</dd>
+  <dt>bolo.vender(2) → 50.0</dt><dd>A função padrão do <code>Vendavel</code>, com o preço do bolo: 25,0 × 2.</dd>
+  <dt>warning: check for instance is always 'true'.</dt><dd>Um aviso, e o programa rodou: o compilador já sabe que um <code>Bolo</code> sempre é <code>Imprimivel</code>. Com uma variável do tipo <code>Produto</code>, o <code>is</code> faria sentido (um café não é imprimível).</dd>
+  <dt>val v: Vendavel = bolo</dt><dd>O bolo cabe numa variável do tipo de qualquer contrato que assinou. Por ela, só se enxerga o que o <code>Vendavel</code> tem (<code>vender</code> e <code>preco</code>).</dd>
+</dl>
+
+<hr>
+
+<h2>5. Quando dois contratos pedem a mesma coisa</h2>
+<p>E se duas interfaces trazem uma função com o mesmo nome, cada uma com o seu corpo padrão? Qual o bolo usa?</p>
+
+<pre class="file" data-file="conflito.kt">interface Vendavel {
+    fun descricao(): String = "à venda"
+}
+
+interface Imprimivel {
+    fun descricao(): String = "com etiqueta"
+}
+
+class Bolo(val nome: String) : Vendavel, Imprimivel
+
+fun main() {
+    println(Bolo("Bolo de fubá").descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc conflito.kt -include-runtime -d conflito.jar
+conflito.kt:9:1: error: class 'Bolo' must override 'descricao' because it inherits multiple interface methods for it.
+class Bolo(val nome: String) : Vendavel, Imprimivel
+^^^^^^^^^^
+</pre>
+
+<p>"A classe <code>'Bolo'</code> precisa sobrescrever <code>'descricao'</code>, porque herda vários métodos de interface para ela." (<em>Método</em> é outro nome para função de uma classe.) O Kotlin não escolhe sozinho: o bolo tem de escrever a sua <code>descricao()</code>. Dentro dela, se quiser aproveitar as versões das interfaces, um <code>super</code> sozinho não basta:</p>
+
+<pre class="file" data-file="ambiguo.kt">interface Vendavel {
+    fun descricao(): String = "à venda"
+}
+
+interface Imprimivel {
+    fun descricao(): String = "com etiqueta"
+}
+
+class Bolo(val nome: String) : Vendavel, Imprimivel {
+    override fun descricao(): String = nome + ", " + super.descricao()
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá").descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc ambiguo.kt -include-runtime -d ambiguo.jar
+ambiguo.kt:10:54: error: multiple supertypes available. Specify the intended supertype in angle brackets, e.g. 'super&lt;Foo&gt;'.
+    override fun descricao(): String = nome + ", " + super.descricao()
+                                                     ^^^^^
+</pre>
+
+<p>"Há vários supertipos. Diga qual você quer entre os sinais de menor e maior, por exemplo <code>'super&lt;Foo&gt;'</code>." (<code>Foo</code> é um nome de exemplo, como "fulano".) Com o nome da interface entre <code>&lt; &gt;</code>, o bolo escolhe uma, ou as duas:</p>
+
+<pre class="file" data-file="resolvido.kt">interface Vendavel {
+    fun descricao(): String = "à venda"
+}
+
+interface Imprimivel {
+    fun descricao(): String = "com etiqueta"
+}
+
+class Bolo(val nome: String) : Vendavel, Imprimivel {
+    override fun descricao(): String {
+        return "$nome: " + super&lt;Vendavel&gt;.descricao() + " e " + super&lt;Imprimivel&gt;.descricao()
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá").descricao())
+}
+</pre>
+
+<pre class="term">$ kotlinc resolvido.kt -include-runtime -d resolvido.jar
+$ java -jar resolvido.jar
+Bolo de fubá: à venda e com etiqueta
+</pre>
+
+<p><code>super&lt;Vendavel&gt;.descricao()</code> é "a descrição do jeito do <code>Vendavel</code>", e <code>super&lt;Imprimivel&gt;.descricao()</code>, "do jeito do <code>Imprimivel</code>".</p>
+
+<hr>
+
+<h2 id="formas">Interface ou classe abstrata?</h2>
+<p>As duas descrevem coisas que as filhas completam. A diferença está no que cada uma pode ter:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th>Interface</th><th>Classe abstrata</th></tr>
+<tr><td>Quantas uma classe pode ter</td><td>Várias</td><td>Uma (é a mãe)</td></tr>
+<tr><td>Construtor</td><td>Não tem (<code>: Imprimivel</code>, sem parênteses)</td><td>Tem (<code>: Pagamento(valor)</code>)</td></tr>
+<tr><td>Guardar valores (<code>val total = 0</code>)</td><td>Não; só propriedades sem valor ou com <code>get()</code></td><td>Sim</td></tr>
+<tr><td>Funções com corpo</td><td>Sim (corpo padrão)</td><td>Sim</td></tr>
+<tr><td>Funções sem corpo</td><td><code>fun texto(): String</code> (já é abstrata)</td><td><code>abstract fun texto(): String</code></td></tr>
+<tr><td>A frase que combina</td><td>"sabe fazer", "pode ser"</td><td>"é um"</td></tr>
+<tr><td>Exemplo da lojinha</td><td><code>Imprimivel</code>, <code>Vendavel</code></td><td><code>Pagamento</code>, <code>Funcionario</code></td></tr>
+</table>
+</div>
+
+<p>Na dúvida, comece por uma interface: ela prende menos (a classe continua livre para ter a mãe que quiser). Use a classe abstrata quando as filhas precisam dividir valores guardados ou um construtor.</p>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Assinou e não cumpriu</strong>
+<pre class="file" data-file="esqueceu.kt">interface Imprimivel {
+    fun imprimir()
+}
+
+class Recibo(val cliente: String) : Imprimivel
+
+fun main() {
+    Recibo("Bia").imprimir()
+}
+</pre>
+<pre class="term">$ kotlinc esqueceu.kt -include-runtime -d esqueceu.jar
+esqueceu.kt:5:1: error: class 'Recibo' is not abstract and does not implement abstract member:
+fun imprimir(): Unit
+class Recibo(val cliente: String) : Imprimivel
+^^^^^^^^^^^^
+</pre>
+<p>"A classe <code>'Recibo'</code> não é abstrata e não implementa o membro abstrato:", seguido do que falta, <code>fun imprimir(): Unit</code> (<code>Unit</code> é o "não devolve nada" do Kotlin). É o mesmo erro das <a href="abstract.html">classes abstratas</a>. <strong>Como consertar:</strong> escreva <code>override fun imprimir() { … }</code> no recibo.</p>
+</div>
+
+<div class="cenario">
+<strong>Parênteses depois da interface</strong>
+<pre class="file" data-file="parenteses.kt">interface Imprimivel {
+    fun imprimir()
+}
+
+class Recibo(val cliente: String) : Imprimivel() {
+    override fun imprimir() {
+        println("Recibo de $cliente")
+    }
+}
+
+fun main() {
+    Recibo("Bia").imprimir()
+}
+</pre>
+<pre class="term">$ kotlinc parenteses.kt -include-runtime -d parenteses.jar
+parenteses.kt:5:47: error: this type does not have a constructor.
+class Recibo(val cliente: String) : Imprimivel() {
+                                              ^^
+</pre>
+<p>"Este tipo não tem construtor." Os parênteses chamam o construtor da mãe, e uma interface não tem. É o erro mais comum de quem acabou de aprender herança. <strong>Como consertar:</strong> <code>: Imprimivel</code>, sem os parênteses.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou criar um objeto da interface</strong>
+<pre class="file" data-file="instancia.kt">interface Imprimivel {
+    fun imprimir()
+}
+
+fun main() {
+    val i = Imprimivel()
+    i.imprimir()
+}
+</pre>
+<pre class="term">$ kotlinc instancia.kt -include-runtime -d instancia.jar
+instancia.kt:6:13: error: interface 'interface Imprimivel : Any' does not have constructors.
+    val i = Imprimivel()
+            ^^^^^^^^^^
+instancia.kt:7:7: error: unresolved reference 'imprimir'.
+    i.imprimir()
+      ^^^^^^^^
+</pre>
+<p>"A interface <code>Imprimivel</code> não tem construtores." Um contrato sozinho não imprime nada; só quem o assina. O segundo erro é a cascata: como o <code>i</code> não pôde ser criado, o Kotlin não sabe o que ele é, e o <code>imprimir</code> não é encontrado. <strong>Como consertar:</strong> crie um objeto de uma classe que assina (<code>val i: Imprimivel = Recibo("Bia")</code>). Para um objeto rápido, sem classe com nome, existe o <code>object : Imprimivel { … }</code> de <a href="object.html">object</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou um valor na interface</strong>
+<pre class="file" data-file="estado.kt">interface Contador {
+    val total: Int = 0
+}
+
+fun main() {
+    println("oi")
+}
+</pre>
+<pre class="term">$ kotlinc estado.kt -include-runtime -d estado.jar
+estado.kt:2:22: error: property initializers in interfaces are prohibited.
+    val total: Int = 0
+                     ^
+</pre>
+<p>"Valores iniciais de propriedades são proibidos em interfaces." A interface não tem onde guardar o <code>0</code>. <strong>Como consertar:</strong> um valor fixo pode virar um <code>get()</code> (<code>val total: Int get() = 0</code>); um valor que muda precisa ficar numa classe (ou numa <a href="abstract.html">classe abstrata</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Duas mães</strong>
+<pre class="file" data-file="duasmaes.kt">open class Produto(val nome: String)
+
+open class Brinde(val motivo: String)
+
+class Bolo(nome: String) : Produto(nome), Brinde("aniversário")
+
+fun main() {
+    println(Bolo("Bolo").nome)
+}
+</pre>
+<pre class="term">$ kotlinc duasmaes.kt -include-runtime -d duasmaes.jar
+duasmaes.kt:5:43: error: only one class can appear in a supertype list.
+class Bolo(nome: String) : Produto(nome), Brinde("aniversário")
+                                          ^^^^^^
+</pre>
+<p>"Só uma classe pode aparecer na lista de supertipos." Herança é de uma mãe só. <strong>Como consertar:</strong> transforme uma das duas numa interface (<code>interface Brinde { val motivo: String }</code>), ou guarde o brinde como propriedade do bolo (<code>val brinde: Brinde</code>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>interface Imprimivel { fun imprimir() }</code></td><td>Contrato com uma função obrigatória</td></tr>
+<tr><td><code>fun imprimir() { … }</code> (na interface)</td><td>Função com corpo padrão; quem assina pode trocar</td></tr>
+<tr><td><code>val nome: String</code> (na interface)</td><td>Propriedade obrigatória, sem valor</td></tr>
+<tr><td><code>val apresentacao: String get() = "…"</code></td><td>Propriedade calculada, permitida na interface</td></tr>
+<tr><td><code>class Recibo : Imprimivel</code></td><td>Assina o contrato (sem parênteses)</td></tr>
+<tr><td><code>class Bolo(…) : Produto(…), Imprimivel, Vendavel</code></td><td>Uma mãe e várias interfaces</td></tr>
+<tr><td><code>super&lt;Vendavel&gt;.descricao()</code></td><td>A versão de uma interface específica</td></tr>
+<tr><td><code>val fila: List&lt;Imprimivel&gt;</code></td><td>Uma lista de tudo o que assina o contrato</td></tr>
+<tr><td><code>x is Imprimivel</code></td><td><code>true</code> se o objeto assina o contrato</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Declare o contrato</h3>
+<p>Complete para criar o contrato <code>Vendavel</code>:</p>
+<div class="ex-code"><input data-answer="interface" aria-label="palavra que cria o contrato"> Vendavel { fun vender(quantidade: Int): Double }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Assine dois contratos</h3>
+<p>Complete para o <code>Recibo</code> assinar <code>Imprimivel</code> e <code>Arquivavel</code>, nessa ordem, separados por vírgula e espaço:</p>
+<div class="ex-code">class Recibo(val cliente: String) : <input data-answer="Imprimivel, Arquivavel" aria-label="lista de interfaces"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Escolha a versão</h3>
+<p>Dentro do bolo, complete para chamar a <code>descricao()</code> do <code>Imprimivel</code>:</p>
+<div class="ex-code"><input data-answer="super&lt;Imprimivel&gt;" aria-label="super com o nome da interface">.descricao()</div>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. Qual destas uma interface <strong>não</strong> pode ter?</p>
+<label><input type="radio" name="q4"> Uma função sem corpo</label>
+<label><input type="radio" name="q4"> Uma função com corpo padrão</label>
+<label><input type="radio" name="q4"> Uma propriedade com <code>get()</code></label>
+<label><input type="radio" name="q4"> Uma propriedade com valor guardado, como <code>val total = 0</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual linha compila?</p>
+<label><input type="radio" name="q5"> <code>class Recibo : Imprimivel()</code></label>
+<label><input type="radio" name="q5"> <code>class Bolo(n: String) : Produto(n), Imprimivel, Vendavel</code></label>
+<label><input type="radio" name="q5"> <code>class Bolo(n: String) : Produto(n), Brinde(n)</code>, com <code>Produto</code> e <code>Brinde</code> classes abertas</label>
+<label><input type="radio" name="q5"> <code>val i = Imprimivel()</code></label>
+</div>
+
+<h3>Missão final: o bolo que é vendável e imprimível</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Bolo de fubá: à venda e com etiqueta;;src:super&lt;Vendavel&gt;;;src:super&lt;Imprimivel&gt;">
+<p class="try-task"><strong>Missão:</strong> o <code>Bolo</code> assina dois contratos com a mesma <code>descricao()</code>, e o Kotlin pede que ele escolha (rode e veja o erro). Dê ao bolo a sua <code>override fun descricao()</code>, juntando as duas versões com <code>super&lt;Vendavel&gt;</code> e <code>super&lt;Imprimivel&gt;</code>, para sair <code>Bolo de fubá: à venda e com etiqueta</code>.</p>
+<pre class="script" data-file="main.kt">interface Vendavel {
+    fun descricao(): String = "à venda"
+}
+
+interface Imprimivel {
+    fun descricao(): String = "com etiqueta"
+}
+
+class Bolo(val nome: String) : Vendavel, Imprimivel
+
+fun main() {
+    println(Bolo("Bolo de fubá").descricao())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">interface Vendavel {
+    fun descricao(): String = "à venda"
+}
+
+interface Imprimivel {
+    fun descricao(): String = "com etiqueta"
+}
+
+class Bolo(val nome: String) : Vendavel, Imprimivel {
+    override fun descricao(): String {
+        return "$nome: " + super&lt;Vendavel&gt;.descricao() + " e " + super&lt;Imprimivel&gt;.descricao()
+    }
+}
+
+fun main() {
+    println(Bolo("Bolo de fubá").descricao())
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Bolo de fubá: à venda e com etiqueta</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma interface é um contrato de capacidades ("sabe imprimir"). A classe assina com <code>: Imprimivel</code>, sem parênteses, e cumpre com <code>override</code>.</li>
+  <li>Funções sem corpo são obrigatórias; funções com corpo são o padrão, que quem assina pode trocar.</li>
+  <li>Propriedades numa interface não guardam valor: ficam sem valor (quem assina dá) ou usam <code>get()</code>.</li>
+  <li>Uma classe tem uma mãe só, mas assina várias interfaces: <code>: Produto(…), Imprimivel, Vendavel</code>.</li>
+  <li>Duas interfaces com a mesma função: a classe tem de sobrescrever, e escolhe a versão com <code>super&lt;Vendavel&gt;</code>.</li>
+  <li>Interface não vira objeto (<code>does not have constructors</code>) nem aceita parênteses (<code>this type does not have a constructor</code>).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
