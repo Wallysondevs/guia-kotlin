@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin no IntelliJ IDEA — criar um projeto, rodar e os atalhos | Guia Kotlin</title>
+<meta name="description" content="O IntelliJ IDEA para quem nunca programou: o que é uma IDE, como criar um projeto Kotlin (File | New | Project), onde fica o Main.kt, como rodar pelo ícone verde (Run 'MainKt'), os atalhos mais úteis (Shift+F10, Alt+Enter, Ctrl+Alt+L, Ctrl+Space) e o que o IntelliJ faz por baixo, comparado com kotlinc e java -jar no terminal.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">no IntelliJ IDEA</span></h1>
+
+<p class="intro">Até aqui, a Ana escreveu os programas num editor de texto e compilou no terminal, com <code>kotlinc</code> e <code>java -jar</code>. Esse caminho ensina o que acontece de verdade, mas no trabalho do dia a dia quase todo mundo usa uma <strong>IDE</strong>: um programa que junta o editor, o compilador, o terminal e muitas ajudas numa janela só. Para Kotlin, a IDE mais usada é o <strong>IntelliJ IDEA</strong>, da JetBrains, a mesma empresa que criou a linguagem. Nesta aula você vê como criar um projeto nele, como rodar, os atalhos que mais ajudam e o que ele faz por baixo.</p>
+
+<div class="warning">
+<strong>Página ilustrativa</strong>
+<p>A máquina da Ana usada nas aulas não tem o IntelliJ instalado. Os passos e os atalhos desta página vêm da documentação oficial (o tutorial "Create a console app" de <code>kotlinlang.org</code> e a ajuda do IntelliJ em <code>jetbrains.com/help/idea</code>), e não há fotos da tela. Os nomes dos menus podem mudar um pouco de uma versão para outra do IntelliJ. Já os programas e as saídas do terminal foram rodados de verdade no Kotlin 2.5.0 da máquina da Ana.</p>
+</div>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que é uma IDE e o que o IntelliJ IDEA faz por você.</li>
+  <li>Os passos para criar um projeto Kotlin (<strong>File | New | Project</strong>) e onde fica o <code>Main.kt</code>.</li>
+  <li>Como rodar o programa pelo ícone verde e onde aparece a saída.</li>
+  <li>Por que a configuração de execução se chama <code>MainKt</code>, conferido no terminal com o <code>javap</code>.</li>
+  <li>Os atalhos mais úteis: rodar, consertar, reformatar, completar e procurar.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>A ideia: a bancada com tudo à mão</h2>
+<p>Na padaria, a Ana pode buscar a farinha no depósito, a balança na prateleira e o forno no fundo da loja, cada um num canto. Ou pode trabalhar numa bancada onde tudo já está à mão: a balança ao lado da tigela, o forno ligado com um botão, e um ajudante que avisa "faltou o sal" antes de a massa ir ao forno.</p>
+<p>O terminal é o primeiro jeito: cada ferramenta no seu canto (<code>nano</code> para escrever, <code>kotlinc</code> para compilar, <code>java</code> para rodar). A IDE é a bancada. As ferramentas são as mesmas; o que muda é que elas ficam juntas, e a IDE ainda aponta os erros enquanto você digita.</p>
+
+<hr>
+
+<h2>1. Instalar e criar um projeto</h2>
+<p>O IntelliJ IDEA se baixa no site da JetBrains (<code>jetbrains.com/idea</code>). O tutorial oficial pede a versão mais nova, e o "What's new in Kotlin 2.5.0" diz que a última versão do Kotlin já vem incluída nas últimas versões do IntelliJ IDEA e do Android Studio: não é preciso instalar o Kotlin à parte para usar a IDE.</p>
+<p>Com o IntelliJ aberto, os passos do tutorial oficial para um projeto de terminal são:</p>
+
+<ol class="passo">
+  <li>Menu <strong>File | New | Project</strong> ("arquivo, novo, projeto").</li>
+  <li>Na lista da esquerda, escolha <strong>Kotlin</strong>.</li>
+  <li>Dê um nome ao projeto (por exemplo, <code>ola</code>) e, se quiser, mude a pasta onde ele vai ficar.</li>
+  <li>Em <strong>Build system</strong> ("sistema de build"), escolha <strong>IntelliJ</strong>: é o construtor da própria IDE e não baixa nada a mais. Para projetos maiores, escolha <strong>Gradle</strong> (com o script em Kotlin, como em <a href="gradle.html">Gradle</a>) ou Maven.</li>
+  <li>Na lista <strong>JDK</strong>, escolha o Java que o projeto vai usar. Se o JDK está no computador mas não aparece, use <strong>Add JDK</strong> e indique a pasta dele; se não tem nenhum, use <strong>Download JDK</strong>.</li>
+  <li>Marque <strong>Add sample code</strong> ("acrescentar código de exemplo") para ganhar um <code>Main.kt</code> com um "Hello World".</li>
+  <li>Clique em <strong>Create</strong> ("criar").</li>
+</ol>
+
+<h3>Onde fica o código</h3>
+<p>O projeto ganha uma pasta <code>src</code> ("source", código-fonte), e o programa fica em <code>src/main/kotlin/Main.kt</code>. É a mesma arrumação de pastas de um projeto Gradle (veja <a href="gradle.html">Gradle</a>). O tutorial oficial troca o exemplo por um programa que pergunta o nome e cumprimenta, com um <a href="templates.html">template de string</a> (<code>$nome</code>) em vez de somar textos. Em português, ele fica assim:</p>
+
+<pre class="file" data-file="src/main/kotlin/Main.kt">fun main() {
+    println("Qual é o seu nome?")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+
+<hr>
+
+<h2>2. Rodar</h2>
+<p>O jeito mais fácil, segundo o tutorial: na margem esquerda do editor (a "calha", <em>gutter</em> em inglês), ao lado do <code>fun main()</code>, aparece um <strong>ícone verde de Rodar</strong> (um triângulo). Clique nele e escolha <strong>Run 'MainKt'</strong>. A saída aparece embaixo, na janela <strong>Run</strong>, e é lá que você digita o nome quando o programa pergunta.</p>
+<p>Depois da primeira vez, o IntelliJ guarda uma <strong>configuração de execução</strong> (<em>run configuration</em>) com esse nome, e o atalho <kbd>Shift</kbd>+<kbd>F10</kbd> roda de novo. Para parar um programa que não termina, use o botão Stop da janela Run (ou <kbd>Ctrl</kbd>+<kbd>F2</kbd>).</p>
+
+<h3>O que o IntelliJ faz por baixo</h3>
+<p>O botão verde faz o mesmo trabalho que você já conhece: compila o <code>Main.kt</code> para bytecode da JVM e manda o <code>java</code> rodar. No terminal da Ana, com a mesma pasta e o mesmo arquivo, fica assim:</p>
+
+<pre class="term" data-cwd="~/ola">$ kotlinc src/main/kotlin/Main.kt -include-runtime -d ola.jar
+$ java -jar ola.jar
+Qual é o seu nome?
+Ana
+Olá, Ana!
+</pre>
+
+<p>(O <code>Ana</code> da quarta linha é o que a Ana digitou.) E por que o IntelliJ chama a execução de <code>'MainKt'</code>? Porque é esse o nome da classe que o Kotlin cria para o arquivo <code>Main.kt</code> na JVM. O <code>javap</code>, uma ferramenta que vem com o JDK, mostra o que tem dentro do jar:</p>
+
+<pre class="term" data-cwd="~/ola">$ javap -cp ola.jar MainKt
+Compiled from "Main.kt"
+public final class MainKt {
+  public static final void main();
+  public static void main(java.lang.String[]);
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>Compiled from "Main.kt"</dt><dd>"Compilado a partir de Main.kt": a classe nasceu do seu arquivo.</dd>
+  <dt>public final class MainKt</dt><dd>O nome do arquivo, com a primeira letra maiúscula, mais <code>Kt</code>. É o <code>MainKt</code> do <strong>Run 'MainKt'</strong>. (É também o <code>MainKt</code> que aparece nas linhas <code>at MainKt.main(…)</code> das exceções.)</dd>
+  <dt>main() e main(java.lang.String[])</dt><dd>O seu <code>fun main()</code> e uma "ponte" que o Kotlin cria com o formato que o Java procura para começar um programa.</dd>
+</dl>
+
+<div class="trykotlin" data-stdin="Ana">
+<p class="try-task"><strong>Experimente:</strong> este é o programa do tutorial. Rode e veja a pergunta e o cumprimento (a resposta "Ana" já está pronta, como se alguém tivesse digitado). Depois acrescente uma terceira linha: <code>println("Seu nome tem ${nome.length} letras.")</code>.</p>
+<pre class="script" data-file="Main.kt">fun main() {
+    println("Qual é o seu nome?")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. O ajudante que avisa antes</h2>
+<p>A maior vantagem da IDE é ver o problema <strong>enquanto você digita</strong>, sem esperar o <code>kotlinc</code>. O IntelliJ sublinha os erros e os avisos no próprio código, com as mesmas regras do compilador. Por exemplo, o <code>return</code> sozinho na linha (de <a href="estilo.html#errado">Estilo de Código</a>) é o erro que o <code>kotlinc</code> dá assim no terminal da Ana:</p>
+
+<pre class="term">$ kotlinc retorno.kt -include-runtime -d retorno.jar
+retorno.kt:2:5: error: return type mismatch: expected 'Int', actual 'Unit'.
+    return
+    ^^^^^^
+</pre>
+
+<p>Na IDE, a mesma linha já aparece marcada antes de você rodar. Com o cursor em cima do problema, o atalho <kbd>Alt</kbd>+<kbd>Enter</kbd> (<strong>Show Context Actions</strong>, "mostrar ações") oferece consertos prontos, e <kbd>F2</kbd> pula para o próximo erro do arquivo.</p>
+
+<h3>O estilo oficial, de graça</h3>
+<p>O IntelliJ formata o código no estilo das <a href="estilo.html">convenções do Kotlin</a>. A página das convenções ensina a conferir a configuração:</p>
+<ol class="passo">
+  <li>Abra <strong>Settings | Editor | Code Style | Kotlin</strong> (as configurações abrem com <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd>).</li>
+  <li>Clique em <strong>Set from...</strong> e escolha <strong>Kotlin style guide</strong>.</li>
+  <li>Em <strong>Settings | Editor | Inspections | General</strong>, ligue <strong>Incorrect formatting</strong> para a IDE marcar o que está fora do estilo.</li>
+</ol>
+<p>Depois disso, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> (<strong>Reformat Code</strong>) arruma o recuo, as chaves e os espaços do arquivo inteiro, ou só do trecho selecionado. O <code>feio.kt</code> da aula de estilo vira o <code>bonito.kt</code> quase sozinho (os nomes ruins, como <code>Preco_Pao</code>, você ainda troca à mão).</p>
+
+<hr>
+
+<h2>4. Os atalhos mais úteis</h2>
+<p>Estes são os atalhos do mapa de teclado padrão do Windows e do Linux, da página "IntelliJ IDEA keyboard shortcuts" e da ajuda sobre rodar programas. No macOS eles são outros (a página oficial tem um seletor de mapa de teclado). Todos podem ser trocados em <strong>Settings | Keymap</strong>.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Atalho</th><th>Nome no IntelliJ</th><th>O que faz</th></tr>
+<tr><td><kbd>Shift</kbd> duas vezes</td><td>Search Everywhere</td><td>Procura qualquer coisa: arquivo, função, configuração, comando</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>Find Action</td><td>Procura um comando pelo nome e executa (bom para quando você esquece um atalho)</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Run</td><td>Roda a configuração escolhida (ou roda de novo)</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Run…</td><td>Abre a lista de configurações para escolher qual rodar</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>F2</kbd></td><td>Stop</td><td>Para o programa que está rodando</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Show Context Actions</td><td>Consertos rápidos para o erro ou aviso sob o cursor</td></tr>
+<tr><td><kbd>F2</kbd> / <kbd>Shift</kbd>+<kbd>F2</kbd></td><td>Navigate between code issues</td><td>Pula para o próximo (ou o anterior) problema marcado</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Basic code completion</td><td>Sugere nomes para completar o que você está digitando</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd></td><td>Reformat Code</td><td>Arruma o arquivo no estilo configurado</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>/</kbd></td><td>Add/remove line comment</td><td>Põe ou tira <code>//</code> na linha (veja <a href="comentarios.html">Comentários</a>)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Go To Declaration</td><td>Vai para onde a função ou a classe foi declarada</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>F7</kbd></td><td>Find Usages</td><td>Mostra todos os lugares que usam aquilo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Invoke refactoring</td><td>Menu de refatoração: renomear, mover, apagar com segurança…</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>View recent files</td><td>Lista os arquivos abertos há pouco</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></td><td>Settings</td><td>Abre as configurações</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="formas">IDE ou terminal?</h2>
+<p>Os dois jeitos compilam o mesmo Kotlin. O que muda é o conforto e o que fica escondido:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Aprender o que acontece de verdade (compilar, o jar, o código de saída)</td><td>O terminal: <code>kotlinc</code> e <code>java -jar</code> (<a href="compilar-executar.html">Compilando e Rodando</a>)</td></tr>
+<tr><td>Um programa de um arquivo só, para testar uma ideia</td><td>Os dois servem; o editor "Experimente" deste guia também</td></tr>
+<tr><td>Um projeto com vários arquivos, bibliotecas e testes</td><td>A IDE com um projeto <a href="gradle.html">Gradle</a></td></tr>
+<tr><td>Achar erros cedo, renomear em vários arquivos, formatar</td><td>A IDE</td></tr>
+<tr><td>Rodar num servidor ou num computador sem tela</td><td>O terminal (ou o <code>gradle</code> do terminal)</td></tr>
+<tr><td>Um app para celular Android</td><td>O Android Studio, que é feito sobre o IntelliJ (<a href="android.html">Kotlin e Android</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Nenhum JDK na lista (ilustrativo)</strong>
+<p>Na criação do projeto, a lista <strong>JDK</strong> pode vir vazia, ou sem o Java que você instalou. Sem um JDK, o projeto não compila nem roda. O tutorial oficial traz os dois consertos: <strong>Add JDK</strong>, para indicar a pasta de um JDK que já está no computador (no Ubuntu da Ana, o Temurin 25 fica em <code>/usr/lib/jvm/temurin-25-jdk-amd64</code>), ou <strong>Download JDK</strong>, para a IDE baixar um.</p>
+</div>
+
+<div class="cenario">
+<strong>O mesmo erro, nos dois lugares</strong>
+<p>Uma mensagem de erro da IDE e a do <code>kotlinc</code> vêm das mesmas regras da linguagem. Se o programa não compila no terminal, ele também não roda pelo ícone verde. Por isso, todo o "Quando dá errado" das outras aulas vale igual na IDE: leia a mensagem, ache a linha e a coluna (<code>retorno.kt:2:5</code> é a linha 2, coluna 5) e conserte ali.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>readln()</code> sem ninguém para digitar</strong>
+<p>Na janela Run, a IDE deixa você digitar. Mas, se a entrada do programa acabar sem nenhuma linha (no terminal, isso acontece com <code>&lt; /dev/null</code>), o <code>readln()</code> lança uma exceção. No terminal da Ana:</p>
+<pre class="term" data-cwd="~/ola">$ java -jar ola.jar &lt; /dev/null
+Qual é o seu nome?
+Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at MainKt.main(Main.kt:3)
+	at MainKt.main(Main.kt)
+$ echo $?
+1
+</pre>
+<p>"Exceção: o fim da entrada (EOF, <em>end of file</em>) já tinha sido alcançado." A pergunta apareceu, mas não havia nada para ler, e o programa terminou com código 1. Veja <a href="readln.html">Lendo do Teclado (readln)</a> para tratar esse caso com o <code>readlnOrNull()</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Tarefa</th><th>No IntelliJ</th><th>No terminal</th></tr>
+<tr><td>Criar um projeto</td><td>File | New | Project → Kotlin</td><td><code>mkdir</code> e um arquivo <code>.kt</code>, ou <code>gradle init</code></td></tr>
+<tr><td>Onde fica o código</td><td><code>src/main/kotlin/Main.kt</code></td><td>onde você quiser</td></tr>
+<tr><td>Compilar e rodar</td><td>Ícone verde → Run 'MainKt', ou <kbd>Shift</kbd>+<kbd>F10</kbd></td><td><code>kotlinc Main.kt -include-runtime -d ola.jar</code> e <code>java -jar ola.jar</code></td></tr>
+<tr><td>Ver a saída e digitar</td><td>Janela Run</td><td>O próprio terminal</td></tr>
+<tr><td>Parar</td><td>Stop, ou <kbd>Ctrl</kbd>+<kbd>F2</kbd></td><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td></tr>
+<tr><td>Formatar no estilo oficial</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd></td><td>à mão</td></tr>
+<tr><td>Consertar um erro</td><td><kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>ler a mensagem do <code>kotlinc</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O nome da configuração</h3>
+<p>Um projeto tem o programa no arquivo <code>Padaria.kt</code>. Qual nome de classe aparece no <strong>Run '…'</strong>?</p>
+<div class="ex-code">Run '<input data-answer="PadariaKt" aria-label="nome da classe">'</div>
+</div>
+
+<div class="exercise">
+<h3>2. O atalho de rodar</h3>
+<p>No mapa de teclado padrão do Windows e do Linux, qual tecla, junto com <kbd>Shift</kbd>, roda de novo o programa?</p>
+<div class="ex-code">Shift+<input data-answer="F10" aria-label="tecla"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. A IDE mostrou um erro sublinhado no código. O que acontece se você compilar o mesmo arquivo com <code>kotlinc</code> no terminal?</p>
+<label><input type="radio" name="q3"> Compila sem erro: o terminal é menos exigente</label>
+<label><input type="radio" name="q3"> Dá o mesmo erro: as regras da linguagem são as mesmas</label>
+<label><input type="radio" name="q3"> Compila, mas com um aviso no lugar do erro</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual atalho arruma o recuo, as chaves e os espaços do arquivo no estilo do Kotlin?</p>
+<label><input type="radio" name="q4"> <kbd>Alt</kbd>+<kbd>Enter</kbd></label>
+<label><input type="radio" name="q4"> <kbd>Shift</kbd>+<kbd>F10</kbd></label>
+<label><input type="radio" name="q4"> <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd></label>
+<label><input type="radio" name="q4"> <kbd>Ctrl</kbd>+<kbd>B</kbd></label>
+</div>
+
+<h3>Missão final: o programa do tutorial, no estilo do tutorial</h3>
+
+<div class="trykotlin" data-stdin="Ana" data-goal="out:Olá, Ana!;;src:&quot;Olá, \$nome!&quot;">
+<p class="try-task"><strong>Missão:</strong> o tutorial oficial pede para usar um template de string em vez de somar textos. Troque <code>"Olá, " + nome + "!"</code> por <code>"Olá, $nome!"</code>. A saída tem de continuar <code>Olá, Ana!</code>.</p>
+<pre class="script" data-file="Main.kt">fun main() {
+    println("Qual é o seu nome?")
+    val nome = readln()
+    println("Olá, " + nome + "!")
+}
+</pre>
+<pre class="solucao" data-file="Main.kt">fun main() {
+    println("Qual é o seu nome?")
+    val nome = readln()
+    println("Olá, $nome!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma <strong>IDE</strong> junta editor, compilador e execução numa janela, e aponta os erros enquanto você digita. Para Kotlin, a principal é o <strong>IntelliJ IDEA</strong>, que já traz o Kotlin.</li>
+  <li>Projeto novo: <strong>File | New | Project → Kotlin</strong>, nome, build system (IntelliJ ou Gradle), JDK, <strong>Add sample code</strong>, <strong>Create</strong>. O código fica em <code>src/main/kotlin/Main.kt</code>.</li>
+  <li>Para rodar: o ícone verde ao lado do <code>fun main()</code> → <strong>Run 'MainKt'</strong>, ou <kbd>Shift</kbd>+<kbd>F10</kbd>. <code>MainKt</code> é a classe que o Kotlin cria para o <code>Main.kt</code>, como mostra o <code>javap</code>.</li>
+  <li>Por baixo, é o mesmo trabalho do <code>kotlinc</code> e do <code>java</code>: o mesmo erro aparece nos dois lugares.</li>
+  <li>Atalhos para começar: <kbd>Alt</kbd>+<kbd>Enter</kbd> (consertar), <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> (formatar), <kbd>Ctrl</kbd>+<kbd>Space</kbd> (completar), <kbd>Shift</kbd> duas vezes (procurar).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
