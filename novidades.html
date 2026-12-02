@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Novidades do Kotlin 2 — da 2.0 à 2.5.0, rodadas de verdade | Guia Kotlin</title>
+<meta name="description" content="As novidades do Kotlin 2 para quem nunca programou, cada uma rodada no Kotlin 2.5.0: o K2, as condições de guarda no when, break e continue dentro de lambdas, a interpolação com $$, o Base64, o aviso de valor de retorno não usado, os parâmetros de contexto, os campos de apoio explícitos, a desestruturação por nome, o TAU e o que ainda é experimental (onTrue, ifOrNull, companion blocks), com as mensagens reais do kotlinc.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Novidades do Kotlin 2</span></h1>
+
+<p class="intro">Desde a versão 2.0.0, de maio de 2024, o Kotlin ganhou um lançamento de linguagem a cada seis meses, mais ou menos (veja <a href="versoes.html">Versões do Kotlin</a>). Cada um trouxe recursos novos, e muitos deles já aparecem em código de verdade. Esta aula junta, versão por versão, as novidades que mais mudam o jeito de escrever um programa, e roda cada uma no <strong>Kotlin 2.5.0</strong>. Você não precisa decorar nada: o objetivo é reconhecer esses recursos quando encontrar, e saber quais já são estáveis e quais ainda são experimentais.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que mudou na 2.0 (o compilador K2).</li>
+  <li>Da 2.2: condições de guarda no <code>when</code>, <code>break</code> e <code>continue</code> dentro de lambdas, a interpolação com <code>$$</code> e o <code>Base64</code>.</li>
+  <li>Da 2.3 e da 2.5: o aviso de <strong>valor de retorno não usado</strong>.</li>
+  <li>Da 2.4: os <strong>parâmetros de contexto</strong> e os <strong>campos de apoio explícitos</strong>.</li>
+  <li>Da 2.5: a <strong>desestruturação por nome</strong>, o <code>TAU</code> e o que ainda é experimental (<code>onTrue</code>, <code>ifOrNull</code>, <code>companion { }</code>).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>. Em que versão cada recurso ficou estável vem das páginas oficiais "What's new in Kotlin" (2.2.0, 2.3.0, 2.4.0 e 2.5.0), em <code>kotlinlang.org</code>.</p>
+
+<hr>
+
+<h2>A ideia: a reforma da padaria</h2>
+<p>A padaria da Ana passa por reformas de tempos em tempos. Algumas mudanças ficam de vez: o forno novo, a vitrine maior. Outras começam como teste: "esta semana vamos experimentar abrir mais cedo; se não der certo, voltamos". Quem trabalha lá precisa saber o que já é definitivo e o que ainda é teste.</p>
+<p>No Kotlin é igual. Um recurso <strong>estável</strong> (<em>Stable</em>) veio para ficar. Um recurso <strong>experimental</strong> pode mudar ou sumir, e por isso o compilador exige que você peça por ele, com uma anotação ou uma opção. Nesta aula, cada recurso vem marcado com a versão em que ficou estável, ou com um aviso de experimental.</p>
+
+<hr>
+
+<h2>1. Kotlin 2.0: o K2 <span class="versao">Kotlin 2.0</span></h2>
+<p>A 2.0.0 (21 de maio de 2024) foi o lançamento de linguagem com o compilador <strong>K2</strong> estável. Para quem escreve programas, o K2 aparece nas mensagens: todos os erros e avisos deste guia são dele. A história do K2 (Alpha na 1.7.0, Beta na 1.9.20) está em <a href="versoes.html">Versões do Kotlin</a>.</p>
+
+<hr>
+
+<h2>2. Kotlin 2.2: guardas, break e continue, <code>$$</code> <span class="versao">Kotlin 2.2</span></h2>
+<p>O "What's new in Kotlin 2.2.0" (23 de junho de 2025) promoveu a estáveis três recursos que tinham aparecido como experimentais.</p>
+
+<h3>Condições de guarda no <code>when</code></h3>
+<p>Num <code>when</code> com <code>is</code> (veja <a href="when-avancado.html">when Avançado</a>), um ramo pode ter uma condição a mais, com <code>if</code>, a <strong>guarda</strong>:</p>
+
+<pre class="file" data-file="guarda.kt">sealed interface Pedido
+data class Pao(val quantidade: Int) : Pedido
+data class Bolo(val sabor: String) : Pedido
+
+fun descrever(pedido: Pedido): String = when (pedido) {
+    is Pao if pedido.quantidade &gt;= 10 -&gt; "Pão no atacado: ${pedido.quantidade}"
+    is Pao -&gt; "Pão: ${pedido.quantidade}"
+    is Bolo -&gt; "Bolo de ${pedido.sabor}"
+}
+
+fun main() {
+    println(descrever(Pao(3)))
+    println(descrever(Pao(12)))
+    println(descrever(Bolo("cenoura")))
+}
+</pre>
+
+<pre class="term">$ kotlinc guarda.kt -include-runtime -d guarda.jar
+$ java -jar guarda.jar
+Pão: 3
+Pão no atacado: 12
+Bolo de cenoura
+</pre>
+
+<dl class="anatomy">
+  <dt>is Pao if pedido.quantidade &gt;= 10 -&gt;</dt><dd>"Se for um <code>Pao</code> <strong>e</strong> a quantidade for 10 ou mais." Dentro da guarda, o <code>pedido</code> já é um <code>Pao</code> (o <em>smart cast</em> de <a href="is-as.html">is e as</a>), por isso <code>.quantidade</code> funciona.</dd>
+  <dt>is Pao -&gt;</dt><dd>Os outros pães. A ordem importa: o <code>when</code> para no primeiro ramo que serve.</dd>
+  <dt>sem else</dt><dd>O <code>when</code> continua completo sem <code>else</code>: a <a href="sealed.html">interface selada</a> só tem <code>Pao</code> e <code>Bolo</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Bolo especial: chocolate;;out:Bolo de cenoura;;src:is Bolo if">
+<p class="try-task"><strong>Missão:</strong> o bolo de chocolate é a especialidade da casa. Acrescente um ramo com guarda <strong>antes</strong> do <code>is Bolo -&gt;</code>: <code>is Bolo if pedido.sabor == "chocolate" -&gt; "Bolo especial: ${pedido.sabor}"</code>.</p>
+<pre class="script" data-file="main.kt">sealed interface Pedido
+data class Pao(val quantidade: Int) : Pedido
+data class Bolo(val sabor: String) : Pedido
+
+fun descrever(pedido: Pedido): String = when (pedido) {
+    is Pao -&gt; "Pão: ${pedido.quantidade}"
+    is Bolo -&gt; "Bolo de ${pedido.sabor}"
+}
+
+fun main() {
+    println(descrever(Bolo("chocolate")))
+    println(descrever(Bolo("cenoura")))
+}
+</pre>
+<pre class="solucao" data-file="main.kt">sealed interface Pedido
+data class Pao(val quantidade: Int) : Pedido
+data class Bolo(val sabor: String) : Pedido
+
+fun descrever(pedido: Pedido): String = when (pedido) {
+    is Pao -&gt; "Pão: ${pedido.quantidade}"
+    is Bolo if pedido.sabor == "chocolate" -&gt; "Bolo especial: ${pedido.sabor}"
+    is Bolo -&gt; "Bolo de ${pedido.sabor}"
+}
+
+fun main() {
+    println(descrever(Bolo("chocolate")))
+    println(descrever(Bolo("cenoura")))
+}
+</pre>
+</div>
+
+<h3><code>break</code> e <code>continue</code> dentro de uma lambda</h3>
+<p>Antes, um <code>continue</code> não podia ficar dentro de uma lambda, como a do <code>run { }</code> (veja <a href="funcoes-escopo.html">Funções de Escopo</a>). Agora pode, quando a função que recebe a lambda é <code>inline</code> (como <code>run</code>, <code>let</code> e <code>forEach</code>). Isso deixa escrever "avise e pule para a próxima" junto do Elvis:</p>
+
+<pre class="file" data-file="naolocal.kt">fun main() {
+    val digitadas = listOf("7", "oito", "5", "fim", "9")
+    var soma = 0
+    for (texto in digitadas) {
+        if (texto == "fim") break
+        val nota = texto.toIntOrNull() ?: run {
+            println("Ignorei: $texto")
+            continue
+        }
+        soma += nota
+    }
+    println("Soma: $soma")
+}
+</pre>
+
+<pre class="term">$ kotlinc naolocal.kt -include-runtime -d naolocal.jar
+$ java -jar naolocal.jar
+Ignorei: oito
+Soma: 12
+</pre>
+
+<p>O <code>"oito"</code> não vira número: o <code>run</code> avisa e o <code>continue</code> pula para o próximo texto. No <code>"fim"</code>, o <code>break</code> encerra o laço, e o <code>9</code> nem é lido. A soma foi 7 + 5 = 12 (veja <a href="break-continue.html">break e continue</a>).</p>
+
+<h3>Interpolação com vários cifrões</h3>
+<p>Num texto com muitos <code>$</code> de verdade (preços em dólar, modelos de JSON), escrever <code>${'$'}</code> a cada cifrão cansa. Com <code>$$</code> antes das aspas, o template passa a precisar de <strong>dois</strong> cifrões (<code>$$preco</code>), e um <code>$</code> sozinho é só um cifrão:</p>
+
+<pre class="file" data-file="dolar.kt">fun main() {
+    val preco = 4.5
+    val texto = $$"O café custa $$preco (em US$, não)"
+    println(texto)
+    val json = $$"""{"produto": "café", "preco": $$preco, "moeda": "$"}"""
+    println(json)
+}
+</pre>
+
+<pre class="term">$ kotlinc dolar.kt -include-runtime -d dolar.jar
+$ java -jar dolar.jar
+O café custa 4.5 (em US$, não)
+{"produto": "café", "preco": 4.5, "moeda": "$"}
+</pre>
+
+<p>O <code>$$preco</code> virou <code>4.5</code>; o <code>US$</code> e o <code>"$"</code> ficaram como estavam. Funciona também nas <a href="strings-multilinha.html">strings de várias linhas</a> (<code>$$"""…"""</code>).</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e compare as duas linhas. Depois troque o <code>$$preco</code> da primeira por <code>$preco</code> (um cifrão só) e veja o que sai.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val preco = 4.5
+    println($$"O café custa $$preco (em US$, não)")
+    println("O café custa $preco (em US${'$'}, não)")
+}
+</pre>
+</div>
+
+<h3>Base64 na biblioteca padrão</h3>
+<p>A mesma versão deixou estáveis as funções de <strong>Base64</strong> (um jeito de escrever bytes só com letras, números, <code>+</code>, <code>/</code> e <code>=</code>, usado em e-mail e na web):</p>
+
+<pre class="file" data-file="base64.kt">import kotlin.io.encoding.Base64
+
+fun main() {
+    val codificado = Base64.encode("Padaria da Ana".encodeToByteArray())
+    println(codificado)
+    println(Base64.decode(codificado).decodeToString())
+}
+</pre>
+
+<pre class="term">$ kotlinc base64.kt -include-runtime -d base64.jar
+$ java -jar base64.jar
+UGFkYXJpYSBkYSBBbmE=
+Padaria da Ana
+</pre>
+
+<hr>
+
+<h2>3. Kotlin 2.3 e 2.5: o valor de retorno esquecido <span class="versao">Kotlin 2.5</span></h2>
+<p>O "What's new in Kotlin 2.3.0" (16 de dezembro de 2025) apresentou o <strong>verificador de valor de retorno não usado</strong>, ainda experimental. Na 2.5.0, ele ficou estável e <strong>ligado por padrão</strong> (no modo "check"). Ele avisa quando uma função devolve um resultado e o resultado é jogado fora:</p>
+
+<pre class="file" data-file="naousado.kt">fun main() {
+    val notas = mutableListOf(7, 5, 9)
+    notas.sorted()
+    println(notas)
+    val ordenadas = notas.sorted()
+    println(ordenadas)
+}
+</pre>
+
+<pre class="term">$ kotlinc naousado.kt -include-runtime -d naousado.jar
+naousado.kt:3:11: warning: unused return value of 'sorted'.
+    notas.sorted()
+          ^^^^^^
+$ java -jar naousado.jar
+[7, 5, 9]
+[5, 7, 9]
+</pre>
+
+<p>"Valor de retorno de <code>sorted</code> não usado." O <code>sorted()</code> não muda a lista: ele devolve uma <strong>cópia</strong> ordenada (veja <a href="listas-metodos.html">Métodos de Listas</a>). Na linha 3, a cópia foi feita e esquecida, e a lista continuou <code>[7, 5, 9]</code>. Na linha 5, a cópia foi guardada em <code>ordenadas</code>, sem aviso. Para ordenar a própria lista, o certo é <code>notas.sort()</code>. O mesmo aviso aparece no <code>+ bolo</code> sozinho de <a href="estilo.html#errado">Estilo de Código</a>.</p>
+
+<hr>
+
+<h2>4. Kotlin 2.4: contexto e campos de apoio <span class="versao">Kotlin 2.4</span></h2>
+<p>O "What's new in Kotlin 2.4.0" lista como estáveis os <strong>parâmetros de contexto</strong> (menos os "argumentos de contexto" e as referências de função, que continuam em teste) e os <strong>campos de apoio explícitos</strong>. Os dois são recursos mais avançados; aqui vai só uma amostra de cada.</p>
+
+<h3>Parâmetros de contexto</h3>
+<p>Uma função pode pedir algo "do ambiente" em vez de receber como argumento a cada chamada. Na padaria, toda venda precisa do caixa:</p>
+
+<pre class="file" data-file="contexto.kt">interface Caixa {
+    fun registrar(mensagem: String)
+}
+
+context(caixa: Caixa)
+fun vender(item: String, preco: Double) {
+    caixa.registrar("Vendido: $item por $preco")
+}
+
+fun main() {
+    val caixaDaPadaria = object : Caixa {
+        override fun registrar(mensagem: String) = println("[caixa] $mensagem")
+    }
+    with(caixaDaPadaria) {
+        vender("pão", 0.75)
+        vender("bolo", 12.0)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc contexto.kt -include-runtime -d contexto.jar
+$ java -jar contexto.jar
+[caixa] Vendido: pão por 0.75
+[caixa] Vendido: bolo por 12.0
+</pre>
+
+<dl class="anatomy">
+  <dt>context(caixa: Caixa)</dt><dd>"Esta função só pode ser chamada onde houver um <code>Caixa</code> à mão." O <code>caixa</code> é o nome pelo qual a função o usa. A palavra <code>context</code> é uma <a href="ref-palavras-reservadas.html">palavra reservada leve</a>.</dd>
+  <dt>with(caixaDaPadaria) { … }</dt><dd>Dentro do <code>with</code>, o caixa da padaria está "no ambiente", e as chamadas de <code>vender</code> o recebem sem que você o passe.</dd>
+</dl>
+
+<h3>Campos de apoio explícitos</h3>
+<p>Um padrão comum: por fora, a classe mostra uma <code>List</code> (só leitura); por dentro, guarda uma <code>MutableList</code>. Antes, isso pedia duas propriedades (veja <a href="propriedades.html">Propriedades</a>). Agora, a linha <code>field = …</code> diz o tipo de dentro:</p>
+
+<pre class="file" data-file="campo.kt">class Estoque {
+    val itens: List&lt;String&gt;
+        field = mutableListOf()
+
+    fun adicionar(item: String) {
+        itens.add(item)
+    }
+}
+
+fun main() {
+    val estoque = Estoque()
+    estoque.adicionar("pão")
+    estoque.adicionar("bolo")
+    println(estoque.itens)
+}
+</pre>
+
+<pre class="term">$ kotlinc campo.kt -include-runtime -d campo.jar
+$ java -jar campo.jar
+[pão, bolo]
+</pre>
+
+<p>Dentro da classe, <code>itens</code> é uma lista mutável, e o <code>add</code> funciona. Fora dela, é uma <code>List</code> comum: quem usa o estoque não consegue acrescentar nada por conta própria (veja em <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>5. Kotlin 2.5: desestruturação por nome, <code>TAU</code> e mais <span class="versao">Kotlin 2.5</span></h2>
+
+<h3>Desestruturação por nome</h3>
+<p>A <a href="data-class.html">desestruturação</a> <code>val (a, b) = item</code> separa as partes de um objeto <strong>pela posição</strong>: a primeira propriedade vai para <code>a</code>, a segunda para <code>b</code>, seja qual for o nome. Na 2.5.0 ficou estável (e é o padrão) a forma <strong>pelo nome</strong>, com o <code>val</code> dentro dos parênteses: <code>(val preco, val nome) = item</code>. Cada variável pega a propriedade com <strong>o mesmo nome</strong>, em qualquer ordem:</p>
+
+<pre class="file" data-file="nomes.kt">data class Item(val nome: String, val preco: Double)
+
+fun main() {
+    val item = Item("pão", 0.75)
+    val (a, b) = item
+    println("Por posição: $a, $b")
+    (val preco, val nome) = item
+    println("Por nome: $nome custa $preco")
+}
+</pre>
+
+<pre class="term">$ kotlinc nomes.kt -include-runtime -d nomes.jar
+$ java -jar nomes.jar
+Por posição: pão, 0.75
+Por nome: pão custa 0.75
+</pre>
+
+<p>Na linha de baixo, o <code>preco</code> veio primeiro nos parênteses, mas recebeu o preço, porque o nome bate. Com a forma por posição, se alguém mudar a ordem das propriedades da classe, as variáveis podem receber os valores trocados; com a forma por nome, cada uma continua com a sua.</p>
+
+<h3>A constante <code>TAU</code></h3>
+<p>O <code>kotlin.math</code> ganhou o <code>TAU</code>, que vale 2 × π (uma volta inteira, em radianos):</p>
+
+<pre class="file" data-file="novo.kt">import kotlin.math.TAU
+
+fun main() {
+    println(TAU)
+}
+</pre>
+
+<pre class="term">$ kotlinc novo.kt -include-runtime -d novo.jar
+$ java -jar novo.jar
+6.283185307179586
+</pre>
+
+<h3>Experimental: <code>onTrue</code> e <code>ifOrNull</code></h3>
+<div class="warning">
+<strong>Experimental</strong>
+<p>Estas funções são experimentais na 2.5.0: podem mudar ou sumir numa versão futura. Para usá-las, o código precisa de <code>@OptIn(ExperimentalStdlibApi::class)</code> (ou o compilador, da opção <code>-opt-in=kotlin.ExperimentalStdlibApi</code>).</p>
+</div>
+
+<pre class="file" data-file="ontrue.kt">@OptIn(ExperimentalStdlibApi::class)
+fun main() {
+    val sabores = mutableSetOf("cenoura", "fubá")
+    val entrou = sabores.add("milho").onTrue {
+        println("Sabor novo!")
+    }
+    println(entrou)
+    val mensagem = ifOrNull("milho" in sabores) { "Tem bolo de milho" }
+    println(mensagem)
+    println(ifOrNull("chocolate" in sabores) { "Tem bolo de chocolate" })
+}
+</pre>
+
+<pre class="term">$ kotlinc ontrue.kt -include-runtime -d ontrue.jar
+$ java -jar ontrue.jar
+Sabor novo!
+true
+Tem bolo de milho
+null
+</pre>
+
+<dl class="anatomy">
+  <dt>@OptIn(ExperimentalStdlibApi::class)</dt><dd>"Eu sei que isto é experimental e quero usar." Sem ela, o código não compila (veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>.onTrue { … }</dt><dd>Roda o bloco se o <code>Boolean</code> for <code>true</code> e devolve o próprio <code>Boolean</code>. O <code>add</code> de um conjunto devolve <code>true</code> quando o item era novo. (Existe também o <code>onFalse</code>.)</dd>
+  <dt>ifOrNull(condição) { … }</dt><dd>Se a condição for verdadeira, roda o bloco e devolve o resultado; se for falsa, devolve <code>null</code> sem rodar o bloco. Não tem chocolate, então saiu <code>null</code>.</dd>
+</dl>
+
+<h3>Experimental: <code>companion { }</code> e outros</h3>
+<p>A 2.5.0 trouxe ainda, como experimentais, os <strong>blocos e extensões <code>companion</code></strong> (membros acessados pelo nome da classe, sem um <code>companion object</code>), as <strong>classes de valor completas</strong> (uma <code>value class</code> com várias propriedades, ligada pela opção <code>-Xfull-value-classes</code>) e verificações de igualdade mais rígidas para data classes e enums (<code>-Xstrict-equality-for-structural-classes</code>). Elas exigem uma opção do compilador que começa com <code>-X</code>, que é o sinal de "sem garantia". O bloco <code>companion</code>, por exemplo:</p>
+
+<pre class="file" data-file="companion.kt">data class Preco(val centavos: Int) {
+    companion {
+        val ZERO: Preco get() = Preco(0)
+    }
+}
+
+fun main() {
+    println(Preco.ZERO)
+}
+</pre>
+
+<pre class="term">$ kotlinc -Xcompanion-blocks companion.kt -include-runtime -d companion.jar
+$ java -jar companion.jar
+Preco(centavos=0)
+</pre>
+
+<p>Fora da linguagem, a novidade maior da 2.5.0 é o <strong>Kotlin/Wasm estável</strong>, para programas na web (veja <a href="multiplataforma.html">Kotlin Multiplatform</a>).</p>
+
+<hr>
+
+<h2 id="formas">Estável ou experimental?</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Recurso</th><th>Situação na 2.5.0</th><th>Precisa de algo para usar?</th></tr>
+<tr><td>Guardas no <code>when</code> (<code>is X if …</code>)</td><td>estável desde a 2.2</td><td>não</td></tr>
+<tr><td><code>break</code>/<code>continue</code> em lambdas <code>inline</code></td><td>estável desde a 2.2</td><td>não</td></tr>
+<tr><td>Interpolação com <code>$$</code></td><td>estável desde a 2.2</td><td>não</td></tr>
+<tr><td><code>Base64</code></td><td>estável desde a 2.2</td><td>não (só o <code>import</code>)</td></tr>
+<tr><td>Parâmetros de contexto (<code>context(…)</code>)</td><td>estável desde a 2.4 (menos argumentos de contexto e referências)</td><td>não</td></tr>
+<tr><td>Campos de apoio explícitos (<code>field = …</code>)</td><td>estável desde a 2.4</td><td>não</td></tr>
+<tr><td>Aviso de valor de retorno não usado</td><td>estável e ligado por padrão na 2.5</td><td>não</td></tr>
+<tr><td>Desestruturação por nome (<code>(val a, val b) = x</code>)</td><td>estável e padrão na 2.5</td><td>não</td></tr>
+<tr><td><code>kotlin.math.TAU</code></td><td>novo na 2.5</td><td>não (só o <code>import</code>)</td></tr>
+<tr><td><code>onTrue</code>, <code>onFalse</code>, <code>ifOrNull</code></td><td>experimental</td><td><code>@OptIn(ExperimentalStdlibApi::class)</code></td></tr>
+<tr><td><code>companion { }</code> e extensões <code>companion</code></td><td>experimental</td><td><code>-Xcompanion-blocks</code> (ou <code>-Xcompanion-blocks-and-extensions</code>)</td></tr>
+<tr><td>Classes de valor completas</td><td>experimental</td><td><code>-Xfull-value-classes</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Usar o experimental sem pedir</strong>
+<pre class="file" data-file="ontrue2.kt">fun main() {
+    val sabores = mutableSetOf("cenoura", "fubá")
+    sabores.add("milho").onTrue { println("Sabor novo!") }
+}
+</pre>
+<pre class="term">$ kotlinc ontrue2.kt -include-runtime -d ontrue2.jar
+ontrue2.kt:3:26: error: this declaration needs opt-in. Its usage must be marked with '@kotlin.ExperimentalStdlibApi' or '@OptIn(kotlin.ExperimentalStdlibApi::class)'
+    sabores.add("milho").onTrue { println("Sabor novo!") }
+                         ^^^^^^
+</pre>
+<p>"Esta declaração precisa de <em>opt-in</em> (de você pedir por ela). O uso tem de ser marcado com <code>@kotlin.ExperimentalStdlibApi</code> ou <code>@OptIn(kotlin.ExperimentalStdlibApi::class)</code>." <strong>Como consertar:</strong> ponha <code>@OptIn(ExperimentalStdlibApi::class)</code> antes do <code>fun main()</code>, sabendo que a função pode mudar numa versão futura.</p>
+</div>
+
+<div class="cenario">
+<strong>Um recurso da linguagem que pede opção</strong>
+<pre class="term">$ kotlinc companion.kt -include-runtime -d companion.jar
+companion.kt:2:5: error: the feature "companion blocks" is experimental and should be enabled explicitly. This can be done by supplying the compiler argument '-Xcompanion-blocks', but note that no stability guarantees are provided.
+    companion {
+    ^^^^^^^^^
+companion.kt:8:19: error: the feature "companion blocks" is experimental and should be enabled explicitly. This can be done by supplying the compiler argument '-Xcompanion-blocks', but note that no stability guarantees are provided.
+    println(Preco.ZERO)
+                  ^^^^
+</pre>
+<p>"O recurso <em>companion blocks</em> é experimental e precisa ser ligado de propósito, com a opção <code>-Xcompanion-blocks</code>; mas não há garantia de estabilidade." O erro aparece duas vezes: onde o bloco foi declarado e onde ele foi usado. <strong>Como consertar:</strong> a opção na linha de comando (como na seção 5) ou, num projeto Gradle, em <code>freeCompilerArgs</code>. Ou, para algo estável, use um <a href="companion.html">companion object</a>.</p>
+</div>
+
+<div class="cenario">
+<strong>O campo de dentro não é visto de fora</strong>
+<pre class="file" data-file="campo2.kt">class Estoque {
+    val itens: List&lt;String&gt;
+        field = mutableListOf()
+}
+
+fun main() {
+    val estoque = Estoque()
+    estoque.itens.add("pão")
+}
+</pre>
+<pre class="term">$ kotlinc campo2.kt -include-runtime -d campo2.jar
+campo2.kt:8:19: error: unresolved reference 'add' on receiver of type 'List&lt;String&gt;'.
+    estoque.itens.add("pão")
+                  ^^^
+</pre>
+<p>"Referência <code>add</code> não resolvida num receptor de tipo <code>List&lt;String&gt;</code>." É o campo de apoio explícito funcionando: fora da classe, <code>itens</code> é uma <code>List</code>, que não tem <code>add</code>. <strong>Como consertar:</strong> acrescente pelo caminho que a classe oferece (<code>estoque.adicionar("pão")</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>Desestruturação por nome com um nome que não existe</strong>
+<pre class="file" data-file="nomes2.kt">data class Item(val nome: String, val preco: Double)
+
+fun main() {
+    val item = Item("pão", 0.75)
+    (val valor, val nome) = item
+    println(valor)
+}
+</pre>
+<pre class="term">$ kotlinc nomes2.kt -include-runtime -d nomes2.jar
+nomes2.kt:5:10: error: unresolved reference 'valor' for name-based destructuring on receiver of type 'Item'. To use positional destructuring, use the 'val [...] = ...' syntax.
+    (val valor, val nome) = item
+         ^^^^^
+</pre>
+<p>"Referência <code>valor</code> não resolvida para a desestruturação por nome no tipo <code>Item</code>. Para desestruturar pela posição, use a forma <code>val [...] = ...</code>." A <code>Item</code> não tem uma propriedade <code>valor</code>, tem <code>preco</code>. <strong>Como consertar:</strong> use o nome da propriedade, <code>(val preco, val nome) = item</code>, ou a forma por posição, <code>val (valor, nome) = item</code>, se você quer escolher outros nomes.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th><th>Desde</th></tr>
+<tr><td><code>is Pao if pedido.quantidade &gt;= 10 -&gt;</code></td><td>Ramo do <code>when</code> com uma condição a mais</td><td>2.2</td></tr>
+<tr><td><code>x ?: run { …; continue }</code></td><td><code>continue</code>/<code>break</code> dentro de lambda <code>inline</code></td><td>2.2</td></tr>
+<tr><td><code>$$"US$ $$preco"</code></td><td>Template com <code>$$</code>; o <code>$</code> sozinho é literal</td><td>2.2</td></tr>
+<tr><td><code>Base64.encode(bytes)</code>, <code>Base64.decode(texto)</code></td><td>Codifica e decodifica Base64 (<code>kotlin.io.encoding</code>)</td><td>2.2</td></tr>
+<tr><td><code>context(caixa: Caixa) fun …</code></td><td>Função que recebe um valor do ambiente</td><td>2.4</td></tr>
+<tr><td><code>val itens: List&lt;String&gt;</code> + <code>field = mutableListOf()</code></td><td>Tipo de fora e tipo de dentro diferentes</td><td>2.4</td></tr>
+<tr><td><code>warning: unused return value of 'sorted'</code></td><td>Aviso de resultado jogado fora</td><td>2.5 (padrão)</td></tr>
+<tr><td><code>(val preco, val nome) = item</code></td><td>Desestruturação pelo nome</td><td>2.5</td></tr>
+<tr><td><code>kotlin.math.TAU</code></td><td>2 × π</td><td>2.5</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O texto com cifrão</h3>
+<p>Com <code>val total = 10</code>, o que mostra <code>println($$"Total: $$total (US$)")</code>?</p>
+<div class="ex-code"><input data-answer="Total: 10 (US$)" aria-label="saída"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A anotação do experimental</h3>
+<p>Complete para poder usar o <code>ifOrNull</code>:</p>
+<div class="ex-code">@<input data-answer="OptIn" aria-label="anotação">(ExperimentalStdlibApi::class)</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. O que o Kotlin 2.5.0 faz com a linha <code>notas.sorted()</code> sozinha (sem guardar o resultado)?</p>
+<label><input type="radio" name="q3"> Ordena a lista <code>notas</code></label>
+<label><input type="radio" name="q3"> Compila com o aviso <code>unused return value of 'sorted'</code>, e a lista não muda</label>
+<label><input type="radio" name="q3"> Dá erro de compilação</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. Com <code>data class Item(val nome: String, val preco: Double)</code>, o que fica em <code>preco</code> depois de <code>(val preco, val nome) = Item("pão", 0.75)</code>?</p>
+<label><input type="radio" name="q4"> <code>0.75</code></label>
+<label><input type="radio" name="q4"> <code>"pão"</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<h3>Missão final: desestruture pelo nome</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:pão custa 0.75;;src:\(val preco,\s*val nome\)|\(val nome,\s*val preco\)">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: a <code>Item</code> não tem uma propriedade <code>valor</code>. Troque <code>valor</code> por <code>preco</code> (o nome da propriedade) nas duas linhas, para a saída ser <code>pão custa 0.75</code>.</p>
+<pre class="script" data-file="main.kt">data class Item(val nome: String, val preco: Double)
+
+fun main() {
+    val item = Item("pão", 0.75)
+    (val valor, val nome) = item
+    println("$nome custa $valor")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Item(val nome: String, val preco: Double)
+
+fun main() {
+    val item = Item("pão", 0.75)
+    (val preco, val nome) = item
+    println("$nome custa $preco")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><strong>2.0</strong>: o compilador K2 estável.</li>
+  <li><strong>2.2</strong>: guardas no <code>when</code> (<code>is X if …</code>), <code>break</code> e <code>continue</code> em lambdas <code>inline</code>, templates com <code>$$</code> e o <code>Base64</code> estáveis.</li>
+  <li><strong>2.4</strong>: parâmetros de contexto (<code>context(…)</code>) e campos de apoio explícitos (<code>field = …</code>) estáveis.</li>
+  <li><strong>2.5</strong>: o aviso de valor de retorno não usado ligado por padrão, a desestruturação por nome (<code>(val preco, val nome) = item</code>), o <code>TAU</code> e o Kotlin/Wasm estável.</li>
+  <li>Experimental pede licença: <code>@OptIn(…)</code> para funções da biblioteca, opções <code>-X…</code> para recursos da linguagem. O <code>kotlinc</code> recusa sem elas, com uma mensagem que diz o que falta.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
