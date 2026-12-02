@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto: Jogo de Adivinhação — readln, while, when e Random | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem nunca programou: um jogo de adivinhação no terminal, com readln, toInt, while, when sem argumento para as dicas, um contador de tentativas, o sorteio com kotlin.random.Random (com e sem semente), toIntOrNull, continue e break para um jogo à prova de erros com limite de tentativas, e os erros reais do Kotlin 2.5 e do Java (NumberFormatException, ReadAfterEOFException, Random sem import).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Projeto: Jogo de Adivinhação</span></h1>
+
+<p class="intro">Hora de juntar as peças num programa de verdade. O computador pensa num número de 1 a 100, e o jogador tenta adivinhar. A cada palpite, o computador dá uma dica ("é maior!", "é menor!") e, no fim, diz em quantas tentativas o jogador acertou. Você vai construir o jogo em <strong>cinco versões</strong>, cada uma com uma novidade só: um palpite, depois muitos, depois o contador, depois o sorteio, e por fim um jogo que não quebra quando o jogador digita bobagem. Cada versão roda no terminal da Ana e na caixa "Experimente".</p>
+
+<div class="note">
+<strong>Você vai usar</strong>
+<ul>
+  <li><code>readln()</code> e <code>toInt()</code> para ler o palpite (<a href="readln.html">Lendo o Teclado</a>).</li>
+  <li><code>if</code>, <code>when</code> sem argumento e <code>while</code> (<a href="when-avancado.html">when avançado</a>, <a href="while.html">while e do-while</a>).</li>
+  <li>Um contador com <code>tentativas++</code>.</li>
+  <li><code>Random</code> de <code>kotlin.random</code>: o sorteio de verdade e o sorteio com <strong>semente</strong>, que sai sempre igual.</li>
+  <li><code>toIntOrNull()</code>, <code>continue</code> e <code>break</code> para o jogo à prova de erros (<a href="break-continue.html">break e continue</a>).</li>
+</ul>
+</div>
+
+<p>Todas as versões rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), num terminal de verdade, com a Ana digitando os palpites. As linhas depois de cada pergunta (<code>Seu palpite: 50</code>) são o que ela digitou.</p>
+
+<hr>
+
+<h2>O plano</h2>
+<ol class="passo">
+  <li><strong>Versão 1:</strong> um número fixo (42) e um palpite só: acertou ou errou.</li>
+  <li><strong>Versão 2:</strong> repetir até acertar, com dicas.</li>
+  <li><strong>Versão 3:</strong> contar as tentativas.</li>
+  <li><strong>Versão 4:</strong> sortear o número.</li>
+  <li><strong>Versão 5:</strong> aguentar palpites inválidos e limitar o número de tentativas.</li>
+</ol>
+<p>Começar com o número fixo é de propósito: assim você sabe a resposta e consegue testar cada versão. O sorteio fica para quando o resto estiver funcionando.</p>
+
+<hr>
+
+<h2>Versão 1: um palpite só</h2>
+
+<pre class="file" data-file="palpite1.kt">fun main() {
+    val segredo = 42
+    print("Adivinhe o número (1 a 100): ")
+    val palpite = readln().toInt()
+    if (palpite == segredo) {
+        println("Acertou!")
+    } else {
+        println("Errou! O número era $segredo.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc palpite1.kt -include-runtime -d palpite1.jar
+$ java -jar palpite1.jar
+Adivinhe o número (1 a 100): 42
+Acertou!
+$ java -jar palpite1.jar
+Adivinhe o número (1 a 100): 50
+Errou! O número era 42.
+</pre>
+
+<dl class="anatomy">
+  <dt>val segredo = 42</dt><dd>O número escondido. Por enquanto, fixo.</dd>
+  <dt>print("Adivinhe o número (1 a 100): ")</dt><dd><code>print</code>, sem "ln": o cursor fica na mesma linha, e o que a Ana digita aparece logo depois da pergunta.</dd>
+  <dt>readln().toInt()</dt><dd>Lê a linha digitada (um texto, como <code>"42"</code>) e converte em número. Sem o <code>toInt()</code>, a comparação com <code>segredo</code> nem compilaria: texto não é número.</dd>
+  <dt>if (palpite == segredo)</dt><dd>Acertou ou errou: duas saídas, um <code>if</code> e um <code>else</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-stdin="50" data-goal="out:Errou! O número era 42.">
+<p class="try-task"><strong>Missão:</strong> o jogo só fala quando o jogador acerta. Acrescente um <code>else</code> que mostre <code>Errou! O número era $segredo.</code> (A caixa já "digita" o palpite 50.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segredo = 42
+    print("Adivinhe o número (1 a 100): ")
+    val palpite = readln().toInt()
+    if (palpite == segredo) {
+        println("Acertou!")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val segredo = 42
+    print("Adivinhe o número (1 a 100): ")
+    val palpite = readln().toInt()
+    if (palpite == segredo) {
+        println("Acertou!")
+    } else {
+        println("Errou! O número era $segredo.")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 2: repetir até acertar, com dicas</h2>
+<p>Um palpite só é injusto. Agora o jogo repete <strong>enquanto</strong> o palpite for diferente do segredo, e a cada erro diz para que lado ir:</p>
+
+<pre class="file" data-file="palpite2.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou!")
+        }
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc palpite2.kt -include-runtime -d palpite2.jar
+$ java -jar palpite2.jar
+Seu palpite: 50
+É menor!
+Seu palpite: 25
+É maior!
+Seu palpite: 37
+É maior!
+Seu palpite: 42
+Acertou!
+</pre>
+
+<dl class="anatomy">
+  <dt>var palpite = 0</dt><dd>Criado <strong>antes</strong> do laço, com um valor que nunca é o segredo, para a primeira pergunta do <code>while</code> dar <code>true</code>. É <code>var</code>, porque muda a cada palpite.</dd>
+  <dt>while (palpite != segredo)</dt><dd>"Enquanto não acertar". Quando o palpite for 42, a condição vira <code>false</code> e o jogo termina.</dd>
+  <dt>palpite = readln().toInt()</dt><dd>Sem <code>val</code> na frente: não é uma variável nova, é a mesma <code>palpite</code> recebendo o novo valor. É esta linha que muda a condição do <code>while</code>.</dd>
+  <dt>when { … }</dt><dd>Um <code>when</code> sem argumento, com três perguntas. Só o primeiro ramo verdadeiro roda. O <code>else</code> só sobra quando o palpite não é menor nem maior: é igual.</dd>
+</dl>
+
+<p>Repare na estratégia da Ana: sempre o meio do que sobrou (50, depois 25, depois 37). Com essa tática, de 1 a 100, nunca são precisos mais que 7 palpites.</p>
+
+<div class="trykotlin" data-stdin="50\n25\n37\n42" data-goal="out:É menor!">
+<p class="try-task"><strong>Missão:</strong> o <code>when</code> esqueceu a dica "É menor!": com o palpite 50, o jogo diz "Acertou!" sem ter acertado. Acrescente o ramo <code>palpite &gt; segredo -&gt; println("É menor!")</code> antes do <code>else</code>. (A caixa "digita" 50, 25, 37 e 42.)</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            else -&gt; println("Acertou!")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou!")
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 3: contando as tentativas</h2>
+<p>Todo jogo tem placar. Um contador que começa em 0 e ganha 1 a cada palpite:</p>
+
+<pre class="file" data-file="palpite3.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc palpite3.kt -include-runtime -d palpite3.jar
+$ java -jar palpite3.jar
+Seu palpite: 50
+É menor!
+Seu palpite: 25
+É maior!
+Seu palpite: 37
+É maior!
+Seu palpite: 42
+Acertou em 4 tentativas!
+</pre>
+
+<p>O <code>tentativas++</code> fica logo depois da leitura: todo palpite conta, certo ou errado. O contador é criado <strong>fora</strong> do laço; dentro, ele voltaria a zero em toda volta.</p>
+
+<div class="trykotlin" data-stdin="50\n25\n37\n42" data-goal="out:Acertou em 4 tentativas!">
+<p class="try-task"><strong>Missão:</strong> acrescente o contador: <code>var tentativas = 0</code> antes do laço, <code>tentativas++</code> depois do <code>readln</code>, e troque o <code>"Acertou!"</code> por <code>"Acertou em $tentativas tentativas!"</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou!")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 4: o número sorteado</h2>
+<p>Com o 42 fixo, quem jogou uma vez sabe a resposta. Hora de o computador sortear. O Kotlin tem a classe <code>Random</code> ("aleatório"), no pacote <code>kotlin.random</code>, que precisa de um <code>import</code> no topo do arquivo (mais sobre <code>import</code> em <a href="pacotes.html">Pacotes e import</a>):</p>
+
+<pre class="file" data-file="sorteio.kt">import kotlin.random.Random
+
+fun main() {
+    println(Random.nextInt(1, 101))
+    println(Random.nextInt(1, 101))
+    println((1..100).random())
+}
+</pre>
+
+<pre class="term">$ kotlinc sorteio.kt -include-runtime -d sorteio.jar
+$ java -jar sorteio.jar
+66
+43
+20
+$ java -jar sorteio.jar
+14
+82
+47
+</pre>
+
+<dl class="anatomy">
+  <dt>import kotlin.random.Random</dt><dd>"Traga a classe <code>Random</code> do pacote <code>kotlin.random</code>". O <code>println</code> e o <code>readln</code> não precisam disso porque vêm de pacotes que o Kotlin já traz sozinho; o <code>kotlin.random</code> não está entre eles.</dd>
+  <dt>Random.nextInt(1, 101)</dt><dd>"O próximo inteiro aleatório de 1 até <strong>antes</strong> de 101": de 1 a 100. O segundo número fica de fora, como no <code>..&lt;</code> dos <a href="intervalos.html">intervalos</a>. Um erro comum é escrever <code>nextInt(1, 100)</code> e nunca sortear o 100.</dd>
+  <dt>(1..100).random()</dt><dd>Outro jeito: "um valor aleatório deste intervalo". Aqui o 100 entra, porque <code>1..100</code> inclui as duas pontas.</dd>
+  <dt>66 43 20, depois 14 82 47</dt><dd>Cada vez que o programa roda, os números mudam. No seu computador, vão sair outros.</dd>
+</dl>
+
+<h3>A semente: um sorteio que sai sempre igual</h3>
+<p>Números que mudam toda vez são ótimos para jogar, mas péssimos para testar: como conferir se o jogo funciona, se você não sabe o segredo? Para isso, crie um <code>Random</code> com uma <strong>semente</strong> (em inglês, <em>seed</em>): um número que define toda a sequência de sorteios. Mesma semente, mesma sequência, em qualquer computador:</p>
+
+<pre class="file" data-file="semente.kt">import kotlin.random.Random
+
+fun main() {
+    val gerador = Random(2026)
+    println(gerador.nextInt(1, 101))
+    println(gerador.nextInt(1, 101))
+    println(gerador.nextInt(1, 101))
+    val outro = Random(2026)
+    println(outro.nextInt(1, 101))
+    println((1..100).random(Random(2026)))
+    println(Random(42).nextInt(1, 101))
+    println(Random(7).nextInt(1, 101))
+}
+</pre>
+
+<pre class="term">$ kotlinc semente.kt -include-runtime -d semente.jar
+$ java -jar semente.jar
+68
+9
+74
+68
+68
+34
+87
+</pre>
+
+<dl class="anatomy">
+  <dt>Random(2026)</dt><dd>Um gerador com a semente 2026. Os sorteios dele parecem aleatórios (68, 9, 74), mas serão <strong>esses</strong>, nessa ordem, toda vez.</dd>
+  <dt>outro = Random(2026) → 68</dt><dd>Outro gerador com a mesma semente começa do mesmo lugar: 68 de novo.</dd>
+  <dt>(1..100).random(Random(2026)) → 68</dt><dd>O <code>random()</code> do intervalo também aceita um gerador.</dd>
+  <dt>Random(42) → 34, Random(7) → 87</dt><dd>Outra semente, outra sequência.</dd>
+</dl>
+
+<p>A versão 4 usa a semente 2026, e por isso o segredo é sempre 68:</p>
+
+<pre class="file" data-file="palpite4.kt">import kotlin.random.Random
+
+fun main() {
+    val gerador = Random(2026)
+    val segredo = gerador.nextInt(1, 101)
+    println("Pensei num número de 1 a 100.")
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc palpite4.kt -include-runtime -d palpite4.jar
+$ java -jar palpite4.jar
+Pensei num número de 1 a 100.
+Seu palpite: 50
+É maior!
+Seu palpite: 75
+É menor!
+Seu palpite: 62
+É maior!
+Seu palpite: 68
+Acertou em 4 tentativas!
+</pre>
+
+<div class="tip">
+<strong>Para jogar de verdade</strong>
+<p>Quando o jogo estiver pronto, troque <code>val segredo = gerador.nextInt(1, 101)</code> por <code>val segredo = Random.nextInt(1, 101)</code> (sem semente). A cada partida, um número novo. As caixas desta página usam a semente para que a missão tenha uma resposta certa.</p>
+</div>
+
+<div class="trykotlin" data-stdin="50\n75\n62\n68" data-goal="out:Acertou em 4 tentativas!;;src:Random\(">
+<p class="try-task"><strong>Missão:</strong> troque o <code>42</code> fixo pelo sorteio com semente: acrescente <code>import kotlin.random.Random</code> na primeira linha e escreva <code>val segredo = Random(2026).nextInt(1, 101)</code>. A caixa "digita" 50, 75, 62 e 68, e o jogo deve terminar com <code>Acertou em 4 tentativas!</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val segredo = 42
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.random.Random
+
+fun main() {
+    val segredo = Random(2026).nextInt(1, 101)
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado: o jogador que não digita número</h2>
+<p>Até aqui, a Ana só digitou números. Jogadores de verdade digitam qualquer coisa:</p>
+
+<div class="cenario">
+<strong>Um texto no lugar do número: <code>NumberFormatException</code></strong>
+<pre class="term">$ java -jar palpite1.jar
+Adivinhe o número (1 a 100): abc
+Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Palpite1Kt.main(palpite1.kt:4)
+	at Palpite1Kt.main(palpite1.kt)
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.lang.NumberFormatException: For input string: "abc"</dt><dd>"Erro de formato de número, para o texto <code>"abc"</code>": o <code>toInt()</code> não sabe transformar "abc" em número e lança uma exceção. O jogo inteiro para.</dd>
+  <dt>at java.base/java.lang.Integer.parseInt(…)</dt><dd>As três primeiras linhas <code>at</code> são de dentro do Java: o <code>toInt()</code> do Kotlin usa o <code>Integer.parseInt</code> do Java.</dd>
+  <dt>at Palpite1Kt.main(palpite1.kt:4)</dt><dd>A primeira linha do <strong>seu</strong> código: linha 4, o <code>readln().toInt()</code>.</dd>
+  <dt>echo $? → 1</dt><dd>Exceção não tratada: código de saída 1.</dd>
+</dl>
+</div>
+
+<div class="cenario">
+<strong>Só apertou Enter</strong>
+<pre class="term">$ java -jar palpite1.jar
+Adivinhe o número (1 a 100):
+Exception in thread "main" java.lang.NumberFormatException: For input string: ""
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:542)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at Palpite1Kt.main(palpite1.kt:4)
+	at Palpite1Kt.main(palpite1.kt)
+</pre>
+<p>Um Enter sem nada antes é uma linha vazia: o <code>readln()</code> devolve <code>""</code>, e um texto vazio também não é número (<code>For input string: ""</code>).</p>
+</div>
+
+<div class="cenario">
+<strong>A entrada acabou: <code>ReadAfterEOFException</code></strong>
+<p>Se não houver mais nada para ler (o jogador apertou <kbd>Ctrl</kbd>+<kbd>D</kbd>, que no terminal quer dizer "fim da entrada", ou a entrada veio de um arquivo vazio), o próprio <code>readln()</code> falha. O <code>&lt; /dev/null</code> abaixo dá ao programa uma entrada vazia:</p>
+<pre class="term">$ java -jar palpite1.jar &lt; /dev/null
+Adivinhe o número (1 a 100): Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at Palpite1Kt.main(palpite1.kt:4)
+	at Palpite1Kt.main(palpite1.kt)
+$ echo $?
+1
+</pre>
+<p>"<abbr title="End Of File">EOF</abbr> (fim do arquivo) já foi alcançado": não há linha para ler. A mensagem saiu colada na pergunta, porque ninguém digitou nada (nem o Enter). Para tratar esse caso, existe o <code>readlnOrNull()</code>, que devolve <code>null</code> em vez de lançar a exceção (<a href="readln.html">Lendo o Teclado</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import</code></strong>
+<pre class="file" data-file="semimport.kt">fun main() {
+    val segredo = Random(2026).nextInt(1, 101)
+    println(segredo)
+}
+</pre>
+<pre class="term">$ kotlinc semimport.kt -include-runtime -d semimport.jar
+semimport.kt:2:19: error: unresolved reference 'Random'.
+    val segredo = Random(2026).nextInt(1, 101)
+                  ^^^^^^
+</pre>
+<p>"Não sei o que é <code>Random</code>." Sem o <code>import kotlin.random.Random</code> no topo, o nome não é conhecido. <strong>Como consertar:</strong> acrescente o <code>import</code> na primeira linha do arquivo.</p>
+</div>
+
+<hr>
+
+<h2>Versão 5: à prova de erros, com limite</h2>
+<p>A versão final troca o <code>toInt()</code> pelo <code>toIntOrNull()</code>, que devolve <code>null</code> em vez de lançar exceção (<a href="conversao.html">Conversão de Tipos</a>), não conta palpite inválido e dá 7 chances ao jogador:</p>
+
+<pre class="file" data-file="palpite5.kt">import kotlin.random.Random
+
+fun main() {
+    val segredo = Random(2026).nextInt(1, 101)
+    val limite = 7
+    var tentativas = 0
+    var acertou = false
+    println("Pensei num número de 1 a 100. Você tem $limite tentativas.")
+    while (tentativas &lt; limite) {
+        print("Palpite ${tentativas + 1}: ")
+        val palpite = readln().trim().toIntOrNull()
+        if (palpite == null || palpite !in 1..100) {
+            println("Digite um número inteiro de 1 a 100.")
+            continue
+        }
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; {
+                acertou = true
+                break
+            }
+        }
+    }
+    if (acertou) {
+        println("Acertou em $tentativas tentativas!")
+    } else {
+        println("Suas tentativas acabaram. O número era $segredo.")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc palpite5.kt -include-runtime -d palpite5.jar
+$ java -jar palpite5.jar
+Pensei num número de 1 a 100. Você tem 7 tentativas.
+Palpite 1: abc
+Digite um número inteiro de 1 a 100.
+Palpite 1: 150
+Digite um número inteiro de 1 a 100.
+Palpite 1: 50
+É maior!
+Palpite 2: 75
+É menor!
+Palpite 3: 62
+É maior!
+Palpite 4: 68
+Acertou em 4 tentativas!
+</pre>
+
+<dl class="anatomy">
+  <dt>while (tentativas &lt; limite)</dt><dd>A condição mudou: agora o laço para quando as 7 chances acabarem. O acerto sai do laço pelo <code>break</code>.</dd>
+  <dt>readln().trim().toIntOrNull()</dt><dd>O <code>trim()</code> tira espaços sobrando (<code>" 50 "</code> vira <code>"50"</code>); o <code>toIntOrNull()</code> dá o número ou <code>null</code>. O <code>palpite</code> é um <code>Int?</code>.</dd>
+  <dt>if (palpite == null || palpite !in 1..100) { … continue }</dt><dd>Palpite inválido (não é número, ou está fora de 1..100): avisa e pula para a próxima volta, <strong>sem</strong> contar a tentativa. Por isso "abc" e "150" não gastaram chances: o jogo perguntou "Palpite 1" de novo.</dd>
+  <dt>palpite &lt; segredo</dt><dd>Depois do <code>if</code> com <code>continue</code>, o Kotlin sabe que o <code>palpite</code> não é <code>null</code> (senão o programa teria pulado), e deixa comparar sem <code>?</code>. É o <em>smart cast</em> (<a href="is-as.html">is, as e Smart Cast</a>).</dd>
+  <dt>else -&gt; { acertou = true; break }</dt><dd>O <code>break</code> dentro do <code>when</code> sai do <code>while</code>. A variável <code>acertou</code> conta, depois do laço, <strong>por que</strong> ele terminou.</dd>
+</dl>
+
+<p>E quando as chances acabam:</p>
+
+<pre class="term">$ java -jar palpite5.jar
+Pensei num número de 1 a 100. Você tem 7 tentativas.
+Palpite 1: 1
+É maior!
+Palpite 2: 2
+É maior!
+Palpite 3: 3
+É maior!
+Palpite 4: 4
+É maior!
+Palpite 5: 5
+É maior!
+Palpite 6: 6
+É maior!
+Palpite 7: 7
+É maior!
+Suas tentativas acabaram. O número era 68.
+</pre>
+
+<hr>
+
+<h2>Ideias para continuar</h2>
+<ul>
+  <li>Perguntar "Jogar de novo? (s/n)" no fim e repetir a partida inteira com um <code>do-while</code>.</li>
+  <li>Avisar quando o palpite está "quente" (a menos de 5 do segredo), com mais um ramo no <code>when</code>.</li>
+  <li>Guardar o recorde (o menor número de tentativas) entre as partidas.</li>
+  <li>Separar o jogo em <a href="funcoes.html">funções</a>: <code>lerPalpite()</code>, <code>darDica(palpite, segredo)</code>.</li>
+</ul>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. A faixa do sorteio</h3>
+<p>Complete para sortear de 1 a 6, como um dado:</p>
+<div class="ex-code">val dado = Random.nextInt(1, <input data-answer="7" aria-label="fim do sorteio">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Converter sem quebrar</h3>
+<p>Que função converte o texto em <code>Int</code> e devolve <code>null</code> quando não é número?</p>
+<div class="ex-code">val palpite = readln().<input data-answer="toIntOrNull()" aria-label="função de conversão"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A semente</h3>
+<p>No lab, <code>Random(2026).nextInt(1, 101)</code> deu 68. Que número dá <code>Random(2026).nextInt(1, 101)</code> rodando de novo, amanhã?</p>
+<div class="ex-code"><input data-answer="68" aria-label="número sorteado"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Na versão 5, por que o "abc" não gastou uma tentativa?</p>
+<label><input type="radio" name="q4"> Porque o <code>toIntOrNull()</code> transforma "abc" em 0</label>
+<label><input type="radio" name="q4"> Porque o <code>continue</code> pula para a próxima volta antes do <code>tentativas++</code></label>
+<label><input type="radio" name="q4"> Porque o <code>break</code> sai do laço</label>
+<label><input type="radio" name="q4"> Porque o <code>while</code> ignora textos</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O que acontece na versão 1 se o jogador digitar <code>dez</code>?</p>
+<label><input type="radio" name="q5"> O programa para com <code>NumberFormatException</code> e código de saída 1</label>
+<label><input type="radio" name="q5"> Aparece "Errou! O número era 42."</label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> dá erro de compilação</label>
+<label><input type="radio" name="q5"> O <code>toInt()</code> devolve 10</label>
+</div>
+
+<h3>Missão final: o jogo à prova de erros</h3>
+
+<div class="trykotlin" data-stdin="abc\n150\n50\n75\n62\n68" data-goal="out:Digite um número inteiro de 1 a 100.;;out:Acertou em 4 tentativas!;;semerro">
+<p class="try-task"><strong>Missão:</strong> este jogo quebra no primeiro palpite, "abc". Troque o <code>toInt()</code> por <code>toIntOrNull()</code>, guarde num <code>val palpite</code> e, se ele for <code>null</code> ou estiver fora de <code>1..100</code>, mostre <code>Digite um número inteiro de 1 a 100.</code> e use <code>continue</code> (antes do <code>tentativas++</code>). Para isso, o laço vira <code>while (true)</code>, com um <code>break</code> no acerto. A caixa "digita" abc, 150, 50, 75, 62 e 68.</p>
+<pre class="script" data-file="main.kt">import kotlin.random.Random
+
+fun main() {
+    val segredo = Random(2026).nextInt(1, 101)
+    var palpite = 0
+    var tentativas = 0
+    while (palpite != segredo) {
+        print("Seu palpite: ")
+        palpite = readln().toInt()
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; println("Acertou em $tentativas tentativas!")
+        }
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlin.random.Random
+
+fun main() {
+    val segredo = Random(2026).nextInt(1, 101)
+    var tentativas = 0
+    while (true) {
+        print("Seu palpite: ")
+        val palpite = readln().trim().toIntOrNull()
+        if (palpite == null || palpite !in 1..100) {
+            println("Digite um número inteiro de 1 a 100.")
+            continue
+        }
+        tentativas++
+        when {
+            palpite &lt; segredo -&gt; println("É maior!")
+            palpite &gt; segredo -&gt; println("É menor!")
+            else -&gt; {
+                println("Acertou em $tentativas tentativas!")
+                break
+            }
+        }
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um programa grande se constrói em versões pequenas: cada uma com uma novidade, testada antes da próxima.</li>
+  <li><code>while (palpite != segredo)</code> repete até acertar; o <code>when</code> sem argumento dá as dicas; o contador fica fora do laço.</li>
+  <li><code>Random.nextInt(1, 101)</code> sorteia de 1 a 100 (o 101 fica de fora) e precisa de <code>import kotlin.random.Random</code>. Com semente, <code>Random(2026)</code>, os sorteios saem sempre iguais: bom para testar.</li>
+  <li><code>toInt()</code> lança <code>NumberFormatException</code> com texto que não é número; <code>toIntOrNull()</code> devolve <code>null</code> e deixa o programa decidir o que fazer.</li>
+  <li><code>continue</code> descarta o palpite inválido sem gastar tentativa; <code>break</code> sai do laço no acerto.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
