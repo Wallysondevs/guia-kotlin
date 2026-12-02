@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto Estoque da Lojinha (Arquivos) — CSV, data class e relatório | Guia Kotlin</title>
+<meta name="description" content="Projeto passo a passo em Kotlin para quem nunca programou: o estoque da lojinha da Ana num arquivo CSV, lido com File e readLines, convertido em data class Produto, um relatório alinhado com format (vírgula e ponto de milhar do Locale pt_BR), vendas que gravam o arquivo de volta e um comando com argumentos (java -jar estoque.jar vender Caderno 2), com as exceções reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Projeto: Estoque da Lojinha (Arquivos)</span></h1>
+
+<p class="intro">A Ana abriu uma papelaria pequena ao lado da padaria e anota o estoque num arquivo. Ela quer um programa que leia esse arquivo, mostre um relatório bonito, avise o que está acabando, registre as vendas e <strong>grave tudo de volta</strong>, para o dia seguinte começar de onde parou. Neste projeto você monta esse programa em cinco versões, uma novidade por vez, juntando o que viu em <a href="arquivos.html">Lendo e Escrevendo Arquivos</a>, <a href="data-class.html">Data Classes</a>, <a href="format.html">Formatando Números</a> e <a href="argumentos.html">Argumentos da Linha de Comando</a>.</p>
+
+<div class="note">
+<strong>Você vai praticar</strong>
+<ul>
+  <li>Ler um arquivo CSV com <code>readLines</code> e cortar cada linha com <code>split</code>.</li>
+  <li>Transformar cada linha num objeto <code>data class Produto</code>, com desestruturação.</li>
+  <li>Montar um relatório alinhado com <code>format</code> (e o ponto de milhar do Locale pt_BR).</li>
+  <li>Procurar com <code>find</code>, filtrar com <code>filter</code> e somar com <code>sumOf</code>.</li>
+  <li>Gravar o estoque de volta com <code>bufferedWriter().use { }</code>, sem estragar os preços.</li>
+  <li>Transformar o programa num comando: <code>java -jar estoque.jar vender Caderno 2</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas deste projeto rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), dentro da pasta <code>~/estoque</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>O arquivo de estoque</h2>
+<p>CSV (<em>comma-separated values</em>, "valores separados por vírgula") é o formato mais simples para uma tabela num arquivo de texto: uma linha por produto, com os campos separados por um sinal. A primeira linha, o <strong>cabeçalho</strong>, diz o nome de cada coluna. Planilhas como o LibreOffice Calc abrem e salvam esse formato.</p>
+<p>No Brasil, a vírgula é o separador dos decimais (18,90), então os arquivos CSV daqui costumam separar os campos com <strong>ponto e vírgula</strong>. E os preços ficam com <strong>ponto</strong> (18.90), que é o que o <code>toDouble()</code> do Kotlin entende (você vai ver por que isso importa no fim). Crie a pasta e o arquivo:</p>
+
+<pre class="file" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+
+<pre class="term">$ mkdir estoque
+$ cd estoque
+</pre>
+
+<ol class="passo">
+  <li>Ler o arquivo e cortar as linhas.</li>
+  <li>A <code>data class Produto</code>.</li>
+  <li>O relatório, com o que precisa repor.</li>
+  <li>Vender e gravar de volta.</li>
+  <li>O programa vira um comando com argumentos.</li>
+</ol>
+
+<hr>
+
+<h2>Versão 1 · Ler e cortar as linhas</h2>
+
+<pre class="file" data-file="estoque.kt">import java.io.File
+
+fun main() {
+    val linhas = File("estoque.csv").readLines()
+    println("${linhas.size} linhas")
+    println("Cabeçalho: ${linhas[0]}")
+    for (linha in linhas.drop(1)) {
+        val partes = linha.split(";")
+        println(partes)
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/estoque">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+5 linhas
+Cabeçalho: nome;preco;quantidade
+[Caderno, 18.90, 40]
+[Caneta azul, 2.50, 120]
+[Mochila, 149.90, 3]
+[Borracha, 1.75, 0]
+</pre>
+
+<dl class="anatomy">
+  <dt>File("estoque.csv").readLines()</dt><dd>Todas as linhas do arquivo numa <code>List&lt;String&gt;</code>: o cabeçalho e os quatro produtos.</dd>
+  <dt>linhas.drop(1)</dt><dd>"Pule a primeira": o cabeçalho não é um produto.</dd>
+  <dt>linha.split(";")</dt><dd>Corta a linha em cada <code>;</code> e devolve uma lista de textos. O espaço de <code>Caneta azul</code> não atrapalha, porque o corte é só no <code>;</code>.</dd>
+  <dt>[Caderno, 18.90, 40]</dt><dd>Três partes, <strong>todas texto</strong>: o <code>"18.90"</code> e o <code>"40"</code> ainda não são números.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;src:partes\[0\];;out:Caneta azul">
+<p class="try-task"><strong>Missão (versão 1):</strong> mostre só o <strong>nome</strong> de cada produto, um por linha: troque <code>println(partes)</code> por <code>println(partes[0])</code>. O arquivo está na aba <code>estoque.csv</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+fun main() {
+    val linhas = File("estoque.csv").readLines()
+    for (linha in linhas.drop(1)) {
+        val partes = linha.split(";")
+        println(partes)
+    }
+}
+</pre>
+<pre class="script" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+fun main() {
+    val linhas = File("estoque.csv").readLines()
+    for (linha in linhas.drop(1)) {
+        val partes = linha.split(";")
+        println(partes[0])
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 2 · A <code>data class Produto</code></h2>
+<p>Trabalhar com <code>partes[1]</code> funciona, mas é frágil: quem lê o código precisa lembrar que a posição 1 é o preço, e o preço continua sendo texto. O jeito certo é converter cada linha num objeto com nome, tipo e ajuda do compilador, <strong>uma vez só</strong>, logo depois de ler. Daí em diante, o programa usa <code>produto.preco</code>, já como <code>Double</code>.</p>
+
+<pre class="file" data-file="estoque.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun main() {
+    val produtos = lerEstoque(File("estoque.csv"))
+    for (p in produtos) {
+        println(p)
+    }
+    println("Primeiro: ${produtos.first().nome}, R$ ${produtos.first().preco}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/estoque">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+Produto(nome=Caderno, preco=18.9, quantidade=40)
+Produto(nome=Caneta azul, preco=2.5, quantidade=120)
+Produto(nome=Mochila, preco=149.9, quantidade=3)
+Produto(nome=Borracha, preco=1.75, quantidade=0)
+Primeiro: Caderno, R$ 18.9
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Produto(…, var quantidade: Int)</dt><dd>O nome e o preço não mudam (<code>val</code>); a quantidade muda a cada venda (<code>var</code>). A data class já traz o <code>toString</code> que aparece na tela.</dd>
+  <dt>val (nome, preco, quantidade) = linha.split(";")</dt><dd>A <a href="pair-desestruturacao.html">desestruturação</a> dá um nome a cada uma das três partes, na ordem.</dd>
+  <dt>preco.toDouble(), quantidade.toInt()</dt><dd>Aqui os textos viram números. Repare que <code>18.90</code> virou <code>18.9</code>: um <code>Double</code> não guarda o zero do fim.</dd>
+  <dt>.filter { it.isNotBlank() }</dt><dd>Joga fora linhas vazias (uma linha em branco no fim do arquivo é comum quando alguém edita à mão).</dd>
+  <dt>.map { linhaParaProduto(it) }</dt><dd>Converte cada linha num <code>Produto</code> (<a href="map-filter.html">map</a>). O resultado é uma <code>List&lt;Produto&gt;</code>.</dd>
+  <dt>R$ 18.9</dt><dd>Ainda sem formato: o <code>Double</code> virou texto com ponto e uma casa. A versão 3 resolve.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Unidades: 163">
+<p class="try-task"><strong>Missão (versão 2):</strong> a Ana quer saber quantas unidades há na loja, somando todos os produtos. No fim do <code>main</code>, acrescente <code>println("Unidades: ${produtos.sumOf { it.quantidade }}")</code>. Deve sair <code>Unidades: 163</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun main() {
+    val produtos = lerEstoque(File("estoque.csv"))
+    println("Produtos: ${produtos.size}")
+}
+</pre>
+<pre class="script" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun main() {
+    val produtos = lerEstoque(File("estoque.csv"))
+    println("Produtos: ${produtos.size}")
+    println("Unidades: ${produtos.sumOf { it.quantidade }}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 3 · O relatório</h2>
+<p>Agora, uma tabela alinhada, o valor total do estoque e a lista do que precisa repor (menos de 5 unidades). O <code>main</code> fica com uma linha só; o trabalho vai para a função <code>relatorio</code>. As funções <code>Produto</code>, <code>linhaParaProduto</code> e <code>lerEstoque</code> continuam iguais às da versão 2.</p>
+
+<pre class="file" data-file="estoque.kt">fun relatorio(produtos: List&lt;Produto&gt;) {
+    println("%-12s %12s %5s".format("Produto", "Preço", "Qtd"))
+    println("-".repeat(31))
+    for (p in produtos) {
+        println("%-12s %12s %5d".format(p.nome, "R$ %.2f".format(p.preco), p.quantidade))
+    }
+    println("-".repeat(31))
+    val total = produtos.sumOf { it.preco * it.quantidade }
+    println("Valor em estoque: R$ %,.2f".format(total))
+    val repor = produtos.filter { it.quantidade &lt; 5 }
+    println("Repor: ${repor.joinToString { it.nome }}")
+}
+
+fun main() {
+    relatorio(lerEstoque(File("estoque.csv")))
+}
+</pre>
+
+<pre class="term" data-cwd="~/estoque">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+Produto             Preço   Qtd
+-------------------------------
+Caderno          R$ 18,90    40
+Caneta azul       R$ 2,50   120
+Mochila         R$ 149,90     3
+Borracha          R$ 1,75     0
+-------------------------------
+Valor em estoque: R$ 1.505,70
+Repor: Mochila, Borracha
+</pre>
+
+<dl class="anatomy">
+  <dt>"%-12s %12s %5d"</dt><dd>Três colunas: <code>%-12s</code> é um texto em 12 espaços, <strong>colado à esquerda</strong> (o <code>-</code>); <code>%12s</code>, um texto em 12 espaços colado à direita; <code>%5d</code>, um inteiro em 5 espaços, à direita. Assim os números ficam um embaixo do outro.</dd>
+  <dt>"R$ %.2f".format(p.preco)</dt><dd>Primeiro o preço vira <code>R$ 18,90</code> (duas casas e <strong>vírgula</strong>, pelo Locale pt_BR); depois esse texto entra na coluna de 12.</dd>
+  <dt>"-".repeat(31)</dt><dd>Uma linha de 31 tracinhos: 12 + 1 + 12 + 1 + 5, a largura da tabela.</dd>
+  <dt>sumOf { it.preco * it.quantidade }</dt><dd>Soma preço × quantidade de cada produto: 756 + 300 + 449,70 + 0.</dd>
+  <dt>"%,.2f" → 1.505,70</dt><dd>A vírgula logo depois do <code>%</code> pede o <strong>separador de milhar</strong>. No Locale pt_BR, ele é o ponto, e o decimal é a vírgula: <code>1.505,70</code>, como se escreve no Brasil.</dd>
+  <dt>joinToString { it.nome }</dt><dd>Junta os nomes de quem precisa repor, separados por <code>, </code> (o padrão).</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Repor: Mochila, Borracha">
+<p class="try-task"><strong>Missão (versão 3):</strong> o relatório mostra a tabela e o total, mas não diz o que repor. No fim da função <code>relatorio</code>, acrescente as duas linhas: <code>val repor = produtos.filter { it.quantidade &lt; 5 }</code> e <code>println("Repor: ${repor.joinToString { it.nome }}")</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun relatorio(produtos: List&lt;Produto&gt;) {
+    println("%-12s %12s %5s".format("Produto", "Preço", "Qtd"))
+    println("-".repeat(31))
+    for (p in produtos) {
+        println("%-12s %12s %5d".format(p.nome, "R$ %.2f".format(p.preco), p.quantidade))
+    }
+    println("-".repeat(31))
+    val total = produtos.sumOf { it.preco * it.quantidade }
+    println("Valor em estoque: R$ %,.2f".format(total))
+}
+
+fun main() {
+    relatorio(lerEstoque(File("estoque.csv")))
+}
+</pre>
+<pre class="script" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun relatorio(produtos: List&lt;Produto&gt;) {
+    println("%-12s %12s %5s".format("Produto", "Preço", "Qtd"))
+    println("-".repeat(31))
+    for (p in produtos) {
+        println("%-12s %12s %5d".format(p.nome, "R$ %.2f".format(p.preco), p.quantidade))
+    }
+    println("-".repeat(31))
+    val total = produtos.sumOf { it.preco * it.quantidade }
+    println("Valor em estoque: R$ %,.2f".format(total))
+    val repor = produtos.filter { it.quantidade &lt; 5 }
+    println("Repor: ${repor.joinToString { it.nome }}")
+}
+
+fun main() {
+    relatorio(lerEstoque(File("estoque.csv")))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 4 · Vender e gravar de volta</h2>
+<p>Uma venda diminui a quantidade, mas só na memória. Para valer no dia seguinte, o programa precisa <strong>gravar o arquivo</strong> de novo, com o mesmo formato que ele lê. Duas funções novas (as da versão 2 continuam iguais):</p>
+
+<pre class="file" data-file="estoque.kt">fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int) {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+        }
+    }
+}
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun main() {
+    val arquivo = File("estoque.csv")
+    val produtos = lerEstoque(arquivo)
+    vender(produtos, "Caderno", 2)
+    vender(produtos, "Mochila", 5)
+    vender(produtos, "Régua", 1)
+    gravarEstoque(arquivo, produtos)
+    println("Estoque gravado.")
+}
+</pre>
+
+<pre class="term" data-cwd="~/estoque">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+Vendido: 2 x Caderno (restam 38)
+Só temos 3 de Mochila
+Produto não encontrado: Régua
+Estoque gravado.
+$ cat estoque.csv
+nome;preco;quantidade
+Caderno;18.9;38
+Caneta azul;2.5;120
+Mochila;149.9;3
+Borracha;1.75;0
+$ java -jar estoque.jar
+Vendido: 2 x Caderno (restam 36)
+Só temos 3 de Mochila
+Produto não encontrado: Régua
+Estoque gravado.
+$ cat estoque.csv
+nome;preco;quantidade
+Caderno;18.9;36
+Caneta azul;2.5;120
+Mochila;149.9;3
+Borracha;1.75;0
+</pre>
+
+<dl class="anatomy">
+  <dt>produtos.find { it.nome == nome }</dt><dd>O primeiro produto com esse nome, ou <code>null</code> se não houver (<a href="colecoes-consultas.html">find</a>).</dd>
+  <dt>when { produto == null -&gt; … }</dt><dd>Um <a href="when-avancado.html"><code>when</code> sem argumento</a>, com três casos: não existe, não tem o suficiente, ou vende. Nos dois últimos ramos, o Kotlin já sabe que <code>produto</code> não é <code>null</code> (o smart cast), e o <code>produto.quantidade</code> compila.</dd>
+  <dt>produto.quantidade -= quantidade</dt><dd>Muda a quantidade do objeto que está <strong>dentro da lista</strong>: o <code>find</code> devolve o próprio produto, não uma cópia. Por isso a lista é <code>List</code> (não precisa ser <code>MutableList</code>): ela não ganha nem perde itens, só um item muda por dentro.</dd>
+  <dt>"${p.nome};${p.preco};${p.quantidade}"</dt><dd>Monta a linha no mesmo formato do arquivo. O preço vai com o <code>toString()</code> do <code>Double</code> (<code>18.9</code>, com ponto), e não com <code>format</code>; o porquê está em <a href="#errado">Quando dá errado</a>.</dd>
+  <dt>restam 38, depois restam 36</dt><dd>A prova de que gravou: a segunda execução leu o arquivo com 38 cadernos e vendeu mais 2. O estoque agora sobrevive ao fim do programa.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Vendido: 2 x Caderno;;arquivo:estoque.csv~Caderno;18.9;38">
+<p class="try-task"><strong>Missão (versão 4):</strong> o programa vende, mas esquece de gravar: o arquivo continua com 40 cadernos. No fim do <code>main</code>, chame <code>gravarEstoque(arquivo, produtos)</code>. Depois de rodar, o <code>estoque.csv</code> deve ter a linha <code>Caderno;18.9;38</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int) {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+        }
+    }
+}
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun main() {
+    val arquivo = File("estoque.csv")
+    val produtos = lerEstoque(arquivo)
+    vender(produtos, "Caderno", 2)
+}
+</pre>
+<pre class="script" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int) {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+        }
+    }
+}
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun main() {
+    val arquivo = File("estoque.csv")
+    val produtos = lerEstoque(arquivo)
+    vender(produtos, "Caderno", 2)
+    gravarEstoque(arquivo, produtos)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Versão 5 · Um comando de verdade</h2>
+<p>Até aqui, as vendas estavam escritas dentro do <code>main</code>: para vender outra coisa, a Ana teria de mudar o código e compilar de novo. Com <a href="argumentos.html">argumentos</a>, ela diz o que quer na linha do comando: <code>relatorio</code>, ou <code>vender PRODUTO QUANTIDADE</code>. O programa completo:</p>
+
+<pre class="file" data-file="estoque.kt">import java.io.File
+import kotlin.system.exitProcess
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun relatorio(produtos: List&lt;Produto&gt;) {
+    println("%-12s %12s %5s".format("Produto", "Preço", "Qtd"))
+    println("-".repeat(31))
+    for (p in produtos) {
+        println("%-12s %12s %5d".format(p.nome, "R$ %.2f".format(p.preco), p.quantidade))
+    }
+    println("-".repeat(31))
+    val total = produtos.sumOf { it.preco * it.quantidade }
+    println("Valor em estoque: R$ %,.2f".format(total))
+    val repor = produtos.filter { it.quantidade &lt; 5 }
+    println("Repor: ${repor.joinToString { it.nome }}")
+}
+
+fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int): Boolean {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+            return true
+        }
+    }
+    return false
+}
+
+fun usar(): Nothing {
+    System.err.println("Uso: java -jar estoque.jar relatorio")
+    System.err.println("     java -jar estoque.jar vender PRODUTO QUANTIDADE")
+    exitProcess(2)
+}
+
+fun main(args: Array&lt;String&gt;) {
+    val arquivo = File("estoque.csv")
+    if (!arquivo.exists()) {
+        System.err.println("Não achei ${arquivo.name} nesta pasta.")
+        exitProcess(1)
+    }
+    val produtos = lerEstoque(arquivo)
+    when (args.firstOrNull()) {
+        "relatorio" -&gt; relatorio(produtos)
+        "vender" -&gt; {
+            val nome = args.getOrNull(1) ?: usar()
+            val quantidade = args.getOrNull(2)?.toIntOrNull() ?: usar()
+            if (vender(produtos, nome, quantidade)) {
+                gravarEstoque(arquivo, produtos)
+            }
+        }
+        else -&gt; usar()
+    }
+}
+</pre>
+
+<p>A Ana voltou o <code>estoque.csv</code> ao original (40 cadernos, 120 canetas) e usou o programa como um comando:</p>
+
+<pre class="term" data-cwd="~/estoque">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar relatorio
+Produto             Preço   Qtd
+-------------------------------
+Caderno          R$ 18,90    40
+Caneta azul       R$ 2,50   120
+Mochila         R$ 149,90     3
+Borracha          R$ 1,75     0
+-------------------------------
+Valor em estoque: R$ 1.505,70
+Repor: Mochila, Borracha
+$ java -jar estoque.jar vender Caderno 2
+Vendido: 2 x Caderno (restam 38)
+$ java -jar estoque.jar vender "Caneta azul" 20
+Vendido: 20 x Caneta azul (restam 100)
+$ java -jar estoque.jar vender Mochila 5
+Só temos 3 de Mochila
+$ java -jar estoque.jar vender Borracha
+Uso: java -jar estoque.jar relatorio
+     java -jar estoque.jar vender PRODUTO QUANTIDADE
+$ echo $?
+2
+$ java -jar estoque.jar relatorio
+Produto             Preço   Qtd
+-------------------------------
+Caderno          R$ 18,90    38
+Caneta azul       R$ 2,50   100
+Mochila         R$ 149,90     3
+Borracha          R$ 1,75     0
+-------------------------------
+Valor em estoque: R$ 1.417,90
+Repor: Mochila, Borracha
+</pre>
+
+<dl class="anatomy">
+  <dt>fun usar(): Nothing</dt><dd>Mostra como usar o programa e encerra com o código 2. Ela nunca volta, por isso o tipo é <a href="any-unit-nothing.html"><code>Nothing</code></a>, e é isso que permite escrever <code>args.getOrNull(1) ?: usar()</code>: o resultado continua <code>String</code>, sem <code>?</code>.</dd>
+  <dt>if (!arquivo.exists())</dt><dd>Sem o arquivo, uma mensagem clara e o código 1, em vez da <code>FileNotFoundException</code>.</dd>
+  <dt>when (args.firstOrNull())</dt><dd>O primeiro argumento escolhe a ação. Nenhum argumento (<code>null</code>) ou um desconhecido caem no <code>else</code>.</dd>
+  <dt>"Caneta azul" entre aspas</dt><dd>Sem as aspas, o terminal mandaria <code>Caneta</code> e <code>azul</code> como dois argumentos, e o <code>azul</code> não é número: a mensagem de uso apareceria.</dd>
+  <dt>if (vender(…)) gravarEstoque(…)</dt><dd>A <code>vender</code> agora devolve <code>true</code> quando vendeu. Se não vendeu nada (produto não existe, ou falta), o arquivo nem é regravado.</dd>
+  <dt>R$ 1.417,90</dt><dd>O segundo relatório leu o arquivo gravado pelas vendas: 38 cadernos e 100 canetas.</dd>
+</dl>
+
+<p>E se a Ana rodar o programa de outra pasta? O <code>File("estoque.csv")</code> procura na pasta <strong>onde ela está</strong>, não onde está o jar:</p>
+
+<pre class="term" data-cwd="~/outra">$ java -jar ../estoque/estoque.jar relatorio
+Não achei estoque.csv nesta pasta.
+$ echo $?
+1
+</pre>
+
+<div class="trykotlin" data-args="vender Caderno 2" data-goal="out:Vendido: 2 x Caderno (restam 38);;arquivo:estoque.csv~Caderno;18.9;38">
+<p class="try-task"><strong>Missão (versão 5):</strong> esta caixa roda <code>java -jar main.jar vender Caderno 2</code>, mas o <code>when</code> só conhece o <code>relatorio</code>, e o programa mostra a mensagem de uso. Acrescente o ramo <code>"vender"</code>, antes do <code>else</code>: pegue o nome em <code>args.getOrNull(1) ?: usar()</code>, a quantidade em <code>args.getOrNull(2)?.toIntOrNull() ?: usar()</code>, chame <code>vender</code> e, se ela devolver <code>true</code>, <code>gravarEstoque(arquivo, produtos)</code>.</p>
+<pre class="script" data-file="main.kt">import java.io.File
+import kotlin.system.exitProcess
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int): Boolean {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+            return true
+        }
+    }
+    return false
+}
+
+fun usar(): Nothing {
+    System.err.println("Uso: java -jar estoque.jar relatorio")
+    System.err.println("     java -jar estoque.jar vender PRODUTO QUANTIDADE")
+    exitProcess(2)
+}
+
+fun main(args: Array&lt;String&gt;) {
+    val arquivo = File("estoque.csv")
+    val produtos = lerEstoque(arquivo)
+    when (args.firstOrNull()) {
+        "relatorio" -&gt; println("${produtos.size} produtos")
+        else -&gt; usar()
+    }
+}
+</pre>
+<pre class="script" data-file="estoque.csv">nome;preco;quantidade
+Caderno;18.90;40
+Caneta azul;2.50;120
+Mochila;149.90;3
+Borracha;1.75;0
+</pre>
+<pre class="solucao" data-file="main.kt">import java.io.File
+import kotlin.system.exitProcess
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun lerEstoque(arquivo: File): List&lt;Produto&gt; =
+    arquivo.readLines()
+        .drop(1)
+        .filter { it.isNotBlank() }
+        .map { linhaParaProduto(it) }
+
+fun gravarEstoque(arquivo: File, produtos: List&lt;Produto&gt;) {
+    arquivo.bufferedWriter().use { saida -&gt;
+        saida.write("nome;preco;quantidade")
+        saida.newLine()
+        for (p in produtos) {
+            saida.write("${p.nome};${p.preco};${p.quantidade}")
+            saida.newLine()
+        }
+    }
+}
+
+fun vender(produtos: List&lt;Produto&gt;, nome: String, quantidade: Int): Boolean {
+    val produto = produtos.find { it.nome == nome }
+    when {
+        produto == null -&gt; println("Produto não encontrado: $nome")
+        produto.quantidade &lt; quantidade -&gt; println("Só temos ${produto.quantidade} de $nome")
+        else -&gt; {
+            produto.quantidade -= quantidade
+            println("Vendido: $quantidade x $nome (restam ${produto.quantidade})")
+            return true
+        }
+    }
+    return false
+}
+
+fun usar(): Nothing {
+    System.err.println("Uso: java -jar estoque.jar relatorio")
+    System.err.println("     java -jar estoque.jar vender PRODUTO QUANTIDADE")
+    exitProcess(2)
+}
+
+fun main(args: Array&lt;String&gt;) {
+    val arquivo = File("estoque.csv")
+    val produtos = lerEstoque(arquivo)
+    when (args.firstOrNull()) {
+        "relatorio" -&gt; println("${produtos.size} produtos")
+        "vender" -&gt; {
+            val nome = args.getOrNull(1) ?: usar()
+            val quantidade = args.getOrNull(2)?.toIntOrNull() ?: usar()
+            if (vender(produtos, nome, quantidade)) {
+                gravarEstoque(arquivo, produtos)
+            }
+        }
+        else -&gt; usar()
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Gravou o preço com <code>format</code> e não conseguiu ler de volta</strong>
+<p>Na versão 4, parece natural gravar o preço bonito, com <code>"%.2f".format(p.preco)</code>. Este teste mostra o problema:</p>
+<pre class="file" data-file="virgula.kt">import java.io.File
+import java.util.Locale
+
+fun main() {
+    val preco = 18.9
+    File("teste.csv").writeText("Caderno;${"%.2f".format(preco)};40\n")
+    println(File("teste.csv").readText())
+    println("%.2f".format(Locale.ROOT, preco))
+    println(preco.toString())
+    val lido = File("teste.csv").readText().split(";")[1]
+    println(lido.toDouble())
+}
+</pre>
+<pre class="term" data-cwd="~/estoque">$ kotlinc virgula.kt -include-runtime -d virgula.jar
+$ java -jar virgula.jar
+Caderno;18,90;40
+
+18.90
+18.9
+Exception in thread "main" java.lang.NumberFormatException: For input string: "18,90"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at VirgulaKt.main(virgula.kt:11)
+	at VirgulaKt.main(virgula.kt)
+</pre>
+<p>O <code>format</code> usa o Locale pt_BR e gravou <code>18,90</code>, com vírgula. Na leitura, o <code>toDouble()</code> (que só aceita ponto, em qualquer Locale) não entendeu: <code>NumberFormatException: For input string: "18,90"</code>. O programa gravaria um arquivo que ele mesmo não consegue abrir no dia seguinte. As linhas <code>at java.base/jdk.internal.math…</code> são de dentro do Java; a sua é <code>virgula.kt:11</code>, a do <code>toDouble()</code>. <strong>Como consertar:</strong> para arquivos, grave com <code>preco.toString()</code> (<code>18.9</code>) ou com <code>"%.2f".format(Locale.ROOT, preco)</code> (<code>18.90</code>; o <code>Locale.ROOT</code> é um Locale neutro, que usa ponto). Deixe a vírgula só para o que a pessoa lê na tela.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu de pular o cabeçalho</strong>
+<pre class="file" data-file="cabecalho.kt">import java.io.File
+
+data class Produto(val nome: String, val preco: Double, var quantidade: Int)
+
+fun linhaParaProduto(linha: String): Produto {
+    val (nome, preco, quantidade) = linha.split(";")
+    return Produto(nome, preco.toDouble(), quantidade.toInt())
+}
+
+fun main() {
+    val produtos = File("estoque.csv").readLines().map { linhaParaProduto(it) }
+    println(produtos.size)
+}
+</pre>
+<pre class="term" data-cwd="~/estoque">$ kotlinc cabecalho.kt -include-runtime -d cabecalho.jar
+$ java -jar cabecalho.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "preco"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1928)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at CabecalhoKt.linhaParaProduto(cabecalho.kt:7)
+	at CabecalhoKt.main(cabecalho.kt:11)
+	at CabecalhoKt.main(cabecalho.kt)
+</pre>
+<p>A primeira linha do arquivo é <code>nome;preco;quantidade</code>, e o programa tentou transformar a palavra <code>"preco"</code> em número. As suas linhas no rastro: <code>linhaParaProduto</code> (linha 7, a do <code>toDouble()</code>), chamada pelo <code>main</code> (linha 11). <strong>Como consertar:</strong> <code>.drop(1)</code> antes do <code>map</code>, como na versão 2.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma linha com campo faltando</strong>
+<p>Alguém editou o arquivo à mão e escreveu <code>Régua;3.00</code>, sem a quantidade:</p>
+<pre class="file" data-file="faltacampo.kt">fun main() {
+    val linha = "Régua;3.00"
+    val (nome, preco, quantidade) = linha.split(";")
+    println("$nome $preco $quantidade")
+}
+</pre>
+<pre class="term" data-cwd="~/estoque">$ kotlinc faltacampo.kt -include-runtime -d faltacampo.jar
+$ java -jar faltacampo.jar
+Exception in thread "main" java.lang.IndexOutOfBoundsException: Index 2 out of bounds for length 2
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:365)
+	at java.base/java.util.ArrayList.get(ArrayList.java:428)
+	at FaltacampoKt.main(faltacampo.kt:3)
+	at FaltacampoKt.main(faltacampo.kt)
+</pre>
+<p>O <code>split</code> deu só duas partes, e a desestruturação pediu a terceira (posição 2): <code>IndexOutOfBoundsException: Index 2 out of bounds for length 2</code>. <strong>Como consertar:</strong> confira antes de desestruturar (<code>val partes = linha.split(";")</code>, e se <code>partes.size != 3</code>, avise qual linha está ruim e pule), ou use <code>getOrNull</code> e <code>toIntOrNull</code>, como em <a href="argumentos.html">Argumentos</a>.</p>
+</div>
+
+<div class="tip">
+<strong>Para ir além</strong>
+<ul>
+  <li>Um comando <code>repor PRODUTO QUANTIDADE</code>, que aumenta o estoque (o contrário de <code>vender</code>).</li>
+  <li>Um arquivo <code>vendas.csv</code> em que cada venda é acrescentada com <code>appendText</code>, para a Ana saber o que vendeu no mês.</li>
+  <li>Linhas ruins do arquivo avisadas e puladas, em vez de parar o programa.</li>
+  <li>Guardar os preços em centavos (<code>Int</code>), como na classe <code>Dinheiro</code> de <a href="operadores-sobrecarga.html">Sobrecarga de Operadores</a>.</li>
+</ul>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um CSV é uma tabela em texto: <code>readLines()</code>, <code>drop(1)</code> para o cabeçalho e <code>split(";")</code> para os campos.</li>
+  <li>Converta cada linha numa <code>data class</code> logo depois de ler; o resto do programa trabalha com tipos certos.</li>
+  <li>Na tela, <code>format</code> com o Locale pt_BR (<code>R$ 1.505,70</code>); no arquivo, ponto (<code>toString()</code> ou <code>Locale.ROOT</code>), senão o <code>toDouble()</code> não lê de volta.</li>
+  <li>Grave o arquivo inteiro de novo depois de mudar a memória, com o mesmo formato que você lê.</li>
+  <li>Com <code>args</code> e <code>exitProcess</code>, o programa vira um comando que a Ana usa sem mexer no código.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
