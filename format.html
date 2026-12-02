@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin format — formatando números com casas decimais, colunas e moeda | Guia Kotlin</title>
+<meta name="description" content="Formatando números no Kotlin para quem nunca programou: &quot;%.2f&quot;.format com vírgula no Locale pt_BR, Locale.US, %d, %5d, %05d, %,d, %s, %-10s, %%, a moeda com NumberFormat (e o espaço especial depois do R$), e os erros reais do Java 25 (IllegalFormatConversionException, MissingFormatArgumentException, UnknownFormatConversionException).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Formatando Números (format e Locale)</span></h1>
+
+<p class="intro">Três pães de R$ 0,80: o <code>println</code> mostra <code>2.4000000000000004</code>. Um preço de R$ 4,50 sai <code>4.5</code>. Para a cliente, o certo é <code>R$ 2,40</code> e <code>R$ 4,50</code>: duas casas, vírgula, e às vezes o ponto dos milhares. Nesta aula você vai ver o <code>format</code>, que encaixa números num <strong>molde</strong>, e por que, no computador da Ana, ele usa vírgula.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Como mostrar um número com 2 casas decimais: <code>"%.2f".format(x)</code>.</li>
+  <li>Por que sai <code>4,50</code> (vírgula) e não <code>4.50</code>: o <strong>Locale</strong>, e como escolher outro com <code>Locale.US</code>.</li>
+  <li>Inteiros alinhados e com zeros: <code>%d</code>, <code>%5d</code>, <code>%-5d</code>, <code>%05d</code>, e o ponto dos milhares com <code>%,d</code>.</li>
+  <li>Textos e colunas: <code>%s</code>, <code>%10s</code>, <code>%-10s</code>, e o <code>%%</code>.</li>
+  <li>Dinheiro com <code>NumberFormat</code>, e o espaço especial que ele põe depois do <code>R$</code>.</li>
+  <li>Os erros reais: número do tipo errado, valor faltando, o <code>%</code> sozinho, o <code>import</code> esquecido e o texto formatado que não volta a ser número.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana, que está em português do Brasil (<code>pt_BR</code>), compilados com <code>kotlinc</code> e executados com <code>java -jar</code>.</p>
+
+<hr>
+
+<h2>A ideia: o molde da etiqueta</h2>
+<p>A etiquetadora da padaria tem um molde: <em>"R$ __,__"</em>. Você digita o número e ela encaixa no molde, sempre com duas casas. O <code>format</code> funciona igual: você escreve o texto do molde, com <strong>lacunas</strong> marcadas por <code>%</code>, e entrega os valores. Cada lacuna diz o tipo do valor e como mostrá-lo: <code>%.2f</code> é "um número decimal, com 2 casas".</p>
+
+<hr>
+
+<h2>1. Duas casas decimais: <code>"%.2f".format(x)</code></h2>
+
+<pre class="file" data-file="casas.kt">fun main() {
+    val preco = 4.5
+    println(preco)
+    println("%.2f".format(preco))
+    println("%.1f".format(3.14159))
+    println("%.0f".format(2.5))
+    println("%.0f".format(3.5))
+    println("%.2f".format(2.675))
+    println("Total: R$ %.2f".format(preco * 3))
+    println("%.2f".format(0.8 * 3))
+}
+</pre>
+
+<pre class="term">$ kotlinc casas.kt -include-runtime -d casas.jar
+$ java -jar casas.jar
+4.5
+4,50
+3,1
+3
+4
+2,68
+Total: R$ 13,50
+2,40
+</pre>
+
+<dl class="anatomy">
+  <dt>println(preco) → 4.5</dt><dd>Sem formatar, o <code>Double</code> aparece do jeito do Kotlin: com <strong>ponto</strong> e sem o zero do fim.</dd>
+  <dt>"%.2f".format(preco) → 4,50</dt><dd>O molde <code>%.2f</code>: o <code>%</code> abre a lacuna, o <code>.2</code> pede 2 casas depois da vírgula, e o <code>f</code> (de <em>floating point</em>, "ponto flutuante") diz que o valor é decimal. O resultado é uma <code>String</code>, e saiu com <strong>vírgula</strong> (seção 2).</dd>
+  <dt>%.1f com 3.14159 → 3,1</dt><dd>Uma casa só. O número é <strong>arredondado</strong>, não cortado.</dd>
+  <dt>%.0f: 2.5 → 3 e 3.5 → 4</dt><dd>Sem casas. Quando o número está exatamente no meio, o <code>format</code> arredonda <strong>para cima</strong> (o "arredondamento da escola").</dd>
+  <dt>%.2f com 2.675 → 2,68</dt><dd>Também para cima, no meio.</dd>
+  <dt>"Total: R$ %.2f".format(preco * 3)</dt><dd>O molde pode ter texto em volta da lacuna. O <code>R$ </code> não atrapalha: no <code>format</code>, só o <code>%</code> é especial (e, como o <code>$</code> vem seguido de espaço, o template do Kotlin também o deixa em paz, como em <a href="templates.html">String Templates</a>).</dd>
+  <dt>%.2f com 0.8 * 3 → 2,40</dt><dd>O <code>2.4000000000000004</code> do <code>Double</code> (<a href="decimais.html">Números Decimais</a>) virou <code>2,40</code>. O número guardado continua o mesmo; só a <strong>forma de mostrar</strong> mudou.</dd>
+</dl>
+
+<hr>
+
+<h2>2. Por que vírgula? O <code>Locale</code></h2>
+<p>O <code>format</code> pergunta ao computador em que <strong>língua e país</strong> ele está: é o <strong>Locale</strong> (do inglês, "local"). No Brasil, a vírgula separa as casas decimais e o ponto separa os milhares; nos Estados Unidos, é o contrário.</p>
+
+<pre class="file" data-file="locale.kt">import java.util.Locale
+
+fun main() {
+    val preco = 1234.5
+    println(Locale.getDefault())
+    println(preco)
+    println("%.2f".format(preco))
+    println("%.2f".format(Locale.US, preco))
+    println(String.format("%.2f", preco))
+    println(String.format(Locale.US, "%.2f", preco))
+}
+</pre>
+
+<pre class="term">$ kotlinc locale.kt -include-runtime -d locale.jar
+$ java -jar locale.jar
+pt_BR
+1234.5
+1234,50
+1234.50
+1234,50
+1234.50
+</pre>
+
+<dl class="anatomy">
+  <dt>import java.util.Locale</dt><dd>O <code>Locale</code> é uma classe do Java, e precisa ser <strong>importada</strong> no topo do arquivo para o Kotlin achá-la (veja em <a href="#errado">Quando dá errado</a> e na aula <a href="pacotes.html">Pacotes e import</a>).</dd>
+  <dt>Locale.getDefault() → pt_BR</dt><dd>O Locale do computador da Ana: português (<code>pt</code>) do Brasil (<code>BR</code>).</dd>
+  <dt>println(preco) → 1234.5</dt><dd>O <code>println</code> (e o template <code>"$preco"</code>) <strong>não</strong> olham o Locale: sempre ponto.</dd>
+  <dt>"%.2f".format(Locale.US, preco) → 1234.50</dt><dd>O Locale como <strong>primeiro</strong> valor do <code>format</code> vale só para aquela chamada: aqui, o dos Estados Unidos, com ponto.</dd>
+  <dt>String.format("%.2f", preco)</dt><dd>O mesmo, escrito do jeito do Java. Dá o mesmo resultado; no Kotlin, o <code>"…".format(…)</code> é o mais comum.</dd>
+</dl>
+
+<div class="warning">
+<strong>O mesmo programa, saídas diferentes</strong>
+<p>Rodando num computador em inglês, o <code>"%.2f".format(preco)</code> do mesmo programa daria <code>1234.50</code>. Quando a saída precisa ser igual em qualquer máquina (um arquivo para outro programa ler, por exemplo), passe o Locale: <code>format(Locale.US, …)</code>. Quando é para a pessoa ler, o Locale do computador dela é o certo.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Preço: R$ 4,50;;src:format">
+<p class="try-task"><strong>Missão:</strong> a etiqueta mostra <code>Preço: R$ 4.5</code>. Troque o template por um <code>format</code> com <code>%.2f</code> para sair <code>Preço: R$ 4,50</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val preco = 4.5
+    println("Preço: R$ $preco")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val preco = 4.5
+    println("Preço: R$ %.2f".format(preco))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Inteiros: <code>%d</code>, largura e zeros</h2>
+
+<pre class="file" data-file="inteiros.kt">fun main() {
+    println("[%d]".format(42))
+    println("[%5d]".format(42))
+    println("[%-5d]".format(42))
+    println("[%05d]".format(42))
+    println("%,d".format(1234567))
+    println("%,.2f".format(1234567.891))
+    println("%+d".format(5))
+}
+</pre>
+
+<pre class="term">$ kotlinc inteiros.kt -include-runtime -d inteiros.jar
+$ java -jar inteiros.jar
+[42]
+[   42]
+[42   ]
+[00042]
+1.234.567
+1.234.567,89
++5
+</pre>
+
+<dl class="anatomy">
+  <dt>%d</dt><dd>Um número inteiro (<code>d</code> de "decimal", base 10). Os colchetes do molde só servem para você ver os espaços.</dd>
+  <dt>%5d</dt><dd><strong>Largura</strong> 5: o número ocupa pelo menos 5 posições, com espaços na frente. Alinha números à direita, como nas notas fiscais.</dd>
+  <dt>%-5d</dt><dd>O <code>-</code> alinha à <strong>esquerda</strong>: os espaços vão para depois.</dd>
+  <dt>%05d</dt><dd>O <code>0</code> preenche com zeros em vez de espaços: <code>00042</code>, bom para número de pedido.</dd>
+  <dt>%,d → 1.234.567</dt><dd>A <code>,</code> pede o separador de milhares. No <code>pt_BR</code>, ele é um <strong>ponto</strong> comum. (A vírgula do molde é só a marca da opção: o que aparece é o separador do Locale.)</dd>
+  <dt>%,.2f</dt><dd>As opções se combinam: milhares e 2 casas, <code>1.234.567,89</code>.</dd>
+  <dt>%+d</dt><dd>O <code>+</code> mostra o sinal também nos positivos.</dd>
+</dl>
+
+<hr>
+
+<h2>4. Textos, colunas e o <code>%%</code></h2>
+
+<pre class="file" data-file="textos.kt">fun main() {
+    println("%s tem %d anos".format("Ana", 30))
+    println("[%10s]".format("Pão"))
+    println("[%-10s]".format("Pão"))
+    println("%-10s%8.2f".format("Pão", 0.8))
+    println("%-10s%8.2f".format("Leite", 5.5))
+    println("%-10s%8.2f".format("Café", 18.9))
+    println("Desconto de %d%%".format(10))
+    println("%s e %s".format(3.5, true))
+}
+</pre>
+
+<pre class="term">$ kotlinc textos.kt -include-runtime -d textos.jar
+$ java -jar textos.jar
+Ana tem 30 anos
+[       Pão]
+[Pão       ]
+Pão           0,80
+Leite         5,50
+Café         18,90
+Desconto de 10%
+3.5 e true
+</pre>
+
+<dl class="anatomy">
+  <dt>"%s tem %d anos".format("Ana", 30)</dt><dd>Várias lacunas, preenchidas <strong>na ordem</strong>: o primeiro valor na primeira lacuna, o segundo na segunda. O <code>%s</code> (de <em>string</em>) aceita um texto.</dd>
+  <dt>%10s e %-10s</dt><dd>Largura também vale para textos: à direita ou, com <code>-</code>, à esquerda.</dd>
+  <dt>%-10s%8.2f</dt><dd>Uma tabela: o nome ocupa 10 posições à esquerda e o preço, 8 posições à direita, com 2 casas. As vírgulas ficaram uma embaixo da outra.</dd>
+  <dt>%%</dt><dd>Como o <code>%</code> abre lacunas, um <code>%</code> de verdade se escreve <code>%%</code>.</dd>
+  <dt>%s com 3.5 → 3.5</dt><dd>O <code>%s</code> aceita <strong>qualquer</strong> valor e o mostra como o <code>println</code> mostraria: com ponto, sem olhar o Locale. Para números, prefira <code>%d</code> e <code>%f</code>.</dd>
+</dl>
+
+<hr>
+
+<h2>5. Dinheiro: <code>NumberFormat</code></h2>
+<p>O Java tem uma classe que já sabe escrever dinheiro em cada país, com o símbolo da moeda: o <code>NumberFormat</code>.</p>
+
+<pre class="file" data-file="moeda.kt">import java.text.NumberFormat
+import java.util.Locale
+
+fun main() {
+    val total = 1234.5
+    val real = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"))
+    println(real.format(total))
+    val dolar = NumberFormat.getCurrencyInstance(Locale.US)
+    println(dolar.format(total))
+    println(NumberFormat.getCurrencyInstance().format(total))
+    val texto = real.format(total)
+    println(texto.length)
+    println(texto[2].code)
+    println(texto.replace('\u00A0', '_'))
+    println(texto == "R$ 1.234,50")
+    println(NumberFormat.getPercentInstance().format(0.15))
+    println(NumberFormat.getInstance().format(1234567.891))
+}
+</pre>
+
+<pre class="term">$ kotlinc moeda.kt -include-runtime -d moeda.jar
+$ java -jar moeda.jar
+R$ 1.234,50
+$1,234.50
+R$ 1.234,50
+11
+160
+R$_1.234,50
+false
+15%
+1.234.567,891
+</pre>
+
+<dl class="anatomy">
+  <dt>NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"))</dt><dd>"Formatador de moeda" do Brasil. <code>Locale.of("pt", "BR")</code> cria o Locale pela língua e pelo país.</dd>
+  <dt>real.format(total) → R$ 1.234,50</dt><dd>Símbolo, milhares e duas casas, tudo pronto.</dd>
+  <dt>dolar.format(total) → $1,234.50</dt><dd>Nos Estados Unidos, o símbolo vem colado e os sinais se invertem.</dd>
+  <dt>getCurrencyInstance() sem Locale</dt><dd>Usa o Locale do computador: no da Ana, reais.</dd>
+  <dt>texto[2].code → 160</dt><dd>A surpresa: o espaço depois do <code>R$</code> <strong>não</strong> é um espaço comum (código 32, aula <a href="char.html">Caracteres</a>), é o caractere 160, o <strong>espaço que não quebra</strong> (<em>non-breaking space</em>, <code>'\u00A0'</code>). Ele impede que o <code>R$</code> fique no fim de uma linha e o número na outra. Na tela, parece igual.</dd>
+  <dt>replace('\u00A0', '_') e == "R$ 1.234,50" → false</dt><dd>Trocando o espaço especial por <code>_</code>, ele aparece. E por isso o texto <strong>não</strong> é igual a <code>"R$ 1.234,50"</code> digitado com espaço comum. Cuidado ao comparar.</dd>
+  <dt>getPercentInstance().format(0.15) → 15%</dt><dd>O formatador de porcentagem multiplica por 100.</dd>
+  <dt>getInstance().format(1234567.891)</dt><dd>O formatador de números comum: milhares e, por padrão, até 3 casas.</dd>
+</dl>
+
+<div class="tip">
+<strong><code>Locale("pt", "BR")</code> ou <code>Locale.of("pt", "BR")</code>?</strong>
+<p>Em tutoriais antigos aparece <code>Locale("pt", "BR")</code>. No JDK 25 ele ainda funciona, mas o <code>kotlinc</code> avisa que está depreciado:</p>
+<pre class="file" data-file="velho.kt">import java.text.NumberFormat
+import java.util.Locale
+
+fun main() {
+    val real = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
+    println(real.format(9.9))
+    val tag = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"))
+    println(tag.format(9.9))
+}
+</pre>
+<pre class="term">$ kotlinc velho.kt -include-runtime -d velho.jar
+velho.kt:5:49: warning: 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+    val real = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
+                                                ^^^^^^
+$ java -jar velho.jar
+R$ 9,90
+R$ 9,90
+</pre>
+<p>"O construtor de <code>Locale</code> está depreciado. Depreciado no Java." O <code>velho.kt</code> também mostra outro jeito moderno, <code>Locale.forLanguageTag("pt-BR")</code>, que deu o mesmo resultado. Prefira <code>Locale.of("pt", "BR")</code> ou <code>Locale.forLanguageTag("pt-BR")</code>.</p>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo total de três jeitos:</p>
+<pre class="file" data-file="formas.kt">val a = "R$ %.2f".format(total)                                   // R$ 1234,50
+val b = "R$ %,.2f".format(total)                                  // R$ 1.234,50 (espaço comum)
+val c = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(total)   // R$ 1.234,50 (espaço especial)
+</pre>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Mostrar uma variável no meio do texto</td><td>Template, <code>"$x"</code> (<a href="templates.html">String Templates</a>)</td></tr>
+<tr><td>Casas decimais certinhas</td><td><code>"%.2f".format(x)</code></td></tr>
+<tr><td>Colunas alinhadas</td><td><code>"%-10s%8.2f".format(nome, preco)</code></td></tr>
+<tr><td>Número de pedido com zeros</td><td><code>"%05d".format(n)</code></td></tr>
+<tr><td>Dinheiro para a pessoa ler</td><td><code>NumberFormat.getCurrencyInstance(…)</code> ou <code>"R$ %,.2f"</code></td></tr>
+<tr><td>A mesma saída em qualquer computador</td><td><code>"%.2f".format(Locale.US, x)</code></td></tr>
+<tr><td>Fazer contas com o resultado</td><td>Nenhum: faça a conta com o número e formate <strong>só no fim</strong></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Quase todos os erros do <code>format</code> só aparecem <strong>ao rodar</strong>: o <code>kotlinc</code> não confere se o molde combina com os valores.</p>
+
+<div class="cenario">
+<strong>Decimal numa lacuna de inteiro</strong>
+<pre class="file" data-file="main.kt">fun main() {
+    val preco = 3.5
+    println("%d".format(preco))
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.util.IllegalFormatConversionException: d != java.lang.Double
+	at java.base/java.util.Formatter$FormatSpecifier.failConversion(Formatter.java:4662)
+	at java.base/java.util.Formatter$FormatSpecifier.printInteger(Formatter.java:3200)
+	at java.base/java.util.Formatter$FormatSpecifier.print(Formatter.java:3155)
+	at java.base/java.util.Formatter.format(Formatter.java:2761)
+	at java.base/java.util.Formatter.format(Formatter.java:2698)
+	at java.base/java.lang.String.format(String.java:4455)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+
+$ echo $?
+1
+</pre>
+<dl class="anatomy">
+  <dt>java.util.IllegalFormatConversionException: d != java.lang.Double</dt><dd>"Conversão de formato inválida: <code>d</code> não combina com <code>Double</code>." A lacuna <code>%d</code> só aceita inteiros, e veio <code>3.5</code>.</dd>
+  <dt>at java.base/java.util.Formatter…</dt><dd>O <code>format</code> do Kotlin usa o <code>Formatter</code> do Java: o erro foi descoberto lá.</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>A linha do seu programa.</dd>
+</dl>
+<p>O contrário também dá erro: <code>"%.2f".format(10)</code>, com um <code>Int</code>, para com <code>f != java.lang.Integer</code>:</p>
+<pre class="file" data-file="fe_int.kt">fun main() {
+    val quantidade = 10
+    println("%.2f".format(quantidade))
+}
+</pre>
+<pre class="term">$ kotlinc fe_int.kt -include-runtime -d fe_int.jar
+$ java -jar fe_int.jar
+Exception in thread "main" java.util.IllegalFormatConversionException: f != java.lang.Integer
+	at java.base/java.util.Formatter$FormatSpecifier.failConversion(Formatter.java:4662)
+	at java.base/java.util.Formatter$FormatSpecifier.printFloat(Formatter.java:3213)
+	at java.base/java.util.Formatter$FormatSpecifier.print(Formatter.java:3161)
+	at java.base/java.util.Formatter.format(Formatter.java:2761)
+	at java.base/java.util.Formatter.format(Formatter.java:2698)
+	at java.base/java.lang.String.format(String.java:4455)
+	at Fe_intKt.main(fe_int.kt:3)
+	at Fe_intKt.main(fe_int.kt)
+
+</pre>
+<p>(O <code>Fe_intKt</code> é o nome que o Kotlin deu ao programa do arquivo <code>fe_int.kt</code>.) <strong>Como consertar:</strong> use a lacuna do tipo certo, ou converta o valor: <code>"%.2f".format(quantidade.toDouble())</code> (<a href="conversao.html">Conversão de Tipos</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Faltou um valor</strong>
+<pre class="file" data-file="fe_falta.kt">fun main() {
+    println("%s comprou %d pães".format("Ana"))
+}
+</pre>
+<pre class="term">$ kotlinc fe_falta.kt -include-runtime -d fe_falta.jar
+$ java -jar fe_falta.jar
+Exception in thread "main" java.util.MissingFormatArgumentException: Format specifier '%d'
+	at java.base/java.util.Formatter.format(Formatter.java:2760)
+	at java.base/java.util.Formatter.format(Formatter.java:2698)
+	at java.base/java.lang.String.format(String.java:4455)
+	at Fe_faltaKt.main(fe_falta.kt:2)
+	at Fe_faltaKt.main(fe_falta.kt)
+
+</pre>
+<p>"Falta o valor da lacuna <code>%d</code>." Duas lacunas, um valor só. <strong>Como consertar:</strong> <code>"%s comprou %d pães".format("Ana", 6)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>%</code> sozinho</strong>
+<pre class="file" data-file="pct.kt">fun main() {
+    println("Desconto de 10%".format())
+}
+</pre>
+<pre class="term">$ kotlinc pct.kt -include-runtime -d pct.jar
+$ java -jar pct.jar
+Exception in thread "main" java.util.UnknownFormatConversionException: Conversion = '%'
+	at java.base/java.util.Formatter.parse(Formatter.java:2800)
+	at java.base/java.util.Formatter.format(Formatter.java:2744)
+	at java.base/java.util.Formatter.format(Formatter.java:2698)
+	at java.base/java.lang.String.format(String.java:4455)
+	at PctKt.main(pct.kt:2)
+	at PctKt.main(pct.kt)
+
+</pre>
+<p>"Conversão de formato desconhecida: <code>%</code>." O <code>%</code> do fim abriu uma lacuna que não termina. E pode ser pior: em <code>"Leve 10% a mais".format()</code>, o <code>format</code> leu <code>% a</code> como uma lacuna de verdade (o <code>a</code> é um tipo de lacuna para números em hexadecimal) e reclamou de outra coisa:</p>
+<pre class="file" data-file="fe_pct.kt">fun main() {
+    println("Leve 10% a mais".format())
+    println("Desconto de 10%".format())
+}
+</pre>
+<pre class="term">$ kotlinc fe_pct.kt -include-runtime -d fe_pct.jar
+$ java -jar fe_pct.jar
+Exception in thread "main" java.util.MissingFormatArgumentException: Format specifier '% a'
+	at java.base/java.util.Formatter.format(Formatter.java:2760)
+	at java.base/java.util.Formatter.format(Formatter.java:2698)
+	at java.base/java.lang.String.format(String.java:4455)
+	at Fe_pctKt.main(fe_pct.kt:2)
+	at Fe_pctKt.main(fe_pct.kt)
+
+</pre>
+<p>"Falta o valor da lacuna <code>% a</code>." O programa parou já na primeira linha. <strong>Como consertar:</strong> dentro de um molde do <code>format</code>, escreva <code>%%</code>: <code>"Desconto de %d%%".format(10)</code>. Fora do <code>format</code>, o <code>%</code> é letra comum, e o <code>%%</code> sai dobrado: <code>println("Desconto de %d%%")</code> mostra <code>Desconto de %d%%</code>, do jeito que está.</p>
+</div>
+
+<div class="cenario">
+<strong>Esqueceu o <code>import</code></strong>
+<pre class="file" data-file="fe_import.kt">fun main() {
+    println("%.2f".format(Locale.US, 4.5))
+}
+</pre>
+<pre class="term">$ kotlinc fe_import.kt -include-runtime -d fe_import.jar
+fe_import.kt:2:27: error: unresolved reference 'Locale'.
+    println("%.2f".format(Locale.US, 4.5))
+                          ^^^^^^
+</pre>
+<p>Este é de compilação: "referência não resolvida: <code>Locale</code>". O Kotlin não conhece o <code>Locale</code> sem o <code>import</code>. <strong>Como consertar:</strong> ponha <code>import java.util.Locale</code> na primeira linha do arquivo.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou fazer conta com o texto formatado</strong>
+<pre class="file" data-file="fe_volta.kt">fun main() {
+    val texto = "%.2f".format(2.4)
+    println(texto)
+    val numero = texto.toDouble()
+    println(numero)
+}
+</pre>
+<pre class="term">$ kotlinc fe_volta.kt -include-runtime -d fe_volta.jar
+$ java -jar fe_volta.jar
+2,40
+Exception in thread "main" java.lang.NumberFormatException: For input string: "2,40"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at Fe_voltaKt.main(fe_volta.kt:4)
+	at Fe_voltaKt.main(fe_volta.kt)
+
+</pre>
+<p>O <code>format</code> devolve um <strong>texto</strong>, e com vírgula. O <code>toDouble()</code> só entende ponto (<a href="readln.html">Lendo o Teclado</a>), e parou com <code>NumberFormatException: For input string: "2,40"</code>. <strong>Como consertar:</strong> guarde e calcule com o número; use o <code>format</code> só na hora de <strong>mostrar</strong>.</p>
+</div>
+
+<div class="cenario">
+<strong>O espaço que não é espaço</strong>
+<p>Você viu na seção 5: <code>real.format(1234.5) == "R$ 1.234,50"</code> deu <code>false</code>, porque o <code>NumberFormat</code> põe o caractere 160 depois do <code>R$</code>. Sem erro, só uma comparação que nunca acerta. <strong>Como consertar:</strong> compare números, não textos formatados; ou, se precisar mesmo, troque o espaço especial: <code>texto.replace('\u00A0', ' ')</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Lacuna</th><th>Para</th><th>Exemplo (Locale pt_BR)</th></tr>
+<tr><td><code>%d</code></td><td>Inteiro</td><td><code>"%d".format(42)</code> → <code>42</code></td></tr>
+<tr><td><code>%5d</code>, <code>%-5d</code></td><td>Inteiro com largura 5, à direita / à esquerda</td><td><code>"[%5d]".format(42)</code> → <code>[   42]</code></td></tr>
+<tr><td><code>%05d</code></td><td>Inteiro com zeros na frente</td><td><code>"%05d".format(42)</code> → <code>00042</code></td></tr>
+<tr><td><code>%,d</code></td><td>Inteiro com separador de milhares</td><td><code>"%,d".format(1234567)</code> → <code>1.234.567</code></td></tr>
+<tr><td><code>%+d</code></td><td>Inteiro com sinal</td><td><code>"%+d".format(5)</code> → <code>+5</code></td></tr>
+<tr><td><code>%.2f</code></td><td>Decimal com 2 casas (arredonda)</td><td><code>"%.2f".format(4.5)</code> → <code>4,50</code></td></tr>
+<tr><td><code>%8.2f</code></td><td>Decimal com largura 8</td><td><code>"[%8.2f]".format(5.5)</code> → <code>[    5,50]</code></td></tr>
+<tr><td><code>%,.2f</code></td><td>Decimal com milhares</td><td><code>"%,.2f".format(1234.5)</code> → <code>1.234,50</code></td></tr>
+<tr><td><code>%s</code>, <code>%10s</code>, <code>%-10s</code></td><td>Texto (ou qualquer valor)</td><td><code>"%s!".format("Ana")</code> → <code>Ana!</code></td></tr>
+<tr><td><code>%%</code></td><td>Um <code>%</code> de verdade</td><td><code>"%d%%".format(10)</code> → <code>10%</code></td></tr>
+<tr><td><code>.format(Locale.US, …)</code></td><td>Usar outro Locale nesta chamada</td><td><code>"%.2f".format(Locale.US, 4.5)</code> → <code>4.50</code></td></tr>
+<tr><td><code>NumberFormat.getCurrencyInstance(l)</code></td><td>Dinheiro do Locale <code>l</code></td><td><code>R$ 1.234,50</code> (com <code>'\u00A0'</code>)</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>IllegalFormatConversionException: d != java.lang.Double</code></td><td>Decimal numa lacuna <code>%d</code></td></tr>
+<tr><td><code>IllegalFormatConversionException: f != java.lang.Integer</code></td><td>Inteiro numa lacuna <code>%f</code>: use <code>.toDouble()</code></td></tr>
+<tr><td><code>MissingFormatArgumentException: Format specifier '%d'</code></td><td>Mais lacunas que valores</td></tr>
+<tr><td><code>UnknownFormatConversionException: Conversion = '%'</code></td><td>Um <code>%</code> sozinho: escreva <code>%%</code></td></tr>
+<tr><td><code>unresolved reference 'Locale'.</code></td><td>Faltou <code>import java.util.Locale</code></td></tr>
+<tr><td><code>NumberFormatException: For input string: "2,40"</code></td><td><code>toDouble()</code> num texto formatado</td></tr>
+<tr><td>Sai <code>4.50</code> em vez de <code>4,50</code> (ou o contrário)</td><td>O Locale do computador é outro</td></tr>
+<tr><td>Comparação com <code>"R$ …"</code> dá <code>false</code></td><td>O espaço do <code>NumberFormat</code> é o <code>'\u00A0'</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete o molde para mostrar <code>3,14</code> a partir de <code>3.14159</code>:</p>
+<div class="ex-code">println("<input data-answer="%.2f" aria-label="lacuna com duas casas">".format(3.14159))</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete o molde para o pedido <code>7</code> sair <code>00007</code>:</p>
+<div class="ex-code">println("<input data-answer="%05d" aria-label="lacuna com zeros">".format(7))</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. No computador da Ana (pt_BR), o que mostra <code>println("%,d".format(2500))</code>?</p>
+<label><input type="radio" name="q3"> <code>2,500</code></label>
+<label><input type="radio" name="q3"> <code>2.500</code></label>
+<label><input type="radio" name="q3"> <code>2500</code></label>
+<label><input type="radio" name="q3"> <code>2.500,00</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">4. O que acontece com <code>"%d".format(2.5)</code>?</p>
+<label><input type="radio" name="q4"> Mostra <code>2</code></label>
+<label><input type="radio" name="q4"> Mostra <code>3</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+<label><input type="radio" name="q4"> Compila e, ao rodar, para com <code>IllegalFormatConversionException</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Qual linha mostra <code>4.50</code>, com ponto, em qualquer computador?</p>
+<label><input type="radio" name="q5"> <code>println("%.2f".format(Locale.US, 4.5))</code></label>
+<label><input type="radio" name="q5"> <code>println("%.2f".format(4.5))</code></label>
+<label><input type="radio" name="q5"> <code>println(4.5)</code></label>
+<label><input type="radio" name="q5"> <code>println("%s".format(4.50))</code></label>
+</div>
+
+<h3>Missão final: o fechamento do dia</h3>
+
+<div class="trykotlin" data-goal="out:Pães vendidos: 2.469;;out:Total: R$ 1.234,50">
+<p class="try-task"><strong>Missão:</strong> a padaria vendeu 2469 pães a R$ 0,50. O programa mostra <code>2469</code> e <code>1234.5</code>. Use <code>format</code> com <code>%,d</code> e <code>%,.2f</code> para sair <code>Pães vendidos: 2.469</code> e <code>Total: R$ 1.234,50</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 2469
+    val preco = 0.5
+    println("Pães vendidos: $paes")
+    println("Total: R$ ${paes * preco}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val paes = 2469
+    val preco = 0.5
+    println("Pães vendidos: %,d".format(paes))
+    println("Total: R$ %,.2f".format(paes * preco))
+}
+</pre>
+</div>
+
+<p>No lab, o programa original (<code>ff0.kt</code>) e a solução (<code>ff1.kt</code>) mostraram:</p>
+<pre class="term">$ kotlinc ff0.kt -include-runtime -d ff0.jar
+$ java -jar ff0.jar
+Pães vendidos: 2469
+Total: R$ 1234.5
+$ kotlinc ff1.kt -include-runtime -d ff1.jar
+$ java -jar ff1.jar
+Pães vendidos: 2.469
+Total: R$ 1.234,50
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>"molde".format(valores)</code> encaixa os valores nas lacunas <code>%</code> e devolve um texto.</li>
+  <li><code>%.2f</code> mostra 2 casas (arredondando); <code>%d</code>, inteiros; <code>%s</code>, textos; <code>%%</code>, o sinal de porcentagem.</li>
+  <li>Largura e alinhamento: <code>%5d</code>, <code>%-10s</code>, <code>%05d</code>; milhares: <code>%,d</code> e <code>%,.2f</code>.</li>
+  <li>O <code>format</code> segue o Locale do computador: no <code>pt_BR</code>, vírgula nas casas e ponto nos milhares. O <code>println</code> e os templates sempre usam ponto. <code>format(Locale.US, …)</code> escolhe outro.</li>
+  <li>Para dinheiro, <code>NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"))</code>; o espaço depois do <code>R$</code> é o <code>'\u00A0'</code>.</li>
+  <li>Molde e valores que não combinam só dão erro ao rodar. Formate só para mostrar; faça as contas com os números.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
