@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Nomes de Variáveis — as regras e as boas práticas | Guia Kotlin</title>
+<meta name="description" content="Como dar nome a variáveis em Kotlin, para quem nunca programou: letras, algarismos e sublinhado, maiúsculas diferentes de minúsculas, palavras reservadas (class, val, fun) e as que podem ser nome (value, data), acentos (preço compila), nomes entre crases (`preço total`), lowerCamelCase e os erros reais do kotlinc 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Nomes de Variáveis</span></h1>
+
+<p class="intro">Toda variável tem um nome: <code>paes</code>, <code>precoTotal</code>, <code>nota1</code>. Você escolhe o nome, mas não de qualquer jeito. Há <strong>regras</strong>, que o <code>kotlinc</code> confere (quebrou, não compila), e há <strong>boas práticas</strong>, que ninguém confere mas todo programador Kotlin segue (quebrou, compila, mas fica difícil de ler). Nesta aula você vai ver as duas coisas, além de dois casos curiosos: os acentos e os nomes entre crases.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>As regras: letras, algarismos e sublinhado; nada de começar com algarismo; nada de espaço, hífen ou <code>$</code>.</li>
+  <li>Por que <code>precoTotal</code> e <code>PrecoTotal</code> são variáveis <strong>diferentes</strong>.</li>
+  <li>As <strong>palavras reservadas</strong> (<code>class</code>, <code>val</code>, <code>fun</code>…) e as palavras que, apesar de especiais, podem ser nome (<code>value</code>, <code>data</code>).</li>
+  <li>Se pode acento (<code>preço</code>) e por que este guia não usa.</li>
+  <li>Os nomes entre <strong>crases</strong>: <code>`preço total`</code>.</li>
+  <li>A convenção <code>lowerCamelCase</code> e como escolher um bom nome.</li>
+  <li>Os erros reais que um nome errado provoca.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: as etiquetas dos potes</h2>
+<p>Na despensa da padaria, cada pote tem uma etiqueta: <em>farinha</em>, <em>açúcar</em>, <em>fermento</em>. A etiqueta precisa ser <strong>uma palavra só</strong>, legível e sem confusão: se dois potes tiverem a etiqueta <em>pó branco</em>, alguém vai pôr sal no bolo. E há etiquetas proibidas: ninguém escreve <em>LIXO</em> num pote de farinha, porque essa palavra já tem outro uso na cozinha.</p>
+<p>O nome de uma variável é a etiqueta do pote. O <code>kotlinc</code> precisa achar o começo e o fim de cada nome e não pode confundi-lo com as palavras da própria linguagem.</p>
+
+<hr>
+
+<h2>1. As regras: o que o <code>kotlinc</code> aceita</h2>
+<p>Um nome (os programadores dizem <strong>identificador</strong>) pode ter <strong>letras</strong>, <strong>algarismos</strong> e o <strong>sublinhado</strong> <code>_</code>, e <strong>não pode começar com algarismo</strong>. Todos estes são aceitos:</p>
+
+<pre class="file" data-file="nomes.kt">fun main() {
+    val precoTotal = 25
+    val PrecoTotal = 99
+    val nota2 = 8
+    val _rascunho = 1
+    val preco_total = 7
+    println(precoTotal)
+    println(PrecoTotal)
+    println(nota2)
+    println(_rascunho)
+    println(preco_total)
+}
+</pre>
+
+<pre class="term">$ kotlinc nomes.kt -include-runtime -d nomes.jar
+$ java -jar nomes.jar
+25
+99
+8
+1
+7
+</pre>
+
+<dl class="anatomy">
+  <dt>precoTotal e PrecoTotal</dt><dd>Duas variáveis <strong>diferentes</strong>, cada uma com seu valor (25 e 99). O Kotlin diferencia maiúsculas de minúsculas: para ele, <code>p</code> e <code>P</code> são letras distintas. Isso tem um nome em inglês: <em>case-sensitive</em>.</dd>
+  <dt>nota2</dt><dd>Algarismos podem aparecer, desde que <strong>não na primeira posição</strong>: <code>nota2</code> pode, <code>2nota</code> não.</dd>
+  <dt>_rascunho</dt><dd>O sublinhado pode até começar o nome. É raro em variáveis comuns.</dd>
+  <dt>preco_total</dt><dd>Aceito, mas foge da convenção do Kotlin (seção 5). Prefira <code>precoTotal</code>.</dd>
+</dl>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Regra</th><th>Pode</th><th>Não pode</th></tr>
+<tr><td>Letras, algarismos e <code>_</code></td><td><code>nota1</code>, <code>preco_kg</code></td><td><code>preco-total</code>, <code>$preco</code>, <code>nota!</code></td></tr>
+<tr><td>Não começa com algarismo</td><td><code>lugar2</code></td><td><code>2lugar</code></td></tr>
+<tr><td>Uma palavra só (sem espaço)</td><td><code>nomeCompleto</code></td><td><code>nome completo</code></td></tr>
+<tr><td>Não é palavra reservada</td><td><code>turma</code>, <code>classe</code></td><td><code>class</code>, <code>val</code>, <code>fun</code></td></tr>
+<tr><td>Maiúscula ≠ minúscula</td><td colspan="2"><code>total</code>, <code>Total</code> e <code>TOTAL</code> são três nomes diferentes</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>2. Palavras reservadas</h2>
+<p>Algumas palavras são da própria linguagem: <code>val</code>, <code>var</code>, <code>fun</code>, <code>if</code>, <code>class</code>, <code>true</code>… Essas são as <strong>palavras reservadas</strong> (em inglês, <em>hard keywords</em>, "palavras-chave fortes") e <strong>nunca</strong> podem ser nome de variável. A lista oficial:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><td><code>as</code></td><td><code>break</code></td><td><code>class</code></td><td><code>continue</code></td><td><code>do</code></td><td><code>else</code></td></tr>
+<tr><td><code>false</code></td><td><code>for</code></td><td><code>fun</code></td><td><code>if</code></td><td><code>in</code></td><td><code>interface</code></td></tr>
+<tr><td><code>is</code></td><td><code>null</code></td><td><code>object</code></td><td><code>package</code></td><td><code>return</code></td><td><code>super</code></td></tr>
+<tr><td><code>this</code></td><td><code>throw</code></td><td><code>true</code></td><td><code>try</code></td><td><code>typealias</code></td><td><code>typeof</code></td></tr>
+<tr><td><code>val</code></td><td><code>var</code></td><td><code>when</code></td><td><code>while</code></td><td></td><td></td></tr>
+</table>
+</div>
+
+<p>Outras palavras são especiais só em certos lugares (as <em>soft keywords</em> e os modificadores, como <code>value</code>, <code>data</code>, <code>open</code>, <code>field</code>, <code>get</code>). Fora desses lugares, elas podem ser nome normalmente:</p>
+
+<pre class="file" data-file="suaves.kt">fun main() {
+    val value = 10
+    val data = "02/12"
+    val open = true
+    val field = 'x'
+    val get = 2
+    println(value)
+    println(data)
+    println(open)
+    println(field)
+    println(get)
+}
+</pre>
+
+<pre class="term">$ kotlinc suaves.kt -include-runtime -d suaves.jar
+$ java -jar suaves.jar
+10
+02/12
+true
+x
+2
+</pre>
+
+<p>Isso é bom para quem escreve em português: <code>data</code> (do calendário) é uma palavra especial do Kotlin (<code>data class</code>), mas pode ser nome de variável. A lista completa, com o que cada palavra faz, está em <a href="ref-palavras-reservadas.html">Palavras Reservadas</a>.</p>
+
+<hr>
+
+<h2>3. E os acentos?</h2>
+<p>O Kotlin aceita letras de qualquer idioma num nome, inclusive as com acento e o <code>ç</code>:</p>
+
+<pre class="file" data-file="acentos.kt">fun main() {
+    val preço = 5
+    val ação = "comprar"
+    val maçã = 3
+    println(preço)
+    println(ação)
+    println(maçã)
+}
+</pre>
+
+<pre class="term">$ kotlinc acentos.kt -include-runtime -d acentos.jar
+$ java -jar acentos.jar
+5
+comprar
+3
+</pre>
+
+<p>Compila e roda. Mesmo assim, <strong>este guia escreve os nomes sem acento</strong> (<code>preco</code>, <code>acao</code>), como faz a maioria dos times:</p>
+<ul>
+  <li>Quem usa um teclado de outro país não tem as teclas <code>ç</code> e <code>ã</code>, e vai sofrer para escrever o nome.</li>
+  <li><code>preço</code> e <code>preco</code> seriam duas variáveis diferentes. Basta alguém esquecer o acento uma vez para aparecer um <code>unresolved reference</code>.</li>
+  <li>Algumas ferramentas que leem código (de busca, de comparação, de outros sistemas) se dão mal com letras fora do inglês.</li>
+</ul>
+<p>Dentro das <strong>aspas</strong>, porém, use acento à vontade: <code>val acao = "Promoção de pão"</code>. O texto é para pessoas; o nome é para o código.</p>
+
+<hr>
+
+<h2>4. Nomes entre crases: <code>`preço total`</code></h2>
+<p>O Kotlin tem uma saída de emergência: um nome entre <strong>crases</strong> (o acento grave, <code>`</code>) pode ter espaço e até ser uma palavra reservada.</p>
+
+<pre class="file" data-file="crases.kt">fun main() {
+    val `val` = 3
+    val `preço total` = 30
+    println(`val`)
+    println(`preço total`)
+}
+</pre>
+
+<pre class="term">$ kotlinc crases.kt -include-runtime -d crases.jar
+$ java -jar crases.jar
+3
+30
+</pre>
+
+<dl class="anatomy">
+  <dt>`val`</dt><dd>Com crases, a palavra reservada <code>val</code> vira um nome comum. As crases fazem parte do jeito de escrever: toda vez que usar, escreva <code>`val`</code> de novo.</dd>
+  <dt>`preço total`</dt><dd>Um nome com espaço. Sem as crases, o <code>kotlinc</code> leria duas palavras.</dd>
+</dl>
+
+<p>Para que serve isso? Em dois lugares do mundo real (que você vai ver bem mais adiante): nos <strong>testes</strong>, onde se escreve o nome de uma função de teste como frase (<code>fun `soma dois precos`()</code>, aula <a href="testes.html">Testes</a>), e para usar código <strong>Java</strong> que tem um nome igual a uma palavra reservada do Kotlin (aula <a href="java-interop.html">Usando Classes do Java</a>). Para variáveis do dia a dia, <strong>não use</strong>: <code>precoTotal</code> é mais fácil de ler e de digitar.</p>
+
+<p>Nem tudo vale entre crases: alguns sinais, como o ponto, continuam proibidos (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>5. Boas práticas: <code>lowerCamelCase</code> e nomes que explicam</h2>
+<p>As convenções oficiais do Kotlin (<em>Kotlin Coding Conventions</em>, em kotlinlang.org) pedem que variáveis e funções usem <strong><code>lowerCamelCase</code></strong>: a primeira palavra toda em minúsculas e cada palavra seguinte começando com maiúscula, tudo junto. As maiúsculas no meio lembram as corcovas de um camelo:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Para</th><th>Estilo</th><th>Exemplo</th></tr>
+<tr><td>Variáveis e funções</td><td><code>lowerCamelCase</code></td><td><code>precoTotal</code>, <code>notaFinal</code>, <code>quantidadeDePaes</code></td></tr>
+<tr><td>Classes (Nível 2)</td><td><code>UpperCamelCase</code></td><td><code>Produto</code>, <code>ContaBancaria</code></td></tr>
+<tr><td>Constantes (<a href="const-val.html">const val</a>)</td><td><code>SCREAMING_SNAKE_CASE</code> (maiúsculas com <code>_</code>)</td><td><code>TAXA_ENTREGA</code></td></tr>
+</table>
+</div>
+
+<p>O <code>kotlinc</code> não confere o estilo (o <code>preco_total</code> da seção 1 compilou). Seguir a convenção é o que faz o seu código parecer com o de todo mundo, e assim fica fácil de ler. Mais algumas dicas:</p>
+<ul>
+  <li><strong>Diga o que é</strong>: <code>precoDoPao</code> em vez de <code>p</code> ou <code>x</code>. Daqui a um mês, você não vai lembrar o que era <code>x</code>.</li>
+  <li><strong>Nem curto nem enorme</strong>: <code>totalDaCompra</code> é bom; <code>oValorTotalDaCompraDaClienteHoje</code> é exagero.</li>
+  <li><strong>Booleanos como pergunta</strong>: <code>estaAberta</code>, <code>temEstoque</code> (aula <a href="boolean.html">Booleanos</a>).</li>
+  <li><strong>Um idioma só</strong>: tudo em português (<code>preco</code>, <code>quantidade</code>) ou tudo em inglês (<code>price</code>, <code>quantity</code>). Este guia usa português, sem acento.</li>
+</ul>
+
+<div class="trykotlin" data-goal="out:Ana Souza;;src:\bnomeCompleto\b">
+<p class="try-task"><strong>Missão:</strong> este programa não compila, porque o nome da variável tem um espaço. Rode, veja quantos erros um espaço provoca e troque o nome por <code>nomeCompleto</code> (em <code>lowerCamelCase</code>) nas duas linhas.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nome completo = "Ana Souza"
+    println(nome completo)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nomeCompleto = "Ana Souza"
+    println(nomeCompleto)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>O mesmo nome, escrito de vários jeitos:</p>
+<pre class="file" data-file="formas.kt">val precoTotal = 25      // lowerCamelCase: a convenção do Kotlin (use este)
+val preco_total = 25     // snake_case: compila, mas é o estilo de outras linguagens
+val PrecoTotal = 25      // UpperCamelCase: compila, mas parece nome de classe
+val preçoTotal = 25      // com acento: compila, mas este guia evita
+val `preço total` = 25   // entre crases: compila, só para casos especiais
+</pre>
+<p>(São alternativas; aqui elas convivem porque cada uma é um nome diferente para o Kotlin.)</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Qualquer variável comum</td><td><code>precoTotal</code></td></tr>
+<tr><td>A palavra que você quer é reservada (<code>class</code>, <code>in</code>)</td><td>Outra palavra: <code>turma</code>, <code>entrada</code></td></tr>
+<tr><td>Nome de função de teste como frase</td><td>Crases: <code>`soma dois precos`</code></td></tr>
+<tr><td>Constante</td><td><code>TAXA_ENTREGA</code> (aula <a href="const-val.html">const val</a>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+<p>Um nome errado costuma gerar <strong>muitas</strong> mensagens de uma vez, porque o <code>kotlinc</code> se perde ao tentar entender o resto da linha. A regra é a de sempre: <strong>leia a primeira</strong> e olhe para o nome.</p>
+
+<div class="cenario">
+<strong>O nome começa com algarismo</strong>
+<pre class="file" data-file="err_digito.kt">fun main() {
+    val 2lugar = "Bia"
+    println(2lugar)
+}
+</pre>
+<pre class="term">$ kotlinc err_digito.kt -include-runtime -d err_digito.jar
+err_digito.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    val 2lugar = "Bia"
+    ^^^^^^
+err_digito.kt:2:9: error: syntax error: Expecting property name or receiver type.
+    val 2lugar = "Bia"
+        ^^
+err_digito.kt:2:11: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val 2lugar = "Bia"
+          ^^^^^^^^^^^^
+err_digito.kt:3:14: error: use 'L' instead of 'l'.
+    println(2lugar)
+             ^
+err_digito.kt:3:15: error: at least one leading whitespace is required.
+    println(2lugar)
+              ^^^^
+err_digito.kt:3:15: error: unresolved reference 'ugar'.
+    println(2lugar)
+              ^^^^
+err_digito.kt:3:19: error: syntax error: Expecting an element.
+    println(2lugar)
+                  ^
+</pre>
+<dl class="anatomy">
+  <dt>Expecting property name or receiver type.</dt><dd>"Era esperado o nome da variável." Depois do <code>val</code> veio um algarismo, e nome não começa com algarismo: o <code>kotlinc</code> leu o <code>2</code> como um <strong>número</strong>.</dd>
+  <dt>this variable must either have an explicit type or be initialized.</dt><dd>Para ele, ficou um <code>val</code> sem nome e sem valor (o mesmo erro de <a href="val-var.html">val e var</a>).</dd>
+  <dt>use 'L' instead of 'l'.</dt><dd>A mais engraçada: na linha 3, ele leu <code>2l</code> como o número <code>2</code> do tipo <code>Long</code> escrito com <code>l</code> minúsculo (veja <a href="inteiros.html">Números Inteiros</a>), sobrando <code>ugar</code>.</dd>
+</dl>
+<p>Sete mensagens, uma causa. <strong>Como consertar:</strong> ponha o algarismo no fim: <code>lugar2</code>, ou escreva por extenso: <code>segundoLugar</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Hífen no nome</strong>
+<pre class="file" data-file="err_hifen.kt">fun main() {
+    val preco-total = 30
+    println(preco-total)
+}
+</pre>
+<pre class="term">$ kotlinc err_hifen.kt -include-runtime -d err_hifen.jar
+err_hifen.kt:2:9: error: this variable must either have an explicit type or be initialized.
+    val preco-total = 30
+        ^^^^^
+err_hifen.kt:2:14: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val preco-total = 30
+             ^^^^^^^^^^^
+err_hifen.kt:3:13: error: variable 'preco' must be initialized.
+    println(preco-total)
+            ^^^^^
+err_hifen.kt:3:19: error: unresolved reference 'total'.
+    println(preco-total)
+                  ^^^^^
+</pre>
+<p>O hífen é o sinal de <strong>menos</strong>. O <code>kotlinc</code> entendeu uma variável <code>preco</code> sem valor (o <code>^^^^^</code> da primeira mensagem sublinha só <code>preco</code>), seguida de um pedaço que não faz sentido (<code>Unexpected tokens</code>, "pedaços inesperados"). Na linha 3, ele tentou calcular <code>preco</code> menos <code>total</code>, e <code>total</code> não existe. <strong>Como consertar:</strong> <code>precoTotal</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou uma palavra reservada</strong>
+<pre class="file" data-file="err_reservada.kt">fun main() {
+    val class = "3º ano"
+    println(class)
+}
+</pre>
+<pre class="term">$ kotlinc err_reservada.kt -include-runtime -d err_reservada.jar
+err_reservada.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    val class = "3º ano"
+    ^^^
+err_reservada.kt:2:8: error: syntax error: Expecting property name or receiver type.
+    val class = "3º ano"
+       ^
+err_reservada.kt:2:15: error: syntax error: Name expected.
+    val class = "3º ano"
+              ^
+err_reservada.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val class = "3º ano"
+                ^^^^^^^^
+err_reservada.kt:3:13: error: syntax error: Expecting an argument.
+    println(class)
+            ^
+err_reservada.kt:3:13: error: syntax error: Expecting ')'.
+    println(class)
+            ^^^^^
+err_reservada.kt:3:18: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(class)
+                 ^
+</pre>
+<p>Nenhuma mensagem diz "palavra reservada": o <code>kotlinc</code> viu <code>class</code> e achou que você ia <strong>criar uma classe</strong> (<code>Name expected</code>, "era esperado um nome", é o nome da classe que ele esperava depois de <code>class</code>). Quando as mensagens falam de <code>Expecting property name</code> logo depois de um <code>val</code>, desconfie do nome. <strong>Como consertar:</strong> outra palavra, como <code>turma</code>. (Em português, essa armadilha é rara: <code>classe</code>, com <strong>e</strong>, é um nome comum.)</p>
+</div>
+
+<div class="cenario">
+<strong>Maiúscula e minúscula trocadas</strong>
+<pre class="file" data-file="err_maiuscula.kt">fun main() {
+    val precoTotal = 25
+    println(precototal)
+}
+</pre>
+<pre class="term">$ kotlinc err_maiuscula.kt -include-runtime -d err_maiuscula.jar
+err_maiuscula.kt:3:13: error: unresolved reference 'precototal'.
+    println(precototal)
+            ^^^^^^^^^^
+</pre>
+<p>"Não sei quem é <code>precototal</code>." A variável criada foi <code>precoTotal</code>, com <code>T</code> maiúsculo. Para o Kotlin, são nomes diferentes, e <code>precototal</code> nunca foi criado. <strong>Como consertar:</strong> escreva o nome exatamente como na criação: <code>println(precoTotal)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Cifrão no nome</strong>
+<pre class="file" data-file="err_cifrao.kt">fun main() {
+    val $preco = 5
+    println($preco)
+}
+</pre>
+<pre class="term">$ kotlinc err_cifrao.kt -include-runtime -d err_cifrao.jar
+err_cifrao.kt:2:9: error: syntax error: Expecting property name or receiver type.
+    val $preco = 5
+        ^^^^^^
+err_cifrao.kt:3:13: error: syntax error: Expecting an argument.
+    println($preco)
+            ^
+err_cifrao.kt:3:13: error: syntax error: Expecting ')'.
+    println($preco)
+            ^^^^^^
+err_cifrao.kt:3:19: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println($preco)
+                  ^
+</pre>
+<p>Em algumas linguagens (PHP, por exemplo) as variáveis começam com <code>$</code>. Em Kotlin, não: o <code>$</code> só tem trabalho <strong>dentro de textos</strong>, onde encaixa o valor de uma variável (<code>"$preco"</code>, aula <a href="templates.html">String Templates</a>). <strong>Como consertar:</strong> <code>val preco = 5</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um ponto entre crases</strong>
+<pre class="file" data-file="err_ponto.kt">fun main() {
+    val `preço.total` = 30
+    println(`preço.total`)
+}
+</pre>
+<pre class="term">$ kotlinc err_ponto.kt -include-runtime -d err_ponto.jar
+err_ponto.kt:2:9: error: name contains illegal characters: ..
+    val `preço.total` = 30
+        ^^^^^^^^^^^^^
+</pre>
+<p>"O nome contém caracteres proibidos: <code>.</code>" (o primeiro ponto das duas é o caractere proibido; o segundo é o ponto final da frase). Nem as crases liberam tudo: o ponto, entre outros sinais, não pode aparecer num nome na JVM. <strong>Como consertar:</strong> <code>precoTotal</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Nome</th><th>Compila?</th><th>Comentário</th></tr>
+<tr><td><code>precoTotal</code></td><td>sim</td><td>O jeito certo (<code>lowerCamelCase</code>)</td></tr>
+<tr><td><code>nota1</code>, <code>_rascunho</code></td><td>sim</td><td>Algarismo no meio ou no fim; <code>_</code> em qualquer lugar</td></tr>
+<tr><td><code>preco_total</code>, <code>PrecoTotal</code></td><td>sim</td><td>Fogem da convenção</td></tr>
+<tr><td><code>preço</code></td><td>sim</td><td>O guia evita acentos em nomes</td></tr>
+<tr><td><code>data</code>, <code>value</code>, <code>open</code></td><td>sim</td><td>Especiais só em certos lugares</td></tr>
+<tr><td><code>`val`</code>, <code>`preço total`</code></td><td>sim</td><td>Crases: só para casos especiais</td></tr>
+<tr><td><code>2lugar</code>, <code>preco-total</code>, <code>nome completo</code>, <code>$preco</code></td><td>não</td><td>Algarismo no começo, hífen, espaço, cifrão</td></tr>
+<tr><td><code>class</code>, <code>val</code>, <code>in</code>, <code>true</code></td><td>não</td><td>Palavras reservadas</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem do <code>kotlinc</code></th><th>Causa provável</th></tr>
+<tr><td><code>Expecting property name or receiver type.</code></td><td>Nome que começa com algarismo, com <code>$</code> ou que é palavra reservada</td></tr>
+<tr><td><code>Unexpected tokens (use ';' to separate expressions on the same line).</code></td><td>Espaço ou hífen no meio do nome</td></tr>
+<tr><td><code>unresolved reference 'x'.</code></td><td>Nome escrito diferente da criação (maiúscula, acento)</td></tr>
+<tr><td><code>name contains illegal characters:</code></td><td>Sinal proibido mesmo entre crases (como o ponto)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete em <code>lowerCamelCase</code></h3>
+<p>Escreva o nome da variável para "quantidade de pães", sem acento e em <code>lowerCamelCase</code>:</p>
+<div class="ex-code">val <input data-answer="quantidadeDePaes|quantidadePaes" aria-label="nome da variável"> = 20</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">2. Qual destes nomes o <code>kotlinc</code> <strong>recusa</strong>?</p>
+<label><input type="radio" name="q2"> <code>nota2</code></label>
+<label><input type="radio" name="q2"> <code>2nota</code></label>
+<label><input type="radio" name="q2"> <code>_nota</code></label>
+<label><input type="radio" name="q2"> <code>notaDois</code></label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. <code>val total = 10</code> e depois <code>println(Total)</code>. O que acontece?</p>
+<label><input type="radio" name="q3"> Mostra <code>10</code></label>
+<label><input type="radio" name="q3"> Mostra <code>Total</code></label>
+<label><input type="radio" name="q3"> Erro: <code>unresolved reference 'Total'.</code></label>
+<label><input type="radio" name="q3"> Erro: palavra reservada</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">4. Qual destas palavras pode ser nome de variável <strong>sem</strong> crases?</p>
+<label><input type="radio" name="q4"> <code>data</code></label>
+<label><input type="radio" name="q4"> <code>when</code></label>
+<label><input type="radio" name="q4"> <code>fun</code></label>
+<label><input type="radio" name="q4"> <code>class</code></label>
+</div>
+
+<h3>Missão final: as notas da turma</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:3º ano;;src:\bnota1\b;;src:\bnotaFinal\b;;src:\bturma\b">
+<p class="try-task"><strong>Missão:</strong> o professor da Ana escreveu este programa com três nomes proibidos, e ele não compila. Troque <code>1nota</code> por <code>nota1</code>, <code>nota-final</code> por <code>notaFinal</code> e <code>class</code> por <code>turma</code>, nas linhas em que os nomes são criados e nas linhas em que são usados.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val 1nota = 7
+    val nota-final = 9
+    val class = "3º ano"
+    println(class)
+    println(1nota)
+    println(nota-final)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val notaFinal = 9
+    val turma = "3º ano"
+    println(turma)
+    println(nota1)
+    println(notaFinal)
+}
+</pre>
+</div>
+
+<p>No lab, o programa original deu <strong>17</strong> mensagens de erro (três nomes, cada um usado duas vezes). A solução mostrou:</p>
+<pre class="term">$ kotlinc turma.kt -include-runtime -d turma.jar
+$ java -jar turma.jar
+3º ano
+7
+9
+</pre>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Nomes têm letras, algarismos e <code>_</code>, e não começam com algarismo. Nada de espaço, hífen ou <code>$</code>.</li>
+  <li>Maiúscula e minúscula são diferentes: <code>precoTotal</code> ≠ <code>precototal</code>.</li>
+  <li>Palavras reservadas (<code>val</code>, <code>class</code>, <code>fun</code>, <code>in</code>…) não podem ser nome; <code>data</code>, <code>value</code> e outras especiais "fracas" podem.</li>
+  <li>Acentos compilam, mas o guia (e a maioria dos times) usa nomes sem acento. Nos textos entre aspas, acento à vontade.</li>
+  <li>Crases permitem espaço e palavras reservadas (<code>`val`</code>), para casos especiais como testes; o ponto continua proibido.</li>
+  <li>Convenção: <code>lowerCamelCase</code> para variáveis, com nomes que dizem o que guardam.</li>
+  <li>Um nome errado gera várias mensagens: leia a primeira.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
