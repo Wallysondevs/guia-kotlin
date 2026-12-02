@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin if e else — o programa decide | Guia Kotlin</title>
+<meta name="description" content="O if e o else do Kotlin para quem nunca programou: rodar um bloco só quando a condição é verdadeira, o else, a escada de else if (e por que a ordem importa), blocos e variáveis que só existem dentro deles, if sem chaves e o perigo do recuo enganoso, if dentro de if ou com &amp;&amp;, e os erros reais do Kotlin 2.5 (if sem parênteses, = no lugar de ==, condição que não é Boolean, elif, else solto e o ; depois do if).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">if e else</span></h1>
+
+<p class="intro">Até aqui, os programas da Ana rodavam todas as linhas, de cima para baixo, sempre do mesmo jeito. Mas a vida tem escolhas: <em>se</em> acabou o pão, avise; <em>se</em> a nota é 7 ou mais, a aluna está aprovada, <em>senão</em>, reprovada. O <code>if</code> ("se") faz o programa <strong>decidir</strong>: ele roda um bloco de código só quando uma condição é verdadeira. O <code>else</code> ("senão") diz o que fazer quando ela é falsa. As condições são as perguntas de sim ou não das aulas de <a href="operadores-comparacao.html">Comparação</a> e <a href="operadores-logicos.html">Operadores Lógicos</a>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O <code>if</code> sozinho: rodar um bloco só quando a condição é <code>true</code>.</li>
+  <li>O <code>else</code>, para o caso contrário, e a escada de <code>else if</code> (com o porquê de a ordem importar).</li>
+  <li>O que é um <strong>bloco</strong> (as chaves) e por que uma variável criada dentro dele não existe fora.</li>
+  <li>O <code>if</code> sem chaves e o perigo do recuo que engana.</li>
+  <li><code>if</code> dentro de <code>if</code>, ou um <code>if</code> só com <code>&amp;&amp;</code>.</li>
+  <li>Os erros reais: <code>if</code> sem parênteses, <code>=</code> no lugar de <code>==</code>, condição que não é <code>Boolean</code>, o <code>elif</code> do Python, o <code>else</code> solto e o <code>;</code> depois do <code>if</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete na geladeira</h2>
+<p>A Ana deixa um bilhete para o filho: <em>"Se estiver chovendo, leve o guarda-chuva. Senão, leve o boné."</em> O filho lê, olha pela janela e faz <strong>uma</strong> das duas coisas, nunca as duas. Se ela tivesse escrito só a primeira frase, num dia de sol ele simplesmente não levaria nada a mais.</p>
+<p>No Kotlin, o bilhete fica assim (é só um trecho, para ler):</p>
+<pre class="file" data-file="ideia.kt">if (chovendo) {
+    println("Leve o guarda-chuva")
+} else {
+    println("Leve o boné")
+}
+</pre>
+
+<hr>
+
+<h2>1. O <code>if</code> sozinho</h2>
+<p>No relatório do fim do dia, a Ana quer um aviso só quando o pão acabou:</p>
+
+<pre class="file" data-file="pao.kt">fun main() {
+    val estoque = 0
+    if (estoque == 0) {
+        println("Acabou o pão!")
+    }
+    println("Fim do relatório.")
+}
+</pre>
+
+<pre class="term">$ kotlinc pao.kt -include-runtime -d pao.jar
+$ java -jar pao.jar
+Acabou o pão!
+Fim do relatório.
+</pre>
+
+<dl class="anatomy">
+  <dt>if</dt><dd>A palavra "se". É uma palavra reservada do Kotlin, sempre em minúsculas.</dd>
+  <dt>(estoque == 0)</dt><dd>A <strong>condição</strong>, sempre entre parênteses. Tem de ser uma pergunta de sim ou não: um <code>Boolean</code> (<code>true</code> ou <code>false</code>).</dd>
+  <dt>{ println("Acabou o pão!") }</dt><dd>O <strong>bloco</strong>: o que está entre as chaves só roda se a condição for <code>true</code>. O recuo de 4 espaços mostra, para quem lê, que essas linhas estão "dentro" do <code>if</code>.</dd>
+  <dt>println("Fim do relatório.")</dt><dd>Fora das chaves: roda sempre, com ou sem pão.</dd>
+</dl>
+
+<p>Com <code>val estoque = 12</code> (o mesmo programa, com outro número, no arquivo <code>pao2.kt</code>), a condição é <code>false</code> e o bloco é pulado:</p>
+
+<pre class="term">$ kotlinc pao2.kt -include-runtime -d pao2.jar
+$ java -jar pao2.jar
+Fim do relatório.
+</pre>
+
+<hr>
+
+<h2>2. O <code>else</code>: "senão"</h2>
+
+<pre class="file" data-file="nota.kt">fun main() {
+    val nota = 5.5
+    if (nota &gt;= 7) {
+        println("Aprovada")
+    } else {
+        println("Reprovada")
+    }
+    println("Nota: $nota")
+}
+</pre>
+
+<pre class="term">$ kotlinc nota.kt -include-runtime -d nota.jar
+$ java -jar nota.jar
+Reprovada
+Nota: 5.5
+</pre>
+
+<dl class="anatomy">
+  <dt>if (nota &gt;= 7) { … }</dt><dd>A nota é 5.5: a condição é <code>false</code>, e o primeiro bloco é pulado.</dd>
+  <dt>} else { … }</dt><dd>O <code>else</code> ("senão") vem logo depois da chave que fecha o <code>if</code>, na mesma linha (o estilo oficial do Kotlin). O bloco dele roda quando a condição é <code>false</code>.</dd>
+  <dt>Uma das duas, sempre</dt><dd>Com <code>if</code> e <code>else</code>, o programa roda <strong>exatamente um</strong> dos dois blocos: nunca os dois, nunca nenhum.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Reprovada;;src:\belse\b">
+<p class="try-task"><strong>Missão:</strong> com nota 5, o programa não mostra nada. Acrescente um <code>else { … }</code> depois da chave do <code>if</code>, com <code>println("Reprovada")</code> dentro.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 5.0
+    if (nota &gt;= 7) {
+        println("Aprovada")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 5.0
+    if (nota &gt;= 7) {
+        println("Aprovada")
+    } else {
+        println("Reprovada")
+    }
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial não mostrou nada, e a solução mostrou <code>Reprovada</code>.</p>
+
+<hr>
+
+<h2>3. Mais de dois caminhos: <code>else if</code></h2>
+<p>Na escola da Ana, a nota vira um conceito: A (9 ou mais), B (7 ou mais), C (5 ou mais) e D (abaixo de 5). Quatro caminhos. Para isso, os <code>if</code> se encadeiam com <code>else if</code> ("senão, se"):</p>
+
+<pre class="file" data-file="conceito.kt">fun main() {
+    val nota = 8.0
+    if (nota &gt;= 9) {
+        println("Conceito A")
+    } else if (nota &gt;= 7) {
+        println("Conceito B")
+    } else if (nota &gt;= 5) {
+        println("Conceito C")
+    } else {
+        println("Conceito D")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc conceito.kt -include-runtime -d conceito.jar
+$ java -jar conceito.jar
+Conceito B
+</pre>
+
+<p>O Kotlin testa as condições <strong>de cima para baixo</strong> e para na primeira que for <code>true</code>: <code>8.0 &gt;= 9</code>? Não. <code>8.0 &gt;= 7</code>? Sim: mostra "Conceito B" e pula todo o resto, inclusive o <code>else</code> do fim. O <code>else</code> final é o "nenhuma das anteriores".</p>
+
+<h3>A ordem importa</h3>
+<p>Como o Kotlin para na primeira condição verdadeira, a ordem dos degraus muda o resultado. Veja o que acontece com uma nota 9.5 quando a escada começa pelo degrau mais baixo:</p>
+
+<pre class="file" data-file="ordem.kt">fun main() {
+    val nota = 9.5
+    if (nota &gt;= 5) {
+        println("Conceito C")
+    } else if (nota &gt;= 7) {
+        println("Conceito B")
+    } else if (nota &gt;= 9) {
+        println("Conceito A")
+    } else {
+        println("Conceito D")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc ordem.kt -include-runtime -d ordem.jar
+$ java -jar ordem.jar
+Conceito C
+</pre>
+
+<p>A melhor aluna da turma ficou com C. O <code>9.5 &gt;= 5</code> já é <code>true</code>, e os outros degraus nem são olhados. O <code>kotlinc</code> não reclama: para ele, o programa está certo. <strong>Regra:</strong> nos "maior ou igual", comece pelo número <strong>maior</strong>.</p>
+
+<h3><code>else if</code> × vários <code>if</code> separados</h3>
+<p>Sem os <code>else</code>, cada <code>if</code> é uma pergunta independente, e todos os verdadeiros rodam:</p>
+
+<pre class="file" data-file="varios.kt">fun main() {
+    val nota = 9.5
+    if (nota &gt;= 9) {
+        println("Conceito A")
+    }
+    if (nota &gt;= 7) {
+        println("Conceito B")
+    }
+    if (nota &gt;= 5) {
+        println("Conceito C")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc varios.kt -include-runtime -d varios.jar
+$ java -jar varios.jar
+Conceito A
+Conceito B
+Conceito C
+</pre>
+
+<p>Três conceitos para a mesma aluna. Quando as opções são "uma ou outra", use a escada com <code>else if</code>. Quando há muitos degraus, o <a href="when.html">when</a> fica mais limpo; ele é o assunto de duas aulas mais à frente.</p>
+
+<hr>
+
+<h2>4. Blocos: várias linhas e variáveis que só vivem lá dentro</h2>
+<p>Um bloco pode ter quantas linhas você quiser, inclusive criar variáveis:</p>
+
+<pre class="file" data-file="bloco.kt">fun main() {
+    val estoque = 3
+    val minimo = 10
+    if (estoque &lt; minimo) {
+        val falta = minimo - estoque
+        println("Estoque baixo: $estoque pães")
+        println("Encomendar mais $falta")
+    } else {
+        println("Estoque ok")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc bloco.kt -include-runtime -d bloco.jar
+$ java -jar bloco.jar
+Estoque baixo: 3 pães
+Encomendar mais 7
+</pre>
+
+<p>A <code>falta</code> foi criada <strong>dentro</strong> do bloco do <code>if</code>. Ela nasce quando o bloco começa e some quando ele termina: fora das chaves, ela não existe. O trecho em que uma variável existe se chama <strong>escopo</strong> (em inglês, <em>scope</em>). Tentar usar a <code>falta</code> depois da chave dá erro:</p>
+
+<pre class="file" data-file="escopo.kt">fun main() {
+    val estoque = 3
+    val minimo = 10
+    if (estoque &lt; minimo) {
+        val falta = minimo - estoque
+        println("Encomendar mais $falta")
+    }
+    println("Falta: $falta")
+}
+</pre>
+
+<pre class="term">$ kotlinc escopo.kt -include-runtime -d escopo.jar
+escopo.kt:8:22: error: unresolved reference 'falta'.
+    println("Falta: $falta")
+                     ^^^^^
+</pre>
+
+<p>"Referência não resolvida: <code>'falta'</code>." Na linha 8, a <code>falta</code> já sumiu. <strong>Como consertar:</strong> se precisa dela fora, crie-a antes do <code>if</code> (e, se ela muda dentro dele, como <code>var</code>; veja <a href="val-var.html">Variáveis</a>). A aula <a href="sintaxe.html">Instruções, Blocos e Chaves</a> tem mais sobre blocos.</p>
+
+<hr>
+
+<h2>5. <code>if</code> sem chaves, e o perigo delas</h2>
+<p>Quando o bloco tem uma linha só, o Kotlin deixa tirar as chaves:</p>
+
+<pre class="file" data-file="semchaves.kt">fun main() {
+    val nota = 8.0
+    if (nota &gt;= 7) println("Aprovada") else println("Reprovada")
+    if (nota == 10.0) println("Nota máxima!")
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc semchaves.kt -include-runtime -d semchaves.jar
+$ java -jar semchaves.jar
+Aprovada
+Fim.
+</pre>
+
+<p>Sem chaves, o <code>if</code> manda em <strong>uma instrução só</strong>: a que vem logo depois dele. Numa linha curta, como essas, fica claro. O perigo aparece quando a instrução vai para a linha de baixo e alguém acrescenta uma segunda, achando que o recuo basta:</p>
+
+<pre class="file" data-file="perigo2.kt">fun main() {
+    val saldo = 100.0
+    val preco = 80.0
+    if (saldo &lt; preco)
+        println("Saldo insuficiente")
+        println("Compra cancelada")
+    println("Obrigada pela visita!")
+}
+</pre>
+
+<pre class="term">$ kotlinc perigo2.kt -include-runtime -d perigo2.jar
+$ java -jar perigo2.jar
+Compra cancelada
+Obrigada pela visita!
+</pre>
+
+<p>A cliente tinha 100 reais para uma compra de 80, e a compra foi "cancelada". Pelo recuo, parece que as duas linhas estão dentro do <code>if</code>. Mas, para o Kotlin, o recuo não quer dizer nada: só o <code>println("Saldo insuficiente")</code> pertence ao <code>if</code>; o <code>println("Compra cancelada")</code> é a instrução seguinte, que roda <strong>sempre</strong>. O <code>kotlinc</code> compilou sem nenhum aviso. Com chaves (aqui, só o trecho do <code>if</code>), o problema some:</p>
+
+<pre class="file" data-file="perigo-certo.kt">if (saldo &lt; preco) {
+    println("Saldo insuficiente")
+    println("Compra cancelada")
+}
+</pre>
+
+<div class="tip">
+<strong>A regra deste guia</strong>
+<p>Use chaves sempre. A única exceção aceitável é um <code>if</code> inteiro numa linha só, como <code>if (nota == 10.0) println("Nota máxima!")</code>. Se o <code>if</code> ocupa mais de uma linha, chaves. O recuo é para as pessoas; as chaves são para o Kotlin.</p>
+</div>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e veja a compra "cancelada" com saldo suficiente. Depois ponha chaves em volta das duas linhas do <code>if</code> e rode de novo. Troque o <code>saldo</code> para <code>50.0</code> e veja as duas versões.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val saldo = 100.0
+    val preco = 80.0
+    if (saldo &lt; preco)
+        println("Saldo insuficiente")
+        println("Compra cancelada")
+    println("Obrigada pela visita!")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>6. Duas condições: <code>if</code> dentro de <code>if</code> ou <code>&amp;&amp;</code></h2>
+
+<pre class="file" data-file="juntos.kt">fun main() {
+    val nota = 8.5
+    val frequencia = 80
+    if (nota &gt;= 7) {
+        if (frequencia &gt;= 75) {
+            println("Aprovada (if dentro de if)")
+        }
+    }
+    if (nota &gt;= 7 &amp;&amp; frequencia &gt;= 75) {
+        println("Aprovada (com &amp;&amp;)")
+    }
+    if (nota !in 0.0..10.0) {
+        println("Nota inválida")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc juntos.kt -include-runtime -d juntos.jar
+$ java -jar juntos.jar
+Aprovada (if dentro de if)
+Aprovada (com &amp;&amp;)
+</pre>
+
+<p>Os dois primeiros <code>if</code> fazem a mesma pergunta. O <code>if</code> dentro de <code>if</code> (dizem "aninhado") empurra o código para a direita; o <code>&amp;&amp;</code> (<a href="operadores-logicos.html">Operadores Lógicos</a>) diz tudo numa linha. Prefira o <code>&amp;&amp;</code>, e deixe o <code>if</code> aninhado para quando cada nível tem o seu próprio <code>else</code>. O terceiro <code>if</code> usa um <a href="intervalos.html">intervalo</a>: 8.5 está entre 0 e 10, e nada apareceu.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Use</th></tr>
+<tr><td>Fazer algo só em um caso</td><td><code>if (cond) { … }</code></td></tr>
+<tr><td>Um caso ou o outro</td><td><code>if (cond) { … } else { … }</code></td></tr>
+<tr><td>Vários casos, um só vale</td><td><code>if … else if … else</code>, do mais exigente para o menos; com muitos casos, <a href="when.html">when</a></td></tr>
+<tr><td>Duas condições juntas</td><td><code>if (a &amp;&amp; b)</code> em vez de <code>if (a) { if (b) … }</code></td></tr>
+<tr><td>Escolher um <strong>valor</strong> (e não uma ação)</td><td><code>val conceito = if (nota &gt;= 7) "B" else "C"</code>: a próxima aula, <a href="if-expressao.html">if Como Expressão</a></td></tr>
+<tr><td>Valor que pode ser nulo</td><td><code>if (x != null) { … }</code> (<a href="tipos-anulaveis.html">Tipos Anuláveis</a>) ou os operadores <code>?.</code> e <code>?:</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Sem parênteses na condição</strong>
+<pre class="file" data-file="semparen.kt">fun main() {
+    val nota = 8.0
+    if nota &gt;= 7 {
+        println("Aprovada")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc semparen.kt -include-runtime -d semparen.jar
+semparen.kt:3:7: error: syntax error: Expecting a condition in parentheses '(...)'.
+    if nota &gt;= 7 {
+      ^
+semparen.kt:3:16: error: candidate 'fun &lt;T, R&gt; DeepRecursiveFunction&lt;T, R&gt;.invoke(value: T): R' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+    if nota &gt;= 7 {
+               ^
+semparen.kt:3:16: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    if nota &gt;= 7 {
+               ^^^
+semparen.kt:3:16: error: cannot infer type for type parameter 'R'. Specify it explicitly.
+    if nota &gt;= 7 {
+               ^^^
+</pre>
+<p>O primeiro erro diz tudo: "erro de sintaxe: esperava uma condição entre parênteses <code>'(...)'</code>", apontando logo depois do <code>if</code>. Os outros três são cascata (o Kotlin tentou entender o <code>7 { … }</code> como outra coisa) e podem ser ignorados. Em Python e Swift se escreve sem parênteses; no Kotlin, como no Java, eles são obrigatórios. <strong>Como consertar:</strong> <code>if (nota &gt;= 7) {</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>=</code> só na condição</strong>
+<pre class="file" data-file="igual.kt">fun main() {
+    var nota = 8.0
+    if (nota = 10.0) {
+        println("Nota máxima!")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc igual.kt -include-runtime -d igual.jar
+igual.kt:3:9: error: only expressions are allowed in this context.
+    if (nota = 10.0) {
+        ^^^^^^^^^^^
+</pre>
+<p>"Só expressões são permitidas aqui." <code>nota = 10.0</code> é uma atribuição (guarde 10 na nota), e não uma pergunta. Em C, isso compila e vira um defeito escondido; o Kotlin recusa. <strong>Como consertar:</strong> dois iguais, <code>if (nota == 10.0)</code> (<a href="operadores-comparacao.html">Comparação</a>).</p>
+</div>
+
+<div class="cenario">
+<strong>Condição que não é <code>Boolean</code></strong>
+<pre class="file" data-file="naobool.kt">fun main() {
+    val estoque = 12
+    if (estoque) {
+        println("Tem pão")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc naobool.kt -include-runtime -d naobool.jar
+naobool.kt:3:9: error: condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.
+    if (estoque) {
+        ^^^^^^^
+</pre>
+<p>"O tipo da condição não combina: é <code>'Int'</code>, mas era esperado <code>'Boolean'</code>." Em JavaScript e Python, um número diferente de zero vale como "sim". No Kotlin, a condição tem de ser um <code>Boolean</code> de verdade. <strong>Como consertar:</strong> faça a pergunta inteira: <code>if (estoque &gt; 0)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>O <code>elif</code> do Python</strong>
+<pre class="file" data-file="elif.kt">fun main() {
+    val nota = 8.0
+    if (nota &gt;= 9) {
+        println("Conceito A")
+    } elif (nota &gt;= 7) {
+        println("Conceito B")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc elif.kt -include-runtime -d elif.jar
+elif.kt:3:5: error: 'if' must have both main and 'else' branches when used as an expression.
+    if (nota &gt;= 9) {
+    ^^
+elif.kt:5:7: error: unresolved reference 'elif' on receiver of type 'Unit'.
+    } elif (nota &gt;= 7) {
+      ^^^^
+elif.kt:5:13: error: unresolved reference 'invoke' on receiver of type 'Boolean'.
+    } elif (nota &gt;= 7) {
+            ^^^^^^^^^
+</pre>
+<p>O Kotlin não conhece <code>elif</code> (nem <code>elseif</code>): o segundo erro, "referência não resolvida <code>'elif'</code>", aponta para ele. Os outros dois são o Kotlin tentando dar sentido ao resto: ele leu <code>elif</code> como uma função chamada sobre o resultado do <code>if</code>, e aí reclamou que esse <code>if</code> não tem <code>else</code> (o assunto da <a href="if-expressao.html">próxima aula</a>). <strong>Como consertar:</strong> duas palavras, <code>else if</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>else</code> solto</strong>
+<pre class="file" data-file="elsesolto.kt">fun main() {
+    val nota = 5.0
+    if (nota &gt;= 7) {
+        println("Aprovada")
+    }
+    println("Conferindo...")
+    else {
+        println("Reprovada")
+    }
+}
+</pre>
+<pre class="term">$ kotlinc elsesolto.kt -include-runtime -d elsesolto.jar
+elsesolto.kt:7:5: error: syntax error: Expecting an element.
+    else {
+    ^^^^
+</pre>
+<p>O <code>else</code> tem de vir <strong>logo depois</strong> do bloco do <code>if</code>. Com outra instrução no meio (o <code>println("Conferindo...")</code>), o <code>if</code> já terminou, e o <code>else</code> ficou sem dono: "esperava um elemento". <strong>Como consertar:</strong> tire a linha do meio, ou mova-a para antes do <code>if</code>. (Pôr o <code>else</code> numa linha nova, logo depois do <code>}</code>, compila, mas o estilo do Kotlin é <code>} else {</code> na mesma linha.)</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>;</code> depois do <code>if</code> (compila, com um aviso)</strong>
+<pre class="file" data-file="pontovirgula.kt">fun main() {
+    val nota = 5.0
+    if (nota &gt;= 7); {
+        println("Aprovada")
+    }
+    println("Fim.")
+}
+</pre>
+<pre class="term">$ kotlinc pontovirgula.kt -include-runtime -d pontovirgula.jar
+pontovirgula.kt:3:21: warning: lambda expression is never invoked. To create a scoped block, use 'run { ... }'.
+    if (nota &gt;= 7); {
+                    ^
+$ java -jar pontovirgula.jar
+Fim.
+</pre>
+<p>O <code>;</code> termina a instrução: o <code>if</code> ficou sem nada para fazer, e as chaves de baixo viraram outra coisa, uma <a href="lambdas.html">lambda</a> (um pedaço de código guardado para depois) que nunca é chamada. O aviso diz isso: "a expressão lambda nunca é invocada". Com nota 5, o "Aprovada" sumir parece certo, mas é engano: ele não apareceria nem com nota 10. <strong>Como consertar:</strong> apague o <code>;</code>. No Kotlin, quase nunca se usa <code>;</code> no fim das linhas.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>if (cond) { … }</code></td><td>Roda o bloco só se <code>cond</code> for <code>true</code></td></tr>
+<tr><td><code>if (cond) { … } else { … }</code></td><td>Roda um dos dois blocos, sempre exatamente um</td></tr>
+<tr><td><code>if (a) { … } else if (b) { … } else { … }</code></td><td>Testa de cima para baixo e roda só o primeiro verdadeiro (ou o <code>else</code>)</td></tr>
+<tr><td><code>if (cond) instrução</code></td><td>Sem chaves: o <code>if</code> manda só na instrução seguinte</td></tr>
+<tr><td><code>if (a &amp;&amp; b) { … }</code></td><td>Duas condições ao mesmo tempo</td></tr>
+<tr><td><code>if (x in 1..10) { … }</code></td><td>Condição com intervalo</td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem ou sintoma</th><th>Causa provável</th></tr>
+<tr><td><code>Expecting a condition in parentheses '(...)'.</code></td><td><code>if</code> sem parênteses</td></tr>
+<tr><td><code>only expressions are allowed in this context.</code></td><td><code>=</code> no lugar de <code>==</code></td></tr>
+<tr><td><code>condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.</code></td><td>Condição que não é pergunta de sim ou não</td></tr>
+<tr><td><code>unresolved reference 'elif'</code></td><td>É <code>else if</code></td></tr>
+<tr><td><code>unresolved reference 'falta'.</code> depois de um <code>}</code></td><td>Variável criada dentro do bloco (escopo)</td></tr>
+<tr><td><code>lambda expression is never invoked.</code></td><td><code>;</code> depois do <code>if (…)</code></td></tr>
+<tr><td>Linha que roda sempre, mesmo "dentro" do <code>if</code></td><td><code>if</code> sem chaves com duas linhas recuadas</td></tr>
+<tr><td>Conceito errado numa escada de <code>else if</code></td><td>Ordem dos degraus: comece pelo mais exigente</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para mostrar "Reprovada" quando a condição for falsa:</p>
+<div class="ex-code">if (nota &gt;= 7) { println("Aprovada") } <input data-answer="else" aria-label="palavra senão"> { println("Reprovada") }</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    val estoque = 5
+    if (estoque &gt; 10) {
+        println("Muito")
+    } else if (estoque &gt; 3) {
+        println("Médio")
+    } else {
+        println("Pouco")
+    }
+}
+</pre>
+<div class="ex-code"><input data-answer="Médio" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Quantas linhas?</h3>
+<p>Com <code>val saldo = 100.0</code> e <code>val preco = 80.0</code>, quantas linhas o <code>perigo2.kt</code> da seção 5 mostrou?</p>
+<div class="ex-code"><input data-answer="2|duas" aria-label="número de linhas"> linhas</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Numa escada <code>if … else if … else</code>, quantos blocos rodam?</p>
+<label><input type="radio" name="q4"> Todos cuja condição é <code>true</code></label>
+<label><input type="radio" name="q4"> Exatamente um: o primeiro verdadeiro, ou o <code>else</code></label>
+<label><input type="radio" name="q4"> Nenhum, se houver mais de uma condição verdadeira</label>
+<label><input type="radio" name="q4"> Sempre o último</label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. Qual destas linhas compila?</p>
+<label><input type="radio" name="q5"> <code>if nota &gt;= 7 { println("ok") }</code></label>
+<label><input type="radio" name="q5"> <code>if (nota = 7) { println("ok") }</code></label>
+<label><input type="radio" name="q5"> <code>if (estoque) { println("ok") }</code> (com <code>estoque</code> do tipo <code>Int</code>)</label>
+<label><input type="radio" name="q5"> <code>if (nota &gt;= 7) println("ok")</code></label>
+</div>
+
+<h3>Missão final: o conceito da melhor aluna</h3>
+
+<div class="trykotlin" data-goal="out:Conceito A;;semerro">
+<p class="try-task"><strong>Missão:</strong> a Bia tirou 9.5 e o programa deu "Conceito C", porque a escada começa pelo degrau mais baixo. Reordene as condições, do maior para o menor (<code>&gt;= 9</code>, depois <code>&gt;= 7</code>, depois <code>&gt;= 5</code>), com o conceito certo em cada degrau, para aparecer <code>Conceito A</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota = 9.5
+    if (nota &gt;= 5) {
+        println("Conceito C")
+    } else if (nota &gt;= 7) {
+        println("Conceito B")
+    } else if (nota &gt;= 9) {
+        println("Conceito A")
+    } else {
+        println("Conceito D")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota = 9.5
+    if (nota &gt;= 9) {
+        println("Conceito A")
+    } else if (nota &gt;= 7) {
+        println("Conceito B")
+    } else if (nota &gt;= 5) {
+        println("Conceito C")
+    } else {
+        println("Conceito D")
+    }
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>Conceito C</code>, e a solução, <code>Conceito A</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>if (condição) { … }</code> roda o bloco só quando a condição (um <code>Boolean</code>, entre parênteses) é <code>true</code>.</li>
+  <li><code>else { … }</code> roda quando ela é <code>false</code>; com <code>if</code> e <code>else</code>, sempre exatamente um bloco roda.</li>
+  <li><code>else if</code> encadeia vários casos; o Kotlin para no primeiro verdadeiro, então a ordem importa.</li>
+  <li>Uma variável criada dentro de um bloco só existe dentro dele (escopo).</li>
+  <li>Sem chaves, o <code>if</code> manda só na instrução seguinte, e o recuo não muda isso: use chaves sempre que o <code>if</code> ocupar mais de uma linha.</li>
+  <li>Parênteses obrigatórios, <code>==</code> (não <code>=</code>), <code>else if</code> (não <code>elif</code>) e nada de <code>;</code> depois do <code>if (…)</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
