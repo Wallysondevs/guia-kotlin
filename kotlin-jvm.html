@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin, Java e a JVM — bytecode, a classe MainKt e o arquivo .jar | Guia Kotlin</title>
+<meta name="description" content="Por que um programa Kotlin roda com o comando java: o que é a JVM, o bytecode e o arquivo .class, por que main.kt vira a classe MainKt, o que tem dentro do .jar (MANIFEST e Main-Class), como olhar o bytecode com javap, Kotlin e Java lado a lado e os erros reais do java (classe principal não encontrada), conferidos no Kotlin 2.5.0 com o Temurin 25.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin, Java e a <span class="hl">JVM</span></h1>
+
+<p class="intro">Na aula <a href="introducao.html">O que é Kotlin</a>, o programa foi traduzido pelo <code>kotlinc</code> e rodado pelo <code>java</code>. Mas por que o <strong>Java</strong> roda um programa <strong>Kotlin</strong>? Porque os dois falam, por baixo, a mesma língua: o <strong>bytecode</strong> da <strong>JVM</strong>. Nesta aula você abre o <code>.jar</code> que o <code>kotlinc</code> gerou, encontra dentro dele a classe <code>MainKt</code> e olha o bytecode com o <code>javap</code>, uma ferramenta que vem no JDK.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que são a <strong>JVM</strong> e o <strong>bytecode</strong>, e por que eles deixam o mesmo programa rodar no Linux, no Windows e no macOS.</li>
+  <li>Por que o arquivo <code>main.kt</code> vira uma classe chamada <code>MainKt</code>.</li>
+  <li>O que tem dentro de um <code>.jar</code>: os arquivos <code>.class</code> e o <code>MANIFEST.MF</code>.</li>
+  <li>Como olhar o bytecode com <code>javap</code>.</li>
+  <li>Como o Kotlin e o Java convivem: um programa Kotlin pode usar as classes do Java.</li>
+  <li>Os erros reais do <code>java</code> quando ele não acha a classe principal.</li>
+</ul>
+</div>
+
+<p>Todos os comandos desta aula rodaram na máquina da Ana, com o <strong>Kotlin 2.5.0</strong> e o JDK <strong>Temurin 25</strong>, na pasta <code>~/jvm</code>.</p>
+
+<hr>
+
+<h2>A ideia: uma partitura que qualquer orquestra toca</h2>
+<p>Um compositor brasileiro escreve uma música. Ele não precisa escrever uma versão para cada orquestra do mundo: escreve uma <strong>partitura</strong>, e qualquer orquestra que saiba ler partitura toca a música, em São Paulo, em Lisboa ou em Tóquio.</p>
+<p>Com a JVM é parecido:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Na música</th><th>No Kotlin</th></tr>
+<tr><td>A música na cabeça do compositor, escrita em rascunho</td><td>O seu <strong>código-fonte</strong>, em <code>main.kt</code></td></tr>
+<tr><td>A partitura, na notação que toda orquestra conhece</td><td>O <strong>bytecode</strong>: o programa traduzido, dentro de um arquivo <code>.class</code></td></tr>
+<tr><td>Quem passa a música para a partitura</td><td>O compilador <code>kotlinc</code></td></tr>
+<tr><td>A orquestra, que lê a partitura e toca</td><td>A <strong>JVM</strong>, que você chama com o comando <code>java</code></td></tr>
+</table>
+</div>
+<p><strong>JVM</strong> é a sigla de <em>Java Virtual Machine</em>, "máquina virtual Java". Ela é um programa que se finge de computador: em vez de entender as instruções do processador (que mudam de uma máquina para outra), ela entende o bytecode, que é sempre igual. Existe uma JVM para Linux, outra para Windows, outra para macOS; o bytecode é o mesmo para todas. Foi o Java que inventou essa ideia, nos anos 1990, com o lema "escreva uma vez, rode em qualquer lugar".</p>
+<p>O Kotlin aproveitou essa orquestra pronta: o <code>kotlinc</code> gera o mesmo tipo de bytecode que o compilador do Java (<code>javac</code>) gera. Para a JVM, não faz diferença de qual linguagem a partitura veio.</p>
+
+<hr>
+
+<h2>1. Do <code>main.kt</code> à tela, passo a passo</h2>
+<p>Este é o programa da aula:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    println("Olá, Ana!")
+}
+</pre>
+
+<pre class="term">$ mkdir -p ~/jvm &amp;&amp; cd ~/jvm
+$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Olá, Ana!
+</pre>
+
+<p>Entre o arquivo e a frase na tela, aconteceu isto:</p>
+<ol class="passo">
+  <li>O <code>kotlinc</code> leu o <code>main.kt</code>, conferiu e traduziu para bytecode. O bytecode ficou num arquivo <code>MainKt.class</code>.</li>
+  <li>Ainda o <code>kotlinc</code> embrulhou o <code>MainKt.class</code> num pacote, o <code>main.jar</code> (por causa do <code>-d main.jar</code>), junto com a biblioteca do Kotlin (por causa do <code>-include-runtime</code>).</li>
+  <li>O <code>java -jar main.jar</code> ligou a JVM, que abriu o pacote, achou a classe <code>MainKt</code> e rodou o <code>main</code> dela.</li>
+  <li>O <code>main</code> mandou escrever <code>Olá, Ana!</code>.</li>
+</ol>
+<p>Os detalhes dos dois comandos (cada opção, o tempo que o <code>kotlinc</code> leva, o que acontece sem o <code>-include-runtime</code>) estão na aula <a href="compilar-executar.html">Compilando e Rodando</a>. Aqui o assunto é o que existe <strong>dentro</strong> do <code>.jar</code>.</p>
+
+<hr>
+
+<h2>2. Abrindo o <code>.jar</code></h2>
+<p>Um <code>.jar</code> (<em>Java ARchive</em>, "arquivo do Java") é um arquivo <strong>zip</strong> com outro nome. Por isso o <code>unzip -l</code> ("liste o que tem dentro") consegue mostrar o conteúdo. O <code>head -6</code> corta a lista nas 6 primeiras linhas, porque ela é enorme:</p>
+
+<pre class="term" data-cwd="~/jvm">$ unzip -l main.jar | head -6
+Archive:  main.jar
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+       75  1979-12-31 21:00   META-INF/MANIFEST.MF
+      631  1979-12-31 21:00   MainKt.class
+       36  1979-12-31 21:00   META-INF/main.kotlin_module
+</pre>
+
+<dl class="anatomy">
+  <dt>META-INF/MANIFEST.MF</dt><dd>O <strong>manifesto</strong>: uma etiqueta de texto que diz à JVM qual classe rodar primeiro.</dd>
+  <dt>MainKt.class</dt><dd>O <strong>seu programa</strong>, em bytecode: 631 bytes.</dd>
+  <dt>META-INF/main.kotlin_module</dt><dd>Uma anotação do Kotlin sobre o módulo (o nome vem do <code>main.kt</code>). A JVM não precisa dela; quem a usa são outros programas Kotlin.</dd>
+  <dt>1979-12-31 21:00</dt><dd>A data e a hora que o <code>kotlinc</code> grava em todos os arquivos. Não é a data de verdade: é a menor data que o formato zip aceita (1º de janeiro de 1980, à meia-noite, mostrada no fuso de São Paulo). Assim, compilar o mesmo código duas vezes dá exatamente o mesmo <code>.jar</code>.</dd>
+</dl>
+
+<p>Depois dessas três linhas vêm milhares de outras, todas começando com <code>kotlin/</code>: é a biblioteca do Kotlin que o <code>-include-runtime</code> colocou no pacote. O fim da lista mostra o total:</p>
+
+<pre class="term" data-cwd="~/jvm">$ unzip -l main.jar | tail -3
+      896  1979-12-31 21:00   META-INF/versions/9/kotlin/reflect/jvm/internal/impl/serialization/deserialization/builtins/BuiltInsResourceLoader.class
+---------                     -------
+ 14716360                     3518 files
+</pre>
+
+<p><strong>3518 arquivos</strong>, e só um é o programa da Ana. Por isso o <code>main.jar</code> tem 5,7 MB, mesmo com um programa de 3 linhas.</p>
+
+<h3>O manifesto</h3>
+<p>O <code>unzip -p</code> ("<em>pipe</em>", mande para a tela) mostra um arquivo de dentro do <code>.jar</code> sem tirá-lo de lá:</p>
+
+<pre class="term" data-cwd="~/jvm">$ unzip -p main.jar META-INF/MANIFEST.MF
+Manifest-Version: 1.0
+Created-By: JetBrains Kotlin
+Main-Class: MainKt
+</pre>
+
+<p>A linha que importa é <code>Main-Class: MainKt</code>, "a classe principal é a <code>MainKt</code>". É ela que deixa o <code>java -jar main.jar</code> funcionar sem você dizer qual classe rodar: a JVM lê o manifesto e vai direto à <code>MainKt</code>. O <code>Created-By</code> conta quem fez o pacote: o Kotlin, da JetBrains.</p>
+
+<hr>
+
+<h2>3. Por que <code>MainKt</code>?</h2>
+<p>A JVM só sabe rodar <strong>classes</strong>. Uma classe é um molde que agrupa dados e funções (você vai aprender a criar as suas na aula <a href="classes.html">Classes</a>). No Java, toda função precisa morar dentro de uma classe. No Kotlin, não: o <code>fun main()</code> fica solto no arquivo. Para a JVM aceitar, o <code>kotlinc</code> cria uma classe <strong>de mentirinha</strong> para guardar as funções soltas do arquivo, e dá a ela o nome do arquivo:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Arquivo</th><th>Classe gerada</th><th>Como o nome foi feito</th></tr>
+<tr><td><code>main.kt</code></td><td><code>MainKt</code></td><td>O nome do arquivo com a primeira letra maiúscula, e o <code>.kt</code> vira <code>Kt</code></td></tr>
+<tr><td><code>padaria.kt</code></td><td><code>PadariaKt</code></td><td>A mesma regra</td></tr>
+<tr><td><code>notas-da-turma.kt</code></td><td><code>Notas_da_turmaKt</code></td><td>O <code>-</code> não pode fazer parte de um nome de classe, então vira <code>_</code></td></tr>
+</table>
+</div>
+
+<p>As três linhas da tabela foram conferidas no lab. Esta é a da padaria:</p>
+
+<pre class="file" data-file="padaria.kt">fun main() {
+    println("Padaria do Bairro")
+    println("Kotlin " + KotlinVersion.CURRENT)
+    println("Java " + System.getProperty("java.version"))
+}
+</pre>
+
+<pre class="term">$ cd ~/aulas/padaria
+$ kotlinc padaria.kt -include-runtime -d padaria.jar
+$ java -jar padaria.jar
+Padaria do Bairro
+Kotlin 2.5.0
+Java 25.0.5.1
+$ unzip -l padaria.jar | head -6
+Archive:  padaria.jar
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+       78  1979-12-31 21:00   META-INF/MANIFEST.MF
+     1105  1979-12-31 21:00   PadariaKt.class
+       39  1979-12-31 21:00   META-INF/main.kotlin_module
+</pre>
+
+<p>O programa ainda conta em que versões ele rodou: <code>KotlinVersion.CURRENT</code> é a versão da biblioteca do Kotlin (2.5.0), e <code>System.getProperty("java.version")</code> pergunta à JVM qual Java está rodando (o 25.0.5.1). Repare que o arquivo continua tendo <code>main.kotlin_module</code>: esse nome vem do módulo, não do arquivo.</p>
+
+<p>O nome da classe aparece num lugar que você vai ver muito: nas mensagens de <strong>exceção</strong>. Quando o programa para no meio, o Java diz em que classe e em que linha:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val paes = 12
+    val pessoas = 0
+    println("Cada pessoa leva ${paes / pessoas} pães")
+}
+</pre>
+
+<pre class="term" data-cwd="~/jvm">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at MainKt.main(main.kt:4)
+	at MainKt.main(main.kt)
+</pre>
+
+<p><code>at MainKt.main(main.kt:4)</code> quer dizer "na função <code>main</code> da classe <code>MainKt</code>, que veio do arquivo <code>main.kt</code>, linha 4". E por que aparecem <strong>duas</strong> linhas <code>MainKt.main</code>? A resposta está no bytecode.</p>
+
+<div class="trykotlin" data-goal="erro:ArithmeticException">
+<p class="try-task"><strong>Missão:</strong> rode o programa: a padaria divide 12 pães entre 3 pessoas. Agora troque o <code>3</code> por <code>0</code>, rode de novo e procure o nome <code>MainKt</code> e o número da linha na mensagem de exceção.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val paes = 12
+    val pessoas = 3
+    println("Cada pessoa leva ${paes / pessoas} pães")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val paes = 12
+    val pessoas = 0
+    println("Cada pessoa leva ${paes / pessoas} pães")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Olhando o bytecode com <code>javap</code></h2>
+<p>O JDK traz o <code>javap</code> (<em>Java class file disassembler</em>, "desmontador de arquivos <code>.class</code>"). Ele lê um <code>.class</code> e conta o que tem dentro. O <code>-classpath main.jar</code> diz onde procurar a classe (dentro do <code>.jar</code>), e o <code>MainKt</code> é a classe que você quer ver. Para ficar fácil de ler, a Ana voltou o <code>main.kt</code> para o programa da seção 1:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    println("Olá, Ana!")
+}
+</pre>
+
+<pre class="term" data-cwd="~/jvm">$ kotlinc main.kt -include-runtime -d main.jar
+$ javap -classpath main.jar MainKt
+Compiled from "main.kt"
+public final class MainKt {
+  public static final void main();
+  public static void main(java.lang.String[]);
+}
+</pre>
+
+<dl class="anatomy">
+  <dt>Compiled from "main.kt"</dt><dd>"Compilado a partir de <code>main.kt</code>": o <code>.class</code> lembra de que arquivo veio. É daí que sai o <code>(main.kt:4)</code> das exceções.</dd>
+  <dt>public final class MainKt</dt><dd>A classe que o <code>kotlinc</code> criou. <code>public</code> = "pública", qualquer um pode usar; <code>final</code> = ninguém pode criar uma classe filha dela.</dd>
+  <dt>public static final void main();</dt><dd>O <strong>seu</strong> <code>fun main()</code>, sem parâmetros. (<code>void</code> é o jeito do Java de dizer "não devolve nada".)</dd>
+  <dt>public static void main(java.lang.String[]);</dt><dd>Um <strong>segundo</strong> <code>main</code>, que você não escreveu. A JVM só sabe começar por um <code>main</code> que recebe uma lista de textos (<code>String[]</code>, os argumentos da linha de comando). Como o seu <code>main()</code> não recebe nada, o <code>kotlinc</code> criou esta "ponte" para a JVM entrar.</dd>
+</dl>
+
+<p>Com o <code>-c</code> (de <em>code</em>), o <code>javap</code> mostra também as instruções de bytecode de cada função:</p>
+
+<pre class="term" data-cwd="~/jvm">$ javap -c -classpath main.jar MainKt
+Compiled from "main.kt"
+public final class MainKt {
+  public static final void main();
+    Code:
+         0: ldc           #8                  // String Olá, Ana!
+         2: getstatic     #14                 // Field java/lang/System.out:Ljava/io/PrintStream;
+         5: swap
+         6: invokevirtual #20                 // Method java/io/PrintStream.println:(Ljava/lang/Object;)V
+         9: return
+
+  public static void main(java.lang.String[]);
+    Code:
+         0: invokestatic  #23                 // Method main:()V
+         3: return
+}
+</pre>
+
+<p>Você não precisa saber ler bytecode para programar em Kotlin. Mas dá para reconhecer o seu programa ali, instrução por instrução (os números à esquerda são a posição de cada instrução; o texto depois do <code>//</code> é uma explicação do próprio <code>javap</code>):</p>
+
+<dl class="anatomy">
+  <dt>ldc … // String Olá, Ana!</dt><dd>"Carregue o texto <code>Olá, Ana!</code>" (<em>load constant</em>).</dd>
+  <dt>getstatic … System.out</dt><dd>"Pegue a saída padrão do Java", o <code>System.out</code>, que é a tela do terminal.</dd>
+  <dt>swap</dt><dd>"Troque a ordem" dos dois valores que estão na mão, para ficarem na ordem que o próximo passo espera.</dd>
+  <dt>invokevirtual … PrintStream.println</dt><dd>"Chame o <code>println</code> do Java" com o texto. O <code>println</code> do Kotlin é, por baixo, o <code>System.out.println</code> do Java.</dd>
+  <dt>return</dt><dd>"Volte": a função terminou.</dd>
+  <dt>invokestatic … Method main:()V</dt><dd>No segundo <code>main</code>, a única coisa que ele faz: chamar o seu <code>main()</code>. Por isso as exceções mostram duas linhas <code>at MainKt.main</code>: a primeira é a sua função (com o número da linha), a segunda é a ponte (sem número, só <code>(main.kt)</code>).</dd>
+</dl>
+
+<h3>A versão do bytecode</h3>
+<p>Para olhar o <code>.class</code> sozinho, a Ana tirou-o do <code>.jar</code> com o <code>unzip</code> e perguntou ao comando <code>file</code> ("que tipo de arquivo é este?"):</p>
+
+<pre class="term" data-cwd="~/jvm">$ unzip -q main.jar MainKt.class
+$ ls
+MainKt.class
+main.jar
+main.kt
+$ file MainKt.class
+MainKt.class: compiled Java class data, version 52.0 (Java 1.8)
+$ od -A d -t x1 MainKt.class | head -1
+0000000 ca fe ba be 00 00 00 34 00 2c 01 00 06 4d 61 69
+$ java MainKt
+Olá, Ana!
+</pre>
+
+<dl class="anatomy">
+  <dt>compiled Java class data</dt><dd>"Dados de classe Java compilada". Para o sistema, é um <code>.class</code> igual aos que o Java gera.</dd>
+  <dt>version 52.0 (Java 1.8)</dt><dd>A versão do formato do bytecode. O <code>kotlinc</code>, se ninguém pedir outra coisa, gera bytecode para o <strong>Java 8</strong> (a versão 52), de 2014. Assim o programa roda em JVMs antigas e novas: a JVM do Java 25 da Ana roda bytecode antigo sem problema. (A opção <code>-jvm-target</code> do <code>kotlinc</code> muda isso; você não vai precisar dela neste guia.)</dd>
+  <dt>ca fe ba be</dt><dd>O <code>od</code> mostra os primeiros bytes do arquivo, em hexadecimal. Todo <code>.class</code> começa com estes quatro, que formam a palavra <strong>CAFEBABE</strong>: uma brincadeira dos criadores do Java, e a "assinatura" que a JVM confere antes de aceitar o arquivo. O <code>34</code> logo depois é o 52 da versão, escrito em hexadecimal.</dd>
+  <dt>java MainKt</dt><dd>Com o <code>MainKt.class</code> solto na pasta, dá para rodar a classe direto, sem <code>.jar</code>: o <code>java</code> procura <code>MainKt.class</code> na pasta atual. Funciona aqui porque este programa só usa o <code>println</code>; programas que usam a biblioteca do Kotlin precisam dela junto (aula <a href="compilar-executar.html">Compilando e Rodando</a>).</dd>
+</dl>
+
+<hr>
+
+<h2>5. Kotlin e Java lado a lado</h2>
+<p>Para ver que a JVM trata as duas linguagens do mesmo jeito, a Ana escreveu o mesmo tipo de programa em Java, no arquivo <code>Ola.java</code>, e o compilou com o <code>javac</code>, o compilador do Java (ele também vem no JDK):</p>
+
+<pre class="file" data-file="Ola.java">public class Ola {
+    public static void main(String[] args) {
+        System.out.println("Olá do Java!");
+    }
+}
+</pre>
+
+<pre class="term" data-cwd="~/aulas/padaria">$ javac Ola.java
+$ java Ola
+Olá do Java!
+$ javap Ola.class
+Compiled from "Ola.java"
+public class Ola {
+  public Ola();
+  public static void main(java.lang.String[]);
+}
+$ file Ola.class
+Ola.class: compiled Java class data, version 69.0 (Java SE 25)
+</pre>
+
+<p>O resultado é o mesmo tipo de coisa: um <code>.class</code> com um <code>main(java.lang.String[])</code>. Três diferenças:</p>
+<ul>
+  <li>No Java, <strong>você</strong> escreve a classe (<code>public class Ola</code>) e o <code>main</code> com <code>String[] args</code>. No Kotlin, você escreve só <code>fun main()</code>, e o <code>kotlinc</code> cria a classe e a ponte.</li>
+  <li>O Java exige o <code>;</code> no fim de cada instrução; o Kotlin, não.</li>
+  <li>O <code>javac</code> do JDK 25 gerou bytecode da versão 69 (Java 25), que só roda em JVMs do Java 25 em diante. O <code>kotlinc</code> gerou a versão 52 (Java 8).</li>
+</ul>
+
+<h3>O Kotlin usa as classes do Java</h3>
+<p>Como tudo vira bytecode, um programa Kotlin pode usar diretamente as milhares de classes que vêm com o Java. Você já viu o <code>System.getProperty</code> no programa da padaria. Outro exemplo: o <code>Math.max</code> do Java, que devolve o maior de dois números:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 9
+    println("Notas: $nota1 e $nota2")
+    println("Maior nota: " + Math.max(nota1, nota2))
+}
+</pre>
+
+<pre class="term" data-cwd="~/jvm">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Notas: 7 e 9
+Maior nota: 9
+</pre>
+
+<p>Dá até para usar o <code>System.out.println</code> do Java no lugar do <code>println</code> do Kotlin: o resultado é o mesmo.</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    System.out.println("Padaria do Bairro")
+    println("Pão francês")
+}
+</pre>
+
+<pre class="term" data-cwd="~/jvm">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Padaria do Bairro
+Pão francês
+</pre>
+
+<p>No dia a dia, prefira o <code>println</code> do Kotlin: é mais curto, e o mesmo código funciona também fora da JVM (no Kotlin Multiplatform). O contrário também vale: um programa Java pode usar classes escritas em Kotlin. Por isso empresas com muito código Java conseguem trocar para o Kotlin aos poucos, um arquivo por vez. A aula <a href="java-interop.html">Usando Classes do Java</a> aprofunda isso.</p>
+
+<h3>Outras linguagens na mesma JVM</h3>
+<p>O Kotlin não é a única linguagem que gera bytecode. Scala, Groovy e Clojure também rodam na JVM. Todas aproveitam a mesma orquestra: as JVMs de cada sistema, as bibliotecas do Java e as ferramentas como o <code>javap</code>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de rodar o mesmo bytecode</h2>
+<p>Com o <code>main.jar</code> e o <code>MainKt.class</code> da seção 4 na pasta <code>~/jvm</code>, as três formas abaixo rodaram o mesmo <code>MainKt</code>:</p>
+
+<pre class="term" data-cwd="~/jvm">$ java -jar main.jar
+Olá, Ana!
+$ java -cp main.jar MainKt
+Olá, Ana!
+$ java MainKt
+Olá, Ana!
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Comando</th><th>O que a JVM faz</th><th>Quando usar</th></tr>
+<tr><td><code>java -jar main.jar</code></td><td>Abre o <code>.jar</code>, lê o <code>Main-Class</code> do manifesto e roda essa classe</td><td><strong>O normal</strong>, e o jeito de todas as aulas</td></tr>
+<tr><td><code>java -cp main.jar MainKt</code></td><td>Procura a classe que você escreveu (<code>MainKt</code>) dentro do <code>.jar</code> (<code>-cp</code> = <em>classpath</em>, "onde procurar as classes")</td><td>Quando o <code>.jar</code> tem mais de uma classe com <code>main</code>, ou não tem manifesto</td></tr>
+<tr><td><code>java MainKt</code></td><td>Procura <code>MainKt.class</code> na pasta atual</td><td>Raramente; serve para entender o que é um <code>.class</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>O nome da classe com letras trocadas</strong>
+<pre class="term" data-cwd="~/jvm">$ java -cp main.jar mainkt
+Erro: Não foi possível localizar nem carregar a classe principal mainkt
+Causada por: java.lang.ClassNotFoundException: mainkt
+$ echo $?
+1
+</pre>
+<p>Esta mensagem sai em <strong>português</strong>: o <code>java</code> traduz algumas mensagens dele para a língua do sistema (o computador da Ana está em pt-BR). "Não consegui achar a classe principal <code>mainkt</code>", e a causa: <code>ClassNotFoundException</code>, "exceção de classe não encontrada". Na JVM, maiúsculas e minúsculas fazem diferença: <code>mainkt</code> e <code>MainKt</code> são nomes diferentes. <strong>Como consertar:</strong> escreva o nome exato, <code>MainKt</code> (ou use <code>java -jar main.jar</code>, que lê o nome certo do manifesto).</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou a classe sem o <code>.class</code> na pasta</strong>
+<p>Numa pasta onde só existem o <code>main.kt</code> e o <code>main.jar</code> (antes do <code>unzip</code> da seção 4):</p>
+<pre class="term" data-cwd="~/jvm">$ java MainKt
+Erro: Não foi possível localizar nem carregar a classe principal MainKt
+Causada por: java.lang.ClassNotFoundException: MainKt
+$ echo $?
+1
+</pre>
+<p>O <code>MainKt.class</code> existe, mas está <strong>dentro</strong> do <code>main.jar</code>, e o <code>java</code> sozinho só procura na pasta atual. <strong>Como consertar:</strong> <code>java -jar main.jar</code>, ou <code>java -cp main.jar MainKt</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou rodar o <code>.kt</code> direto com o <code>java</code></strong>
+<pre class="term" data-cwd="~/jvm">$ java main.kt
+Erro: Não foi possível localizar nem carregar a classe principal main.kt
+Causada por: java.lang.ClassNotFoundException: main.kt
+$ echo $?
+1
+</pre>
+<p>A JVM não entende Kotlin: ela só roda bytecode. Como <code>main.kt</code> não é um <code>.jar</code> nem um <code>.java</code>, o <code>java</code> achou que fosse o nome de uma classe e não a encontrou. <strong>Como consertar:</strong> compile primeiro com o <code>kotlinc</code> e rode o <code>.jar</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Termo ou comando</th><th>O que é</th></tr>
+<tr><td>JVM</td><td><em>Java Virtual Machine</em>: o programa que roda bytecode; você a chama com <code>java</code></td></tr>
+<tr><td>Bytecode</td><td>O programa traduzido para a língua da JVM, igual em qualquer sistema</td></tr>
+<tr><td><code>.class</code></td><td>Um arquivo com o bytecode de uma classe; começa com <code>CAFEBABE</code></td></tr>
+<tr><td><code>.jar</code></td><td>Um zip com arquivos <code>.class</code> e o manifesto</td></tr>
+<tr><td><code>META-INF/MANIFEST.MF</code></td><td>O manifesto do <code>.jar</code>; o <code>Main-Class:</code> diz qual classe rodar</td></tr>
+<tr><td><code>MainKt</code></td><td>A classe que o <code>kotlinc</code> cria para as funções soltas de <code>main.kt</code></td></tr>
+<tr><td>JDK</td><td>O kit do Java: <code>java</code>, <code>javac</code>, <code>javap</code> e outros</td></tr>
+<tr><td><code>javac Ola.java</code></td><td>O compilador do Java: gera <code>Ola.class</code></td></tr>
+<tr><td><code>javap -classpath main.jar MainKt</code></td><td>Mostra as funções de uma classe; com <code>-c</code>, o bytecode</td></tr>
+<tr><td><code>unzip -l arquivo.jar</code></td><td>Lista o que tem dentro do <code>.jar</code></td></tr>
+<tr><td><code>unzip -p arquivo.jar META-INF/MANIFEST.MF</code></td><td>Mostra o manifesto na tela</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O nome da classe</h3>
+<p>A Ana compilou o arquivo <code>loja.kt</code>. Qual é o nome da classe que guarda o <code>main</code> dele?</p>
+<div class="ex-code">Main-Class: <input data-answer="LojaKt" aria-label="nome da classe gerada"></div>
+</div>
+
+<div class="exercise">
+<h3>2. A sigla</h3>
+<p>Complete: a máquina virtual que roda o bytecode se chama <input data-answer="JVM" aria-label="sigla da máquina virtual Java">.</p>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">3. Por que o comando <code>java</code> consegue rodar um programa escrito em Kotlin?</p>
+<label><input type="radio" name="q3"> Porque o Kotlin é só outro nome do Java</label>
+<label><input type="radio" name="q3"> Porque o <code>java</code> lê o arquivo <code>.kt</code> e o traduz na hora</label>
+<label><input type="radio" name="q3"> Porque o <code>kotlinc</code> traduz o programa para bytecode, a mesma língua que o Java gera</label>
+<label><input type="radio" name="q3"> Porque o <code>.jar</code> traz um Java dentro dele</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Num <code>.jar</code> feito com <code>-include-runtime</code>, o que diz à JVM qual classe rodar primeiro?</p>
+<label><input type="radio" name="q4"> O nome do arquivo <code>.jar</code></label>
+<label><input type="radio" name="q4"> A linha <code>Main-Class:</code> do <code>META-INF/MANIFEST.MF</code></label>
+<label><input type="radio" name="q4"> A primeira classe em ordem alfabética</label>
+<label><input type="radio" name="q4"> O arquivo <code>main.kotlin_module</code></label>
+</div>
+
+<div class="mc" data-answer="4">
+<p class="mc-q">5. O <code>javap</code> mostrou dois <code>main</code> na classe <code>MainKt</code>. De onde veio o <code>main(java.lang.String[])</code>?</p>
+<label><input type="radio" name="q5"> A Ana escreveu duas funções <code>main</code></label>
+<label><input type="radio" name="q5"> Veio da biblioteca do Kotlin</label>
+<label><input type="radio" name="q5"> É um erro do <code>kotlinc</code></label>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> o criou como ponte, porque a JVM só começa por um <code>main</code> que recebe <code>String[]</code></label>
+</div>
+
+<h3>Missão final: uma classe do Java no seu programa</h3>
+
+<div class="trykotlin" data-goal="out:Maior nota: 9;;src:Math\.max">
+<p class="try-task"><strong>Missão:</strong> a Ana tirou 7 e 9 nas provas. Acrescente, depois da linha das notas, uma linha que use o <code>Math.max</code> do Java para mostrar <code>Maior nota: 9</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 9
+    println("Notas: $nota1 e $nota2")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nota1 = 7
+    val nota2 = 9
+    println("Notas: $nota1 e $nota2")
+    println("Maior nota: " + Math.max(nota1, nota2))
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Notas: 7 e 9</code> e <code>Maior nota: 9</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>A <strong>JVM</strong> roda <strong>bytecode</strong>, que é igual em qualquer sistema. O <code>kotlinc</code> gera bytecode, como o <code>javac</code> do Java; por isso o <code>java</code> roda programas Kotlin.</li>
+  <li>As funções soltas de <code>main.kt</code> vão para uma classe criada pelo <code>kotlinc</code>, a <code>MainKt</code> (de <code>padaria.kt</code>, <code>PadariaKt</code>). Ela aparece nas exceções: <code>at MainKt.main(main.kt:4)</code>.</li>
+  <li>O <code>.jar</code> é um zip: tem o <code>MainKt.class</code>, o manifesto (<code>Main-Class: MainKt</code>) e, com <code>-include-runtime</code>, os 3500 arquivos da biblioteca do Kotlin.</li>
+  <li>O <code>javap</code> mostra o que tem num <code>.class</code>: o seu <code>main()</code> e a ponte <code>main(String[])</code> que o <code>kotlinc</code> cria.</li>
+  <li>O <code>kotlinc</code> gera bytecode da versão 52 (Java 8), que roda em JVMs antigas e novas.</li>
+  <li>O Kotlin usa as classes do Java diretamente (<code>Math.max</code>, <code>System.getProperty</code>), e o Java usa as do Kotlin.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
