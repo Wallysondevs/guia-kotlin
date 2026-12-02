@@ -236,7 +236,14 @@
         } else this.i = salva;
       } catch (e) { this.i = salva; }
     }
-    // desestruturação: val (a, b) = …
+    // desestruturação: val (a, b) = …  e  val [a, b] = … (pela posição, Kotlin 2.5)
+    if (this.eh("[")) {
+      this.prox(); var nomesB = [];
+      do { var nb = this.nome(); var tb = null; if (this.aceita(":")) tb = this.tipo(); nomesB.push({ nome: nb.v, p: nb.p, f: nb.f, tipo: tb }); } while (this.aceita(","));
+      this.espera("]"); this.espera("=");
+      var eb = this.expressao();
+      return no("destr", ini.p, this.anterior().f, { mut: mut, nomes: nomesB, init: eb, mods: mods });
+    }
     if (this.eh("(")) {
       var pd = this.prox(), nomes = [];
       do {
@@ -485,6 +492,19 @@
   };
   P.comando = function () {
     var t = this.ver();
+    // (val preco, val nome) = item: desestruturação pelo nome (Kotlin 2.5)
+    if (t.t === "op" && t.v === "(" && this.ver(1).t === "kw" && (this.ver(1).v === "val" || this.ver(1).v === "var")) {
+      this.prox(); var itens = [];
+      do {
+        var kv = this.prox(); var nn = this.nome(); var tt = null, pr = null;
+        if (this.aceita(":")) tt = this.tipo();
+        if (this.aceita("=")) pr = this.nome().v;
+        itens.push({ mut: kv.v === "var", nome: nn.v, p: nn.p, f: nn.f, tipo: tt, prop: pr || nn.v });
+      } while (this.aceita(","));
+      this.espera(")"); this.espera("=");
+      var ei = this.expressao();
+      return no("destrNome", t.p, this.anterior().f, { itens: itens, init: ei });
+    }
     // rótulo: nome@ for/while/{…}
     if (t.t === "id" && this.eh("@", 1) && this.ver(1).p === t.f) {
       var s0 = this.i;

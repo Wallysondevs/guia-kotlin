@@ -7,7 +7,7 @@
 (function (raiz) {
   "use strict";
   var K = raiz.KotlinGuia || (raiz.KotlinGuia = {});
-  K.globais("KotlinVersion");
+  K.globais("KotlinVersion ArrayDeque TreeMap TreeSet");
   K.globais("listOf mutableListOf arrayListOf emptyList listOfNotNull setOf mutableSetOf hashSetOf linkedSetOf sortedSetOf emptySet mapOf mutableMapOf hashMapOf linkedMapOf emptyMap sortedMapOf " +
     "arrayOf intArrayOf doubleArrayOf charArrayOf booleanArrayOf longArrayOf floatArrayOf arrayOfNulls emptyArray IntArray DoubleArray CharArray BooleanArray LongArray Array List MutableList " +
     "buildList buildMap buildSet buildString StringBuilder ArrayList HashMap HashSet LinkedHashMap LinkedHashSet compareBy compareByDescending naturalOrder reverseOrder Comparator Regex " +
@@ -22,7 +22,7 @@
     var TI = tab("Iter"), TL = tab("List"), TS = tab("Set"), TM = tab("Map"), TA = tab("Array"), TR = tab("Range"), TSt = tab("String"), TC = tab("Char"), TN = tab("Num"), TAny = tab("Any"), TNull = tab("Null"), TFn = tab("Function");
     var TInt = tab("Int"), TLong = tab("Long"), TDouble = tab("Double"), TFloat = tab("Float"), TBool = tab("Boolean");
     function vazia() { return novaExc("NoSuchElementException", "List is empty."); }
-    function semElem(o) { return novaExc("NoSuchElementException", (o && o.$kind === "Seq") ? "Sequence is empty." : (Array.isArray(o) ? "List is empty." : "Collection is empty.")); }
+    function semElem(o) { return novaExc("NoSuchElementException", (o && o.$kind === "Seq") ? "Sequence is empty." : (Array.isArray(o) ? "List is empty." : (o && o.$kind === "Array") ? "Array is empty." : "Collection is empty.")); }
 
     /* ---------- Map (LinkedHashMap; HashMap com a ordem do Java) ---------- */
     var NULO = { nulo: true };
@@ -58,6 +58,7 @@
     };
     KMap.prototype.entradas = function () {
       var r = Array.from(this.m.values());
+      if (this.$ord) return r.sort(function (a, b) { return cmp(a.k, b.k); });
       if (this.$hash) {
         var cap = this.cap;
         r = r.map(function (e, i) { var h = hash(e.k); h = h ^ (h >>> 16); return { e: e, b: h & (cap - 1), i: i }; }).sort(function (a, b) { return a.b - b.b || a.i - b.i; }).map(function (x) { return x.e; });
@@ -280,7 +281,11 @@
     B.LinkedHashMap = function (x) { var m = novoMapa(false); if (x instanceof KMap) x.entradas().forEach(function (e) { m.put(e.k, e.v); }); return m; };
     B.hashMapOf = function () { return mapaDe(args(arguments), true); };
     B.HashMap = function (x) { var m = novoMapa(true); if (x instanceof KMap) { m.cap = capacidade(x.m.size); x.entradas().forEach(function (e) { m.put(e.k, e.v); }); } return m; };
-    B.sortedMapOf = function () { var a = args(arguments).slice().sort(function (p, q) { return cmp(p.p_first, q.p_first); }); return mapaDe(a, false); };
+    B.sortedMapOf = function () { var a = args(arguments).slice().sort(function (p, q) { return cmp(p.p_first, q.p_first); }); var m = mapaDe(a, false); m.$ord = true; m.$nomeJava = "java.util.TreeMap"; return m; };
+    // java.util.TreeMap / TreeSet: sempre em ordem da chave
+    B.TreeMap = function (x) { var m = novoMapa(false); m.$ord = true; m.$nomeJava = "java.util.TreeMap"; if (x && x.$kind === "Map") x.entradas().forEach(function (e) { m.put(e.k, e.v); }); return m; };
+    B.TreeSet = function (x) { var st = novoSet(false); st.mp.$ord = true; st.$nomeJava = "java.util.TreeSet"; if (x && typeof x === "object") els(x).forEach(function (y) { st.add(y); }); return st; };
+    B.sortedSetOf = function () { return B.TreeSet(args(arguments)); };
     B.arrayOf = function () { var a = args(arguments); return new KArr(a, null, a.length ? R.tipoV(a[0]) : "Object"); };
     B.emptyArray = function () { return new KArr([], null, "Object"); };
     B.arrayOfNulls = function (n) { return new KArr(new Array(n).fill(null), null, "Object"); };
@@ -384,6 +389,7 @@
     TI.containsAll = function (c, o) { return els(o).every(function (x) { return R.contem(c, x); }); };
     TI.elementAt = function (c, i) { var a = els(c); if (i < 0 || i >= a.length) throw novaExc("IndexOutOfBoundsException", "Index " + i + " out of bounds for length " + a.length); return a[i]; };
     TI.elementAtOrNull = TI.getOrNull = function (c, i) { var a = els(c); return i >= 0 && i < a.length ? a[i] : null; };
+    TI.elementAtOrElse = function (c, i, f) { var a = els(c); return i >= 0 && i < a.length ? a[i] : f(i); };
     TI.getOrElse = function (c, i, f) { var a = els(c); return i >= 0 && i < a.length ? a[i] : f(i); };
     function soma(a) {
       if (!a.length) return 0;
@@ -409,8 +415,9 @@
       for (var i = 1; i < a.length; i++) { var k = f ? f(a[i]) : a[i]; if (cmp(k, km) * sinal > 0) { m = a[i]; km = k; } }
       return m;
     }
-    TI.max = function (c) { return maxMin(c, 1, null, false); };
-    TI.min = function (c) { return maxMin(c, -1, null, false); };
+    // max()/min() de coleção vazia: NoSuchElementException sem mensagem (Kotlin 2)
+    TI.max = function (c) { if (!els(c).length) throw novaExc("NoSuchElementException", null); return maxMin(c, 1, null, false); };
+    TI.min = function (c) { if (!els(c).length) throw novaExc("NoSuchElementException", null); return maxMin(c, -1, null, false); };
     TI.maxOrNull = function (c) { return maxMin(c, 1, null, true); };
     TI.minOrNull = function (c) { return maxMin(c, -1, null, true); };
     TI.maxBy = function (c, f) { return maxMin(c, 1, f, false); };
@@ -439,9 +446,11 @@
     TI.dropWhile = function (c, f) { var a = els(c), i = 0; while (i < a.length && f(a[i])) i++; return a.slice(i); };
     TI.takeLastWhile = function (c, f) { var a = els(c), i = a.length; while (i > 0 && f(a[i - 1])) i--; return a.slice(i); };
     TI.dropLastWhile = function (c, f) { var a = els(c), i = a.length; while (i > 0 && f(a[i - 1])) i--; return a.slice(0, i); };
-    TI.chunked = function (c, n, f) { var a = els(c), r = []; for (var i = 0; i < a.length; i += n) { var p = a.slice(i, i + n); r.push(f ? f(p) : p); } return r; };
+    TI.chunked = function (c, n, f) { if (!(n > 0)) throw novaExc("IllegalArgumentException", "size " + n + " must be greater than zero."); var a = els(c), r = []; for (var i = 0; i < a.length; i += n) { var p = a.slice(i, i + n); r.push(f ? f(p) : p); } return r; };
     TI.windowed = function (c, n, passo, parciais, f) {
       if (typeof passo === "function") { f = passo; passo = 1; }
+      if (!(n > 0)) throw novaExc("IllegalArgumentException", "size " + n + " must be greater than zero.");
+      if (passo !== undefined && passo !== null && !(passo > 0)) throw novaExc("IllegalArgumentException", "step " + passo + " must be greater than zero.");
       passo = passo || 1;
       var a = els(c), r = [];
       for (var i = 0; i < a.length; i += passo) { if (i + n > a.length && !parciais) break; var p = a.slice(i, i + n); r.push(f ? f(p) : p); }
@@ -569,7 +578,12 @@
     TL.reverse = function (a) { a.reverse(); return R.Unit; };
     TL.shuffle = function (a, rnd) { R.embaralhar(a, rnd); return R.Unit; };
     TL.fill = function (a, v) { a.fill(v); return R.Unit; };
-    TL.subList = function (a, i, j) { if (i < 0 || j > a.length || i > j) throw novaExc("IndexOutOfBoundsException", "fromIndex: " + i + ", toIndex: " + j + ", size: " + a.length); return a.slice(i, j); };
+    TL.subList = function (a, i, j) {
+      if (i < 0) throw novaExc("IndexOutOfBoundsException", "fromIndex = " + i);
+      if (j > a.length) throw novaExc("IndexOutOfBoundsException", "toIndex = " + j);
+      if (i > j) throw novaExc("IllegalArgumentException", "fromIndex(" + i + ") > toIndex(" + j + ")");
+      return a.slice(i, j);
+    };
     TL.binarySearch = function (a, x) { var lo = 0, hi = a.length - 1; while (lo <= hi) { var m = (lo + hi) >>> 1, c = cmp(a[m], x); if (c < 0) lo = m + 1; else if (c > 0) hi = m - 1; else return m; } return -(lo + 1); };
     TL.equals = function (a, b) { return eq(a, b); };
     TL.hashCode = function (a) { return hash(a); };
@@ -615,7 +629,8 @@
     /* ---------- Map ---------- */
     function valOuNull(v) { return v === undefined ? null : v; }
     TM.get = function (m, k) { return valOuNull(m.get(k)); };
-    TM.getValue = function (m, k) { if (!m.tem(k)) throw novaExc("NoSuchElementException", "Key " + str(k) + " is missing in the map."); return m.get(k); };
+    TM.withDefault = TM.withDefaultMutable = function (m, f) { var r = novoMapa(m.$hash); m.entradas().forEach(function (e) { r.put(e.k, e.v); }); r.$def = f; return r; };
+    TM.getValue = function (m, k) { if (!m.tem(k) && m.$def) return m.$def(k); if (!m.tem(k)) throw novaExc("NoSuchElementException", "Key " + str(k) + " is missing in the map."); return m.get(k); };
     TM.getOrDefault = function (m, k, d) { return m.tem(k) ? m.get(k) : d; };
     TM.getOrElse = function (m, k, f) { return m.tem(k) ? m.get(k) : f(); };
     TM.getOrPut = function (m, k, f) { if (m.tem(k)) return m.get(k); var v = f(); m.put(k, v); return v; };
@@ -655,7 +670,13 @@
     TM.minBy = function (m, f) { return TI.minBy(entradas(m), f); };
     TM.toList = function (m) { return m.entradas().map(function (e) { return R.par(e.k, e.v); }); };
     TM.toMap = TM.toMutableMap = function (m) { var r = novoMapa(false); m.entradas().forEach(function (e) { r.put(e.k, e.v); }); return r; };
-    TM.toSortedMap = function (m) { var r = novoMapa(false); m.entradas().slice().sort(function (a, b) { return cmp(a.k, b.k); }).forEach(function (e) { r.put(e.k, e.v); }); return r; };
+    TM.toSortedMap = function (m) { var r = B.TreeMap(); m.entradas().forEach(function (e) { r.put(e.k, e.v); }); return r; };
+    TM.firstKey = function (m) { var es = m.entradas(); if (!es.length) throw novaExc("NoSuchElementException", null); return es[0].k; };
+    TM.lastKey = function (m) { var es = m.entradas(); if (!es.length) throw novaExc("NoSuchElementException", null); return es[es.length - 1].k; };
+    TM.firstEntry = function (m) { var es = entradas(m); return es.length ? es[0] : null; };
+    TM.lastEntry = function (m) { var es = entradas(m); return es.length ? es[es.length - 1] : null; };
+    TM.floorKey = function (m, k) { var r = null; m.entradas().forEach(function (e) { if (cmp(e.k, k) <= 0) r = e.k; }); return r; };
+    TM.ceilingKey = function (m, k) { var es = m.entradas(); for (var i = 0; i < es.length; i++) if (cmp(es[i].k, k) >= 0) return es[i].k; return null; };
     TM.plus = function (m, x) { var r = TM.toMap(m); if (x instanceof KMap) x.entradas().forEach(function (e) { r.put(e.k, e.v); }); else if (Array.isArray(x)) x.forEach(function (p) { r.put(p.p_first, p.p_second); }); else r.put(x.p_first, x.p_second); return r; };
     TM.minus = function (m, k) { var r = TM.toMap(m); if (Array.isArray(k)) k.forEach(function (x) { r.del(x); }); else r.del(k); return r; };
     TM.plusAssign = function (m, x) { if (x instanceof KMap) x.entradas().forEach(function (e) { m.put(e.k, e.v); }); else if (Array.isArray(x)) x.forEach(function (p) { m.put(p.p_first, p.p_second); }); else m.put(x.p_first, x.p_second); return R.Unit; };
@@ -669,7 +690,6 @@
     TM.equals = function (m, o) { return m.m_equals(o); };
     TM.asSequence = function (m) { return R.seqDe(entradas(m)); };
     TM.groupBy = function (m, f) { return TI.groupBy(entradas(m), f); };
-    TM.withDefault = function (m, f) { return m; };
 
     /* ---------- Range ---------- */
     TR.$first = function (r) { return valR(r.f, r.t) === r.f && r.t === "Char" ? ch(r.f) : r.f; };
@@ -871,7 +891,7 @@
     TSt.substring = function (s, a, b) {
       if (a instanceof KRange) { b = a.l + 1; a = a.f; }
       if (b === undefined) b = s.length;
-      if (a < 0 || b > s.length || a > b) throw novaExc("StringIndexOutOfBoundsException", "begin " + a + ", end " + b + ", length " + s.length);
+      if (a < 0 || b > s.length || a > b) throw novaExc("StringIndexOutOfBoundsException", "Range [" + a + ", " + b + ") out of bounds for length " + s.length);
       return s.slice(a, b);
     };
     TSt.substringBefore = function (s, d, f) { var i = s.indexOf(txt(d)); return i < 0 ? (f === undefined ? s : f) : s.slice(0, i); };

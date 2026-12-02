@@ -85,6 +85,7 @@
     switch (s.k) {
       case "prop": return this.declLocal(s, esc, out);
       case "destr": return this.destrLocal(s, esc, out);
+      case "destrNome": return this.destrNome(s, esc, out);
       case "fun": {
         var nj = "lf_" + jsId(s.nome) + "$" + (++this.seq);
         s.js = nj;
@@ -130,7 +131,7 @@
    "toList toMutableList toSet toMutableSet toMap toTypedArray toIntArray joinToString count sum sumOf average first firstOrNull last lastOrNull isEmpty isNotEmpty isBlank isNotBlank isNullOrEmpty isNullOrBlank contains containsKey containsValue " +
    "startsWith endsWith padStart padEnd indexOf lastIndexOf zip chunked windowed groupBy associate associateBy associateWith partition any all none find findLast maxOrNull minOrNull max min maxOf minOf maxBy minBy maxByOrNull minByOrNull " +
    "getOrNull getOrElse getOrDefault elementAt single singleOrNull slice subList asSequence asReversed shuffled capitalize decapitalize format compareTo equals hashCode coerceIn coerceAtLeast coerceAtMost reversedArray copyOf " +
-   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow readText readLines getValue random getOrThrow").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
+   "listOf mutableListOf arrayOf intArrayOf setOf mutableSetOf mapOf mutableMapOf emptyList sqrt abs pow readText readLines getValue random getOrThrow reduce fold repeat digitToInt elementAtOrElse sumOf average").split(" ").forEach(function (n) { USAR_RESULTADO[n] = 1; });
   G.avisoNaoUsado = function (e, r, esc) {
     if (e.k === "id" && !esc.busca(e.nome) && this.funcs[e.nome] && !this.props[e.nome]) { this.erro("function invocation '" + e.nome + "()' expected.", e.p, e.f); return; }
     if (r && r.t && (r.t.n === "Unit" || r.t.n === "Nothing")) return;
@@ -250,6 +251,22 @@
       if (this.membro(info, "component" + i) || (this.exts["component" + i])) continue;
       this.erro("destructuring of type '" + K.nomeT(t) + "' requires operator function 'component" + i + "()'.", e.p, e.f);
     }
+  };
+  // (val preco, val nome) = item: cada variável pega a propriedade de mesmo nome
+  G.destrNome = function (s, esc, out) {
+    var self = this;
+    this.linhaDe(s, out);
+    var r = this.expr(s.init, esc);
+    var info = r.t && !r.t.nul && this.classes[r.t.n];
+    var t = this.temp(esc);
+    out.push(t + " = " + r.j + ";");
+    s.itens.forEach(function (it) {
+      var m = info ? self.membro(info, it.prop) : null;
+      if (info && !(m && m.k === "prop")) self.erro("unresolved reference '" + it.prop + "' for name-based destructuring on receiver of type '" + K.nomeT(r.t) + "'. To use positional destructuring, use the 'val [...] = ...' syntax.", it.p, it.f);
+      var nj = "v_" + jsId(it.nome) + "$" + (++self.seq);
+      out.push((it.mut ? "let " : "const ") + nj + " = $R.gp(" + t + ", " + q(it.prop) + ");");
+      esc.def(it.nome, { k: "var", js: nj, t: self.tipoDecl(it.tipo) || (m && m.k === "prop" ? (self.tipoDecl(m.d.tipo) || m.d.tipoInf) : null), mut: it.mut });
+    });
   };
   G.destrLocal = function (s, esc, out) {
     var self = this;
