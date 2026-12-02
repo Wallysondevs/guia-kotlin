@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Intervalos (.., ..&lt;, downTo e step) — de 1 a 10 numa expressão | Guia Kotlin</title>
+<meta name="description" content="Os intervalos (ranges) do Kotlin para quem nunca programou: 1..10, o in e o !in (está entre?), o ..&lt; e o until (sem o último), o downTo (de trás para frente), o step (de tanto em tanto), intervalos de letras, reversed, intervalos de Double, o que o println mostra de cada um e os erros reais do Kotlin 2.5 (1...5, step 0, 5..1 vazio, Double num intervalo de Int).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Intervalos (.., ..&lt;, downTo e step)</span></h1>
+
+<p class="intro">"Notas de 0 a 10." "A padaria abre das 6 às 20 horas." "Contagem regressiva de 5 até 1." O dia a dia está cheio de <strong>intervalos</strong>: um começo, um fim e tudo o que está no meio. No Kotlin, um intervalo (em inglês, <em>range</em>) se escreve com dois pontos: <code>0..10</code> é "de 0 a 10". Com ele, a pergunta "a nota está entre 0 e 10?" vira <code>nota in 0..10</code>, e nas próximas aulas o mesmo intervalo vai dizer ao <code>for</code> quantas vezes repetir.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O <code>..</code> (de… até…, com o último) e o que o <code>println</code> mostra de um intervalo.</li>
+  <li>O <code>in</code> e o <code>!in</code>: "está dentro?" e "está fora?".</li>
+  <li>O <code>..&lt;</code> e o <code>until</code> (sem o último), o <code>downTo</code> (de trás para frente) e o <code>step</code> (de tanto em tanto).</li>
+  <li>Intervalos de letras (<code>'a'..'z'</code>), o <code>reversed()</code> e os intervalos de <code>Double</code>.</li>
+  <li>Os erros reais: <code>1...5</code>, <code>step 0</code>, o <code>5..1</code> que fica vazio sem avisar e o <code>Double</code> num intervalo de <code>Int</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a régua</h2>
+<p>Uma régua escolar vai de 0 a 30 centímetros. Você não precisa escrever cada número para saber o que ela tem: basta dizer onde começa e onde termina. E dá para perguntar "o 12 está na régua?" sem contar um por um.</p>
+<p>Um intervalo do Kotlin é essa régua: <code>0..30</code> guarda só o começo e o fim, mas "sabe" todos os números do meio. Dá para perguntar se um número está nela, contar quantos são, andar de trás para frente ou de 5 em 5.</p>
+
+<hr>
+
+<h2>1. O primeiro intervalo: <code>..</code></h2>
+
+<pre class="file" data-file="primeiro.kt">fun main() {
+    val notas = 0..10
+    println(notas)
+    println(notas.first)
+    println(notas.last)
+    println(notas.count())
+    println(notas.toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc primeiro.kt -include-runtime -d primeiro.jar
+$ java -jar primeiro.jar
+0..10
+0
+10
+11
+[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+</pre>
+
+<dl class="anatomy">
+  <dt>val notas = 0..10</dt><dd>Os dois pontos colados (<code>..</code>) criam o intervalo "de 0 até 10", <strong>com</strong> o 10. O tipo dele é <code>IntRange</code> ("intervalo de <code>Int</code>").</dd>
+  <dt>println(notas) → 0..10</dt><dd>O <code>println</code> mostra o intervalo do jeito que se escreve, e não os números um por um.</dd>
+  <dt>notas.first → 0, notas.last → 10</dt><dd>O primeiro e o último número (<em>first</em> = "primeiro", <em>last</em> = "último"). São propriedades, sem parênteses.</dd>
+  <dt>notas.count() → 11</dt><dd>Quantos números há no intervalo. Repare: de 0 a 10 são <strong>11</strong> números, não 10 (o 0 conta).</dd>
+  <dt>notas.toList()</dt><dd>Transforma o intervalo numa lista com todos os números, entre colchetes (listas são o assunto de <a href="listas.html">Listas</a>). Aqui serve para <strong>ver</strong> o que o intervalo tem.</dd>
+</dl>
+
+<hr>
+
+<h2>2. <code>in</code> e <code>!in</code>: "está dentro?"</h2>
+<p>O uso mais comum de um intervalo é perguntar se um valor está nele. O <code>in</code> ("em", "dentro de") responde com um <code>Boolean</code>:</p>
+
+<pre class="file" data-file="dentro.kt">fun main() {
+    val nota = 7
+    println(nota in 0..10)
+    println(11 in 0..10)
+    println(0 in 0..10)
+    println(10 in 0..10)
+    println(-1 !in 0..10)
+    val idade = 15
+    val adolescente = idade in 12..17
+    println("Adolescente: $adolescente")
+}
+</pre>
+
+<pre class="term">$ kotlinc dentro.kt -include-runtime -d dentro.jar
+$ java -jar dentro.jar
+true
+false
+true
+true
+true
+Adolescente: true
+</pre>
+
+<dl class="anatomy">
+  <dt>nota in 0..10 → true</dt><dd>"A nota está entre 0 e 10?" É o mesmo que <code>nota &gt;= 0 &amp;&amp; nota &lt;= 10</code> (aula <a href="operadores-logicos.html">Operadores Lógicos</a>), mais curto e mais fácil de ler.</dd>
+  <dt>0 in 0..10, 10 in 0..10 → true</dt><dd>As duas pontas fazem parte do intervalo.</dd>
+  <dt>-1 !in 0..10 → true</dt><dd><code>!in</code> é "não está em": o −1 está fora, então a resposta é <code>true</code>. Use para pegar valores inválidos: <code>if (nota !in 0..10)</code>.</dd>
+  <dt>idade in 12..17</dt><dd>Faixas de idade, de preço, de horário: tudo que tem começo e fim.</dd>
+</dl>
+
+<hr>
+
+<h2>3. Sem o último: <code>..&lt;</code> e <code>until</code></h2>
+<p>A padaria abre às 6h e fecha às 20h. Às 19h, está aberta; às 20h em ponto, já fechou. O fim, aqui, <strong>não</strong> faz parte do intervalo. Para isso existe o <code>..&lt;</code> ("até antes de"):</p>
+
+<pre class="file" data-file="aberto.kt">fun main() {
+    val horario = 6..&lt;20
+    println(horario)
+    println(horario.toList())
+    println(19 in horario)
+    println(20 in horario)
+    println(0 until 5)
+    println((0 until 5).toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc aberto.kt -include-runtime -d aberto.jar
+$ java -jar aberto.jar
+6..19
+[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+true
+false
+0..4
+[0, 1, 2, 3, 4]
+</pre>
+
+<dl class="anatomy">
+  <dt>6..&lt;20</dt><dd>"De 6 até antes de 20": o 20 fica de fora. O <code>&lt;</code> lembra o "menor que" de <a href="operadores-comparacao.html">Comparação</a>: os números são <code>&gt;= 6</code> e <code>&lt; 20</code>.</dd>
+  <dt>println(horario) → 6..19</dt><dd>Para números inteiros, o Kotlin guarda o intervalo como "6 a 19", e é isso que o <code>println</code> mostra.</dd>
+  <dt>20 in horario → false</dt><dd>Às 20h, a padaria já está fechada.</dd>
+  <dt>0 until 5 → 0..4</dt><dd><code>until</code> ("até") faz o mesmo que o <code>..&lt;</code>, escrito como palavra. É a forma antiga, que você vai ver em muito código; o <code>..&lt;</code> é a mais nova e a que a documentação oficial usa hoje.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Aberta: false;;src:\.\.&lt;|until">
+<p class="try-task"><strong>Missão:</strong> a padaria fecha às 20h, mas o programa diz que às 20h ela está aberta. Troque o <code>..</code> por <code>..&lt;</code> para o 20 ficar de fora, até aparecer <code>Aberta: false</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val hora = 20
+    val aberta = hora in 6..20
+    println("Aberta: $aberta")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val hora = 20
+    val aberta = hora in 6..&lt;20
+    println("Aberta: $aberta")
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>Aberta: true</code>, e a solução, <code>Aberta: false</code>.</p>
+
+<hr>
+
+<h2 id="descer">4. De trás para frente: <code>downTo</code></h2>
+<p>Para contar do maior para o menor, o Kotlin usa <code>downTo</code> ("descendo até"). E aqui mora uma pegadinha: <code>5..1</code> <strong>não</strong> conta para trás.</p>
+
+<pre class="file" data-file="descer.kt">fun main() {
+    val contagem = 5 downTo 1
+    println(contagem)
+    println(contagem.toList())
+    println(3 in contagem)
+    val errado = 5..1
+    println(errado)
+    println(errado.toList())
+    println(errado.isEmpty())
+}
+</pre>
+
+<pre class="term">$ kotlinc descer.kt -include-runtime -d descer.jar
+$ java -jar descer.jar
+5 downTo 1 step 1
+[5, 4, 3, 2, 1]
+true
+5..1
+[]
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>5 downTo 1 → 5 downTo 1 step 1</dt><dd>De 5 descendo até 1, de 1 em 1. O <code>println</code> mostra também o passo (<code>step 1</code>, seção 5).</dd>
+  <dt>[5, 4, 3, 2, 1]</dt><dd>Os números, na ordem: do maior para o menor.</dd>
+  <dt>val errado = 5..1</dt><dd>O <code>..</code> só sobe. "De 5 subindo até 1" não tem número nenhum: o intervalo é <strong>vazio</strong>. Repare que o Kotlin não dá erro nem aviso: ele só fica vazio.</dd>
+  <dt>[] e isEmpty() → true</dt><dd>A lista vazia (<code>[]</code>) e o <code>isEmpty()</code> ("está vazio?") confirmam. Num <code>for</code>, um intervalo assim não repete nenhuma vez, e o programa segue como se nada tivesse acontecido.</dd>
+</dl>
+
+<hr>
+
+<h2>5. De tanto em tanto: <code>step</code></h2>
+<p>O <code>step</code> ("passo") pula números: <code>1..10 step 2</code> é "de 1 a 10, de 2 em 2".</p>
+
+<pre class="file" data-file="passo.kt">fun main() {
+    println((1..10 step 2).toList())
+    println((0..100 step 25).toList())
+    println((10 downTo 0 step 3).toList())
+    println(1..10 step 2)
+    println(10 downTo 0 step 3)
+    println((1..&lt;10 step 3).toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc passo.kt -include-runtime -d passo.jar
+$ java -jar passo.jar
+[1, 3, 5, 7, 9]
+[0, 25, 50, 75, 100]
+[10, 7, 4, 1]
+1..9 step 2
+10 downTo 1 step 3
+[1, 4, 7]
+</pre>
+
+<dl class="anatomy">
+  <dt>1..10 step 2 → [1, 3, 5, 7, 9]</dt><dd>Começa no 1 e soma 2 a cada passo. O 11 passaria do fim, então para no 9: o 10 <strong>não</strong> aparece, porque o passo não cai nele.</dd>
+  <dt>0..100 step 25</dt><dd>Aqui o fim (100) cai certinho no passo, e aparece.</dd>
+  <dt>10 downTo 0 step 3 → [10, 7, 4, 1]</dt><dd>Com <code>downTo</code>, o passo desce: 10, 7, 4, 1. O próximo seria −2, que passa do 0.</dd>
+  <dt>println(1..10 step 2) → 1..9 step 2</dt><dd>O <code>println</code> mostra o último número que o intervalo <strong>de fato</strong> alcança (9), e não o que você escreveu (10). O mesmo no <code>10 downTo 1 step 3</code>.</dd>
+  <dt>1..&lt;10 step 3 → [1, 4, 7]</dt><dd>O <code>step</code> combina com o <code>..&lt;</code> também.</dd>
+</dl>
+
+<p>O passo é sempre um número <strong>positivo</strong>, mesmo com o <code>downTo</code>: quem diz a direção é o <code>..</code> ou o <code>downTo</code>, e o <code>step</code> só diz o tamanho do pulo. Um passo 0 ou negativo quebra o programa (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>6. Intervalos de letras</h2>
+<p>Letras (<code>Char</code>, da aula <a href="char.html">Caracteres</a>) também têm ordem, e formam intervalos:</p>
+
+<pre class="file" data-file="letras.kt">fun main() {
+    val letras = 'a'..'e'
+    println(letras)
+    println(letras.toList())
+    println('c' in letras)
+    println('z' in letras)
+    println(('A'..'Z').count())
+    println(('e' downTo 'a').toList())
+    val inicial = 'M'
+    println(inicial in 'A'..'Z')
+}
+</pre>
+
+<pre class="term">$ kotlinc letras.kt -include-runtime -d letras.jar
+$ java -jar letras.jar
+a..e
+[a, b, c, d, e]
+true
+false
+26
+[e, d, c, b, a]
+true
+</pre>
+
+<p>Repare nas aspas <strong>simples</strong>: <code>'a'</code> é uma letra (<code>Char</code>). O alfabeto maiúsculo, de <code>'A'</code> a <code>'Z'</code>, tem 26 letras, e <code>inicial in 'A'..'Z'</code> pergunta "é uma letra maiúscula sem acento?". As letras com acento ficam fora (o <code>'Á'</code> tem um código depois do <code>'Z'</code>, como você viu em <a href="operadores-comparacao.html">Comparação</a>).</p>
+
+<hr>
+
+<h2>7. Invertendo: <code>reversed()</code></h2>
+
+<pre class="file" data-file="inverter.kt">fun main() {
+    val numeros = 1..5
+    println(numeros.reversed())
+    println(numeros.reversed().toList())
+    println(numeros)
+    println((1..10 step 3).reversed().toList())
+}
+</pre>
+
+<pre class="term">$ kotlinc inverter.kt -include-runtime -d inverter.jar
+$ java -jar inverter.jar
+5 downTo 1 step 1
+[5, 4, 3, 2, 1]
+1..5
+[10, 7, 4, 1]
+</pre>
+
+<p>O <code>reversed()</code> ("invertido") devolve um intervalo <strong>novo</strong>, de trás para frente: <code>(1..5).reversed()</code> é o mesmo que <code>5 downTo 1</code>. O original não muda (a terceira linha ainda mostra <code>1..5</code>). Na última linha, <code>1..10 step 3</code> é 1, 4, 7, 10, e invertido fica 10, 7, 4, 1.</p>
+
+<hr>
+
+<h2>8. Intervalos de decimais</h2>
+<p>Com <code>Double</code>, o intervalo serve para perguntar com <code>in</code>, mas não tem "os números do meio" para listar (entre 0.0 e 10.0 há infinitos decimais):</p>
+
+<pre class="file" data-file="decimais.kt">fun main() {
+    val nota = 8.5
+    println(nota in 0.0..10.0)
+    println(10.0 in 0.0..10.0)
+    println(10.0 in 0.0..&lt;10.0)
+    println(0.0..10.0)
+}
+</pre>
+
+<pre class="term">$ kotlinc decimais.kt -include-runtime -d decimais.jar
+$ java -jar decimais.jar
+true
+true
+false
+0.0..10.0
+</pre>
+
+<p>Os dois lados do intervalo e o valor perguntado têm de ser do mesmo tipo: <code>8.5 in 0.0..10.0</code>, com <code>.0</code> nas pontas. Misturar <code>Double</code> com um intervalo de <code>Int</code> dá erro (veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>9. Onde os intervalos aparecem</h2>
+<p>Você vai usar intervalos o tempo todo nas próximas aulas. Uma prévia do <code>for</code> ("para cada"), que repete um bloco para cada número do intervalo (a aula completa é <a href="for.html">for</a>):</p>
+
+<pre class="file" data-file="repetir.kt">fun main() {
+    for (numero in 1..3) {
+        println("Senha $numero")
+    }
+    for (numero in 3 downTo 1) {
+        println("Faltam $numero")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc repetir.kt -include-runtime -d repetir.jar
+$ java -jar repetir.jar
+Senha 1
+Senha 2
+Senha 3
+Faltam 3
+Faltam 2
+Faltam 1
+</pre>
+
+<p>E no <a href="when-avancado.html">when com intervalos</a>, cada faixa de nota vira um conceito: <code>in 9..10 -&gt; "A"</code>. Os intervalos também somam: <code>(1..100).sum()</code> deu <code>5050</code> no lab, a soma de todos os números de 1 a 100.</p>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> rode e compare o que o <code>println</code> mostra de cada intervalo com os números da lista. Troque o fim, o passo, ponha um <code>..&lt;</code> no lugar do <code>..</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val a = 1..10 step 3
+    println(a)
+    println(a.toList())
+    val b = 20 downTo 10 step 5
+    println(b)
+    println(b.toList())
+    val c = 'k'..'p'
+    println(c.toList())
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer</th><th>Prefira</th><th>Também funciona</th></tr>
+<tr><td>Um número entre dois limites, com as pontas</td><td><code>nota in 0..10</code></td><td><code>nota &gt;= 0 &amp;&amp; nota &lt;= 10</code></td></tr>
+<tr><td>Fora dos limites</td><td><code>nota !in 0..10</code></td><td><code>nota &lt; 0 || nota &gt; 10</code>; <code>!(nota in 0..10)</code></td></tr>
+<tr><td>Sem o último</td><td><code>0..&lt;5</code></td><td><code>0 until 5</code> (forma antiga); <code>0..4</code></td></tr>
+<tr><td>Do maior para o menor</td><td><code>5 downTo 1</code></td><td><code>(1..5).reversed()</code></td></tr>
+<tr><td>De tanto em tanto</td><td><code>0..100 step 25</code></td><td>—</td></tr>
+<tr><td>Uma letra maiúscula sem acento</td><td><code>letra in 'A'..'Z'</code></td><td><code>letra.isUpperCase()</code> (aceita acentos; aula <a href="char.html">Caracteres</a>)</td></tr>
+<tr><td>Um decimal entre limites</td><td><code>preco in 0.0..100.0</code></td><td><code>preco &gt;= 0.0 &amp;&amp; preco &lt;= 100.0</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Três pontos: <code>1...5</code></strong>
+<pre class="file" data-file="pontos.kt">fun main() {
+    println(1...5)
+}
+</pre>
+<pre class="term">$ kotlinc pontos.kt -include-runtime -d pontos.jar
+pontos.kt:2:14: error: syntax error: Expecting ')'.
+    println(1...5)
+             ^^^
+pontos.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(1...5)
+                ^^
+</pre>
+<p>Em algumas linguagens (Swift, Ruby), três pontos fazem um intervalo. No Kotlin, não: o <code>kotlinc</code> se perde a partir do <code>...</code> (o <code>^^^</code> embaixo dele) e o segundo erro é cascata. <strong>Como consertar:</strong> dois pontos, <code>1..5</code>, ou <code>1..&lt;5</code> se o 5 não deve entrar.</p>
+</div>
+
+<div class="cenario">
+<strong>Passo 0 ou negativo</strong>
+<pre class="file" data-file="passozero.kt">fun main() {
+    println("Contando...")
+    val passos = 1..10 step 0
+    println(passos)
+}
+</pre>
+<pre class="term">$ kotlinc passozero.kt -include-runtime -d passozero.jar
+$ java -jar passozero.jar
+Contando...
+Exception in thread "main" java.lang.IllegalArgumentException: Step must be positive, was: 0.
+	at kotlin.ranges.RangesKt__RangesKt.checkStepIsPositive(Ranges.kt:332)
+	at kotlin.ranges.RangesKt___RangesKt.step(_Ranges.kt:1004)
+	at PassozeroKt.main(passozero.kt:3)
+	at PassozeroKt.main(passozero.kt)
+</pre>
+<dl class="anatomy">
+  <dt>IllegalArgumentException: Step must be positive, was: 0.</dt><dd>"Argumento inválido: o passo tem de ser positivo, e foi 0." O <code>kotlinc</code> compilou; o problema apareceu ao rodar.</dd>
+  <dt>at kotlin.ranges.RangesKt__RangesKt.checkStepIsPositive(Ranges.kt:332)</dt><dd>As duas primeiras linhas com <code>at</code> são de dentro da biblioteca do Kotlin (<code>kotlin.ranges</code>): a função <code>step</code> conferiu o passo (<code>checkStepIsPositive</code>, "confere se o passo é positivo") e lançou a exceção. O seu código não está ali.</dd>
+  <dt>at PassozeroKt.main(passozero.kt:3)</dt><dd>A primeira linha que é <strong>sua</strong>: a linha 3, a do <code>step 0</code>. Num <em>stack trace</em>, procure a primeira linha com o nome do seu arquivo.</dd>
+</dl>
+<p>Com <code>10 downTo 1 step -2</code>, a mensagem foi a mesma, com <code>was: -2.</code> no fim: para descer, quem manda é o <code>downTo</code>; o passo continua positivo. <strong>Como consertar:</strong> <code>10 downTo 1 step 2</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Um <code>Double</code> num intervalo de <code>Int</code></strong>
+<pre class="file" data-file="misto.kt">fun main() {
+    val nota = 8.5
+    println(nota in 0..10)
+}
+</pre>
+<pre class="term">$ kotlinc misto.kt -include-runtime -d misto.jar
+misto.kt:3:18: error: type inference failed. The value of the type parameter 'T' must be mentioned in input types (argument types, receiver type, or expected type). Try to specify it explicitly.
+    println(nota in 0..10)
+                 ^^
+</pre>
+<p>A mensagem é técnica ("a inferência de tipo falhou…"), mas o <code>^^</code> embaixo do <code>in</code> mostra o ponto: o Kotlin não sabe perguntar se um <code>Double</code> (<code>8.5</code>) está num intervalo de <code>Int</code> (<code>0..10</code>). Ao contrário (<code>Int</code> num intervalo de <code>Double</code>, <code>8 in 0.0..10.0</code>), o erro foi <code>none of the following candidates is applicable</code>, com a explicação <code>Argument type mismatch: actual type is 'Int', but 'Double' was expected.</code> <strong>Como consertar:</strong> o mesmo tipo dos dois lados: <code>nota in 0.0..10.0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Sem erro nenhum: <code>5..1</code> vazio</strong>
+<p>O mais traiçoeiro: compila, roda, e não faz nada. Como na <a href="#descer">seção 4</a>, <code>5..1</code> é um intervalo vazio (o <code>descer.kt</code> compilou sem aviso e mostrou <code>[]</code>), e um <code>for</code> com ele não repete nenhuma vez. <strong>Como consertar:</strong> para descer, <code>5 downTo 1</code>. É a missão final desta aula.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>Números</th><th>O <code>println</code> mostra</th></tr>
+<tr><td><code>1..5</code></td><td>1, 2, 3, 4, 5</td><td><code>1..5</code></td></tr>
+<tr><td><code>1..&lt;5</code> ou <code>1 until 5</code></td><td>1, 2, 3, 4</td><td><code>1..4</code></td></tr>
+<tr><td><code>5 downTo 1</code></td><td>5, 4, 3, 2, 1</td><td><code>5 downTo 1 step 1</code></td></tr>
+<tr><td><code>1..10 step 2</code></td><td>1, 3, 5, 7, 9</td><td><code>1..9 step 2</code></td></tr>
+<tr><td><code>10 downTo 0 step 3</code></td><td>10, 7, 4, 1</td><td><code>10 downTo 1 step 3</code></td></tr>
+<tr><td><code>(1..5).reversed()</code></td><td>5, 4, 3, 2, 1</td><td><code>5 downTo 1 step 1</code></td></tr>
+<tr><td><code>'a'..'e'</code></td><td>a, b, c, d, e</td><td><code>a..e</code></td></tr>
+<tr><td><code>5..1</code></td><td>nenhum (vazio)</td><td><code>5..1</code></td></tr>
+<tr><td><code>0.0..10.0</code></td><td>(só para o <code>in</code>)</td><td><code>0.0..10.0</code></td></tr>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função ou operador</th><th>O que faz</th><th>Exemplo</th></tr>
+<tr><td><code>x in a..b</code>, <code>x !in a..b</code></td><td>Está dentro? Está fora?</td><td><code>7 in 0..10</code> → <code>true</code></td></tr>
+<tr><td><code>.first</code>, <code>.last</code></td><td>Primeiro e último</td><td><code>(0..10).last</code> → <code>10</code></td></tr>
+<tr><td><code>.count()</code></td><td>Quantos números</td><td><code>(0..10).count()</code> → <code>11</code></td></tr>
+<tr><td><code>.isEmpty()</code></td><td>Está vazio?</td><td><code>(5..1).isEmpty()</code> → <code>true</code></td></tr>
+<tr><td><code>.toList()</code></td><td>Lista com todos os números</td><td><code>(1..3).toList()</code> → <code>[1, 2, 3]</code></td></tr>
+<tr><td><code>.reversed()</code></td><td>De trás para frente</td><td><code>(1..3).reversed()</code> → <code>3 downTo 1 step 1</code></td></tr>
+<tr><td><code>.sum()</code></td><td>Soma de todos</td><td><code>(1..100).sum()</code> → <code>5050</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Quantos números?</h3>
+<p>Quantos números tem o intervalo <code>1..&lt;10</code>?</p>
+<div class="ex-code"><input data-answer="9" aria-label="quantidade de números"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete</h3>
+<p>Complete para contar de 10 até 1, descendo:</p>
+<div class="ex-code">val contagem = 10 <input data-answer="downTo" aria-label="palavra para descer"> 1</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que o println mostra?</h3>
+<p>O que aparece com <code>println(0..10 step 4)</code>? (Lembre: o <code>println</code> mostra o último número que o passo alcança.)</p>
+<div class="ex-code"><input data-answer="0..8 step 4" aria-label="saída do println"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Qual intervalo <strong>não</strong> tem o número 10?</p>
+<label><input type="radio" name="q4"> <code>0..10</code></label>
+<label><input type="radio" name="q4"> <code>10 downTo 0</code></label>
+<label><input type="radio" name="q4"> <code>0..&lt;10</code></label>
+<label><input type="radio" name="q4"> <code>0..100 step 10</code></label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. O que acontece com <code>println((5..1).toList())</code>?</p>
+<label><input type="radio" name="q5"> Mostra <code>[5, 4, 3, 2, 1]</code></label>
+<label><input type="radio" name="q5"> Mostra <code>[]</code></label>
+<label><input type="radio" name="q5"> Erro de compilação</label>
+<label><input type="radio" name="q5"> <code>IllegalArgumentException</code></label>
+</div>
+
+<h3>Missão final: as fornadas da padaria</h3>
+
+<div class="trykotlin" data-goal="out:[5, 4, 3, 2, 1];;src:downTo">
+<p class="try-task"><strong>Missão:</strong> a Ana quer a contagem das fornadas que faltam, de 5 até 1, mas o programa mostra uma lista vazia (<code>[]</code>), sem erro nenhum. Troque o <code>..</code> por <code>downTo</code> para aparecer <code>[5, 4, 3, 2, 1]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val fornadas = 5..1
+    println(fornadas.toList())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val fornadas = 5 downTo 1
+    println(fornadas.toList())
+}
+</pre>
+</div>
+
+<p>No lab, o código inicial mostrou <code>[]</code>, e a solução, <code>[5, 4, 3, 2, 1]</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>a..b</code> é o intervalo de <code>a</code> até <code>b</code>, <strong>com</strong> as duas pontas; o <code>println</code> mostra <code>a..b</code>, e o <code>toList()</code> mostra os números.</li>
+  <li><code>x in a..b</code> pergunta "está entre?"; <code>x !in a..b</code>, "está fora?".</li>
+  <li><code>a..&lt;b</code> (ou <code>a until b</code>) deixa o <code>b</code> de fora.</li>
+  <li><code>..</code> só sobe: <code>5..1</code> é vazio, sem erro. Para descer, <code>5 downTo 1</code> ou <code>(1..5).reversed()</code>.</li>
+  <li><code>step n</code> pula de <code>n</code> em <code>n</code>; o <code>n</code> é sempre positivo (0 ou negativo dá <code>IllegalArgumentException</code>).</li>
+  <li>Letras formam intervalos (<code>'a'..'z'</code>), e decimais também (<code>0.0..10.0</code>, só para o <code>in</code>), mas não misture <code>Double</code> com intervalo de <code>Int</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
