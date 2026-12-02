@@ -1,0 +1,5 @@
+Olá, Ana!
+Exception in thread "main" java.lang.IllegalStateException: parou no App
+	at AppKt.main(App.kt:3)
+	at AppKt.main(App.kt)
+[exit 1]

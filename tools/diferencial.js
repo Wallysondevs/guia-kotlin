@@ -7,6 +7,7 @@
 //   timeout 1800 node tools/diferencial.js --sdk [nome…]   (re)gera os .esperado rodando no lab
 //
 // Cada teste: tools/testes/NNN-assunto.kt, que roda como main.kt (a mensagem de erro diz main.kt:L:C),
+//   ou uma pasta tools/testes/NNN-assunto/ com várias abas (main.kt, Conta.kt, dados.txt…),
 //   + NNN-assunto.stdin (opcional): o que o readln() lê (sem ele, a entrada está vazia);
 //   + NNN-assunto.args  (opcional): os argumentos do java -jar main.jar (uma linha, como no bash);
 //   + NNN-assunto.corte (opcional): um número N; o .esperado guarda só as N primeiras linhas e
@@ -24,8 +25,10 @@ const args = process.argv.slice(2);
 const sdk = args.includes("--sdk");
 const verbose = args.includes("-v");
 const so = args.filter((a) => !a.startsWith("-"));
-const nomes = fs.readdirSync(PASTA).filter((f) => f.endsWith(".kt")).map((f) => f.slice(0, -3))
-  .filter((n) => !so.length || so.some((s) => n.includes(s))).sort();
+// um teste é NNN-assunto.kt (vira main.kt) ou uma pasta NNN-assunto/ com várias abas (main.kt primeiro;
+// as .kt são compiladas juntas; as outras ficam na pasta da Ana, como as abas de dados da caixa)
+const nomes = fs.readdirSync(PASTA).filter((f) => f.endsWith(".kt") || (/^\d{3}-/.test(f) && fs.statSync(path.join(PASTA, f)).isDirectory()))
+  .map((f) => f.replace(/\.kt$/, "")).filter((n) => !so.length || so.some((s) => n.includes(s))).sort();
 if (!nomes.length) { console.error("nenhum teste" + (so.length ? " com " + so.join(", ") : "")); process.exit(2); }
 
 const ler = (n, ext) => { const f = path.join(PASTA, n + ext); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null; };
@@ -44,7 +47,13 @@ function dividirArgs(s) {
   if (cur !== null) r.push(cur);
   return r;
 }
-const pedido = (n) => ({ arquivos: [{ nome: "main.kt", codigo: ler(n, ".kt") }], args: dividirArgs(ler(n, ".args") || ""), stdin: ler(n, ".stdin") || "" });
+function abas(n) {
+  const dir = path.join(PASTA, n);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [{ nome: "main.kt", codigo: ler(n, ".kt") }];
+  return fs.readdirSync(dir).sort((a, b) => (a === "main.kt" ? -1 : b === "main.kt" ? 1 : a.localeCompare(b)))
+    .map((f) => ({ nome: f, codigo: fs.readFileSync(path.join(dir, f), "utf8") }));
+}
+const pedido = (n) => ({ arquivos: abas(n), args: dividirArgs(ler(n, ".args") || ""), stdin: ler(n, ".stdin") || "" });
 function cortar(txt, n) {
   if (!n) return txt;
   const l = txt.replace(/\n$/, "").split("\n");
