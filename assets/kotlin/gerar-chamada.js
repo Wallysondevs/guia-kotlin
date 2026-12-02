@@ -400,7 +400,11 @@
       var tp = self.tipoDecl(p.tipo);
       if (k === vaIdx) {
         var itens = vaItens.map(function (a) {
-          if (a.spread) return "...$R.els(" + self.expr(a.e, esc).j + ")";
+          if (a.spread) {
+            var rs = self.expr(a.e, esc), esp = K.tipoVararg(tp);
+            if (rs.t && tp && rs.t.n !== esp.n && /^(Array|List|MutableList|Set|IntArray|DoubleArray|LongArray|CharArray|BooleanArray)$/.test(rs.t.n)) self.erro("argument type mismatch: actual type is '" + K.nomeT(rs.t) + "', but '" + K.nomeT(esp) + "' was expected.", a.e.p, a.e.f);
+            return "...$R.els(" + rs.j + ")";
+          }
           var r = self.exprTipada(a.e, esc, tp);
           self.conferirTipo(r.t, tp, a.e, "argument");
           return r.j;

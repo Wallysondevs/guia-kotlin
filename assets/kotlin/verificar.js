@@ -45,7 +45,9 @@
     // só compara tipos que o editor conhece bem
     if (PRIMITIVOS[a] && PRIMITIVOS[b]) return false;
     if (PRIMITIVOS[a] && (b === "List" || b === "MutableList" || b === "Map" || b === "Set" || b === "Array")) return false;
-    if ((a === "List" || a === "MutableList") && PRIMITIVOS[b]) return false;
+    if (/^(List|MutableList|ArrayList|Set|MutableSet|Map|MutableMap|HashMap|Array|IntArray|DoubleArray|LongArray|CharArray|BooleanArray)$/.test(a) && PRIMITIVOS[b]) return false;
+    if (/^(IntArray|DoubleArray|LongArray|CharArray|BooleanArray)$/.test(b) && /^(Array|List|MutableList)$/.test(a)) return false;
+    if (/^(Array)$/.test(b) && /^(List|MutableList|Set|IntArray|DoubleArray)$/.test(a)) return false;
     if (b === "Number" && PRIMITIVOS[a]) return !!NUMERICOS[a];
     if (b === "Comparable" || b === "CharSequence") return a === "String" || !!NUMERICOS[a] || a === "Char" || !PRIMITIVOS[a];
     if (classes) {
@@ -57,6 +59,12 @@
     return true;
   }
   K.atribuivel = atribuivel;
+  // o tipo de um parâmetro vararg dentro da função: IntArray, DoubleArray… ou Array<out T>
+  K.tipoVararg = function (tp) {
+    var P = { Int: "IntArray", Double: "DoubleArray", Long: "LongArray", Char: "CharArray", Boolean: "BooleanArray", Float: "FloatArray", Short: "ShortArray", Byte: "ByteArray" };
+    if (tp && !tp.nul && P[tp.n]) return T(P[tp.n]);
+    return T("Array", [tp ? Object.assign({}, tp, { vari: "out" }) : T("Any")]);
+  };
 
   /* ---------- nomes que exigem import (o kotlinc diz unresolved reference) ---------- */
   var IMPORTS = {

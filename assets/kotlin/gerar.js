@@ -312,13 +312,15 @@
       var pj = "v_" + jsId(p.nome);
       params.push(pj);
       var tp = self.tipoDecl(p.tipo);
-      if (p.vararg) tp = T("Array", [tp]);
+      if (p.vararg) tp = K.tipoVararg(tp);
       esc.def(p.nome, { k: "var", js: pj, t: tp, mut: false, param: true, nomeK: p.nome });
       if (p.def) {
         var de = self.exprTipada(p.def, esc, tp);
         pre.push("if (" + pj + " === undefined) " + pj + " = " + de.j + ";");
       }
     });
+    var nVa = d.params.filter(function (p) { return p.vararg; });
+    if (nVa.length > 1) nVa.forEach(function (p) { var sp = self.arqAtual.src.lastIndexOf("vararg", p.p + 6); self.erro("multiple vararg parameters are prohibited.", sp >= 0 ? sp : p.p, (sp >= 0 ? sp : p.p) + 6); });
     var corpo = [];
     if (d.expr && d.mods.tailrec) {
       // tailrec com corpo de expressão: o destino acha a chamada de cauda dentro do if/when
@@ -448,7 +450,7 @@
     var paramsPrim = prim.map(function (p) { return "v_" + jsId(p.nome); });
     prim.forEach(function (p) {
       var tp = self.tipoDecl(p.tipo);
-      if (p.vararg) tp = T("Array", [tp]);
+      if (p.vararg) tp = K.tipoVararg(tp);
       escI.def(p.nome, { k: "var", js: "v_" + jsId(p.nome), t: tp, mut: false, param: true });
     });
     var linhasIni = [];
