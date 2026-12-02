@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Lançando Exceções (throw) — recusar um valor que não serve | Guia Kotlin</title>
+<meta name="description" content="O throw do Kotlin para quem nunca programou: throw IllegalArgumentException(&quot;…&quot;), IllegalStateException, quando lançar e quando pegar, throw como expressão (no when, no if e com ?:), o tipo Nothing, TODO(), relançar com throw e, e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Lançando Exceções (throw)</span></h1>
+
+<p class="intro">Na aula <a href="excecoes.html">Exceções</a>, quem lançava as exceções era o Kotlin: o <code>toInt()</code> recusava o "12a", a divisão recusava o zero. Agora é a vez das <strong>suas</strong> funções recusarem o que não serve. A função de vender bolos da Ana não deve aceitar "vender −2 bolos": em vez de devolver um número sem sentido, ela <strong>lança</strong> uma exceção com <code>throw</code> ("jogar", "lançar") e uma mensagem que explica o problema.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A forma <code>throw IllegalArgumentException("mensagem")</code> e o stack trace que ela produz.</li>
+  <li>Qual exceção lançar: <code>IllegalArgumentException</code> (argumento ruim) ou <code>IllegalStateException</code> (hora errada).</li>
+  <li>Lançar numa função e pegar em quem chamou, com <code>try</code> e <code>catch</code>.</li>
+  <li>Que <code>throw</code> é uma expressão: cabe no <code>when</code>, no <code>if</code> e depois do <code>?:</code>.</li>
+  <li>O tipo <code>Nothing</code> ("nada"): a função que nunca volta, e o <code>TODO()</code>.</li>
+  <li>Relançar uma exceção com <code>throw e</code>, e os erros reais do <code>kotlinc</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o apito do juiz</h2>
+<p>No futebol, quando um jogador faz falta, o juiz <strong>apita</strong>. O jogo para naquele lance, e quem cuida do problema é outra pessoa: o juiz decide a punição, o time cobra a falta. O jogador que fez a falta não continua correndo como se nada tivesse acontecido.</p>
+<p>O <code>throw</code> é o apito:</p>
+<ul>
+  <li>a função percebe que algo está errado (uma quantidade negativa, um caixa fechado);</li>
+  <li>ela <strong>apita</strong>: para ali mesmo, sem devolver resultado nenhum;</li>
+  <li>a exceção sobe para quem chamou a função. Se alguém tiver um <code>catch</code> para ela, esse alguém cuida do problema; se ninguém tiver, o programa para.</li>
+</ul>
+
+<hr>
+
+<h2>1. O primeiro <code>throw</code></h2>
+
+<pre class="file" data-file="lancar.kt">fun vender(estoque: Int, quantidade: Int): Int {
+    if (quantidade &lt;= 0) {
+        throw IllegalArgumentException("Quantidade inválida: $quantidade")
+    }
+    return estoque - quantidade
+}
+
+fun main() {
+    println("Sobraram ${vender(10, 3)} bolos")
+    println("Sobraram ${vender(10, -2)} bolos")
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc lancar.kt -include-runtime -d lancar.jar
+$ java -jar lancar.jar
+Sobraram 7 bolos
+Exception in thread "main" java.lang.IllegalArgumentException: Quantidade inválida: -2
+	at LancarKt.vender(lancar.kt:3)
+	at LancarKt.main(lancar.kt:10)
+	at LancarKt.main(lancar.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>throw</dt><dd>"Lance": a palavra-chave que dispara a exceção. A função para nessa linha; o <code>return</code> de baixo não roda.</dd>
+  <dt>IllegalArgumentException(…)</dt><dd>A exceção que está sendo criada, como se cria um objeto de uma <a href="classes.html">classe</a>: o nome do tipo e os parênteses. <code>IllegalArgumentException</code> quer dizer "argumento ilegal", "me passaram um valor que não serve".</dd>
+  <dt>"Quantidade inválida: $quantidade"</dt><dd>A mensagem, escrita por você. Ela aparece no stack trace e no <code>e.message</code>. Ponha o valor ruim na mensagem: quem for ler vai saber o que aconteceu.</dd>
+  <dt>Sobraram 7 bolos</dt><dd>A primeira venda (3 bolos) deu certo e mostrou o resultado.</dd>
+  <dt>at LancarKt.vender(lancar.kt:3)</dt><dd>A exceção nasceu na função <code>vender</code>, linha 3: a linha do <code>throw</code>.</dd>
+  <dt>at LancarKt.main(lancar.kt:10)</dt><dd>Quem chamou: o <code>main</code>, na linha 10. Como o <code>main</code> não tinha <code>catch</code>, o programa parou, o <code>Fim.</code> não apareceu, e o código de saída foi 1.</dd>
+</dl>
+
+<p>Sem o <code>throw</code>, a função devolveria <code>12</code> ("vendi −2 bolos, agora tenho 12"), um número errado que ninguém ia perceber. Parar com uma mensagem clara é melhor do que continuar com uma conta errada.</p>
+
+<hr>
+
+<h2>2. Quem chamou, pega</h2>
+<p>A função que lança não precisa saber <strong>o que fazer</strong> com o problema. Quem chamou decide. Aqui o <code>main</code> pega a exceção e mostra uma frase para a atendente:</p>
+
+<pre class="file" data-file="pegarlancada.kt">fun vender(estoque: Int, quantidade: Int): Int {
+    if (quantidade &lt;= 0) {
+        throw IllegalArgumentException("Quantidade inválida: $quantidade")
+    }
+    return estoque - quantidade
+}
+
+fun main() {
+    try {
+        println("Sobraram ${vender(10, 3)} bolos")
+        println("Sobraram ${vender(10, -2)} bolos")
+    } catch (e: IllegalArgumentException) {
+        println("Venda recusada: ${e.message}")
+    }
+    println("Fim.")
+}
+</pre>
+
+<pre class="term">$ kotlinc pegarlancada.kt -include-runtime -d pegarlancada.jar
+$ java -jar pegarlancada.jar
+Sobraram 7 bolos
+Venda recusada: Quantidade inválida: -2
+Fim.
+</pre>
+
+<p>O <code>throw</code> da função <code>vender</code> e o <code>catch</code> do <code>main</code> são o mesmo lance visto dos dois lados: um apita, o outro cuida. A mensagem que você escreveu no <code>throw</code> chegou inteira no <code>e.message</code>.</p>
+
+<div class="trykotlin" data-goal="semerro;;out:Recusado: Saldo insuficiente para sacar 250.0">
+<p class="try-task"><strong>Missão:</strong> a função <code>sacar</code> deixa o saldo ficar negativo (rode e veja o <code>-150.0</code>). Antes do <code>return</code>, acrescente: se <code>valor &gt; saldo</code>, <code>throw IllegalArgumentException("Saldo insuficiente para sacar $valor")</code>. O <code>catch</code> do <code>main</code> já está pronto.</p>
+<pre class="script" data-file="main.kt">fun sacar(saldo: Double, valor: Double): Double {
+    return saldo - valor
+}
+
+fun main() {
+    println(sacar(100.0, 30.0))
+    try {
+        println(sacar(100.0, 250.0))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun sacar(saldo: Double, valor: Double): Double {
+    if (valor &gt; saldo) {
+        throw IllegalArgumentException("Saldo insuficiente para sacar $valor")
+    }
+    return saldo - valor
+}
+
+fun main() {
+    println(sacar(100.0, 30.0))
+    try {
+        println(sacar(100.0, 250.0))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>70.0</code> e depois <code>Recusado: Saldo insuficiente para sacar 250.0</code>.</p>
+
+<hr>
+
+<h2>3. Qual exceção lançar?</h2>
+<p>Você pode lançar qualquer tipo de exceção, mas duas resolvem quase tudo, e cada uma conta uma história diferente:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Exceção</th><th>Quer dizer</th><th>Exemplo da padaria</th></tr>
+<tr><td><code>IllegalArgumentException</code></td><td>"O valor que você me passou não serve"</td><td>Vender −2 bolos; preço negativo</td></tr>
+<tr><td><code>IllegalStateException</code></td><td>"O valor serve, mas agora não dá"</td><td>Registrar venda com o caixa fechado</td></tr>
+<tr><td><code>UnsupportedOperationException</code></td><td>"Isto não é possível aqui"</td><td>Pedir troco num pagamento por Pix</td></tr>
+<tr><td><code>NotImplementedError</code></td><td>"Ainda não foi feito" (com <code>TODO()</code>, na seção 5)</td><td>O cálculo do frete que ninguém escreveu</td></tr>
+</table>
+</div>
+
+<p>O caixa fechado, com <code>IllegalStateException</code> ("estado ilegal"):</p>
+
+<pre class="file" data-file="estado.kt">var caixaAberto = false
+
+fun registrarVenda(valor: Double) {
+    if (!caixaAberto) {
+        throw IllegalStateException("O caixa está fechado")
+    }
+    println("Venda de R$ $valor registrada")
+}
+
+fun main() {
+    caixaAberto = true
+    registrarVenda(12.5)
+    caixaAberto = false
+    registrarVenda(8.0)
+}
+</pre>
+
+<pre class="term">$ kotlinc estado.kt -include-runtime -d estado.jar
+$ java -jar estado.jar
+Venda de R$ 12.5 registrada
+Exception in thread "main" java.lang.IllegalStateException: O caixa está fechado
+	at EstadoKt.registrarVenda(estado.kt:5)
+	at EstadoKt.main(estado.kt:14)
+	at EstadoKt.main(estado.kt)
+</pre>
+
+<p>O valor <code>8.0</code> é um preço perfeitamente bom; o problema é o <strong>momento</strong>. Por isso a exceção é de estado, e não de argumento. Escolher o tipo certo ajuda quem pega: um <code>catch (e: IllegalStateException)</code> sabe que é hora de abrir o caixa, e não de corrigir o preço. Para estes dois casos, o Kotlin tem atalhos ainda mais curtos, <code>require</code> e <code>check</code>, na aula <a href="require-check.html">require, check e error</a>.</p>
+
+<div class="tip">
+<strong>De onde vêm esses nomes?</strong>
+<p>Todas essas exceções já vêm prontas: são do Java (pacote <code>java.lang</code>) e o Kotlin as deixa disponíveis sem <code>import</code>. Por isso o stack trace diz <code>java.lang.IllegalStateException</code>. Para criar tipos com nomes seus, como <code>SaldoInsuficienteException</code>, veja <a href="excecoes-proprias.html">Exceções Próprias</a>.</p>
+</div>
+
+<hr>
+
+<h2>4. <code>throw</code> é uma expressão</h2>
+<p>No Kotlin, <code>throw</code> pode aparecer em qualquer lugar onde caberia um valor. Isso deixa três padrões bem curtos:</p>
+
+<pre class="file" data-file="expr.kt">fun precoDo(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; throw IllegalArgumentException("Produto desconhecido: $produto")
+    }
+}
+
+fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull()
+        ?: throw IllegalArgumentException("Não é um número: $texto")
+    return quantidade
+}
+
+fun main() {
+    println(precoDo("café"))
+    println(lerQuantidade("4"))
+    val desconto = 10
+    val final = if (desconto &lt;= 50) 100 - desconto else throw IllegalArgumentException("Desconto alto demais")
+    println(final)
+    println(precoDo("bolo"))
+}
+</pre>
+
+<pre class="term">$ kotlinc expr.kt -include-runtime -d expr.jar
+$ java -jar expr.jar
+4.5
+4
+90
+Exception in thread "main" java.lang.IllegalArgumentException: Produto desconhecido: bolo
+	at ExprKt.precoDo(expr.kt:5)
+	at ExprKt.main(expr.kt:21)
+	at ExprKt.main(expr.kt)
+</pre>
+
+<dl class="anatomy">
+  <dt>else -&gt; throw …</dt><dd>No <a href="when.html">when</a>, o ramo que sobra lança a exceção. Os outros ramos dão <code>Double</code>, e o <code>when</code> inteiro continua sendo <code>Double</code>: o <code>throw</code> não "estraga" o tipo.</dd>
+  <dt>?: throw …</dt><dd>Depois do <a href="elvis.html">Elvis</a>: "o número, ou então pare com esta mensagem". Na linha de baixo, <code>quantidade</code> é <code>Int</code> (sem <code>?</code>).</dd>
+  <dt>if (…) 100 - desconto else throw …</dt><dd>No <a href="if-expressao.html">if como expressão</a>. Com desconto 10, valeu <code>90</code>.</dd>
+  <dt>precoDo("bolo")</dt><dd>"bolo" caiu no <code>else</code>: a exceção nasceu na linha 5 (o ramo do <code>throw</code>) e parou o programa.</dd>
+</dl>
+
+<p>Por que o <code>throw</code> não atrapalha o tipo? Porque ele tem um tipo especial, <code>Nothing</code>.</p>
+
+<hr>
+
+<h2>5. O tipo <code>Nothing</code>: a função que nunca volta</h2>
+<p>Uma expressão <code>throw</code> nunca produz um valor: o programa sai dali para o <code>catch</code> (ou para fora). O Kotlin dá a ela o tipo <code>Nothing</code> ("nada"), que quer dizer "isto nunca termina normalmente". E o <code>Nothing</code> combina com qualquer outro tipo: num <code>when</code> que dá <code>Double</code>, um ramo <code>Nothing</code> não muda nada, porque ele nunca vai entregar um valor mesmo.</p>
+<p>Você pode usar o <code>Nothing</code> nas suas funções. Uma função que <strong>só</strong> lança exceção declara o retorno <code>Nothing</code>:</p>
+
+<pre class="file" data-file="nothing.kt">fun recusar(motivo: String): Nothing {
+    throw IllegalArgumentException("Pedido recusado: $motivo")
+}
+
+fun lerQuantidade(texto: String): Int {
+    val quantidade = texto.toIntOrNull() ?: recusar("'$texto' não é número")
+    if (quantidade &lt;= 0) recusar("quantidade $quantidade")
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("6"))
+    try {
+        lerQuantidade("seis")
+    } catch (e: IllegalArgumentException) {
+        println(e.message)
+    }
+    try {
+        lerQuantidade("0")
+    } catch (e: IllegalArgumentException) {
+        println(e.message)
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc nothing.kt -include-runtime -d nothing.jar
+$ java -jar nothing.jar
+6
+Pedido recusado: 'seis' não é número
+Pedido recusado: quantidade 0
+</pre>
+
+<dl class="anatomy">
+  <dt>fun recusar(…): Nothing</dt><dd>A promessa: "esta função nunca volta". O Kotlin confere: no lab, uma função <code>: Nothing</code> que só fazia um <code>println</code> foi recusada com <code>error: missing return statement.</code> ("falta o <code>return</code>"), porque ela chegava ao <code>}</code> sem lançar nada.</dd>
+  <dt>?: recusar(…)</dt><dd>Funciona igual ao <code>?: throw</code>, e a mensagem fica num lugar só. <code>quantidade</code> continua <code>Int</code>.</dd>
+  <dt>if (quantidade &lt;= 0) recusar(…)</dt><dd>Depois dessa linha, o Kotlin sabe que a quantidade é positiva: se não fosse, a função <code>recusar</code> não teria voltado.</dd>
+</dl>
+
+<p>Se você esquecer o <code>: Nothing</code>, a função passa a "devolver" <code>Unit</code> (o "nada de útil" das funções comuns, veja <a href="funcoes.html">Funções</a>), e o Elvis perde o tipo:</p>
+
+<pre class="file" data-file="semnothing.kt">fun recusar(motivo: String) {
+    throw IllegalArgumentException("Pedido recusado: $motivo")
+}
+
+fun lerQuantidade(texto: String): Int {
+    val quantidade: Int = texto.toIntOrNull() ?: recusar("'$texto' não é número")
+    return quantidade
+}
+
+fun main() {
+    println(lerQuantidade("6"))
+}
+</pre>
+
+<pre class="term">$ kotlinc semnothing.kt -include-runtime -d semnothing.jar
+semnothing.kt:6:25: error: initializer type mismatch: expected 'Int', actual 'Any'.
+    val quantidade: Int = texto.toIntOrNull() ?: recusar("'$texto' não é número")
+                        ^
+</pre>
+
+<p>"O tipo do valor inicial não combina: esperado <code>'Int'</code>, veio <code>'Any'</code>." O lado esquerdo é <code>Int</code>, o direito agora é <code>Unit</code>, e o único tipo que serve para os dois é <code>Any</code> ("qualquer coisa"). O <code>: Nothing</code> resolve. (Mais sobre <code>Any</code>, <code>Unit</code> e <code>Nothing</code> em <a href="any-unit-nothing.html">Any, Unit e Nothing</a>.)</p>
+
+<h3><code>TODO()</code>: o lembrete que lança exceção</h3>
+<p>A biblioteca do Kotlin tem uma função <code>Nothing</code> pronta: <code>TODO()</code> (do inglês <em>to do</em>, "a fazer"). Ela serve para marcar um pedaço que você ainda não escreveu. O programa compila, e se alguém chegar lá, ele para com uma mensagem clara:</p>
+
+<pre class="file" data-file="todo.kt">fun calcularFrete(bairro: String): Double {
+    TODO("frete ainda não foi feito")
+}
+
+fun main() {
+    println("Pedido para o Centro")
+    println(calcularFrete("Centro"))
+}
+</pre>
+
+<pre class="term">$ kotlinc todo.kt -include-runtime -d todo.jar
+$ java -jar todo.jar
+Pedido para o Centro
+Exception in thread "main" kotlin.NotImplementedError: An operation is not implemented: frete ainda não foi feito
+	at TodoKt.calcularFrete(todo.kt:2)
+	at TodoKt.main(todo.kt:7)
+	at TodoKt.main(todo.kt)
+</pre>
+
+<p>"Uma operação não foi implementada: frete ainda não foi feito." Repare que a função promete <code>Double</code> e não tem <code>return</code>: compila porque o <code>TODO()</code> é <code>Nothing</code>. A exceção é <code>kotlin.NotImplementedError</code>, do próprio Kotlin (e não do Java).</p>
+
+<hr>
+
+<h2>6. Relançar: anotar e deixar passar</h2>
+<p>Às vezes uma função quer <strong>saber</strong> que deu errado (para anotar), mas não sabe resolver. Ela pega a exceção, faz a anotação e lança a <strong>mesma</strong> exceção de novo com <code>throw e</code>:</p>
+
+<pre class="file" data-file="relancar.kt">fun lerPreco(texto: String): Double {
+    try {
+        return texto.toDouble()
+    } catch (e: NumberFormatException) {
+        println("(anotado no caderno: preço ruim '$texto')")
+        throw e
+    }
+}
+
+fun main() {
+    println(lerPreco("4.5"))
+    println(lerPreco("4,5"))
+}
+</pre>
+
+<pre class="term">$ kotlinc relancar.kt -include-runtime -d relancar.jar
+$ java -jar relancar.jar
+4.5
+(anotado no caderno: preço ruim '4,5')
+Exception in thread "main" java.lang.NumberFormatException: For input string: "4,5"
+	at java.base/jdk.internal.math.FloatingDecimal.check(FloatingDecimal.java:2324)
+	at java.base/jdk.internal.math.FloatingDecimal.readJavaFormatString(FloatingDecimal.java:1969)
+	at java.base/jdk.internal.math.FloatingDecimal.parseDouble(FloatingDecimal.java:110)
+	at java.base/java.lang.Double.parseDouble(Double.java:971)
+	at RelancarKt.lerPreco(relancar.kt:3)
+	at RelancarKt.main(relancar.kt:12)
+	at RelancarKt.main(relancar.kt)
+</pre>
+
+<p>O <code>toDouble()</code> só aceita o <strong>ponto</strong> como separador decimal (<code>"4.5"</code>), mesmo num computador em português: o <code>"4,5"</code> com vírgula falhou. A função anotou e relançou; o stack trace continua apontando a linha 3, onde o problema nasceu de verdade. Para trocar a exceção por uma sua, guardando a original dentro, veja <a href="excecoes-proprias.html">Exceções Próprias</a>.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>"Se a quantidade não for positiva, recuse" pode ser escrito de vários jeitos. Todos lançam uma exceção:</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Quando usar</th></tr>
+<tr><td><code>if (q &lt;= 0) throw IllegalArgumentException("…")</code></td><td>O jeito básico, que funciona com qualquer tipo de exceção</td></tr>
+<tr><td><code>val q = texto.toIntOrNull() ?: throw …</code></td><td>Um valor que pode faltar (<code>null</code>) e cuja falta é um erro</td></tr>
+<tr><td><code>else -&gt; throw …</code></td><td>Um <code>when</code> em que os outros casos são inválidos</td></tr>
+<tr><td><code>fun recusar(…): Nothing</code></td><td>A mesma recusa em vários lugares, com a mensagem num lugar só</td></tr>
+<tr><td><code>require(q &gt; 0) { "…" }</code></td><td>O atalho do Kotlin para argumento ruim (<a href="require-check.html">require, check e error</a>)</td></tr>
+<tr><td><code>TODO("…")</code></td><td>Código que ainda vai ser escrito</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu os parênteses</strong>
+<pre class="file" data-file="semparenteses.kt">fun main() {
+    throw IllegalArgumentException
+}
+</pre>
+<pre class="term">$ kotlinc semparenteses.kt -include-runtime -d semparenteses.jar
+semparenteses.kt:2:11: error: classifier 'typealias IllegalArgumentException = IllegalArgumentException' does not have a companion object, so it cannot be used as an expression.
+    throw IllegalArgumentException
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+semparenteses.kt:2:11: error: type mismatch: inferred type is 'Unit', but 'Throwable' was expected.
+    throw IllegalArgumentException
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>Duas mensagens para um problema só. Sem os parênteses, <code>IllegalArgumentException</code> é só o <strong>nome do tipo</strong>, e não uma exceção criada. A primeira mensagem diz que esse nome "não pode ser usado como expressão" (o <code>typealias</code> aparece porque, no Kotlin, esse nome é um apelido para a classe do Java). A segunda diz que o <code>throw</code> esperava um <code>Throwable</code> ("lançável"). <strong>Como consertar:</strong> <code>throw IllegalArgumentException("…")</code>, criando a exceção com os parênteses.</p>
+</div>
+
+<div class="cenario">
+<strong>Lançou um texto</strong>
+<pre class="file" data-file="texto.kt">fun main() {
+    throw "Quantidade inválida"
+}
+</pre>
+<pre class="term">$ kotlinc texto.kt -include-runtime -d texto.jar
+texto.kt:2:11: error: type mismatch: inferred type is 'String', but 'Throwable' was expected.
+    throw "Quantidade inválida"
+          ^^^^^^^^^^^^^^^^^^^^^
+</pre>
+<p>"Tipo não combina: veio <code>'String'</code>, esperava <code>'Throwable'</code>." Em algumas linguagens dá para lançar qualquer valor; no Kotlin, só exceções. <strong>Como consertar:</strong> ponha o texto dentro de uma exceção, <code>throw IllegalArgumentException("Quantidade inválida")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Exceção sem mensagem</strong>
+<pre class="file" data-file="semmsg.kt">fun main() {
+    throw IllegalArgumentException()
+}
+</pre>
+<pre class="term">$ kotlinc semmsg.kt -include-runtime -d semmsg.jar
+$ java -jar semmsg.jar
+Exception in thread "main" java.lang.IllegalArgumentException
+	at SemmsgKt.main(semmsg.kt:2)
+	at SemmsgKt.main(semmsg.kt)
+</pre>
+<p>Compila e roda, mas o stack trace só diz o tipo, sem explicação nenhuma, e o <code>e.message</code> seria <code>null</code>. Quem ler vai ter de abrir o código para descobrir o que houve. <strong>Como consertar:</strong> escreva sempre uma mensagem com o valor ruim: <code>IllegalArgumentException("Quantidade inválida: $quantidade")</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Código depois do <code>throw</code> (sem aviso)</strong>
+<pre class="file" data-file="inalcancavel.kt">fun main() {
+    println("Abrindo")
+    throw IllegalStateException("Faltou luz")
+    println("Nunca aparece")
+}
+</pre>
+<pre class="term">$ kotlinc inalcancavel.kt -include-runtime -d inalcancavel.jar
+$ java -jar inalcancavel.jar
+Abrindo
+Exception in thread "main" java.lang.IllegalStateException: Faltou luz
+	at InalcancavelKt.main(inalcancavel.kt:3)
+	at InalcancavelKt.main(inalcancavel.kt)
+</pre>
+<p>O <code>kotlinc</code> 2.5 compilou sem mensagem nenhuma, mas a linha 4 nunca roda: o <code>throw</code> sempre sai da função. Linhas assim são esquecimento. <strong>Como consertar:</strong> apague o que vem depois do <code>throw</code>, ou coloque o <code>throw</code> dentro de um <code>if</code>.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>throw IllegalArgumentException("…")</code></td><td>Para a função e lança a exceção para quem chamou</td></tr>
+<tr><td><code>throw IllegalStateException("…")</code></td><td>Idem, para "agora não dá" (estado errado)</td></tr>
+<tr><td><code>x ?: throw …</code></td><td>Lança se <code>x</code> for <code>null</code>; senão, o valor de <code>x</code></td></tr>
+<tr><td><code>else -&gt; throw …</code></td><td>Lança no ramo que sobra do <code>when</code></td></tr>
+<tr><td><code>fun f(): Nothing { throw … }</code></td><td>Uma função que nunca volta normalmente</td></tr>
+<tr><td><code>TODO("…")</code></td><td>Lança <code>kotlin.NotImplementedError</code>: "An operation is not implemented: …"</td></tr>
+<tr><td><code>catch (e: Tipo) { …; throw e }</code></td><td>Pega, faz algo e relança a mesma exceção</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o lançamento</h3>
+<p>Complete a palavra-chave:</p>
+<div class="ex-code">if (preco &lt; 0) <input data-answer="throw" aria-label="palavra-chave"> IllegalArgumentException("Preço negativo: $preco")</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual exceção?</h3>
+<p>A função <code>fecharCaixa()</code> foi chamada duas vezes seguidas: o caixa já estava fechado. Escreva o nome da exceção mais adequada (só o nome, sem <code>java.lang.</code>):</p>
+<div class="ex-code"><input data-answer="IllegalStateException" aria-label="nome da exceção"></div>
+</div>
+
+<div class="exercise">
+<h3>3. O tipo que nunca volta</h3>
+<p>Qual é o tipo de retorno de uma função que sempre lança uma exceção?</p>
+<div class="ex-code">fun falhar(msg: String): <input data-answer="Nothing" aria-label="tipo de retorno"> { throw IllegalStateException(msg) }</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que mostra <code>println(vender(10, -2))</code>, se <code>vender</code> lança uma exceção para quantidade negativa e ninguém a pega?</p>
+<label><input type="radio" name="q4"> <code>12</code></label>
+<label><input type="radio" name="q4"> Nada: o programa para com o stack trace da exceção</label>
+<label><input type="radio" name="q4"> <code>null</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Por que <code>val q: Int = texto.toIntOrNull() ?: throw IllegalArgumentException("…")</code> compila?</p>
+<label><input type="radio" name="q5"> Porque o <code>throw</code> devolve 0</label>
+<label><input type="radio" name="q5"> Porque o <code>throw</code> devolve <code>null</code></label>
+<label><input type="radio" name="q5"> Porque o <code>throw</code> é do tipo <code>Nothing</code>, que combina com qualquer tipo</label>
+<label><input type="radio" name="q5"> Não compila</label>
+</div>
+
+<h3>Missão final: o cardápio da padaria</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:4.5;;out:Recusado: Produto desconhecido: bolo;;src:throw">
+<p class="try-task"><strong>Missão:</strong> a função <code>precoDo</code> devolve <code>0.0</code> para um produto que não está no cardápio, e o bolo sai "de graça". Troque o <code>0.0</code> do <code>else</code> por <code>throw IllegalArgumentException("Produto desconhecido: $produto")</code>. O <code>main</code> deve mostrar <code>4.5</code> e depois <code>Recusado: Produto desconhecido: bolo</code>.</p>
+<pre class="script" data-file="main.kt">fun precoDo(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; 0.0
+    }
+}
+
+fun main() {
+    try {
+        println(precoDo("café"))
+        println(precoDo("bolo"))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun precoDo(produto: String): Double {
+    return when (produto) {
+        "pão" -&gt; 0.75
+        "café" -&gt; 4.5
+        else -&gt; throw IllegalArgumentException("Produto desconhecido: $produto")
+    }
+}
+
+fun main() {
+    try {
+        println(precoDo("café"))
+        println(precoDo("bolo"))
+    } catch (e: IllegalArgumentException) {
+        println("Recusado: ${e.message}")
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>throw Excecao("mensagem")</code> para a função na hora e manda a exceção para quem chamou. Sem <code>catch</code> no caminho, o programa para com o stack trace.</li>
+  <li><code>IllegalArgumentException</code> é para "esse valor não serve"; <code>IllegalStateException</code>, para "agora não dá". Escreva sempre uma mensagem com o valor ruim.</li>
+  <li>Quem lança não precisa saber resolver: quem chamou decide, com <code>try</code> e <code>catch</code>.</li>
+  <li><code>throw</code> é uma expressão do tipo <code>Nothing</code>: cabe no <code>when</code>, no <code>if</code> e depois do <code>?:</code> sem estragar o tipo.</li>
+  <li>Funções que só lançam declaram <code>: Nothing</code>. O <code>TODO()</code> é uma delas.</li>
+  <li><code>throw e</code> dentro do <code>catch</code> relança a mesma exceção.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
