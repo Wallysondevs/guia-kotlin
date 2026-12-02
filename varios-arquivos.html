@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Um Programa em Vários Arquivos — kotlinc main.kt produto.kt | Guia Kotlin</title>
+<meta name="description" content="Um programa Kotlin em vários arquivos para quem nunca programou: kotlinc main.kt produto.kt -include-runtime -d app.jar, as classes MainKt, Produto e ProdutoKt dentro do jar, kotlinc *.kt e kotlinc src, private no arquivo, @file:JvmName, o stack trace com o nome de cada arquivo e os erros reais do Kotlin 2.5 (arquivo esquecido, conflicting overloads, dois main e o jar sem Main-Class).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Um Programa em Vários Arquivos</span></h1>
+
+<p class="intro">Os programas das aulas cabiam num arquivo só, o <code>main.kt</code>. Um programa de verdade, como o caixa da padaria da Ana, cresce: os produtos, o estoque, as contas de preço… Com tudo num arquivo de 500 linhas, achar alguma coisa vira uma caça ao tesouro. A solução é separar o programa em <strong>vários arquivos</strong>, cada um com um assunto, e compilar todos juntos. Nesta aula você vai ver o comando do <code>kotlinc</code> com vários arquivos, o que ele põe dentro do jar, o que um arquivo enxerga do outro e os erros que aparecem quando um arquivo fica de fora.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A compilar vários arquivos de uma vez: <code>kotlinc main.kt produto.kt -include-runtime -d app.jar</code>.</li>
+  <li>As classes que saem de cada arquivo: <code>MainKt</code>, <code>Produto</code> e <code>ProdutoKt</code>.</li>
+  <li>Os atalhos <code>kotlinc *.kt</code> e <code>kotlinc src</code> (uma pasta inteira).</li>
+  <li>Que tudo é visível entre os arquivos, menos o que é <code>private</code> (o erro real <code>it is private in file</code>).</li>
+  <li>A mudar o nome da classe do arquivo com <code>@file:JvmName</code> e a ler um stack trace que passa por dois arquivos.</li>
+  <li>Os erros reais: arquivo esquecido, a mesma função em dois arquivos e dois <code>main</code> (o jar sem <code>Main-Class</code>).</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), na pasta <code>~/padaria</code>, compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o caderno de receitas em fichas</h2>
+<p>A Ana guardava as receitas da padaria num caderno só. Quando o caderno encheu, ela passou para <strong>fichas</strong>: uma ficha para os pães, outra para os bolos, outra para os preços. Para fazer o pedido do dia, ela junta as fichas que precisa em cima da bancada.</p>
+<p>No Kotlin, cada ficha é um arquivo <code>.kt</code>, e "juntar na bancada" é passar todos os arquivos ao <code>kotlinc</code> no mesmo comando. Ele lê todos, confere tudo junto e gera <strong>um</strong> jar com o programa inteiro.</p>
+
+<hr>
+
+<h2>1. Dois arquivos, um programa</h2>
+<p>A Ana separa o que é "produto" num arquivo próprio, <code>produto.kt</code>: a classe <code>Produto</code> (uma <a href="data-class.html">data class</a>) e uma função de desconto.</p>
+
+<pre class="file" data-file="produto.kt">data class Produto(val nome: String, val preco: Double)
+
+fun precoComDesconto(produto: Produto, porcento: Int): Double {
+    return produto.preco * (100 - porcento) / 100
+}
+</pre>
+
+<p>O <code>main.kt</code> fica só com o programa principal, e usa o que está no outro arquivo sem <code>import</code> nenhum:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val bolo = Produto("Bolo de fubá", 18.0)
+    println(bolo)
+    println("Com 10% de desconto: ${precoComDesconto(bolo, 10)}")
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt -include-runtime -d app.jar
+$ java -jar app.jar
+Produto(nome=Bolo de fubá, preco=18.0)
+Com 10% de desconto: 16.2
+</pre>
+
+<dl class="anatomy">
+  <dt>kotlinc main.kt produto.kt</dt><dd>Os dois arquivos no mesmo comando, separados por espaço. O <code>kotlinc</code> compila os dois juntos, como se fossem um só programa.</dd>
+  <dt>-include-runtime</dt><dd>Como sempre: põe a biblioteca do Kotlin dentro do jar, para o <code>java</code> rodar sozinho.</dd>
+  <dt>-d app.jar</dt><dd>O nome do jar é livre. Com vários arquivos, um nome do programa (<code>app.jar</code>, <code>padaria.jar</code>) faz mais sentido que <code>main.jar</code>.</dd>
+  <dt>Produto(…) no main.kt</dt><dd>Sem <code>import</code>: os dois arquivos não têm linha <code>package</code>, então estão no mesmo pacote (o "sem nome"), e tudo o que um declara o outro enxerga. Com pacotes diferentes, é preciso <code>import</code> (veja <a href="pacotes.html">Pacotes e import</a>).</dd>
+  <dt>16.2</dt><dd>18,00 com 10% de desconto: <code>18.0 * 90 / 100</code>.</dd>
+</dl>
+
+<div class="trykotlin">
+<p class="try-task"><strong>Experimente:</strong> esta caixa tem duas abas, uma para cada arquivo. Todas as abas <code>.kt</code> são compiladas juntas, como no <code>kotlinc main.kt produto.kt</code>. Abra a aba <code>produto.kt</code>, mude o desconto para <code>(100 - porcento * 2)</code> (desconto em dobro) e rode.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val bolo = Produto("Bolo de fubá", 18.0)
+    println(bolo)
+    println("Com 10% de desconto: ${precoComDesconto(bolo, 10)}")
+}
+</pre>
+<pre class="script" data-file="produto.kt">data class Produto(val nome: String, val preco: Double)
+
+fun precoComDesconto(produto: Produto, porcento: Int): Double {
+    return produto.preco * (100 - porcento) / 100
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. O que tem dentro do jar</h2>
+<p>O comando <code>jar tf</code> lista os arquivos que estão dentro de um jar. Tirando a biblioteca do Kotlin (as linhas que começam com <code>kotlin/</code>, que o <code>grep -v</code> esconde), sobrou isto:</p>
+
+<pre class="term" data-cwd="~/padaria">$ jar tf app.jar | grep -v "^kotlin/" | grep -v "^META-INF/versions"
+META-INF/MANIFEST.MF
+MainKt.class
+Produto.class
+ProdutoKt.class
+META-INF/main.kotlin_module
+META-INF/services/
+META-INF/services/kotlin.reflect.jvm.internal.impl.builtins.BuiltInsLoader
+META-INF/services/kotlin.reflect.jvm.internal.impl.km.internal.extensions.MetadataExtensions
+META-INF/services/kotlin.reflect.jvm.internal.impl.resolve.ExternalOverridabilityCondition
+$ unzip -p app.jar META-INF/MANIFEST.MF
+Manifest-Version: 1.0
+Created-By: JetBrains Kotlin
+Main-Class: MainKt
+
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Arquivo no jar</th><th>De onde veio</th></tr>
+<tr><td><code>MainKt.class</code></td><td>As funções soltas do <code>main.kt</code> (aqui, só o <code>main</code>). O nome é o do arquivo, com a primeira letra maiúscula e <code>Kt</code> no fim.</td></tr>
+<tr><td><code>Produto.class</code></td><td>A classe <code>Produto</code>. Cada classe vira um <code>.class</code> com o nome dela, não importa em que arquivo esteja.</td></tr>
+<tr><td><code>ProdutoKt.class</code></td><td>As funções soltas do <code>produto.kt</code> (a <code>precoComDesconto</code>). Um arquivo só com classes, sem função solta, não gera o <code>…Kt.class</code>.</td></tr>
+<tr><td><code>META-INF/MANIFEST.MF</code></td><td>A "etiqueta" do jar. A linha <code>Main-Class: MainKt</code> diz ao <code>java -jar</code> onde está o <code>main</code>.</td></tr>
+<tr><td><code>META-INF/main.kotlin_module</code> e <code>META-INF/services/…</code></td><td>Informações internas do Kotlin e da biblioteca (o <code>main</code> do nome é o nome do módulo, não o do arquivo). Pode ignorar.</td></tr>
+</table>
+</div>
+
+<p>A JVM não sabe o que é "arquivo <code>.kt</code>": ela só conhece classes. Por isso o <code>kotlinc</code> embrulha as funções soltas de cada arquivo numa classe com o nome do arquivo. Você vai ver esses nomes nas mensagens de exceção (seção 5).</p>
+
+<hr>
+
+<h2>3. Atalhos para muitos arquivos</h2>
+<p>Com cinco ou dez arquivos, escrever todos os nomes cansa. Há dois atalhos:</p>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc *.kt -include-runtime -d app.jar
+$ java -jar app.jar
+Produto(nome=Bolo de fubá, preco=18.0)
+Com 10% de desconto: 16.2
+</pre>
+
+<p>O <code>*.kt</code> não é do Kotlin: é o terminal (o bash) que troca <code>*.kt</code> por "todos os arquivos terminados em <code>.kt</code> desta pasta", antes de chamar o <code>kotlinc</code>. A ordem dos arquivos não importa.</p>
+
+<p>O outro atalho é passar uma <strong>pasta</strong>. A Ana pôs os arquivos numa pasta <code>src</code> (de <em>source</em>, "código-fonte"), com um <code>estoque.kt</code> a mais, e o <code>main.kt</code> agora usa os dois:</p>
+
+<pre class="file" data-file="src/main.kt">fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    println(pao.nome)
+    mostrarEstoque()
+}
+</pre>
+
+<pre class="file" data-file="src/estoque.kt">private fun segredo(): String = "receita da vó"
+
+fun mostrarEstoque() {
+    println("Pão: 30 unidades")
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria2">$ kotlinc src -include-runtime -d app.jar
+$ java -jar app.jar
+Pão francês
+Pão: 30 unidades
+</pre>
+
+<p>O <code>kotlinc src</code> compilou todos os <code>.kt</code> da pasta <code>src</code> (e das pastas dentro dela). É o caminho que os projetos maiores seguem; no <a href="gradle.html">Gradle</a>, a pasta é <code>src/main/kotlin</code> e o próprio Gradle chama o compilador.</p>
+
+<hr>
+
+<h2>4. O que um arquivo enxerga do outro</h2>
+<p>Por padrão, tudo o que você declara num arquivo (funções, classes, <code>val</code> soltas) é <strong>público</strong>: os outros arquivos do programa podem usar. A palavra <code>private</code> ("privado") muda isso: uma função <code>private</code> solta num arquivo só pode ser usada <strong>dentro daquele arquivo</strong>.</p>
+<p>O <code>estoque.kt</code> acima tem uma função <code>private</code>, a <code>segredo()</code>. Veja o que acontece quando o <code>main.kt</code> tenta usá-la:</p>
+
+<pre class="file" data-file="main.kt">fun main() {
+    mostrarEstoque()
+    println(segredo())
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt estoque.kt -include-runtime -d app.jar
+main.kt:3:13: error: cannot access 'fun segredo(): String': it is private in file.
+    println(segredo())
+            ^^^^^^^
+</pre>
+
+<p>"Não é possível acessar <code>'fun segredo(): String'</code>: ela é privada no arquivo." O <code>kotlinc</code> achou a função (ele mostra a assinatura dela), mas ela pertence só ao <code>estoque.kt</code>. Sem a linha do <code>segredo()</code>, o programa compila e mostra <code>Pão: 30 unidades</code>.</p>
+
+<div class="tip">
+<strong>Para que serve o <code>private</code>?</strong>
+<p>Para esconder os "detalhes da cozinha". O resto do programa usa o <code>mostrarEstoque()</code> e não precisa saber das funções auxiliares que ele usa por dentro. Se um dia a Ana mudar essas auxiliares, só o <code>estoque.kt</code> é afetado. A regra prática é deixar <code>private</code> tudo o que os outros arquivos não precisam. As outras palavras (<code>internal</code>, <code>protected</code>) estão em <a href="visibilidade.html">Visibilidade</a>.</p>
+</div>
+
+<div class="trykotlin" data-goal="out:Pão: 30 unidades;;out:Bolo: 8 unidades">
+<p class="try-task"><strong>Missão:</strong> o <code>main.kt</code> chama <code>mostrarBolos()</code>, mas na aba <code>estoque.kt</code> ela está marcada como <code>private</code>, e o <code>kotlinc</code> recusa com <code>it is private in file</code>. Tire o <code>private</code> da <code>mostrarBolos</code> (deixe o da <code>contar</code>) e rode. Deve sair <code>Pão: 30 unidades</code> e <code>Bolo: 8 unidades</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    mostrarPaes()
+    mostrarBolos()
+}
+</pre>
+<pre class="script" data-file="estoque.kt">private fun contar(nome: String, quantidade: Int): String = "$nome: $quantidade unidades"
+
+fun mostrarPaes() {
+    println(contar("Pão", 30))
+}
+
+private fun mostrarBolos() {
+    println(contar("Bolo", 8))
+}
+</pre>
+<pre class="solucao" data-file="estoque.kt">private fun contar(nome: String, quantidade: Int): String = "$nome: $quantidade unidades"
+
+fun mostrarPaes() {
+    println(contar("Pão", 30))
+}
+
+fun mostrarBolos() {
+    println(contar("Bolo", 8))
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>5. Os nomes dos arquivos nas exceções</h2>
+<p>Quando um programa de vários arquivos lança uma exceção, o stack trace diz <strong>em qual arquivo</strong> cada passo aconteceu. A Ana pôs uma conferência na função de desconto, com <a href="require-check.html"><code>require</code></a>, e o <code>main.kt</code> pediu um desconto de 200%:</p>
+
+<pre class="file" data-file="produto.kt">data class Produto(val nome: String, val preco: Double)
+
+fun precoComDesconto(produto: Produto, porcento: Int): Double {
+    require(porcento in 0..100) { "Desconto inválido: $porcento%" }
+    return produto.preco * (100 - porcento) / 100
+}
+</pre>
+
+<pre class="file" data-file="main.kt">fun main() {
+    val bolo = Produto("Bolo de fubá", 18.0)
+    println(precoComDesconto(bolo, 200))
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt estoque.kt -include-runtime -d app.jar
+$ java -jar app.jar
+Exception in thread "main" java.lang.IllegalArgumentException: Desconto inválido: 200%
+	at ProdutoKt.precoComDesconto(produto.kt:4)
+	at MainKt.main(main.kt:3)
+	at MainKt.main(main.kt)
+$ echo $?
+1
+</pre>
+
+<dl class="anatomy">
+  <dt>at ProdutoKt.precoComDesconto(produto.kt:4)</dt><dd>Onde a exceção nasceu: na função <code>precoComDesconto</code>, que está na classe <code>ProdutoKt</code>, linha 4 do <strong>produto.kt</strong> (a do <code>require</code>).</dd>
+  <dt>at MainKt.main(main.kt:3)</dt><dd>Quem chamou: o <code>main</code>, na linha 3 do <strong>main.kt</strong>. Lendo de baixo para cima, você segue o caminho de um arquivo para o outro (mais em <a href="erros.html">Lendo uma Mensagem de Erro</a>).</dd>
+</dl>
+
+<h3>Outro nome para a classe do arquivo: <code>@file:JvmName</code></h3>
+<p>Se o nome <code>ProdutoKt</code> não agrada, a primeira linha do arquivo pode escolher outro, com a anotação <code>@file:JvmName("…")</code> ("nome na JVM"):</p>
+
+<pre class="file" data-file="produto.kt">@file:JvmName("Produtos")
+
+data class Produto(val nome: String, val preco: Double)
+
+fun precoComDesconto(produto: Produto, porcento: Int): Double {
+    return produto.preco * (100 - porcento) / 100
+}
+</pre>
+
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt estoque.kt -include-runtime -d app.jar
+$ java -jar app.jar
+9.0
+$ jar tf app.jar | grep -v "^kotlin/" | grep class
+EstoqueKt.class
+MainKt.class
+Produto.class
+Produtos.class
+META-INF/versions/9/kotlin/reflect/jvm/internal/impl/serialization/deserialization/builtins/BuiltInsResourceLoader.class
+</pre>
+
+<p>(Aqui o <code>main</code> pedia 50% de desconto: <code>9.0</code>.) As funções do <code>produto.kt</code> foram para a classe <code>Produtos</code>, e não mais <code>ProdutoKt</code>. A classe <code>Produto</code> continua com o nome dela. A última linha é da biblioteca do Kotlin, que o filtro deixou passar. No Kotlin, isso não muda nada no código; o <code>@file:JvmName</code> serve quando um programa em <a href="java-interop.html">Java</a> vai chamar essas funções e precisa de um nome bonito para a classe.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de compilar</h2>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Comando</th></tr>
+<tr><td>Poucos arquivos, e você quer ver quais entram</td><td><code>kotlinc main.kt produto.kt -include-runtime -d app.jar</code></td></tr>
+<tr><td>Todos os <code>.kt</code> da pasta atual</td><td><code>kotlinc *.kt -include-runtime -d app.jar</code></td></tr>
+<tr><td>Os arquivos estão numa pasta (e subpastas)</td><td><code>kotlinc src -include-runtime -d app.jar</code></td></tr>
+<tr><td>Um projeto que vai crescer, com bibliotecas de fora e testes</td><td>Um projeto <a href="gradle.html">Gradle</a> (<code>gradle run</code>)</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu um arquivo no comando</strong>
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt -include-runtime -d app.jar
+main.kt:2:16: error: unresolved reference 'Produto'.
+    val bolo = Produto("Bolo de fubá", 18.0)
+               ^^^^^^^
+main.kt:4:37: error: unresolved reference 'precoComDesconto'.
+    println("Com 10% de desconto: ${precoComDesconto(bolo, 10)}")
+                                    ^^^^^^^^^^^^^^^^
+$ echo $?
+1
+</pre>
+<p>O <code>produto.kt</code> ficou de fora. O <code>kotlinc</code> só conhece os arquivos que recebeu, então <code>Produto</code> e <code>precoComDesconto</code> são "referências não resolvidas", nomes que ele não sabe o que são. O arquivo existe na pasta, mas isso não basta. <strong>Como consertar:</strong> ponha o arquivo no comando (<code>kotlinc main.kt produto.kt …</code>) ou use <code>*.kt</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A mesma função em dois arquivos</strong>
+<p>A Ana copiou o <code>mostrarEstoque()</code> para um arquivo <code>extra.kt</code>, para testar uma ideia, e esqueceu de apagar o original:</p>
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt estoque.kt extra.kt -include-runtime -d app.jar
+estoque.kt:3:1: error: conflicting overloads:
+fun mostrarEstoque(): Unit
+fun mostrarEstoque() {
+^^^^^^^^^^^^^^^^^^^^
+extra.kt:1:1: error: conflicting overloads:
+fun mostrarEstoque(): Unit
+fun mostrarEstoque() {
+^^^^^^^^^^^^^^^^^^^^
+main.kt:2:5: error: overload resolution ambiguity between candidates:
+fun mostrarEstoque(): Unit
+fun mostrarEstoque(): Unit
+    mostrarEstoque()
+    ^^^^^^^^^^^^^^
+</pre>
+<p>"Sobrecargas em conflito": duas funções com o mesmo nome e os mesmos parâmetros no mesmo pacote. O erro aparece nos <strong>dois</strong> arquivos, um para cada cópia. O terceiro erro é a consequência: no <code>main.kt</code>, o <code>kotlinc</code> não sabe qual das duas chamar ("ambiguidade entre as candidatas"). <strong>Como consertar:</strong> apague uma das cópias, ou dê nomes diferentes.</p>
+</div>
+
+<div class="cenario">
+<strong>Dois <code>main</code>: o jar que não roda</strong>
+<p>Este pega de surpresa, porque o <code>kotlinc</code> não reclama. O <code>estoque.kt</code> ganhou um <code>fun main()</code> para testes, e o <code>main.kt</code> continua com o dele:</p>
+<pre class="term" data-cwd="~/padaria">$ kotlinc main.kt produto.kt estoque.kt -include-runtime -d app.jar
+$ echo $?
+0
+$ java -jar app.jar
+nenhum atributo de manifesto principal em app.jar
+$ unzip -p app.jar META-INF/MANIFEST.MF
+Manifest-Version: 1.0
+Created-By: JetBrains Kotlin
+
+$ java -cp app.jar EstoqueKt
+Estoque
+</pre>
+<p>Compilou (código 0), porque cada <code>main</code> fica numa classe diferente (<code>MainKt</code> e <code>EstoqueKt</code>). Mas, com dois, o <code>kotlinc</code> não escolhe qual é o principal, e o <code>MANIFEST.MF</code> sai <strong>sem</strong> a linha <code>Main-Class</code>. O <code>java -jar</code> então diz "nenhum atributo de manifesto principal" (a mensagem sai em português porque o Java da Ana usa o idioma do sistema). Dá para escolher na mão com <code>java -cp app.jar EstoqueKt</code>, como em <a href="pacotes.html">Pacotes e import</a>. <strong>Como consertar:</strong> deixe só um <code>fun main</code> no programa.</p>
+</div>
+
+<div class="cenario">
+<strong>Usou o que é <code>private</code> de outro arquivo</strong>
+<p>Você viu na seção 4: <code>error: cannot access 'fun segredo(): String': it is private in file.</code>. <strong>Como consertar:</strong> se outros arquivos precisam da função, tire o <code>private</code>; se não, deixe-a onde está e chame só lá dentro.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>kotlinc a.kt b.kt -include-runtime -d app.jar</code></td><td>Compila os arquivos juntos num jar só</td></tr>
+<tr><td><code>kotlinc *.kt …</code></td><td>Todos os <code>.kt</code> da pasta (o bash expande o <code>*</code>)</td></tr>
+<tr><td><code>kotlinc src …</code></td><td>Todos os <code>.kt</code> da pasta <code>src</code> e das subpastas</td></tr>
+<tr><td><code>produto.kt</code> → <code>ProdutoKt</code></td><td>A classe que guarda as funções soltas do arquivo</td></tr>
+<tr><td><code>class Produto</code> → <code>Produto.class</code></td><td>Cada classe vira um <code>.class</code> com o nome dela</td></tr>
+<tr><td><code>private fun …</code> (solta)</td><td>Visível só no arquivo onde está</td></tr>
+<tr><td><code>@file:JvmName("Produtos")</code></td><td>Primeira linha: troca o nome da classe do arquivo</td></tr>
+<tr><td><code>jar tf app.jar</code></td><td>Lista o que está dentro do jar</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. O nome da classe</h3>
+<p>As funções soltas do arquivo <code>estoque.kt</code> ficam em qual classe?</p>
+<div class="ex-code"><input data-answer="EstoqueKt" aria-label="nome da classe"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete o comando</h3>
+<p>Compile os arquivos <code>main.kt</code> e <code>pedido.kt</code> num jar chamado <code>caixa.jar</code>:</p>
+<div class="ex-code">kotlinc main.kt <input data-answer="pedido.kt" aria-label="segundo arquivo"> -include-runtime -d caixa.jar</div>
+</div>
+
+<div class="exercise">
+<h3>3. Só no arquivo</h3>
+<p>Qual palavra faz uma função solta ser visível só dentro do arquivo dela?</p>
+<div class="ex-code"><input data-answer="private" aria-label="palavra-chave"> fun ajudante() { }</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O <code>kotlinc main.kt</code> diz <code>unresolved reference 'Produto'</code>, mas o arquivo <code>produto.kt</code> está na pasta. Por quê?</p>
+<label><input type="radio" name="q4"> Faltou <code>import produto</code> no <code>main.kt</code></label>
+<label><input type="radio" name="q4"> O <code>produto.kt</code> não foi passado ao <code>kotlinc</code></label>
+<label><input type="radio" name="q4"> O nome do arquivo tem de ser <code>Produto.kt</code></label>
+<label><input type="radio" name="q4"> Classes não podem ficar em outro arquivo</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Dois arquivos do programa têm <code>fun main()</code>. O que acontece?</p>
+<label><input type="radio" name="q5"> O <code>kotlinc</code> dá erro de <code>conflicting overloads</code></label>
+<label><input type="radio" name="q5"> O <code>java -jar</code> roda os dois, um depois do outro</label>
+<label><input type="radio" name="q5"> Compila, mas o jar sai sem <code>Main-Class</code> e o <code>java -jar</code> não sabe qual rodar</label>
+<label><input type="radio" name="q5"> O <code>java -jar</code> roda o do primeiro arquivo do comando</label>
+</div>
+
+<h3>Missão final: a função de desconto no lugar certo</h3>
+
+<div class="trykotlin" data-goal="out:Pão com 10%: 0.675;;out:Bolo com 10%: 16.2">
+<p class="try-task"><strong>Missão:</strong> o <code>main.kt</code> usa <code>precoComDesconto(produto, porcento)</code>, mas ela ainda não existe, e o <code>kotlinc</code> diz <code>unresolved reference</code>. Na aba <code>produto.kt</code>, embaixo da classe, escreva a função: ela recebe um <code>Produto</code> e um <code>Int</code> e devolve <code>produto.preco * (100 - porcento) / 100</code>. Deve sair <code>Pão com 10%: 0.675</code> e <code>Bolo com 10%: 16.2</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pao = Produto("Pão francês", 0.75)
+    val bolo = Produto("Bolo de fubá", 18.0)
+    println("Pão com 10%: ${precoComDesconto(pao, 10)}")
+    println("Bolo com 10%: ${precoComDesconto(bolo, 10)}")
+}
+</pre>
+<pre class="script" data-file="produto.kt">data class Produto(val nome: String, val preco: Double)
+</pre>
+<pre class="solucao" data-file="produto.kt">data class Produto(val nome: String, val preco: Double)
+
+fun precoComDesconto(produto: Produto, porcento: Int): Double {
+    return produto.preco * (100 - porcento) / 100
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um programa pode ter vários arquivos <code>.kt</code>; o <code>kotlinc</code> compila todos juntos num jar só: <code>kotlinc main.kt produto.kt -include-runtime -d app.jar</code>.</li>
+  <li>Atalhos: <code>kotlinc *.kt</code> (todos os da pasta) e <code>kotlinc src</code> (uma pasta inteira).</li>
+  <li>As funções soltas de <code>produto.kt</code> vão para a classe <code>ProdutoKt</code>; cada classe vira um <code>.class</code> com o próprio nome. O <code>@file:JvmName</code> troca o nome da classe do arquivo.</li>
+  <li>No mesmo pacote, tudo é visível sem <code>import</code>, menos o que é <code>private</code> (<code>it is private in file</code>).</li>
+  <li>Arquivo esquecido no comando = <code>unresolved reference</code>. A mesma função em dois arquivos = <code>conflicting overloads</code>. Dois <code>main</code> = jar sem <code>Main-Class</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
