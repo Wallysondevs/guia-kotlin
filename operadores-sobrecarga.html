@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Sobrecarga de Operadores — operator fun plus, get, contains e infix | Guia Kotlin</title>
+<meta name="description" content="Sobrecarga de operadores do Kotlin para quem nunca programou: operator fun plus, minus, times, unaryMinus e compareTo para somar e comparar preços com + e &lt;, get, set e contains para usar [ ] e in nas suas classes, a tabela operador → função, infix fun para escrever 3 de &quot;pão&quot;, e os erros reais do Kotlin 2.5.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Sobrecarga de Operadores (operator e infix)</span></h1>
+
+<p class="intro">Com números, a Ana escreve <code>preco1 + preco2</code> e <code>total &gt; limite</code>. Com uma classe dela, como <code>Dinheiro</code>, isso não funciona de cara: o Kotlin não sabe o que é "somar dois dinheiros". A <strong>sobrecarga de operadores</strong> ensina: você escreve uma função com um nome combinado (<code>plus</code> para o <code>+</code>, <code>get</code> para os colchetes <code>[ ]</code>) e marca com <code>operator</code>. Daí em diante, o <code>+</code> chama a sua função. Nesta aula você também vê o <code>infix</code>, que deixa chamar uma função sem ponto e sem parênteses: <code>3 de "pão"</code>.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>A ideia: cada operador do Kotlin é, por baixo, uma chamada de função com um nome fixo.</li>
+  <li><code>operator fun plus</code>, <code>minus</code>, <code>times</code> e <code>unaryMinus</code> para fazer contas com a sua classe (e o <code>+=</code> que vem junto).</li>
+  <li><code>operator fun compareTo</code> para usar <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> e <code>&gt;=</code>.</li>
+  <li><code>operator fun get</code>, <code>set</code> e <code>contains</code> para usar <code>estoque["pão"]</code> e <code>"pão" in estoque</code>.</li>
+  <li>A tabela completa operador → função.</li>
+  <li><code>infix fun</code>: <code>3 de "pão"</code>, e os <code>infix</code> que você já usa (<code>to</code>, <code>until</code>).</li>
+  <li>Os erros reais quando falta o <code>operator</code>, o nome está errado ou o tipo não combina.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o botão "+" da calculadora</h2>
+<p>Numa calculadora, o botão <strong>+</strong> é só um atalho: por dentro, ele chama a conta de somar. A Ana quer um botão <strong>+</strong> para o caixa da padaria, que some preços em reais e mostre <code>R$ 5,25</code>. Ela não precisa inventar um botão novo: o Kotlin já tem o <code>+</code>, e ele procura uma função chamada <code>plus</code>. Basta a classe dela ter essa função, com a marca <code>operator</code>. É o que a documentação chama de <em>operator overloading</em>: dar um sentido novo a um operador que já existe.</p>
+<p>Você já viu isso acontecer: <code>"pão" + " doce"</code> junta textos porque a <code>String</code> tem um <code>plus</code>; <code>lista[0]</code> funciona porque a <code>List</code> tem um <code>get</code>.</p>
+
+<hr>
+
+<h2>1. Somar, subtrair e multiplicar: <code>plus</code>, <code>minus</code>, <code>times</code></h2>
+<p>Guardar dinheiro em centavos (<code>Int</code>) evita os erros de arredondamento do <code>Double</code> (veja <a href="decimais.html">Números Decimais</a>). A classe <code>Dinheiro</code> embrulha os centavos e ensina três contas:</p>
+
+<pre class="file" data-file="dinheiro.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+    operator fun minus(outro: Dinheiro): Dinheiro = Dinheiro(centavos - outro.centavos)
+    operator fun times(quantidade: Int): Dinheiro = Dinheiro(centavos * quantidade)
+
+    override fun toString(): String = "R$ %.2f".format(centavos / 100.0)
+}
+
+fun main() {
+    val pao = Dinheiro(75)
+    val cafe = Dinheiro(450)
+    println(pao + cafe)
+    println(pao * 6)
+    println(pao * 6 + cafe)
+    println(cafe - pao)
+    println(pao.plus(cafe))
+}
+</pre>
+
+<pre class="term">$ kotlinc dinheiro.kt -include-runtime -d dinheiro.jar
+$ java -jar dinheiro.jar
+R$ 5,25
+R$ 4,50
+R$ 9,00
+R$ 3,75
+R$ 5,25
+</pre>
+
+<dl class="anatomy">
+  <dt>operator fun plus(outro: Dinheiro)</dt><dd>A função que o <code>+</code> chama. O nome <strong>tem</strong> de ser <code>plus</code> ("mais"), e a palavra <code>operator</code> é a autorização para o <code>+</code> usá-la. Ela recebe o que está à direita do <code>+</code> e devolve o resultado (um <code>Dinheiro</code> novo: os dois originais não mudam).</dd>
+  <dt>pao + cafe</dt><dd>O Kotlin troca por <code>pao.plus(cafe)</code>. A última linha do programa chama do jeito longo, e dá o mesmo <code>R$ 5,25</code>.</dd>
+  <dt>operator fun times(quantidade: Int)</dt><dd>O <code>*</code> ("vezes"). O lado direito não precisa ser do mesmo tipo: aqui é um <code>Int</code>, a quantidade. <code>pao * 6</code> são seis pães.</dd>
+  <dt>pao * 6 + cafe</dt><dd>A ordem das contas é a de sempre: o <code>*</code> vem antes do <code>+</code>. Sobrecarregar não muda a precedência.</dd>
+  <dt>"R$ %.2f".format(…)</dt><dd>Mostra com duas casas e <strong>vírgula</strong>: o Java da Ana usa o Locale pt_BR (<a href="format.html">Formatando Números</a>). Por isso <code>R$ 4,50</code>, e não <code>R$ 4.50</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:R$ 5,25;;src:operator\s+fun\s+plus">
+<p class="try-task"><strong>Missão:</strong> a classe já tem a função <code>plus</code>, mas o <code>+</code> não compila. Rode e leia o erro: falta a palavra <code>operator</code> antes do <code>fun</code>. Acrescente e rode de novo.</p>
+<pre class="script" data-file="main.kt">data class Dinheiro(val centavos: Int) {
+    fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+
+    override fun toString(): String = "R$ %.2f".format(centavos / 100.0)
+}
+
+fun main() {
+    val pao = Dinheiro(75)
+    val cafe = Dinheiro(450)
+    println(pao + cafe)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+
+    override fun toString(): String = "R$ %.2f".format(centavos / 100.0)
+}
+
+fun main() {
+    val pao = Dinheiro(75)
+    val cafe = Dinheiro(450)
+    println(pao + cafe)
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>+=</code>, o sinal de menos e as comparações</h2>
+
+<pre class="file" data-file="soma.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+    operator fun unaryMinus(): Dinheiro = Dinheiro(-centavos)
+    operator fun compareTo(outro: Dinheiro): Int = centavos.compareTo(outro.centavos)
+
+    override fun toString(): String = "R$ %.2f".format(centavos / 100.0)
+}
+
+fun main() {
+    val precos = listOf(Dinheiro(75), Dinheiro(450), Dinheiro(1200))
+    var total = Dinheiro(0)
+    for (p in precos) {
+        total += p
+    }
+    println("Total: $total")
+    val desconto = Dinheiro(200)
+    println("Desconto: ${-desconto}")
+    println("Com desconto: ${total + -desconto}")
+    val limite = Dinheiro(1500)
+    println(total &gt; limite)
+    println(Dinheiro(75) &lt; Dinheiro(450))
+    println(Dinheiro(450) &gt;= Dinheiro(450))
+}
+</pre>
+
+<pre class="term">$ kotlinc soma.kt -include-runtime -d soma.jar
+$ java -jar soma.jar
+Total: R$ 17,25
+Desconto: R$ -2,00
+Com desconto: R$ 15,25
+true
+true
+true
+</pre>
+
+<dl class="anatomy">
+  <dt>total += p</dt><dd>Veio de graça com o <code>plus</code>: o Kotlin entende <code>total = total + p</code>. Por isso o <code>total</code> é <code>var</code> (com <code>val</code>, dá erro; veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>operator fun unaryMinus()</dt><dd>O sinal de menos <strong>na frente</strong> de um valor só (<code>-desconto</code>). "Unário" quer dizer "de um só": sem parâmetro, porque não há lado direito. Não confunda com o <code>minus</code>, que é <code>a - b</code>.</dd>
+  <dt>operator fun compareTo(outro): Int</dt><dd>Uma função só serve para os quatro: <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> e <code>&gt;=</code>. Ela devolve um <code>Int</code>: <strong>negativo</strong> se este é menor, <strong>zero</strong> se são iguais, <strong>positivo</strong> se este é maior. Aqui ela repassa a pergunta para o <code>compareTo</code> que todo <code>Int</code> já tem.</dd>
+  <dt>total &gt; limite → true</dt><dd>O Kotlin troca por <code>total.compareTo(limite) &gt; 0</code>: 1725 centavos é mais que 1500.</dd>
+</dl>
+
+<div class="tip">
+<strong>E o <code>==</code>?</strong>
+<p>O <code>==</code> chama o <code>equals</code>, que toda classe herda de <a href="any-unit-nothing.html"><code>Any</code></a>. Numa <code>data class</code>, ele já vem pronto e compara as propriedades (<code>Dinheiro(75) == Dinheiro(75)</code> é <code>true</code>). Numa classe comum, você o reescreve com <code>override fun equals</code>, sem <code>operator</code> (veja <a href="tostring-equals.html">toString, equals e hashCode</a>).</p>
+</div>
+
+<hr>
+
+<h2>3. Colchetes e <code>in</code>: <code>get</code>, <code>set</code> e <code>contains</code></h2>
+<p>A Ana quer que o estoque da lojinha se use como um <a href="maps.html">mapa</a>: <code>estoque["pão"]</code> para ler, <code>estoque["pão"] = 30</code> para gravar, <code>"pão" in estoque</code> para perguntar. E quer uma diferença: produto que não existe vale 0, não <code>null</code>.</p>
+
+<pre class="file" data-file="estoque.kt">class Estoque {
+    private val itens = mutableMapOf&lt;String, Int&gt;()
+
+    operator fun get(produto: String): Int = itens[produto] ?: 0
+
+    operator fun set(produto: String, quantidade: Int) {
+        itens[produto] = quantidade
+    }
+
+    operator fun contains(produto: String): Boolean = produto in itens
+
+    override fun toString(): String = itens.toString()
+}
+
+fun main() {
+    val estoque = Estoque()
+    estoque["pão"] = 30
+    estoque["bolo"] = 4
+    estoque["bolo"] += 6
+    println(estoque["pão"])
+    println(estoque["bolo"])
+    println(estoque["café"])
+    println("pão" in estoque)
+    println("café" in estoque)
+    println("café" !in estoque)
+    println(estoque)
+}
+</pre>
+
+<pre class="term">$ kotlinc estoque.kt -include-runtime -d estoque.jar
+$ java -jar estoque.jar
+30
+10
+0
+true
+false
+true
+{pão=30, bolo=10}
+</pre>
+
+<dl class="anatomy">
+  <dt>operator fun get(produto: String)</dt><dd><code>estoque["pão"]</code> vira <code>estoque.get("pão")</code>. O que vai entre colchetes é o parâmetro. Com o <a href="elvis.html">Elvis</a>, o que não existe vale <code>0</code>: o <code>café</code> deu 0.</dd>
+  <dt>operator fun set(produto, quantidade)</dt><dd><code>estoque["pão"] = 30</code> vira <code>estoque.set("pão", 30)</code>: primeiro o que está nos colchetes, por último o valor depois do <code>=</code>.</dd>
+  <dt>estoque["bolo"] += 6</dt><dd>Com <code>get</code> e <code>set</code>, o <code>+=</code> também funciona: lê 4, soma 6, grava 10.</dd>
+  <dt>operator fun contains(produto)</dt><dd><code>"pão" in estoque</code> vira <code>estoque.contains("pão")</code>. Repare que a ordem se inverte: quem está à <strong>direita</strong> do <code>in</code> é quem tem a função. O <code>!in</code> ("não está em") vem junto: é o contrário do <code>contains</code>.</dd>
+  <dt>private val itens</dt><dd>O mapa de verdade fica escondido (<a href="visibilidade.html">private</a>); quem usa o <code>Estoque</code> só vê os operadores.</dd>
+</dl>
+
+<hr>
+
+<h2>4. A tabela: operador → função</h2>
+<p>Todos os operadores que você pode ensinar à sua classe. A função sempre leva <code>operator</code> na frente:</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você escreve</th><th>O Kotlin chama</th><th>Exemplo de uso</th></tr>
+<tr><td><code>a + b</code></td><td><code>a.plus(b)</code></td><td>Somar preços</td></tr>
+<tr><td><code>a - b</code></td><td><code>a.minus(b)</code></td><td>Troco</td></tr>
+<tr><td><code>a * b</code></td><td><code>a.times(b)</code></td><td>Preço × quantidade</td></tr>
+<tr><td><code>a / b</code></td><td><code>a.div(b)</code></td><td>Dividir a conta</td></tr>
+<tr><td><code>a % b</code></td><td><code>a.rem(b)</code></td><td>O que sobra da divisão</td></tr>
+<tr><td><code>-a</code> / <code>+a</code></td><td><code>a.unaryMinus()</code> / <code>a.unaryPlus()</code></td><td>Desconto negativo</td></tr>
+<tr><td><code>!a</code></td><td><code>a.not()</code></td><td>Inverter</td></tr>
+<tr><td><code>a++</code> / <code>a--</code></td><td><code>a.inc()</code> / <code>a.dec()</code></td><td>Próximo número de senha</td></tr>
+<tr><td><code>a += b</code></td><td><code>a.plusAssign(b)</code> ou <code>a = a.plus(b)</code></td><td>Acumular o total</td></tr>
+<tr><td><code>a &lt; b</code>, <code>a &gt; b</code>, <code>a &lt;= b</code>, <code>a &gt;= b</code></td><td><code>a.compareTo(b)</code>, que devolve <code>Int</code></td><td>Comparar preços</td></tr>
+<tr><td><code>a == b</code></td><td><code>a.equals(b)</code> (com <code>override</code>, sem <code>operator</code>)</td><td>Igualdade</td></tr>
+<tr><td><code>a[i]</code></td><td><code>a.get(i)</code></td><td>Ler do estoque</td></tr>
+<tr><td><code>a[i] = b</code></td><td><code>a.set(i, b)</code></td><td>Gravar no estoque</td></tr>
+<tr><td><code>a in b</code> / <code>a !in b</code></td><td><code>b.contains(a)</code> / <code>!b.contains(a)</code></td><td>Tem no estoque?</td></tr>
+<tr><td><code>a..b</code></td><td><code>a.rangeTo(b)</code></td><td><a href="intervalos.html">Intervalos</a></td></tr>
+<tr><td><code>a()</code></td><td><code>a.invoke()</code></td><td>Chamar um objeto como função</td></tr>
+</table>
+</div>
+<p>Os nomes são fixos. Uma função <code>operator fun somar</code> não liga nada (o compilador recusa, veja <a href="#errado">Quando dá errado</a>).</p>
+
+<hr>
+
+<h2>5. <code>infix</code>: chamar sem ponto e sem parênteses</h2>
+<p>Às vezes, nenhum símbolo combina com a ideia, mas uma <strong>palavra</strong> no meio deixaria o código parecido com português. O <code>infix</code> ("no meio") faz isso: uma função de um parâmetro só pode ser chamada como <code>a funcao b</code>.</p>
+
+<pre class="file" data-file="infix.kt">infix fun Int.de(produto: String): String = "$this x $produto"
+
+data class Dinheiro(val centavos: Int) {
+    infix fun vezes(quantidade: Int): Dinheiro = Dinheiro(centavos * quantidade)
+    override fun toString(): String = "R$ %.2f".format(centavos / 100.0)
+}
+
+fun main() {
+    println(3 de "pão")
+    println(2.de("bolo"))
+    println(Dinheiro(75) vezes 6)
+    val par = "pão" to 0.75
+    println(par)
+    println(6 and 3)
+    println(1 shl 4)
+    for (i in 1 until 4) print("$i ")
+    println()
+}
+</pre>
+
+<pre class="term">$ kotlinc infix.kt -include-runtime -d infix.jar
+$ java -jar infix.jar
+3 x pão
+2 x bolo
+R$ 4,50
+(pão, 0.75)
+2
+16
+1 2 3 
+</pre>
+
+<dl class="anatomy">
+  <dt>infix fun Int.de(produto: String)</dt><dd>Uma <a href="extensoes.html">função de extensão</a> para <code>Int</code>, marcada com <code>infix</code>. Dentro dela, <code>this</code> é o número da esquerda.</dd>
+  <dt>3 de "pão"</dt><dd>O mesmo que <code>3.de("pão")</code> (a linha de baixo mostra o jeito longo, que continua valendo).</dd>
+  <dt>infix fun vezes(…)</dt><dd>Também pode ser uma função da própria classe: <code>Dinheiro(75) vezes 6</code>.</dd>
+  <dt>"pão" to 0.75</dt><dd>O <code>to</code> que você usa no <code>mapOf</code> é um <code>infix</code> da biblioteca do Kotlin: cria um <a href="pair-desestruturacao.html">Pair</a>.</dd>
+  <dt>6 and 3, 1 shl 4, 1 until 4</dt><dd>Outros <code>infix</code> prontos: <code>and</code> ("e" bit a bit: 2), <code>shl</code> ("empurrar bits para a esquerda": 16) e o <code>until</code> dos <a href="intervalos.html">intervalos</a>.</dd>
+</dl>
+
+<p><strong>Regras do <code>infix</code>:</strong> a função é de uma classe ou de extensão (precisa de alguém à esquerda), tem <strong>exatamente um</strong> parâmetro, e esse parâmetro não pode ter valor padrão nem ser <code>vararg</code>.</p>
+
+<hr>
+
+<h2>Quando usar (e quando não)</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Recomendação</th></tr>
+<tr><td>A conta tem um sentido óbvio (somar dinheiro, somar pontos)</td><td><code>operator fun plus</code>: quem lê entende na hora</td></tr>
+<tr><td>A classe é uma "coleção" (estoque, turma, prateleira)</td><td><code>get</code>, <code>set</code> e <code>contains</code></td></tr>
+<tr><td>A classe tem uma ordem natural (preço, nota, data)</td><td><code>compareTo</code></td></tr>
+<tr><td>O sentido do operador não é óbvio (o que seria <code>cliente * pedido</code>?)</td><td>Uma função com nome: <code>cliente.fazerPedido(pedido)</code>. Operador surpreendente atrapalha mais que ajuda.</td></tr>
+<tr><td>Uma palavra no meio deixa o código mais claro</td><td><code>infix fun</code> (<code>3 de "pão"</code>), com moderação</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Faltou o <code>operator</code></strong>
+<pre class="file" data-file="semoperator.kt">data class Dinheiro(val centavos: Int) {
+    fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+}
+
+fun main() {
+    println(Dinheiro(75) + Dinheiro(450))
+}
+</pre>
+<pre class="term">$ kotlinc semoperator.kt -include-runtime -d semoperator.jar
+semoperator.kt:6:26: error: 'operator' modifier is required on 'fun plus(outro: Dinheiro): Dinheiro' defined in 'Dinheiro'.
+    println(Dinheiro(75) + Dinheiro(450))
+                         ^
+</pre>
+<p>"O modificador <code>'operator'</code> é obrigatório na <code>fun plus(…)</code> definida em <code>'Dinheiro'</code>." O compilador achou a função com o nome certo, mas sem a autorização. <strong>Como consertar:</strong> <code>operator fun plus(…)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Nome que não é de operador</strong>
+<pre class="file" data-file="nomeerrado.kt">data class Dinheiro(val centavos: Int) {
+    operator fun somar(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+}
+
+fun main() {
+    println(Dinheiro(75))
+}
+</pre>
+<pre class="term">$ kotlinc nomeerrado.kt -include-runtime -d nomeerrado.jar
+nomeerrado.kt:2:5: error: 'operator' modifier is not applicable to function: illegal function name.
+    operator fun somar(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+    ^^^^^^^^
+</pre>
+<p>"O modificador <code>'operator'</code> não se aplica a esta função: nome de função ilegal." Só os nomes da tabela (em inglês) valem. <strong>Como consertar:</strong> <code>plus</code>; ou tire o <code>operator</code> e chame <code>a.somar(b)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Operador que a classe não tem</strong>
+<pre class="file" data-file="naodefinido.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+}
+
+fun main() {
+    println(Dinheiro(75) * 6)
+}
+</pre>
+<pre class="term">$ kotlinc naodefinido.kt -include-runtime -d naodefinido.jar
+naodefinido.kt:6:26: error: unresolved reference 'times' for operator '*' on receiver of type 'Dinheiro'.
+    println(Dinheiro(75) * 6)
+                         ^
+</pre>
+<p>"Referência não encontrada: <code>'times'</code> para o operador <code>'*'</code> num receptor do tipo <code>'Dinheiro'</code>." A mensagem já diz o nome da função que falta. <strong>Como consertar:</strong> escreva <code>operator fun times(quantidade: Int)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Lado direito de outro tipo</strong>
+<pre class="file" data-file="tipoerrado.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+}
+
+fun main() {
+    println(Dinheiro(75) + 450)
+}
+</pre>
+<pre class="term">$ kotlinc tipoerrado.kt -include-runtime -d tipoerrado.jar
+tipoerrado.kt:6:28: error: argument type mismatch: actual type is 'Int', but 'Dinheiro' was expected.
+    println(Dinheiro(75) + 450)
+                           ^^^
+</pre>
+<p>"O tipo do argumento não combina: veio <code>'Int'</code>, era esperado <code>'Dinheiro'</code>." O <code>450</code> é o argumento do <code>plus</code>, que só aceita <code>Dinheiro</code>. <strong>Como consertar:</strong> <code>Dinheiro(75) + Dinheiro(450)</code>, ou escreva um segundo <code>operator fun plus(centavos: Int)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>compareTo</code> que devolve <code>Boolean</code></strong>
+<pre class="file" data-file="compareerro.kt">data class Dinheiro(val centavos: Int) {
+    operator fun compareTo(outro: Dinheiro): Boolean = centavos &gt; outro.centavos
+}
+
+fun main() {
+    println(Dinheiro(75) &gt; Dinheiro(450))
+}
+</pre>
+<pre class="term">$ kotlinc compareerro.kt -include-runtime -d compareerro.jar
+compareerro.kt:2:5: error: 'operator' modifier is not applicable to function: must return 'Int'.
+    operator fun compareTo(outro: Dinheiro): Boolean = centavos &gt; outro.centavos
+    ^^^^^^^^
+compareerro.kt:6:26: error: 'compareTo()' must return 'Int', but returns 'Boolean'.
+    println(Dinheiro(75) &gt; Dinheiro(450))
+                         ^
+</pre>
+<p>Dois erros com a mesma causa: "o <code>'operator'</code> não se aplica: precisa devolver <code>'Int'</code>" e "<code>'compareTo()'</code> precisa devolver <code>'Int'</code>, mas devolve <code>'Boolean'</code>". Uma função só atende os quatro sinais, por isso ela devolve um número (negativo, zero ou positivo), e não "sim ou não". <strong>Como consertar:</strong> <code>operator fun compareTo(outro: Dinheiro): Int = centavos.compareTo(outro.centavos)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>+=</code> num <code>val</code></strong>
+<pre class="file" data-file="valmais.kt">data class Dinheiro(val centavos: Int) {
+    operator fun plus(outro: Dinheiro): Dinheiro = Dinheiro(centavos + outro.centavos)
+}
+
+fun main() {
+    val total = Dinheiro(0)
+    total += Dinheiro(75)
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc valmais.kt -include-runtime -d valmais.jar
+valmais.kt:7:5: error: 'val' cannot be reassigned.
+    total += Dinheiro(75)
+    ^^^^^
+</pre>
+<p>"Um <code>'val'</code> não pode receber outro valor." O <code>+=</code> com <code>plus</code> é <code>total = total + …</code>, uma atribuição nova. <strong>Como consertar:</strong> <code>var total</code>.</p>
+</div>
+
+<div class="cenario">
+<strong><code>infix</code> esquecido, ou com dois parâmetros</strong>
+<pre class="file" data-file="seminfix.kt">fun Int.de(produto: String): String = "$this x $produto"
+
+fun main() {
+    println(3 de "pão")
+}
+</pre>
+<pre class="term">$ kotlinc seminfix.kt -include-runtime -d seminfix.jar
+seminfix.kt:4:15: error: 'infix' modifier is required on 'fun Int.de(produto: String): String'.
+    println(3 de "pão")
+              ^^
+</pre>
+<p>"O modificador <code>'infix'</code> é obrigatório." Sem ele, só vale o jeito com ponto: <code>3.de("pão")</code>. E com dois parâmetros, o <code>infix</code> é recusado:</p>
+<pre class="file" data-file="infixdois.kt">infix fun Int.de(produto: String, preco: Double): String = "$this x $produto"
+
+fun main() {
+    println(3 de "pão")
+}
+</pre>
+<pre class="term">$ kotlinc infixdois.kt -include-runtime -d infixdois.jar
+infixdois.kt:1:1: error: 'infix' modifier is inapplicable to this function.
+infix fun Int.de(produto: String, preco: Double): String = "$this x $produto"
+^^^^^
+infixdois.kt:4:15: error: no value passed for parameter 'preco'.
+    println(3 de "pão")
+              ^^
+</pre>
+<p>"O <code>'infix'</code> não se aplica a esta função" (ela tem dois parâmetros) e, na chamada, "nenhum valor passado para o parâmetro <code>'preco'</code>": no meio de <code>3 de "pão"</code> só cabe um. <strong>Como consertar:</strong> deixe um parâmetro só.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>operator fun plus(outro: T): T</code></td><td>Ensina o <code>a + b</code> (e o <code>a += b</code>, com <code>var</code>)</td></tr>
+<tr><td><code>operator fun times(n: Int): T</code></td><td>Ensina o <code>a * 6</code>; o lado direito pode ser de outro tipo</td></tr>
+<tr><td><code>operator fun unaryMinus(): T</code></td><td>Ensina o <code>-a</code></td></tr>
+<tr><td><code>operator fun compareTo(outro: T): Int</code></td><td>Ensina <code>&lt; &gt; &lt;= &gt;=</code></td></tr>
+<tr><td><code>operator fun get(chave: K): V</code></td><td>Ensina o <code>a[chave]</code></td></tr>
+<tr><td><code>operator fun set(chave: K, valor: V)</code></td><td>Ensina o <code>a[chave] = valor</code></td></tr>
+<tr><td><code>operator fun contains(x: X): Boolean</code></td><td>Ensina o <code>x in a</code> e o <code>x !in a</code></td></tr>
+<tr><td><code>infix fun Int.de(p: String)</code></td><td>Permite <code>3 de "pão"</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual nome?</h3>
+<p>Para a sua classe aceitar <code>a - b</code>, a função se chama:</p>
+<div class="ex-code">operator fun <input data-answer="minus" aria-label="nome da função">(outro: Dinheiro): Dinheiro</div>
+</div>
+
+<div class="exercise">
+<h3>2. Os colchetes</h3>
+<p><code>estoque["pão"]</code> chama qual função do estoque?</p>
+<div class="ex-code"><input data-answer="get" aria-label="nome da função"></div>
+</div>
+
+<div class="exercise">
+<h3>3. A palavra que falta</h3>
+<p>Complete para poder escrever <code>2 de "bolo"</code>:</p>
+<div class="ex-code"><input data-answer="infix" aria-label="modificador"> fun Int.de(produto: String): String = "$this x $produto"</div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. Em <code>"café" in estoque</code>, qual chamada o Kotlin faz?</p>
+<label><input type="radio" name="q4"> <code>"café".contains(estoque)</code></label>
+<label><input type="radio" name="q4"> <code>estoque.get("café")</code></label>
+<label><input type="radio" name="q4"> <code>estoque.contains("café")</code></label>
+<label><input type="radio" name="q4"> <code>estoque.in("café")</code></label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. O que o <code>operator fun compareTo</code> precisa devolver?</p>
+<label><input type="radio" name="q5"> Um <code>Int</code>: negativo, zero ou positivo</label>
+<label><input type="radio" name="q5"> Um <code>Boolean</code></label>
+<label><input type="radio" name="q5"> O maior dos dois valores</label>
+<label><input type="radio" name="q5"> Nada (<code>Unit</code>)</label>
+</div>
+
+<h3>Missão final: "tem no estoque?"</h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Tem pão? true;;out:Tem café? false">
+<p class="try-task"><strong>Missão:</strong> o estoque já tem <code>get</code> e <code>set</code>, mas o <code>in</code> não compila. Acrescente na classe <code>operator fun contains(produto: String): Boolean = produto in itens</code> e rode. Deve sair <code>Tem pão? true</code> e <code>Tem café? false</code>.</p>
+<pre class="script" data-file="main.kt">class Estoque {
+    private val itens = mutableMapOf&lt;String, Int&gt;()
+
+    operator fun get(produto: String): Int = itens[produto] ?: 0
+
+    operator fun set(produto: String, quantidade: Int) {
+        itens[produto] = quantidade
+    }
+}
+
+fun main() {
+    val estoque = Estoque()
+    estoque["pão"] = 30
+    println("Pães: ${estoque["pão"]}")
+    println("Tem pão? ${"pão" in estoque}")
+    println("Tem café? ${"café" in estoque}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">class Estoque {
+    private val itens = mutableMapOf&lt;String, Int&gt;()
+
+    operator fun get(produto: String): Int = itens[produto] ?: 0
+
+    operator fun set(produto: String, quantidade: Int) {
+        itens[produto] = quantidade
+    }
+
+    operator fun contains(produto: String): Boolean = produto in itens
+}
+
+fun main() {
+    val estoque = Estoque()
+    estoque["pão"] = 30
+    println("Pães: ${estoque["pão"]}")
+    println("Tem pão? ${"pão" in estoque}")
+    println("Tem café? ${"café" in estoque}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Cada operador do Kotlin chama uma função de nome fixo: <code>+</code> → <code>plus</code>, <code>*</code> → <code>times</code>, <code>[ ]</code> → <code>get</code>/<code>set</code>, <code>in</code> → <code>contains</code>, <code>&lt;</code> → <code>compareTo</code>.</li>
+  <li>Para a sua classe aceitar o operador, escreva a função com esse nome e a palavra <code>operator</code>.</li>
+  <li>O <code>+=</code> vem com o <code>plus</code> (numa <code>var</code>); o <code>!in</code> vem com o <code>contains</code>; os quatro sinais de comparação vêm com um <code>compareTo</code> que devolve <code>Int</code>.</li>
+  <li>A ordem das contas não muda: <code>*</code> antes de <code>+</code>.</li>
+  <li><code>infix fun</code> (um parâmetro só) permite chamar sem ponto e sem parênteses: <code>3 de "pão"</code>, como os prontos <code>to</code> e <code>until</code>.</li>
+  <li>Use operadores quando o sentido é óbvio; senão, uma função com nome.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
