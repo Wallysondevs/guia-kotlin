@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Funções de Ordem Superior — funções que recebem e devolvem funções | Guia Kotlin</title>
+<meta name="description" content="Funções de ordem superior do Kotlin para quem nunca programou: um parâmetro do tipo (Double) -&gt; Double, chamar a função recebida, escrever o seu próprio repeat e count, a referência ::funcao (e String::uppercase), devolver uma função (criarDesconto(30)), função anulável com ?.invoke(), e os erros reais do Kotlin 2.5 (function invocation expected, inapplicable candidate, return type mismatch, unsafe implicit 'invoke' call).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Funções de Ordem Superior</span></h1>
+
+<p class="intro">Na aula de <a href="lambdas.html">Lambdas</a>, você entregou uma lambda ao <code>count</code> e ao <code>repeat</code>. Funções assim, que <strong>recebem</strong> uma função como parâmetro ou <strong>devolvem</strong> uma função como resultado, têm um nome: <strong>funções de ordem superior</strong> (em inglês, <em>higher-order functions</em>). Nesta aula você vai escrever as suas: um <code>repetir</code> parecido com o <code>repeat</code>, um caixa que aplica a promoção do dia, uma fábrica de descontos. E vai conhecer o <code>::</code>, que entrega uma função que já existe sem escrever lambda nenhuma.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>O que quer dizer "ordem superior": uma função que trabalha com outras funções.</li>
+  <li>Como declarar um parâmetro que é uma função: <code>promocao: (Double) -&gt; Double</code>, e como chamá-lo.</li>
+  <li>A escrever as suas versões do <code>repeat</code> e do <code>count</code>.</li>
+  <li>A referência <code>::ehAprovado</code>: usar uma função com nome no lugar de uma lambda (e <code>String::uppercase</code>).</li>
+  <li>A devolver uma função: <code>fun criarDesconto(porcento: Int): (Double) -&gt; Double</code>.</li>
+  <li>O parâmetro de função opcional (<code>(() -&gt; Unit)?</code>) e o <code>?.invoke()</code>.</li>
+  <li>Os erros reais: <code>function invocation 'ehAprovado(...)' expected</code>, <code>inapplicable candidate(s)</code>, <code>return type mismatch</code> e <code>unsafe implicit 'invoke' call</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o caixa e a promoção do dia</h2>
+<p>Na lojinha da Ana, o caixa faz sempre o mesmo trabalho: pega o preço, aplica a promoção do dia e mostra o valor final. O que muda de um dia para o outro é <strong>a promoção</strong>: na segunda, R$ 5 a menos; na sexta, metade do preço; no domingo, nenhuma. Em vez de escrever um caixa novo para cada dia, a Ana escreve <strong>um</strong> caixa que recebe a promoção como um bilhete.</p>
+<p>Uma função de ordem superior é esse caixa: ela recebe, além dos valores comuns, uma <strong>regra</strong> (uma função), e decide quando usar essa regra. "Superior" porque ela fica um degrau acima: em vez de mexer só com números e textos, mexe com funções.</p>
+
+<hr>
+
+<h2>1. Receber uma função</h2>
+
+<pre class="file" data-file="promocao.kt">fun aplicarPromocao(preco: Double, promocao: (Double) -&gt; Double): Double {
+    val novo = promocao(preco)
+    println("De $preco por $novo")
+    return novo
+}
+
+fun main() {
+    aplicarPromocao(20.0, { p -&gt; p - 5 })
+    aplicarPromocao(20.0) { p -&gt; p * 0.5 }
+    aplicarPromocao(20.0) { it }
+}
+</pre>
+
+<pre class="term">$ kotlinc promocao.kt -include-runtime -d promocao.jar
+$ java -jar promocao.jar
+De 20.0 por 15.0
+De 20.0 por 10.0
+De 20.0 por 20.0
+</pre>
+
+<dl class="anatomy">
+  <dt>promocao: (Double) -&gt; Double</dt><dd>Um parâmetro como os outros, com nome e tipo. O tipo é um <strong>tipo função</strong> (visto em <a href="lambdas.html">Lambdas</a>): "uma função que recebe um <code>Double</code> e devolve um <code>Double</code>". Quem chamar <code>aplicarPromocao</code> tem de entregar uma função desse jeito.</dd>
+  <dt>promocao(preco)</dt><dd>Dentro da função, o parâmetro se chama com parênteses, como uma função comum. É aqui que a regra recebida roda: o caixa decide <strong>quando</strong> aplicar a promoção, e a lambda diz <strong>como</strong>.</dd>
+  <dt>aplicarPromocao(20.0, { p -&gt; p - 5 })</dt><dd>A chamada entrega o preço e a lambda "menos 5". Dentro da função, <code>promocao(20.0)</code> rodou essa lambda e deu <code>15.0</code>.</dd>
+  <dt>aplicarPromocao(20.0) { p -&gt; p * 0.5 }</dt><dd>O mesmo, com a lambda fora dos parênteses: como ela é o <strong>último</strong> parâmetro, pode ficar depois deles. É a forma recomendada, e o motivo de os parâmetros de função quase sempre virem por último.</dd>
+  <dt>{ it }</dt><dd>A promoção de domingo: devolve o preço como chegou. Com um parâmetro só, o nome é <code>it</code>.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Com cupom: 15.0">
+<p class="try-task"><strong>Missão:</strong> a cliente tem um cupom de R$ 5. Troque a lambda <code>{ it }</code> por uma que tire 5 do preço. O programa deve mostrar <code>Com cupom: 15.0</code>.</p>
+<pre class="script" data-file="main.kt">fun aplicarPromocao(preco: Double, promocao: (Double) -&gt; Double): Double {
+    return promocao(preco)
+}
+
+fun main() {
+    val comCupom = aplicarPromocao(20.0) { it }
+    println("Com cupom: $comCupom")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun aplicarPromocao(preco: Double, promocao: (Double) -&gt; Double): Double {
+    return promocao(preco)
+}
+
+fun main() {
+    val comCupom = aplicarPromocao(20.0) { it - 5 }
+    println("Com cupom: $comCupom")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. Chamar a função recebida várias vezes</h2>
+<p>A função recebida pode rodar uma vez, várias vezes ou nenhuma, quem decide é a função de ordem superior. Com isso dá para escrever o seu próprio <a href="repeat.html">repeat</a> e uma soma que ajusta cada preço:</p>
+
+<pre class="file" data-file="repetir.kt">fun repetir(vezes: Int, acao: (Int) -&gt; Unit) {
+    for (i in 1..vezes) {
+        acao(i)
+    }
+}
+
+fun totalCom(precos: List&lt;Double&gt;, ajuste: (Double) -&gt; Double): Double {
+    var total = 0.0
+    for (p in precos) {
+        total += ajuste(p)
+    }
+    return total
+}
+
+fun main() {
+    repetir(3) { vez -&gt; println("Fornada $vez saindo!") }
+    val precos = listOf(10.0, 4.0, 6.0)
+    println(totalCom(precos) { it })
+    println(totalCom(precos) { it * 2 })
+    println(totalCom(precos) { it + 1 })
+}
+</pre>
+
+<pre class="term">$ kotlinc repetir.kt -include-runtime -d repetir.jar
+$ java -jar repetir.jar
+Fornada 1 saindo!
+Fornada 2 saindo!
+Fornada 3 saindo!
+20.0
+40.0
+23.0
+</pre>
+
+<dl class="anatomy">
+  <dt>acao: (Int) -&gt; Unit</dt><dd>A ação recebe o número da vez e não devolve nada (<code>Unit</code>): ela só <strong>faz</strong> alguma coisa, como mostrar um texto.</dd>
+  <dt>acao(i)</dt><dd>Dentro do <code>for</code>, a ação roda uma vez por volta, recebendo 1, 2 e 3. O <code>repetir</code> não sabe o que a ação faz; só sabe quantas vezes chamá-la.</dd>
+  <dt>repetir(3) { vez -&gt; … }</dt><dd>Repare que a chamada tem a mesma cara do <code>repeat(3) { … }</code> da biblioteca. Não é coincidência: o <code>repeat</code> de verdade também é uma função de ordem superior, escrita em Kotlin. (A diferença: o dele conta a partir do 0.)</dd>
+  <dt>List&lt;Double&gt;</dt><dd>"Lista de <code>Double</code>", o tipo do <code>listOf(10.0, 4.0, 6.0)</code> (veja <a href="listas.html">Listas</a>).</dd>
+  <dt>total += ajuste(p)</dt><dd>Cada preço passa pela regra antes de entrar na soma. Com <code>{ it }</code>, a soma normal: 10 + 4 + 6 = <code>20.0</code>. Com <code>{ it * 2 }</code>, tudo dobrado: <code>40.0</code>. Com <code>{ it + 1 }</code>, um real a mais em cada um dos três: <code>23.0</code>.</dd>
+</dl>
+
+<div class="tip">
+<strong>As da biblioteca</strong>
+<p>A biblioteca do Kotlin tem dezenas de funções de ordem superior prontas, e você vai usar todas elas nas aulas de coleções: <code>count</code>, <code>filter</code>, <code>map</code> e <code>forEach</code> (<a href="map-filter.html">map, filter e forEach</a>), <code>any</code>, <code>all</code> e <code>find</code> (<a href="colecoes-consultas.html">sum, count, any, all, first e find</a>), <code>sortedBy</code> (<a href="ordenar.html">Ordenando</a>). Todas seguem a ideia desta seção: a função percorre a lista, a lambda diz o que fazer com cada item.</p>
+</div>
+
+<hr>
+
+<h2>3. A referência <code>::funcao</code></h2>
+<p>Às vezes a regra já existe, como uma função com nome. Em vez de embrulhá-la numa lambda, você pode entregar <strong>a própria função</strong>, escrevendo <code>::</code> (dois-pontos duplos) antes do nome. Isso se chama <strong>referência de função</strong>.</p>
+
+<pre class="file" data-file="referencia.kt">fun ehAprovado(nota: Double): Boolean = nota &gt;= 6.0
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    println(notas.count { ehAprovado(it) })
+    println(notas.count(::ehAprovado))
+    val regra: (Double) -&gt; Boolean = ::ehAprovado
+    println(regra(5.9))
+    val gritar: (String) -&gt; String = String::uppercase
+    println(gritar("pão de queijo"))
+}
+</pre>
+
+<pre class="term">$ kotlinc referencia.kt -include-runtime -d referencia.jar
+$ java -jar referencia.jar
+3
+3
+false
+PÃO DE QUEIJO
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.count { ehAprovado(it) }</dt><dd>Uma lambda que só chama outra função. Funciona, mas é um embrulho que não acrescenta nada.</dd>
+  <dt>notas.count(::ehAprovado)</dt><dd>A mesma coisa, sem lambda. <code>::ehAprovado</code> quer dizer "a função <code>ehAprovado</code>, sem chamar". Ela vai dentro dos parênteses, porque não é uma lambda entre chaves.</dd>
+  <dt>val regra: (Double) -&gt; Boolean = ::ehAprovado</dt><dd>A referência é um valor como uma lambda, e tem o mesmo tipo: <code>ehAprovado</code> recebe um <code>Double</code> e devolve um <code>Boolean</code>, então é um <code>(Double) -&gt; Boolean</code>. <code>regra(5.9)</code> chama a função: <code>false</code>.</dd>
+  <dt>String::uppercase</dt><dd>Referência a um método de <code>String</code>: "a função <code>uppercase</code> dos textos". Vira uma função que recebe o texto e devolve a cópia em maiúsculas.</dd>
+</dl>
+
+<div class="warning">
+<strong>Com <code>::</code> e sem parênteses</strong>
+<p><code>::ehAprovado</code> entrega a função. <code>ehAprovado(7.5)</code> chama a função e entrega o resultado (<code>true</code>). <code>ehAprovado</code> sozinho, sem nada, é erro (veja <a href="#errado">Quando dá errado</a>).</p>
+</div>
+
+<div class="trykotlin" data-goal="src:count\(\s*::ehAprovado\s*\);;out:Aprovados: 3">
+<p class="try-task"><strong>Missão:</strong> a lambda <code>{ it &gt;= 6.0 }</code> repete a regra que já está na função <code>ehAprovado</code>. Troque <code>count { it &gt;= 6.0 }</code> por <code>count(::ehAprovado)</code>. A saída deve continuar <code>Aprovados: 3</code>.</p>
+<pre class="script" data-file="main.kt">fun ehAprovado(nota: Double): Boolean = nota &gt;= 6.0
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    val aprovados = notas.count { it &gt;= 6.0 }
+    println("Aprovados: $aprovados")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun ehAprovado(nota: Double): Boolean = nota &gt;= 6.0
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    val aprovados = notas.count(::ehAprovado)
+    println("Aprovados: $aprovados")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>4. Devolver uma função</h2>
+<p>O outro lado da ordem superior: uma função que <strong>fabrica</strong> e devolve uma função. A Ana tem várias promoções de "tanto por cento", e não quer escrever uma lambda para cada uma. Ela escreve uma fábrica de descontos:</p>
+
+<pre class="file" data-file="desconto.kt">fun criarDesconto(porcento: Int): (Double) -&gt; Double {
+    return { preco -&gt; preco * (100 - porcento) / 100 }
+}
+
+fun main() {
+    val blackFriday = criarDesconto(30)
+    val clienteFiel = criarDesconto(10)
+    println(blackFriday(50.0))
+    println(clienteFiel(50.0))
+    println(criarDesconto(50)(8.0))
+}
+</pre>
+
+<pre class="term">$ kotlinc desconto.kt -include-runtime -d desconto.jar
+$ java -jar desconto.jar
+35.0
+45.0
+4.0
+</pre>
+
+<dl class="anatomy">
+  <dt>: (Double) -&gt; Double</dt><dd>O tipo do <strong>retorno</strong> é um tipo função: <code>criarDesconto</code> não devolve um número, devolve uma regra que transforma um preço em outro.</dd>
+  <dt>return { preco -&gt; … }</dt><dd>O <code>return</code> é da função <code>criarDesconto</code> (com <code>fun</code>, então pode). O que ele devolve é a lambda inteira, ainda sem rodar.</dd>
+  <dt>val blackFriday = criarDesconto(30)</dt><dd>Agora <code>blackFriday</code> é uma função: "tirar 30%". <code>blackFriday(50.0)</code> roda a lambda com <code>preco = 50.0</code>: 50 × 70 / 100 = <code>35.0</code>.</dd>
+  <dt>porcento</dt><dd>A lambda usa o <code>porcento</code>, que era um parâmetro de <code>criarDesconto</code>. A função <code>criarDesconto</code> já terminou, e mesmo assim a lambda <strong>lembra</strong> do 30 (e a outra, do 10). Esse "lembrar" tem nome, <strong>closure</strong>, e é o assunto da próxima aula: <a href="closures.html">Closures</a>.</dd>
+  <dt>criarDesconto(50)(8.0)</dt><dd>Dois pares de parênteses seguidos: o primeiro chama a fábrica e recebe a função "metade"; o segundo chama essa função com 8.0. Dá <code>4.0</code>. Funciona, mas guardar numa variável com nome é mais fácil de ler.</dd>
+</dl>
+
+<h3>Escolher a função com <code>when</code></h3>
+<p>A função devolvida também pode ser uma referência. Esta calculadora escolhe a conta pelo símbolo:</p>
+
+<pre class="file" data-file="calculadora.kt">fun somar(a: Int, b: Int): Int = a + b
+fun subtrair(a: Int, b: Int): Int = a - b
+fun multiplicar(a: Int, b: Int): Int = a * b
+
+fun operacao(simbolo: Char): (Int, Int) -&gt; Int {
+    return when (simbolo) {
+        '+' -&gt; ::somar
+        '-' -&gt; ::subtrair
+        else -&gt; ::multiplicar
+    }
+}
+
+fun main() {
+    val conta = operacao('+')
+    println(conta(7, 3))
+    println(operacao('-')(7, 3))
+    println(operacao('*')(7, 3))
+}
+</pre>
+
+<pre class="term">$ kotlinc calculadora.kt -include-runtime -d calculadora.jar
+$ java -jar calculadora.jar
+10
+4
+21
+</pre>
+
+<p>O <a href="when.html">when</a> devolve uma das três referências, todas do tipo <code>(Int, Int) -&gt; Int</code> (recebem dois <code>Int</code>, devolvem um <code>Int</code>). Lambdas também servem nos ramos: no lab, <code>'+' -&gt; { a, b -&gt; a + b }</code> compilou e deu o mesmo <code>10</code>.</p>
+
+<hr>
+
+<h2>5. Uma função opcional: <code>(() -&gt; Unit)?</code></h2>
+<p>Um parâmetro de função também pode ser anulável: "se quiser, me passe o que fazer depois". O tipo ganha parênteses em volta e o <code>?</code> no fim, e a chamada usa o <code>?.invoke()</code> (o <code>invoke</code> é o nome de verdade da chamada, visto em <a href="lambdas.html">Lambdas</a>), como uma <a href="chamada-segura.html">chamada segura</a>:</p>
+
+<pre class="file" data-file="anulavel.kt">fun avisar(mensagem: String, depois: (() -&gt; Unit)?) {
+    println(mensagem)
+    depois?.invoke()
+}
+
+fun main() {
+    avisar("Pão pronto!", null)
+    avisar("Bolo pronto!") { println("Chame a Bia.") }
+}
+</pre>
+
+<pre class="term">$ kotlinc anulavel.kt -include-runtime -d anulavel.jar
+$ java -jar anulavel.jar
+Pão pronto!
+Bolo pronto!
+Chame a Bia.
+</pre>
+
+<dl class="anatomy">
+  <dt>(() -&gt; Unit)?</dt><dd>"Uma função sem parâmetros, ou <code>null</code>." Os parênteses de fora são necessários: sem eles, o <code>?</code> grudaria no <code>Unit</code> (<code>() -&gt; Unit?</code> é "uma função que devolve <code>Unit?</code>", outra coisa).</dd>
+  <dt>depois?.invoke()</dt><dd>"Se <code>depois</code> não for nulo, chame." No primeiro aviso, veio <code>null</code> e nada aconteceu; no segundo, veio a lambda, e ela rodou.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de entregar uma regra</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Forma</th><th>Exemplo</th><th>Quando usar</th></tr>
+<tr><td>Lambda fora dos parênteses</td><td><code>notas.count { it &gt;= 6.0 }</code></td><td>A regra é curta e só serve ali</td></tr>
+<tr><td>Lambda com nome no parâmetro</td><td><code>aplicarPromocao(20.0) { preco -&gt; preco - 5 }</code></td><td>A regra tem mais de uma linha, ou o <code>it</code> ficaria confuso</td></tr>
+<tr><td>Referência a uma função</td><td><code>notas.count(::ehAprovado)</code></td><td>A regra já existe como função com nome, ou é usada em vários lugares</td></tr>
+<tr><td>Referência a um método</td><td><code>String::uppercase</code></td><td>A regra é "chamar tal método do item"</td></tr>
+<tr><td>Variável que guarda a regra</td><td><code>val regra = criarDesconto(30)</code></td><td>A mesma regra vai ser usada várias vezes</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Esqueceu o <code>::</code>: <code>function invocation 'ehAprovado(...)' expected</code></strong>
+<pre class="file" data-file="semdoispontos.kt">fun ehAprovado(nota: Double): Boolean = nota &gt;= 6.0
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0)
+    println(notas.count(ehAprovado))
+}
+</pre>
+<pre class="term">$ kotlinc semdoispontos.kt -include-runtime -d semdoispontos.jar
+semdoispontos.kt:5:25: error: argument type mismatch: actual type is 'Boolean', but '(Double) -&gt; Boolean' was expected.
+    println(notas.count(ehAprovado))
+                        ^^^^^^^^^^
+semdoispontos.kt:5:25: error: function invocation 'ehAprovado(...)' expected.
+    println(notas.count(ehAprovado))
+                        ^^^^^^^^^^
+semdoispontos.kt:5:25: error: no value passed for parameter 'nota'.
+    println(notas.count(ehAprovado))
+                        ^^^^^^^^^^
+</pre>
+<p>Três mensagens, todas apontando para o mesmo lugar (coluna 25). Sem o <code>::</code>, o Kotlin acha que você quis <strong>chamar</strong> a função e esqueceu os parênteses:</p>
+<ul>
+  <li>"esperava uma chamada de função <code>ehAprovado(...)</code>";</li>
+  <li>"nenhum valor passado para o parâmetro <code>nota</code>" (a chamada ficou sem a nota);</li>
+  <li>e, se fosse uma chamada, o resultado seria um <code>Boolean</code>, mas o <code>count</code> quer uma <strong>função</strong> <code>(Double) -&gt; Boolean</code>: "o argumento não combina".</li>
+</ul>
+<p><strong>Como consertar:</strong> <code>notas.count(::ehAprovado)</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A função não tem o formato pedido: <code>inapplicable candidate(s)</code></strong>
+<pre class="file" data-file="outraassinatura.kt">fun dobro(x: Double): Double = x * 2
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0)
+    println(notas.count(::dobro))
+}
+</pre>
+<pre class="term">$ kotlinc outraassinatura.kt -include-runtime -d outraassinatura.jar
+outraassinatura.kt:5:27: error: inapplicable candidate(s): fun dobro(x: Double): Double
+    println(notas.count(::dobro))
+                          ^^^^^
+</pre>
+<p>"Candidata que não serve: <code>fun dobro(x: Double): Double</code>." O <code>count</code> precisa de uma regra que responda sim ou não (<code>(Double) -&gt; Boolean</code>), e o <code>dobro</code> devolve um número. O formato de uma função, os tipos do que entra e do que sai, tem de ser o que o parâmetro pede. <strong>Como consertar:</strong> entregue uma função que devolva <code>Boolean</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A lambda devolve o tipo errado: <code>return type mismatch</code></strong>
+<pre class="file" data-file="retornoerrado.kt">fun aplicarPromocao(preco: Double, promocao: (Double) -&gt; Double): Double {
+    return promocao(preco)
+}
+
+fun main() {
+    println(aplicarPromocao(20.0) { "metade" })
+}
+</pre>
+<pre class="term">$ kotlinc retornoerrado.kt -include-runtime -d retornoerrado.jar
+retornoerrado.kt:6:37: error: return type mismatch: expected 'Double', actual 'String'.
+    println(aplicarPromocao(20.0) { "metade" })
+                                    ^^^^^^^^
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>Double</code>, veio <code>String</code>." A última linha da lambda é o que ela devolve, e aqui é o texto <code>"metade"</code>. O parâmetro <code>promocao</code> promete devolver um <code>Double</code>. <strong>Como consertar:</strong> faça a conta: <code>{ it * 0.5 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Chamou uma função anulável sem cuidado: <code>unsafe implicit 'invoke' call</code></strong>
+<pre class="file" data-file="semcuidado.kt">fun avisar(mensagem: String, depois: (() -&gt; Unit)?) {
+    println(mensagem)
+    depois()
+}
+
+fun main() {
+    avisar("Pão pronto!", null)
+}
+</pre>
+<pre class="term">$ kotlinc semcuidado.kt -include-runtime -d semcuidado.jar
+semcuidado.kt:3:5: error: unsafe implicit 'invoke' call on receiver of nullable type '(() -&gt; Unit)?'. Consider using a safe call '?.invoke' or non-null asserted call '!!()'.
+    depois()
+    ^^^^^^
+</pre>
+<p>"Chamada implícita de <code>invoke</code> insegura, num valor de tipo anulável <code>(() -&gt; Unit)?</code>. Considere usar uma chamada segura <code>?.invoke</code> ou a chamada com <code>!!()</code>." O <code>depois</code> pode ser <code>null</code>, e chamar <code>null</code> quebraria o programa. A mensagem já traz o conserto: <code>depois?.invoke()</code>. O <code>!!()</code> também compila, mas lança <code>NullPointerException</code> quando vier <code>null</code> (veja <a href="nao-nulo.html">O Operador !!</a>).</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Escrita</th><th>O que faz</th></tr>
+<tr><td><code>fun f(regra: (Int) -&gt; Int)</code></td><td>Recebe uma função como parâmetro</td></tr>
+<tr><td><code>regra(5)</code></td><td>Dentro de <code>f</code>, chama a função recebida</td></tr>
+<tr><td><code>f { it * 2 }</code></td><td>Chama <code>f</code> entregando uma lambda (fora dos parênteses, se for o último parâmetro)</td></tr>
+<tr><td><code>f(::dobro)</code></td><td>Entrega a função <code>dobro</code>, que já existe (referência)</td></tr>
+<tr><td><code>String::uppercase</code></td><td>Referência a um método de <code>String</code></td></tr>
+<tr><td><code>fun g(): (Double) -&gt; Double = { … }</code></td><td>Devolve uma função</td></tr>
+<tr><td><code>g()(8.0)</code></td><td>Chama <code>g</code> e, em seguida, a função que ela devolveu</td></tr>
+<tr><td><code>depois: (() -&gt; Unit)?</code> e <code>depois?.invoke()</code></td><td>Parâmetro de função opcional e a chamada segura dele</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete o tipo</h3>
+<p>A função <code>avaliar</code> recebe uma regra que pega uma nota (<code>Double</code>) e responde sim ou não. Complete o tipo do parâmetro:</p>
+<div class="ex-code">fun avaliar(nota: Double, regra: (Double) -&gt; <input data-answer="Boolean" aria-label="tipo de retorno da regra">)</div>
+</div>
+
+<div class="exercise">
+<h3>2. Complete a referência</h3>
+<p>Entregue a função <code>ehPar</code> ao <code>count</code>, sem lambda:</p>
+<div class="ex-code">numeros.count(<input data-answer="::ehPar" aria-label="referência à função">)</div>
+</div>
+
+<div class="exercise">
+<h3>3. O que aparece?</h3>
+<pre class="file" data-file="ex3.kt">fun aplicarDuasVezes(x: Int, f: (Int) -&gt; Int): Int = f(f(x))
+
+fun main() {
+    println(aplicarDuasVezes(3) { it + 10 })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="23" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. O que <code>criarDesconto(20)</code> devolve, na seção 4?</p>
+<label><input type="radio" name="q4"> O número 20</label>
+<label><input type="radio" name="q4"> Uma função que tira 20% de um preço</label>
+<label><input type="radio" name="q4"> O preço com 20% de desconto</label>
+<label><input type="radio" name="q4"> Nada: dá erro, porque falta o preço</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Qual é a diferença entre <code>::ehAprovado</code> e <code>ehAprovado(7.5)</code>?</p>
+<label><input type="radio" name="q5"> Nenhuma, são duas formas de escrever a mesma coisa</label>
+<label><input type="radio" name="q5"> O primeiro é um erro de sintaxe</label>
+<label><input type="radio" name="q5"> O primeiro é a função, sem rodar; o segundo roda a função e é o resultado (<code>true</code>)</label>
+<label><input type="radio" name="q5"> O primeiro roda a função duas vezes</label>
+</div>
+
+<h3>Missão final: o seu próprio <code>count</code></h3>
+
+<div class="trykotlin" data-goal="out:Aprovados: 3;;out:Recuperação: 1;;src:regra\(">
+<p class="try-task"><strong>Missão:</strong> a função <code>contarSe</code> deveria contar só as notas que cumprem a <code>regra</code>, mas conta todas (rode e veja os <code>5</code>). Dentro do <code>for</code>, chame a regra: só faça <code>total++</code> quando <code>regra(n)</code> for verdadeiro. A saída deve ser <code>Aprovados: 3</code> e <code>Recuperação: 1</code>.</p>
+<pre class="script" data-file="main.kt">fun contarSe(notas: List&lt;Double&gt;, regra: (Double) -&gt; Boolean): Int {
+    var total = 0
+    for (n in notas) {
+        total++
+    }
+    return total
+}
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    println("Aprovados: ${contarSe(notas) { it &gt;= 6.0 }}")
+    println("Recuperação: ${contarSe(notas) { it &gt;= 5.0 &amp;&amp; it &lt; 6.0 }}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun contarSe(notas: List&lt;Double&gt;, regra: (Double) -&gt; Boolean): Int {
+    var total = 0
+    for (n in notas) {
+        if (regra(n)) {
+            total++
+        }
+    }
+    return total
+}
+
+fun main() {
+    val notas = listOf(7.5, 4.0, 9.0, 5.5, 8.0)
+    println("Aprovados: ${contarSe(notas) { it &gt;= 6.0 }}")
+    println("Recuperação: ${contarSe(notas) { it &gt;= 5.0 &amp;&amp; it &lt; 6.0 }}")
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>Aprovados: 3</code> (7.5, 9.0 e 8.0) e <code>Recuperação: 1</code> (o 5.5). É o que o <code>count</code> da biblioteca faz.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Função de ordem superior é a que recebe uma função como parâmetro ou devolve uma função.</li>
+  <li>O parâmetro de função tem um tipo função (<code>promocao: (Double) -&gt; Double</code>) e se chama com parênteses (<code>promocao(preco)</code>). Ponha-o por último, para a lambda ficar fora dos parênteses.</li>
+  <li><code>::nomeDaFuncao</code> entrega uma função que já existe, sem lambda; <code>String::uppercase</code> entrega um método.</li>
+  <li>Uma função pode devolver uma lambda (<code>criarDesconto(30)</code>), e a lambda lembra dos valores de onde nasceu (<a href="closures.html">Closures</a>).</li>
+  <li>Função opcional: <code>(() -&gt; Unit)?</code>, chamada com <code>?.invoke()</code>.</li>
+  <li><code>repeat</code>, <code>count</code>, <code>filter</code> e <code>map</code> são funções de ordem superior da biblioteca.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
