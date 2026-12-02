@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Projeto: Pedidos Simultâneos (Coroutines) — a cozinha da padaria | Guia Kotlin</title>
+<meta name="description" content="Projeto de coroutines do Kotlin para quem nunca programou: a cozinha da padaria da Ana preparando os pedidos um de cada vez e depois todos ao mesmo tempo com async e awaitAll, os tempos reais medidos, a comanda com o total em reais (vírgula do pt_BR), o pedido atrasado com withTimeoutOrNull e a função com coroutineScope, com o erro real de async sem escopo.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Projeto <span class="hl">Pedidos Simultâneos (Coroutines)</span></h1>
+
+<p class="intro">Sábado de manhã, a padaria da Ana lota. Cada cliente pede uma coisa: um café, um pão na chapa, um misto quente. Se a cozinha fizer um pedido de cada vez, a fila não anda. Neste projeto você constrói o programa da cozinha em quatro versões: primeiro um pedido por vez, depois todos ao mesmo tempo, depois a comanda com o total, e por fim um prazo para o pedido que demora demais. No caminho, você usa tudo das aulas de coroutines, e cada versão roda sempre na mesma ordem, porque é uma thread só.</p>
+
+<div class="note">
+<strong>Você vai praticar</strong>
+<ul>
+  <li>Funções <code>suspend</code> com <code>delay</code> (<a href="suspend.html">Funções suspend e delay</a>) e o <code>runBlocking</code> no <code>main</code> (<a href="runblocking-launch.html">runBlocking e launch</a>).</li>
+  <li><code>async</code> e <code>awaitAll</code> para preparar todos os pedidos juntos, medindo o tempo com <code>measureTimeMillis</code> (<a href="async-await.html">async e await</a>).</li>
+  <li>Uma <a href="data-class.html">data class</a> para o pedido, <code>sumOf</code> e <code>filter</code> (<a href="colecoes-consultas.html">sum, count, any…</a>) e <code>"%.2f".format</code> (<a href="format.html">Formatando Números</a>).</li>
+  <li><code>withTimeoutOrNull</code> e <code>coroutineScope</code> (<a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>).</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="construir">O que vamos construir</h2>
+<p>No fim, a cozinha prepara cinco pedidos ao mesmo tempo, avisa cada um que fica pronto, deixa de esperar o bolo que passou do prazo e fecha a comanda:</p>
+
+<pre class="term">$ time java -cp pedidos4.jar:kotlinx-coroutines-core-jvm-1.11.0.jar Pedidos4Kt
+Preparando: café (Bia)
+Preparando: pão na chapa (Caio)
+Preparando: misto quente (Duda)
+Preparando: suco de laranja (Enzo)
+Preparando: bolo de cenoura (Fábio)
+Pronto: café (Bia)
+Pronto: suco de laranja (Enzo)
+Pronto: pão na chapa (Caio)
+Pronto: misto quente (Duda)
+--- Comanda ---
+café (Bia): R$ 4,50
+pão na chapa (Caio): R$ 6,00
+misto quente (Duda): R$ 12,00
+suco de laranja (Enzo): R$ 7,50
+bolo de cenoura (Fábio): ATRASADO, não cobrado
+Total: R$ 30,00
+
+real	0m1,096s
+user	0m0,137s
+sys	0m0,023s
+</pre>
+
+<ol class="passo">
+  <li><a href="#versao1">Um pedido de cada vez</a>: a <code>data class Pedido</code> e a função <code>suspend fun preparar</code>.</li>
+  <li><a href="#versao2">Todos ao mesmo tempo</a>: <code>async</code> e <code>awaitAll</code>, com o tempo medido.</li>
+  <li><a href="#versao3">A comanda</a>: os resultados na ordem dos pedidos e o total em reais.</li>
+  <li><a href="#versao4">O pedido atrasado</a>: um prazo com <code>withTimeoutOrNull</code>.</li>
+</ol>
+
+<p>Na cozinha de verdade, um café leva 3 minutos. No programa, cada minuto vale <strong>100 ms</strong>, para não esperar tanto: o café espera <code>delay(300)</code>. Todas as versões foram compiladas na mão como em <a href="coroutines.html">Coroutines: o que são</a> (num projeto Gradle, com a dependência <code>implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")</code>), no <strong>Kotlin 2.5.0</strong> com a <strong>kotlinx.coroutines 1.11.0</strong>.</p>
+
+<hr>
+
+<h2 id="versao1">Versão 1 · Um pedido de cada vez</h2>
+<p>Cada pedido tem um cliente, um item, um tempo de preparo e um preço. Uma <code>data class</code> guarda os quatro. A função <code>preparar</code> avisa que começou, espera o tempo do item e avisa que terminou:</p>
+
+<pre class="file" data-file="pedidos.kt">import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    val tempo = measureTimeMillis {
+        for (pedido in pedidos) {
+            preparar(pedido)
+        }
+    }
+    println("Todos prontos em $tempo ms")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar pedidos.kt -include-runtime -d pedidos.jar
+$ java -cp pedidos.jar:kotlinx-coroutines-core-jvm-1.11.0.jar PedidosKt
+Preparando: café (Bia)
+Pronto: café (Bia)
+Preparando: pão na chapa (Caio)
+Pronto: pão na chapa (Caio)
+Preparando: misto quente (Duda)
+Pronto: misto quente (Duda)
+Preparando: suco de laranja (Enzo)
+Pronto: suco de laranja (Enzo)
+Todos prontos em 2005 ms
+</pre>
+
+<dl class="anatomy">
+  <dt>data class Pedido(…, val preparoMs: Long, val preco: Double)</dt><dd>O tempo de preparo em milissegundos é um <code>Long</code>, o tipo que o <code>delay</code> recebe. Ao criar o pedido, o <code>300</code> vira <code>Long</code> sozinho, porque o parâmetro pede <code>Long</code>.</dd>
+  <dt>suspend fun preparar(pedido: Pedido): Pedido</dt><dd>Suspend porque espera com <code>delay</code>. Devolve o próprio pedido, já pronto: vai servir para a comanda da versão 3.</dd>
+  <dt>for (pedido in pedidos) { preparar(pedido) }</dt><dd>Um de cada vez: o próximo pedido só começa quando o anterior termina.</dd>
+  <dt>Todos prontos em 2005 ms</dt><dd>300 + 500 + 800 + 400 = 2000 ms, a soma de todos os preparos. O número exato muda um pouco a cada vez.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="semerro;;out:Pronto: suco de laranja (Enzo)">
+<p class="try-task"><strong>Missão (versão 1):</strong> o Enzo chegou. Acrescente o pedido dele no fim da lista: <code>Pedido("Enzo", "suco de laranja", 400, 7.50)</code> (não esqueça a vírgula depois do pedido da Duda).</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00)
+    )
+    for (pedido in pedidos) {
+        preparar(pedido)
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    for (pedido in pedidos) {
+        preparar(pedido)
+    }
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao2">Versão 2 · Todos ao mesmo tempo</h2>
+<p>A cozinha não precisa esperar o café ficar pronto para começar o pão. Um <code>async</code> para cada pedido, e um <code>awaitAll</code> para esperar todos. Só o bloco do <code>measureTimeMillis</code> muda:</p>
+
+<pre class="file" data-file="pedidos2.kt">    val tempo = measureTimeMillis {
+        val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()
+        println("Entregues: ${prontos.size} pedidos")
+    }
+    println("Todos prontos em $tempo ms")
+</pre>
+<p>(É só o trecho que mudou; o resto do arquivo é igual ao da versão 1.)</p>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar pedidos2.kt -include-runtime -d pedidos2.jar
+$ java -cp pedidos2.jar:kotlinx-coroutines-core-jvm-1.11.0.jar Pedidos2Kt
+Preparando: café (Bia)
+Preparando: pão na chapa (Caio)
+Preparando: misto quente (Duda)
+Preparando: suco de laranja (Enzo)
+Pronto: café (Bia)
+Pronto: suco de laranja (Enzo)
+Pronto: pão na chapa (Caio)
+Pronto: misto quente (Duda)
+Entregues: 4 pedidos
+Todos prontos em 809 ms
+</pre>
+
+<dl class="anatomy">
+  <dt>pedidos.map { pedido -&gt; async { preparar(pedido) } }</dt><dd>Para cada pedido, um <code>async</code>: quatro coroutines, uma lista de quatro "senhas" (<code>Deferred&lt;Pedido&gt;</code>).</dd>
+  <dt>.awaitAll()</dt><dd>Espera as quatro e devolve a lista dos pedidos prontos, uma <code>List&lt;Pedido&gt;</code>.</dd>
+  <dt>os quatro "Preparando" primeiro</dt><dd>Cada coroutine escreve o seu "Preparando" e para no <code>delay</code>; a próxima começa logo. Em poucos milissegundos, os quatro estão no fogo.</dd>
+  <dt>a ordem dos "Pronto"</dt><dd>Pelo tempo de preparo: café (300 ms), suco (400), pão na chapa (500), misto quente (800). Não é a ordem da lista, mas é sempre a mesma: a Ana rodou duas vezes, e a segunda deu igual (só o tempo mudou, para 810 ms).</dd>
+  <dt>Todos prontos em 809 ms</dt><dd>O tempo do pedido mais demorado, o misto quente, em vez da soma: 2005 ms viraram 809 ms.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="outre:Pronto: café \(Bia\)\nPronto: suco de laranja \(Enzo\)\nPronto: pão na chapa \(Caio\)\nPronto: misto quente \(Duda\);;src:awaitAll\(\)">
+<p class="try-task"><strong>Missão (versão 2):</strong> troque o <code>for</code> por <code>val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()</code> e, embaixo, <code>println("Entregues: ${prontos.size} pedidos")</code>. Os "Pronto" devem sair na ordem do tempo de preparo: café, suco de laranja, pão na chapa e misto quente.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    for (pedido in pedidos) {
+        preparar(pedido)
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()
+    println("Entregues: ${prontos.size} pedidos")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao3">Versão 3 · A comanda</h2>
+<p>Agora a cozinha entrega a conta. A lista que o <code>awaitAll</code> devolve está na ordem <strong>dos pedidos</strong>, não na ordem em que ficaram prontos: a comanda sai organizada sem esforço nenhum. Para o dinheiro, uma função pequena formata o valor com duas casas:</p>
+
+<pre class="file" data-file="pedidos3.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (p in prontos) {
+        println("${p.item} (${p.cliente}): ${reais(p.preco)}")
+    }
+    println("Total: ${reais(prontos.sumOf { it.preco })}")
+}
+</pre>
+
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar pedidos3.kt -include-runtime -d pedidos3.jar
+$ java -cp pedidos3.jar:kotlinx-coroutines-core-jvm-1.11.0.jar Pedidos3Kt
+Preparando: café (Bia)
+Preparando: pão na chapa (Caio)
+Preparando: misto quente (Duda)
+Preparando: suco de laranja (Enzo)
+Pronto: café (Bia)
+Pronto: suco de laranja (Enzo)
+Pronto: pão na chapa (Caio)
+Pronto: misto quente (Duda)
+--- Comanda ---
+café (Bia): R$ 4,50
+pão na chapa (Caio): R$ 6,00
+misto quente (Duda): R$ 12,00
+suco de laranja (Enzo): R$ 7,50
+Total: R$ 30,00
+</pre>
+
+<dl class="anatomy">
+  <dt>fun reais(valor: Double) = "R$ %.2f".format(valor)</dt><dd>Uma <a href="funcao-expressao.html">função de uma expressão</a>: o <code>%.2f</code> põe duas casas depois da vírgula. A vírgula (e não o ponto) vem do idioma do computador da Ana, português do Brasil.</dd>
+  <dt>a comanda na ordem da lista</dt><dd>O suco do Enzo ficou pronto antes do pão do Caio, mas na comanda o Caio vem antes: é a ordem da lista <code>pedidos</code>, que o <code>awaitAll</code> respeita.</dd>
+  <dt>prontos.sumOf { it.preco }</dt><dd>Soma o preço de todos os pedidos prontos: 4,50 + 6,00 + 12,00 + 7,50 = 30,00.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total: R$ 30,00;;src:sumOf">
+<p class="try-task"><strong>Missão (versão 3):</strong> a comanda está sem o total. Depois do <code>for</code>, acrescente <code>println("Total: ${reais(prontos.sumOf { it.preco })}")</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (p in prontos) {
+        println("${p.item} (${p.cliente}): ${reais(p.preco)}")
+    }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50)
+    )
+    val prontos = pedidos.map { pedido -&gt; async { preparar(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (p in prontos) {
+        println("${p.item} (${p.cliente}): ${reais(p.preco)}")
+    }
+    println("Total: ${reais(prontos.sumOf { it.preco })}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="versao4">Versão 4 · O pedido atrasado</h2>
+<p>O Fábio pediu um bolo de cenoura, que leva 15 minutos (1500 ms). A Ana decidiu: pedido que passa de 10 minutos (1000 ms) não segura a comanda; vai como atrasado e não é cobrado. Cada pedido ganha um prazo com <code>withTimeoutOrNull</code>, e o resultado diz se ficou pronto:</p>
+
+<pre class="file" data-file="pedidos4.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+data class Resultado(val pedido: Pedido, val pronto: Boolean)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    println("Preparando: ${pedido.item} (${pedido.cliente})")
+    delay(pedido.preparoMs)
+    println("Pronto: ${pedido.item} (${pedido.cliente})")
+    return pedido
+}
+
+suspend fun atender(pedido: Pedido): Resultado {
+    val feito = withTimeoutOrNull(1000) { preparar(pedido) }
+    return Resultado(pedido, feito != null)
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50),
+        Pedido("Fábio", "bolo de cenoura", 1500, 25.00)
+    )
+    val resultados = pedidos.map { pedido -&gt; async { atender(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (r in resultados) {
+        val valor = if (r.pronto) reais(r.pedido.preco) else "ATRASADO, não cobrado"
+        println("${r.pedido.item} (${r.pedido.cliente}): $valor")
+    }
+    val total = resultados.filter { it.pronto }.sumOf { it.pedido.preco }
+    println("Total: ${reais(total)}")
+}
+</pre>
+
+<p>A saída real é a do começo da página, em <a href="#construir">O que vamos construir</a>, com o <code>time</code> na frente.</p>
+
+<dl class="anatomy">
+  <dt>val feito = withTimeoutOrNull(1000) { preparar(pedido) }</dt><dd>Prepara o pedido com prazo de 1000 ms. Se ficar pronto antes, <code>feito</code> é o pedido; se o prazo acabar, o preparo é <strong>cancelado</strong> no meio do <code>delay</code> e <code>feito</code> é <code>null</code>. O tipo é <code>Pedido?</code>.</dd>
+  <dt>Resultado(pedido, feito != null)</dt><dd>Guarda o pedido junto com a resposta para "ficou pronto?". Assim a comanda sabe o nome do item mesmo quando ele atrasou.</dd>
+  <dt>o "Pronto" do bolo não aparece</dt><dd>O bolo começou ("Preparando: bolo de cenoura"), mas foi cancelado aos 1000 ms, antes do seu <code>println("Pronto: …")</code>.</dd>
+  <dt>if (r.pronto) … else "ATRASADO, não cobrado"</dt><dd>Um <a href="if-expressao.html">if como expressão</a> escolhe o que vai na linha da comanda.</dd>
+  <dt>resultados.filter { it.pronto }.sumOf { it.pedido.preco }</dt><dd>Só os prontos entram no total: R$ 30,00, sem os R$ 25,00 do bolo.</dd>
+  <dt>real	0m1,096s</dt><dd>O programa inteiro levou pouco mais de 1 segundo: o prazo do bolo (1000 ms) e a abertura da JVM. Sem o prazo, levaria mais de 1,5 s, esperando o bolo.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:bolo de cenoura (Fábio): ATRASADO, não cobrado;;out:Total: R$ 30,00;;src:withTimeoutOrNull">
+<p class="try-task"><strong>Missão (versão 4):</strong> o <code>atender</code> ainda espera o bolo inteiro e cobra tudo (<code>Total: R$ 55,00</code>). Troque as duas linhas dele por <code>val feito = withTimeoutOrNull(1000) { preparar(pedido) }</code> e <code>return Resultado(pedido, feito != null)</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+data class Resultado(val pedido: Pedido, val pronto: Boolean)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+suspend fun atender(pedido: Pedido): Resultado {
+    preparar(pedido)
+    return Resultado(pedido, true)
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50),
+        Pedido("Fábio", "bolo de cenoura", 1500, 25.00)
+    )
+    val resultados = pedidos.map { pedido -&gt; async { atender(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (r in resultados) {
+        val valor = if (r.pronto) reais(r.pedido.preco) else "ATRASADO, não cobrado"
+        println("${r.pedido.item} (${r.pedido.cliente}): $valor")
+    }
+    val total = resultados.filter { it.pronto }.sumOf { it.pedido.preco }
+    println("Total: ${reais(total)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+data class Resultado(val pedido: Pedido, val pronto: Boolean)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+suspend fun atender(pedido: Pedido): Resultado {
+    val feito = withTimeoutOrNull(1000) { preparar(pedido) }
+    return Resultado(pedido, feito != null)
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50),
+        Pedido("Fábio", "bolo de cenoura", 1500, 25.00)
+    )
+    val resultados = pedidos.map { pedido -&gt; async { atender(pedido) } }.awaitAll()
+    println("--- Comanda ---")
+    for (r in resultados) {
+        val valor = if (r.pronto) reais(r.pedido.preco) else "ATRASADO, não cobrado"
+        println("${r.pedido.item} (${r.pedido.cliente}): $valor")
+    }
+    val total = resultados.filter { it.pronto }.sumOf { it.pedido.preco }
+    println("Total: ${reais(total)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado: <code>async</code> numa função sem escopo</h2>
+<p>O <code>main</code> está ficando grande, e a Ana quer uma função <code>atenderTodos(pedidos)</code> que faça a parte do <code>async</code>. Ela tentou com uma função menor, para testar a ideia:</p>
+
+<div class="cenario">
+<strong><code>'async' can not be called without the corresponding coroutine scope</code></strong>
+<pre class="file" data-file="semescopo.kt">import kotlinx.coroutines.*
+
+suspend fun dobrar(numeros: List&lt;Int&gt;): List&lt;Int&gt; {
+    return numeros.map { n -&gt; async { n * 2 } }.awaitAll()
+}
+
+fun main() = runBlocking {
+    println(dobrar(listOf(1, 2, 3)))
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar semescopo.kt -include-runtime -d semescopo.jar
+semescopo.kt:4:31: error: 'fun &lt;T&gt; async(context: CoroutineContext = ..., start: CoroutineStart = ..., block: suspend CoroutineScope.() -&gt; T): Deferred&lt;T&gt;' is deprecated. 'async' can not be called without the corresponding coroutine scope. Consider wrapping 'async' in 'coroutineScope { }', using 'runBlocking { }', or using some other 'CoroutineScope'.
+    return numeros.map { n -&gt; async { n * 2 } }.awaitAll()
+                              ^^^^^
+</pre>
+<p>A função é <code>suspend</code>, mas isso não basta: o <code>async</code>, como o <code>launch</code>, precisa de um <strong>escopo</strong> onde as coroutines vão morar. No <code>main</code>, quem dava o escopo era o <code>runBlocking</code>. Numa função suspend, a própria mensagem sugere a saída: <em>"Consider wrapping 'async' in 'coroutineScope { }'"</em>, "considere pôr o <code>async</code> dentro de um <code>coroutineScope</code>":</p>
+<pre class="file" data-file="comescopo.kt">import kotlinx.coroutines.*
+
+suspend fun dobrar(numeros: List&lt;Int&gt;): List&lt;Int&gt; = coroutineScope {
+    numeros.map { n -&gt; async { n * 2 } }.awaitAll()
+}
+
+fun main() = runBlocking {
+    println(dobrar(listOf(1, 2, 3)))
+}
+</pre>
+<pre class="term">$ kotlinc -cp kotlinx-coroutines-core-jvm-1.11.0.jar comescopo.kt -include-runtime -d comescopo.jar
+$ java -cp comescopo.jar:kotlinx-coroutines-core-jvm-1.11.0.jar ComescopoKt
+[2, 4, 6]
+</pre>
+<p>O <code>= coroutineScope { … }</code> faz da função inteira um escopo, e o valor da última linha (a lista do <code>awaitAll</code>) vira o retorno. É o mesmo jeito de escrever que aparece em <a href="cancelamento.html">Escopos, Jobs e Cancelamento</a>.</p>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Quanto tempo, todos juntos?</h3>
+<p>Três pedidos com 200, 900 e 600 ms de preparo, cada um num <code>async</code>, e um <code>awaitAll</code>. Uns quantos milissegundos, no mínimo, até todos ficarem prontos?</p>
+<div class="ex-code"><input data-answer="900" aria-label="milissegundos"> ms</div>
+</div>
+
+<div class="exercise">
+<h3>2. E um de cada vez?</h3>
+<p>Os mesmos três pedidos, com um <code>for</code> e sem <code>async</code>:</p>
+<div class="ex-code"><input data-answer="1700" aria-label="milissegundos"> ms</div>
+</div>
+
+<div class="exercise">
+<h3>3. O formato do dinheiro</h3>
+<p>No computador da Ana (português do Brasil), o que mostra <code>"R$ %.2f".format(7.5)</code>?</p>
+<div class="ex-code"><input data-answer="R$ 7,50" aria-label="texto formatado"></div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Na versão 3, o suco ficou pronto antes do pão na chapa. Em que ordem eles aparecem na comanda?</p>
+<label><input type="radio" name="q4"> Suco primeiro, porque ficou pronto antes</label>
+<label><input type="radio" name="q4"> Pão na chapa primeiro, porque é a ordem da lista de pedidos</label>
+<label><input type="radio" name="q4"> Muda a cada vez que o programa roda</label>
+<label><input type="radio" name="q4"> Em ordem alfabética</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">5. Com <code>withTimeoutOrNull(1000)</code>, o que acontece com um pedido de 1500 ms?</p>
+<label><input type="radio" name="q5"> O programa para com <code>TimeoutCancellationException</code></label>
+<label><input type="radio" name="q5"> Ele termina normalmente, só que mais tarde</label>
+<label><input type="radio" name="q5"> O preparo é cancelado aos 1000 ms e o resultado é <code>null</code></label>
+<label><input type="radio" name="q5"> Ele recomeça do zero</label>
+</div>
+
+<h3>Missão final: a função <code>atenderTodos</code></h3>
+
+<div class="trykotlin" data-goal="semerro;;out:Total: R$ 30,00;;out:ATRASADO, não cobrado;;src:coroutineScope">
+<p class="try-task"><strong>Missão:</strong> a Ana levou o <code>async</code> para a função <code>atenderTodos</code>, e o programa parou de compilar com o erro de <code>async</code> sem escopo. Rode para ver o erro. Depois, transforme a função num escopo: troque o <code>{ return …</code> por <code>= coroutineScope { …</code>, como no <code>dobrar</code> da seção anterior. A comanda deve sair com o bolo atrasado e <code>Total: R$ 30,00</code>.</p>
+<pre class="script" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+data class Resultado(val pedido: Pedido, val pronto: Boolean)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+suspend fun atender(pedido: Pedido): Resultado {
+    val feito = withTimeoutOrNull(1000) { preparar(pedido) }
+    return Resultado(pedido, feito != null)
+}
+
+suspend fun atenderTodos(pedidos: List&lt;Pedido&gt;): List&lt;Resultado&gt; {
+    return pedidos.map { pedido -&gt; async { atender(pedido) } }.awaitAll()
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50),
+        Pedido("Fábio", "bolo de cenoura", 1500, 25.00)
+    )
+    val resultados = atenderTodos(pedidos)
+    println("--- Comanda ---")
+    for (r in resultados) {
+        val valor = if (r.pronto) reais(r.pedido.preco) else "ATRASADO, não cobrado"
+        println("${r.pedido.item} (${r.pedido.cliente}): $valor")
+    }
+    val total = resultados.filter { it.pronto }.sumOf { it.pedido.preco }
+    println("Total: ${reais(total)}")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">import kotlinx.coroutines.*
+
+data class Pedido(val cliente: String, val item: String, val preparoMs: Long, val preco: Double)
+
+data class Resultado(val pedido: Pedido, val pronto: Boolean)
+
+fun reais(valor: Double) = "R$ %.2f".format(valor)
+
+suspend fun preparar(pedido: Pedido): Pedido {
+    delay(pedido.preparoMs)
+    return pedido
+}
+
+suspend fun atender(pedido: Pedido): Resultado {
+    val feito = withTimeoutOrNull(1000) { preparar(pedido) }
+    return Resultado(pedido, feito != null)
+}
+
+suspend fun atenderTodos(pedidos: List&lt;Pedido&gt;): List&lt;Resultado&gt; = coroutineScope {
+    pedidos.map { pedido -&gt; async { atender(pedido) } }.awaitAll()
+}
+
+fun main() = runBlocking {
+    val pedidos = listOf(
+        Pedido("Bia", "café", 300, 4.50),
+        Pedido("Caio", "pão na chapa", 500, 6.00),
+        Pedido("Duda", "misto quente", 800, 12.00),
+        Pedido("Enzo", "suco de laranja", 400, 7.50),
+        Pedido("Fábio", "bolo de cenoura", 1500, 25.00)
+    )
+    val resultados = atenderTodos(pedidos)
+    println("--- Comanda ---")
+    for (r in resultados) {
+        val valor = if (r.pronto) reais(r.pedido.preco) else "ATRASADO, não cobrado"
+        println("${r.pedido.item} (${r.pedido.cliente}): $valor")
+    }
+    val total = resultados.filter { it.pronto }.sumOf { it.pedido.preco }
+    println("Total: ${reais(total)}")
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Um pedido por vez (<code>for</code> com uma função suspend) leva a <strong>soma</strong> dos tempos: 2005 ms no lab.</li>
+  <li><code>pedidos.map { async { preparar(it) } }.awaitAll()</code> prepara todos juntos e leva o tempo do <strong>mais demorado</strong>: 809 ms.</li>
+  <li>Os "Pronto" saem na ordem do tempo de preparo; a lista do <code>awaitAll</code> fica na ordem dos pedidos. Numa thread só, as duas ordens são sempre as mesmas.</li>
+  <li><code>"R$ %.2f".format(valor)</code> formata com vírgula no português do Brasil; <code>sumOf</code> e <code>filter</code> fecham a comanda.</li>
+  <li><code>withTimeoutOrNull</code> cancela o pedido que passa do prazo e devolve <code>null</code>.</li>
+  <li><code>async</code> e <code>launch</code> numa função suspend precisam de <code>= coroutineScope { … }</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
