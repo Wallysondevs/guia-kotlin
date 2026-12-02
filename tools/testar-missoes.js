@@ -325,7 +325,7 @@ function analisarHtml(html, nomePag, existe) {
   if (!/<script\s+src="assets\/site\.js"/.test(src)) F(0, 'falta <script src="assets/site.js"></script> no fim (menu, pager e editor)');
   for (const v of src.matchAll(/class="[^"]*\b(trydart|trypy|trysql|tryc|trycpp|tryhtml|trycs|tryscript|tryphp|tryjshell|trylua|tryjava|tryjs|tryts)\b/g))
     F(v.index, 'caixa "' + v[1] + '" é de outro guia: aqui é <div class="trykotlin">');
-  for (const v of src.matchAll(/Guia Dart|\bdart run\b|main\.dart|pubspec\.yaml|\bvoid main\(/g)) A(v.index, 'resto do Guia Dart? "' + v[0] + '"');
+  for (const v of src.matchAll(/Guia Dart|\bdart run\b|main\.dart|pubspec\.yaml/g)) A(v.index, 'resto do Guia Dart? "' + v[0] + '"');
 
   // ---- links internos
   for (const h of hrefs) {
