@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Closures — a lambda que lembra e altera as variáveis de fora | Guia Kotlin</title>
+<meta name="description" content="Closures do Kotlin para quem nunca programou: a lambda que lê uma variável de fora, que altera um var de fora (o caixa que soma as vendas), que enxerga o valor atual e não uma cópia, o contador de senhas da padaria (criarContador), o for e o while com lambdas guardadas, e os erros reais do Kotlin 2.5 ('val' cannot be reassigned, smart cast impossible por causa de uma closure, unresolved reference).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Closures</span></h1>
+
+<p class="intro">Uma <a href="lambdas.html">lambda</a> não enxerga só os próprios parâmetros. Ela também enxerga as variáveis do lugar onde foi escrita, e pode até mudar as que são <code>var</code>. Mais do que isso: ela continua enxergando essas variáveis depois que a função onde nasceu já terminou. Uma lambda que carrega as variáveis de fora junto com ela se chama <strong>closure</strong> (em inglês, "fechamento": a lambda "fecha" em volta das variáveis que usa). Nesta aula você vai ver o caixa que soma as vendas do dia e a máquina de senhas da padaria, os dois feitos com closures.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li>Que uma lambda pode ler as variáveis de fora dela (isso se chama <strong>capturar</strong>).</li>
+  <li>Que ela pode alterar um <code>var</code> de fora, e que enxerga o valor <strong>atual</strong>, não uma cópia.</li>
+  <li>O contador: uma função que devolve uma lambda com uma variável só dela (<code>criarContador()</code>).</li>
+  <li>Por que lambdas guardadas num <code>for</code> e num <code>while</code> mostram coisas diferentes.</li>
+  <li>Os erros reais: <code>'val' cannot be reassigned</code>, o <code>smart cast … is impossible</code> causado por uma closure e o <code>unresolved reference</code> da variável que ainda não existe.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: o bilhete preso ao quadro</h2>
+<p>Na parede da padaria há um quadro com o total vendido no dia. A Ana deixa um bilhete para o ajudante: <em>"a cada venda, some o valor no quadro"</em>. O bilhete não tem o total escrito nele; ele <strong>aponta</strong> para o quadro. Quem seguir o bilhete às 8h ou às 18h vai mexer no mesmo quadro, e vai ver o número que estiver lá na hora.</p>
+<p>A closure é esse bilhete: a lambda não guarda uma cópia das variáveis de fora, guarda um jeito de chegar até elas. Por isso, quando ela muda a variável, quem está fora vê a mudança, e quando alguém de fora muda a variável, a lambda vê o valor novo.</p>
+
+<hr>
+
+<h2>1. A lambda lê as variáveis de fora</h2>
+
+<pre class="file" data-file="ler.kt">fun main() {
+    val saudacao = "Bom dia"
+    val cumprimentar = { nome: String -&gt; "$saudacao, $nome!" }
+    println(cumprimentar("Bia"))
+    println(cumprimentar("Caio"))
+}
+</pre>
+
+<pre class="term">$ kotlinc ler.kt -include-runtime -d ler.jar
+$ java -jar ler.jar
+Bom dia, Bia!
+Bom dia, Caio!
+</pre>
+
+<dl class="anatomy">
+  <dt>nome</dt><dd>O parâmetro da lambda: muda a cada chamada (<code>"Bia"</code>, <code>"Caio"</code>).</dd>
+  <dt>saudacao</dt><dd>Não é parâmetro nem foi criada dentro da lambda: é uma variável do <code>main</code>, escrita <strong>antes</strong> da lambda. Mesmo assim a lambda usa. Diz-se que a lambda <strong>capturou</strong> a variável <code>saudacao</code>.</dd>
+</dl>
+
+<p>Até aqui, nada de muito novo: um <code>if</code> ou um <code>for</code> também enxergam as variáveis de fora. A diferença aparece quando a lambda é guardada e usada depois, ou quando ela muda a variável.</p>
+
+<hr>
+
+<h2>2. A lambda altera um <code>var</code> de fora</h2>
+<p>O caixa da padaria: cada venda passa pela lambda <code>registrar</code>, que soma o valor no total do dia e conta as vendas. O total e a contagem ficam <strong>fora</strong> da lambda:</p>
+
+<pre class="file" data-file="caixa.kt">fun main() {
+    var vendido = 0.0
+    var vendas = 0
+    val registrar = { valor: Double -&gt;
+        vendido += valor
+        vendas++
+        println("Venda $vendas: $valor")
+    }
+    registrar(4.5)
+    registrar(10.0)
+    registrar(3.0)
+    println("Total do dia: $vendido em $vendas vendas")
+}
+</pre>
+
+<pre class="term">$ kotlinc caixa.kt -include-runtime -d caixa.jar
+$ java -jar caixa.jar
+Venda 1: 4.5
+Venda 2: 10.0
+Venda 3: 3.0
+Total do dia: 17.5 em 3 vendas
+</pre>
+
+<dl class="anatomy">
+  <dt>var vendido = 0.0</dt><dd>O "quadro na parede". Tem de ser <code>var</code>, porque vai mudar (com <code>val</code>, dá erro; veja <a href="#errado">Quando dá errado</a>).</dd>
+  <dt>vendido += valor</dt><dd>Dentro da lambda, a variável de fora muda de verdade. Não é uma cópia: é a mesma <code>vendido</code> do <code>main</code>.</dd>
+  <dt>vendas++</dt><dd>O mesmo com a contagem. Por isso cada chamada mostra um número de venda maior: 1, 2, 3.</dd>
+  <dt>Total do dia: 17.5 em 3 vendas</dt><dd>Depois das três chamadas, o <code>main</code> olha as variáveis e vê o que a lambda deixou nelas: 4.5 + 10.0 + 3.0 = 17.5.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:Total do dia: 17.5">
+<p class="try-task"><strong>Missão:</strong> a lambda <code>registrar</code> mostra cada venda, mas esquece de somar no total (rode e veja o <code>0.0</code>). Acrescente <code>vendido += valor</code> dentro da lambda. O programa deve terminar com <code>Total do dia: 17.5</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    var vendido = 0.0
+    val registrar = { valor: Double -&gt;
+        println("Venda de $valor")
+    }
+    registrar(4.5)
+    registrar(10.0)
+    registrar(3.0)
+    println("Total do dia: $vendido")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var vendido = 0.0
+    val registrar = { valor: Double -&gt;
+        vendido += valor
+        println("Venda de $valor")
+    }
+    registrar(4.5)
+    registrar(10.0)
+    registrar(3.0)
+    println("Total do dia: $vendido")
+}
+</pre>
+</div>
+
+<h3>O valor atual, não uma cópia</h3>
+<p>O caminho contrário também vale: se alguém de fora muda a variável, a lambda vê o valor novo na próxima vez que rodar. A taxa de entrega da lojinha subiu no meio do dia:</p>
+
+<pre class="file" data-file="taxa.kt">fun main() {
+    var taxa = 5.0
+    val comEntrega = { preco: Double -&gt; preco + taxa }
+    println(comEntrega(10.0))
+    taxa = 8.0
+    println(comEntrega(10.0))
+}
+</pre>
+
+<pre class="term">$ kotlinc taxa.kt -include-runtime -d taxa.jar
+$ java -jar taxa.jar
+15.0
+18.0
+</pre>
+
+<p>A mesma chamada, <code>comEntrega(10.0)</code>, deu <code>15.0</code> e depois <code>18.0</code>. A lambda foi criada quando a taxa era 5.0, mas não "fotografou" esse valor: na segunda chamada, ela foi olhar a <code>taxa</code> de novo e achou 8.0. É o bilhete que aponta para o quadro.</p>
+
+<hr>
+
+<h2>3. O contador: uma variável só da lambda</h2>
+<p>Agora a parte que surpreende. Na aula de <a href="ordem-superior.html">Funções de Ordem Superior</a>, uma função <strong>devolvia</strong> uma lambda. Se a variável capturada for criada <strong>dentro</strong> dessa função, ela continua existindo depois que a função termina, guardada dentro da lambda. É assim que a Ana monta as máquinas de senha da padaria e do açougue:</p>
+
+<pre class="file" data-file="contador.kt">fun criarContador(): () -&gt; Int {
+    var conta = 0
+    return {
+        conta++
+        conta
+    }
+}
+
+fun main() {
+    val senhaPadaria = criarContador()
+    val senhaAcougue = criarContador()
+    println("Padaria: ${senhaPadaria()}")
+    println("Padaria: ${senhaPadaria()}")
+    println("Açougue: ${senhaAcougue()}")
+    println("Padaria: ${senhaPadaria()}")
+}
+</pre>
+
+<pre class="term">$ kotlinc contador.kt -include-runtime -d contador.jar
+$ java -jar contador.jar
+Padaria: 1
+Padaria: 2
+Açougue: 1
+Padaria: 3
+</pre>
+
+<dl class="anatomy">
+  <dt>var conta = 0</dt><dd>Uma variável local de <code>criarContador</code>. Normalmente, uma variável local some quando a função termina.</dd>
+  <dt>return { conta++; conta }</dt><dd>A função devolve uma lambda que aumenta a <code>conta</code> e devolve o valor novo (a última linha). A lambda captura a <code>conta</code>, e por isso ela <strong>não</strong> some: continua viva enquanto a lambda existir.</dd>
+  <dt>val senhaPadaria = criarContador()</dt><dd>Cada chamada de <code>criarContador()</code> cria uma <code>conta</code> <strong>nova</strong>, começando do 0, e uma lambda nova presa a ela. São duas máquinas de senha, cada uma com o seu rolo de papel.</dd>
+  <dt>Padaria: 1, 2 … Açougue: 1 … Padaria: 3</dt><dd>As duas contas são independentes: a senha do açougue começou do 1 sem atrapalhar a da padaria, que continuou do 2 para o 3.</dd>
+</dl>
+
+<div class="tip">
+<strong>Para que serve?</strong>
+<p>A <code>conta</code> ficou "escondida": só a lambda consegue mexer nela. Ninguém no <code>main</code> pode zerar a senha da padaria por engano, porque não existe nenhum nome <code>conta</code> lá. Esconder um valor e só deixar mexer nele por um caminho é a mesma ideia das <a href="classes.html">classes</a> com propriedades <code>private</code> (veja <a href="visibilidade.html">Visibilidade</a>), que é o jeito mais comum de fazer isso no Kotlin.</p>
+</div>
+
+<p>O <code>criarDesconto(30)</code> da aula anterior é o mesmo mecanismo, só que lendo em vez de alterar: a lambda devolvida lembra do <code>porcento</code>. Mais um, com textos:</p>
+
+<pre class="file" data-file="saudacao.kt">fun criarSaudacao(saudacao: String): (String) -&gt; String {
+    return { nome -&gt; "$saudacao, $nome!" }
+}
+
+fun main() {
+    val manha = criarSaudacao("Bom dia")
+    val noite = criarSaudacao("Boa noite")
+    println(manha("Bia"))
+    println(noite("Bia"))
+}
+</pre>
+
+<pre class="term">$ kotlinc saudacao.kt -include-runtime -d saudacao.jar
+$ java -jar saudacao.jar
+Bom dia, Bia!
+Boa noite, Bia!
+</pre>
+
+<p>O parâmetro <code>saudacao</code> foi capturado: cada lambda guarda o seu ("Bom dia" numa, "Boa noite" na outra).</p>
+
+<hr>
+
+<h2>4. Lambdas guardadas num laço: <code>for</code> × <code>while</code></h2>
+<p>Uma pegadinha que vem direto da regra "valor atual, não cópia". A Ana guarda três avisos numa lista (<code>mutableListOf</code>, de <a href="listas.html">Listas</a>) para mostrar depois, uma vez com <code>for</code> e outra com <code>while</code>:</p>
+
+<pre class="file" data-file="laco.kt">fun main() {
+    val avisosFor = mutableListOf&lt;() -&gt; Unit&gt;()
+    for (i in 1..3) {
+        avisosFor.add { println("for: fornada $i") }
+    }
+    val avisosWhile = mutableListOf&lt;() -&gt; Unit&gt;()
+    var j = 1
+    while (j &lt;= 3) {
+        avisosWhile.add { println("while: fornada $j") }
+        j++
+    }
+    for (aviso in avisosFor) aviso()
+    for (aviso in avisosWhile) aviso()
+}
+</pre>
+
+<pre class="term">$ kotlinc laco.kt -include-runtime -d laco.jar
+$ java -jar laco.jar
+for: fornada 1
+for: fornada 2
+for: fornada 3
+while: fornada 4
+while: fornada 4
+while: fornada 4
+</pre>
+
+<dl class="anatomy">
+  <dt>mutableListOf&lt;() -&gt; Unit&gt;()</dt><dd>Uma lista que guarda lambdas do tipo <code>() -&gt; Unit</code>. Lambdas são valores, então cabem numa lista como números.</dd>
+  <dt>for (i in 1..3)</dt><dd>No <code>for</code> do Kotlin, o <code>i</code> é um <code>val</code> <strong>novo</strong> a cada volta. Cada lambda capturou um <code>i</code> diferente (1, 2 e 3), que nunca mudou.</dd>
+  <dt>var j = 1 … j++</dt><dd>No <code>while</code>, existe <strong>um</strong> <code>j</code> só, criado antes do laço. As três lambdas capturaram a mesma variável. Quando elas finalmente rodaram, o laço já tinha terminado e o <code>j</code> valia 4: as três mostraram 4.</dd>
+</dl>
+
+<p>Se você precisa que cada lambda guarde o valor da volta, use o <code>for</code>, ou copie o valor para um <code>val</code> dentro do laço (<code>val numero = j</code>) e use o <code>numero</code> na lambda.</p>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de guardar um valor que muda</h2>
+<p>O total do caixa pode ficar numa variável capturada por uma closure ou no próprio laço, sem lambda nenhuma:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val vendasDoDia = listOf(4.5, 10.0, 3.0)
+    var total1 = 0.0
+    for (v in vendasDoDia) {
+        total1 += v
+    }
+    var total2 = 0.0
+    val registrar = { v: Double -&gt; total2 += v }
+    for (v in vendasDoDia) registrar(v)
+    println("$total1 $total2")
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+17.5 17.5
+</pre>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>Qual usar</th></tr>
+<tr><td>Somar ou contar dentro de um laço, no mesmo lugar</td><td>Um <code>var</code> e o <code>for</code>, sem lambda</td></tr>
+<tr><td>A mesma ação ("registrar uma venda") é usada em vários pontos do programa</td><td>Uma lambda que captura o <code>var</code> do total</td></tr>
+<tr><td>Um valor que só um pedaço do código pode mudar (senhas, contadores)</td><td>Uma função que cria o <code>var</code> e devolve a lambda (<code>criarContador()</code>), ou uma <a href="classes.html">classe</a></td></tr>
+<tr><td>Uma regra presa a um valor ("30% de desconto", "Bom dia")</td><td>Uma função que devolve a lambda (<code>criarDesconto(30)</code>)</td></tr>
+<tr><td>Lambdas criadas num laço que precisam lembrar da volta</td><td><code>for</code>, ou um <code>val</code> com a cópia dentro do laço</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>A variável de fora é <code>val</code>: <code>'val' cannot be reassigned</code></strong>
+<pre class="file" data-file="valcapturado.kt">fun main() {
+    val total = 0
+    repeat(3) { total += 1 }
+    println(total)
+}
+</pre>
+<pre class="term">$ kotlinc valcapturado.kt -include-runtime -d valcapturado.jar
+valcapturado.kt:3:17: error: 'val' cannot be reassigned.
+    repeat(3) { total += 1 }
+                ^^^^^
+</pre>
+<p>"Um <code>val</code> não pode receber outro valor." A lambda pode alterar uma variável de fora, mas as regras da variável continuam valendo: <code>val</code> não muda, nem dentro de uma lambda. <strong>Como consertar:</strong> <code>var total = 0</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Parâmetro capturado também é <code>val</code></strong>
+<pre class="file" data-file="parametro.kt">fun criarContador(inicio: Int): () -&gt; Int {
+    return {
+        inicio++
+        inicio
+    }
+}
+
+fun main() {
+    val c = criarContador(10)
+    println(c())
+}
+</pre>
+<pre class="term">$ kotlinc parametro.kt -include-runtime -d parametro.jar
+parametro.kt:3:9: error: 'val' cannot be reassigned.
+        inicio++
+        ^^^^^^
+</pre>
+<p>A Ana quis um contador que começa do 10, e tentou aumentar o próprio parâmetro. Os parâmetros de uma função são sempre <code>val</code> no Kotlin (veja <a href="parametros.html">Parâmetros e Retorno</a>). <strong>Como consertar:</strong> copie para um <code>var</code> antes da lambda: <code>var conta = inicio</code>, e use o <code>conta</code> dentro dela.</p>
+</div>
+
+<div class="cenario">
+<strong>Uma closure atrapalha o smart cast</strong>
+<pre class="file" data-file="smartcast.kt">fun main() {
+    var apelido: String? = "Bibi"
+    val apagar = { apelido = null }
+    if (apelido != null) {
+        println(apelido.length)
+    }
+    apagar()
+}
+</pre>
+<pre class="term">$ kotlinc smartcast.kt -include-runtime -d smartcast.jar
+smartcast.kt:5:17: error: smart cast to 'String' is impossible, because 'apelido' is a local variable that is mutated in a capturing closure.
+    println(apelido.length)
+                ^^^^^^^
+</pre>
+<p>"O smart cast para <code>String</code> é impossível, porque <code>apelido</code> é uma variável local alterada dentro de uma closure." Normalmente, depois do <code>if (apelido != null)</code>, o Kotlin trata o <code>apelido</code> como <code>String</code> sem <code>?</code> (o <a href="is-as.html">smart cast</a>). Mas existe uma lambda, <code>apagar</code>, que pode pôr <code>null</code> nele a qualquer momento, e o Kotlin não tem como saber se ela vai rodar entre o <code>if</code> e o <code>.length</code>. Para não arriscar, recusa. <strong>Como consertar:</strong> copie para um <code>val</code> e confira a cópia (<code>val a = apelido</code>, <code>if (a != null) println(a.length)</code>), ou use <code>apelido?.length</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A variável ainda não existe: <code>unresolved reference</code></strong>
+<pre class="file" data-file="depois.kt">fun main() {
+    val mostrar = { println("Total: $total") }
+    val total = 10
+    mostrar()
+}
+</pre>
+<pre class="term">$ kotlinc depois.kt -include-runtime -d depois.jar
+depois.kt:2:38: error: unresolved reference 'total'.
+    val mostrar = { println("Total: $total") }
+                                     ^^^^^
+</pre>
+<p>A lambda só roda na linha 4, quando o <code>total</code> já existe. Mesmo assim, não compila: a lambda captura as variáveis que existem <strong>no lugar onde ela foi escrita</strong>, e na linha 2 ainda não há nenhum <code>total</code>. <strong>Como consertar:</strong> declare a variável antes da lambda.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Situação</th><th>O que acontece</th></tr>
+<tr><td>Lambda usa um <code>val</code> ou <code>var</code> de fora</td><td>Captura a variável: lê o valor <strong>atual</strong> cada vez que roda</td></tr>
+<tr><td>Lambda faz <code>x += 1</code> num <code>var</code> de fora</td><td>Altera a variável de verdade; quem está fora vê a mudança</td></tr>
+<tr><td>Lambda tenta mudar um <code>val</code> (ou um parâmetro)</td><td><code>error: 'val' cannot be reassigned.</code></td></tr>
+<tr><td>Função cria um <code>var</code> e devolve uma lambda que o usa</td><td>A variável continua viva dentro da lambda; cada chamada da função cria uma nova</td></tr>
+<tr><td>Lambdas criadas num <code>for (i in …)</code></td><td>Cada uma captura um <code>i</code> próprio</td></tr>
+<tr><td>Lambdas criadas num <code>while</code> com um <code>var</code> de fora</td><td>Todas capturam o mesmo <code>var</code> e veem o último valor</td></tr>
+<tr><td><code>var</code> alterado numa lambda e conferido com <code>if (x != null)</code></td><td><code>smart cast … is impossible … mutated in a capturing closure</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. <code>val</code> ou <code>var</code>?</h3>
+<p>Complete para a lambda poder somar no total:</p>
+<div class="ex-code"><input data-answer="var" aria-label="val ou var"> total = 0<br>val somar = { n: Int -&gt; total += n }</div>
+</div>
+
+<div class="exercise">
+<h3>2. O que aparece?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    var pontos = 10
+    val bonus = { pontos * 2 }
+    pontos = 50
+    println(bonus())
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="100" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. E agora?</h3>
+<p>Com o <code>criarContador()</code> da seção 3, o que mostra a última linha?</p>
+<pre class="file" data-file="ex3.kt">val a = criarContador()
+val b = criarContador()
+a()
+a()
+b()
+println(a())
+</pre>
+<div class="ex-code">Mostra <input data-answer="3" aria-label="saída do programa"></div>
+<p>(Se você rodar esse trecho dentro de um <code>main</code>, o <code>kotlinc</code> 2.5 avisa <code>warning: unused return value of 'invoke'.</code> nas linhas <code>a()</code> e <code>b()</code> soltas: a senha foi tirada e jogada fora. É só um aviso; o programa roda.)</p>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">4. Uma lambda captura um <code>var preco = 10.0</code>. Depois, o programa faz <code>preco = 12.0</code> e chama a lambda. Qual preço ela vê?</p>
+<label><input type="radio" name="q4"> 10.0, o valor de quando a lambda foi criada</label>
+<label><input type="radio" name="q4"> 12.0, o valor atual</label>
+<label><input type="radio" name="q4"> Nenhum: não compila</label>
+<label><input type="radio" name="q4"> 22.0, a soma dos dois</label>
+</div>
+
+<div class="mc" data-answer="1">
+<p class="mc-q">5. Por que as lambdas do <code>while</code> da seção 4 mostraram <code>fornada 4</code> três vezes?</p>
+<label><input type="radio" name="q5"> Porque as três capturaram o mesmo <code>j</code>, que já valia 4 quando elas rodaram</label>
+<label><input type="radio" name="q5"> Porque o <code>while</code> rodou quatro vezes</label>
+<label><input type="radio" name="q5"> Porque lambdas não podem ficar numa lista</label>
+<label><input type="radio" name="q5"> Porque o Kotlin copia o valor só na última volta</label>
+</div>
+
+<h3>Missão final: as máquinas de senha</h3>
+
+<div class="trykotlin" data-goal="outre:P1\nP2\nA1\nP3;;src:var\s+numero">
+<p class="try-task"><strong>Missão:</strong> a <code>criarSenhas</code> deveria devolver uma senha nova a cada chamada, mas sempre dá a mesma (rode e veja <code>P1</code> três vezes). Faça a lambda contar: troque <code>val numero</code> por <code>var numero</code> e, dentro da lambda, aumente o número (<code>numero++</code>) antes de montar o texto <code>"$prefixo$numero"</code>. A saída deve ser <code>P1</code>, <code>P2</code>, <code>A1</code> e <code>P3</code>, uma por linha.</p>
+<pre class="script" data-file="main.kt">fun criarSenhas(prefixo: String): () -&gt; String {
+    val numero = 0
+    return { "$prefixo${numero + 1}" }
+}
+
+fun main() {
+    val padaria = criarSenhas("P")
+    val acougue = criarSenhas("A")
+    println(padaria())
+    println(padaria())
+    println(acougue())
+    println(padaria())
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun criarSenhas(prefixo: String): () -&gt; String {
+    var numero = 0
+    return {
+        numero++
+        "$prefixo$numero"
+    }
+}
+
+fun main() {
+    val padaria = criarSenhas("P")
+    val acougue = criarSenhas("A")
+    println(padaria())
+    println(padaria())
+    println(acougue())
+    println(padaria())
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou <code>P1</code>, <code>P2</code>, <code>A1</code> e <code>P3</code>: cada chamada de <code>criarSenhas</code> criou um <code>numero</code> próprio.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Uma closure é uma lambda que usa variáveis de fora dela; diz-se que ela <strong>captura</strong> essas variáveis.</li>
+  <li>A lambda enxerga o valor <strong>atual</strong> da variável, e pode alterar um <code>var</code> de fora (<code>vendido += valor</code>). <code>val</code> e parâmetros continuam sem poder mudar.</li>
+  <li>Uma função que cria um <code>var</code> e devolve uma lambda que o usa faz um contador: a variável continua viva dentro da lambda, e cada chamada da função cria uma nova.</li>
+  <li>No <code>for</code>, cada volta tem um <code>i</code> novo; no <code>while</code> com um <code>var</code> de fora, todas as lambdas veem o mesmo.</li>
+  <li>Um <code>var</code> alterado dentro de uma closure perde o smart cast: confira uma cópia em <code>val</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
