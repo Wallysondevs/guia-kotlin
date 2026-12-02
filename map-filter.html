@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin map, filter e forEach — transformar, escolher e percorrer listas | Guia Kotlin</title>
+<meta name="description" content="map, filter e forEach do Kotlin para quem nunca programou: transformar cada item de uma lista (map), escolher alguns (filter e filterNot), fazer algo com cada um (forEach), com o índice (mapIndexed e forEachIndexed), jogar fora os nulos (mapNotNull), encadear chamadas, e os erros e avisos reais do Kotlin 2.5 (unused return value of 'map', return type mismatch no filter, kotlin.Unit e add numa List).">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">map, filter e forEach</span></h1>
+
+<p class="intro">A Ana tem a lista de preços da padaria e quer três coisas muito comuns: uma lista nova com os preços em dobro, uma lista só com os produtos caros e um aviso na tela para cada cliente da fila. Dá para fazer tudo com <code>for</code> (veja <a href="for.html">for</a>), mas o Kotlin tem três funções prontas que dizem isso numa linha: <code>map</code> ("mapear", transformar cada item), <code>filter</code> ("filtrar", escolher alguns) e <code>forEach</code> ("para cada um", fazer algo com cada item). As três recebem uma <a href="lambdas.html">lambda</a> que diz o que fazer com cada item.</p>
+
+<div class="note">
+<strong>Você vai aprender</strong>
+<ul>
+  <li><code>map</code>: uma lista nova, do mesmo tamanho, com cada item transformado.</li>
+  <li><code>filter</code> e <code>filterNot</code>: uma lista nova só com os itens que passam (ou que não passam) num teste.</li>
+  <li>Encadear <code>filter</code> e <code>map</code>, e por que a ordem muda o resultado.</li>
+  <li><code>forEach</code>: fazer alguma coisa com cada item, sem criar lista nenhuma.</li>
+  <li><code>mapIndexed</code> e <code>forEachIndexed</code>: o item junto com a posição dele.</li>
+  <li><code>mapNotNull</code>: transformar e jogar fora os <code>null</code> numa passada só.</li>
+  <li>Os erros e avisos reais: <code>unused return value of 'map'</code>, o <code>filter</code> que não devolve <code>Boolean</code>, o <code>kotlin.Unit</code> do <code>forEach</code> e o <code>add</code> que não existe numa <code>List</code>.</li>
+</ul>
+</div>
+
+<p>Todos os programas desta aula rodaram no <strong>Kotlin 2.5.0</strong> (com o JDK Temurin 25) da máquina da Ana (usuária <code>ana</code>, computador <code>notebook</code>), compilados com <code>kotlinc</code> e rodados com <code>java -jar</code>, como em <a href="compilar-executar.html">Compilando e Rodando</a>.</p>
+
+<hr>
+
+<h2>A ideia: a esteira da padaria</h2>
+<p>Imagine os pães saindo do forno numa esteira. Ao longo dela, três funcionários:</p>
+<ul>
+  <li>o <strong>confeiteiro</strong> passa cobertura em <strong>cada</strong> pão. Entram 10 pães, saem 10 pães, todos diferentes do que eram. Isso é o <code>map</code>;</li>
+  <li>a <strong>inspetora</strong> olha cada pão e tira da esteira os queimados. Entram 10, saem menos, e os que saem estão iguais. Isso é o <code>filter</code>;</li>
+  <li>a <strong>vendedora</strong> pega cada pão e entrega a um cliente. No fim, não sobra esteira nenhuma: ela fez uma coisa com cada pão. Isso é o <code>forEach</code>.</li>
+</ul>
+<p>Nas três, você escreve só a parte de um pão (a lambda): "passe cobertura", "está queimado?", "entregue". A função cuida de repetir para a lista inteira.</p>
+
+<hr>
+
+<h2>1. <code>map</code>: transformar cada item</h2>
+
+<pre class="file" data-file="mapa.kt">fun main() {
+    val precos = listOf(0.75, 4.5, 12.0)
+    val dobrados = precos.map { it * 2 }
+    println(precos)
+    println(dobrados)
+    val nomes = listOf("pão", "café", "bolo")
+    println(nomes.map { it.uppercase() })
+    println(nomes.map { it.length })
+}
+</pre>
+
+<pre class="term">$ kotlinc mapa.kt -include-runtime -d mapa.jar
+$ java -jar mapa.jar
+[0.75, 4.5, 12.0]
+[1.5, 9.0, 24.0]
+[PÃO, CAFÉ, BOLO]
+[3, 4, 4]
+</pre>
+
+<dl class="anatomy">
+  <dt>precos.map { it * 2 }</dt><dd>Para cada preço, a lambda devolve o preço vezes 2. O <code>map</code> junta essas respostas, na mesma ordem, numa <strong>lista nova</strong>. O <code>it</code> é o item da vez (veja <a href="lambdas.html">Lambdas (e o it)</a>).</dd>
+  <dt>println(precos) → [0.75, 4.5, 12.0]</dt><dd>A lista original não mudou. O <code>map</code> nunca mexe na lista de onde veio: ele faz outra.</dd>
+  <dt>nomes.map { it.uppercase() }</dt><dd>Funciona com qualquer tipo de item: aqui, cada nome vira o mesmo nome em maiúsculas (<a href="strings-metodos.html">Métodos de String</a>).</dd>
+  <dt>nomes.map { it.length } → [3, 4, 4]</dt><dd>O tipo pode mudar: entrou uma lista de textos (<code>List&lt;String&gt;</code>) e saiu uma lista de números (<code>List&lt;Int&gt;</code>), com o tamanho de cada nome. O que manda é o que a lambda devolve.</dd>
+</dl>
+
+<p>Regra para guardar: <strong>o <code>map</code> sempre devolve uma lista do mesmo tamanho</strong>. Três itens entram, três saem.</p>
+
+<div class="trykotlin" data-goal="out:[BIA, CAIO, DUDA];;src:\.map">
+<p class="try-task"><strong>Missão:</strong> a lista da chamada precisa sair em maiúsculas. Troque o <code>println(nomes)</code> por <code>println(nomes.map { it.uppercase() })</code>. Deve aparecer <code>[BIA, CAIO, DUDA]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val nomes = listOf("Bia", "Caio", "Duda")
+    println(nomes)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val nomes = listOf("Bia", "Caio", "Duda")
+    println(nomes.map { it.uppercase() })
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>2. <code>filter</code>: escolher alguns itens</h2>
+<p>A lambda do <code>filter</code> é uma pergunta de sim ou não (um <a href="boolean.html">Boolean</a>). Os itens com resposta <code>true</code> ficam; os outros saem.</p>
+
+<pre class="file" data-file="filtro.kt">fun main() {
+    val notas = listOf(8, 5, 10, 6, 7)
+    val aprovadas = notas.filter { it &gt;= 7 }
+    val reprovadas = notas.filterNot { it &gt;= 7 }
+    println(aprovadas)
+    println(reprovadas)
+    val produtos = listOf("pão francês", "bolo de milho", "pão de queijo", "café")
+    println(produtos.filter { it.startsWith("pão") })
+    println(notas.filter { it &gt; 10 })
+}
+</pre>
+
+<pre class="term">$ kotlinc filtro.kt -include-runtime -d filtro.jar
+$ java -jar filtro.jar
+[8, 10, 7]
+[5, 6]
+[pão francês, pão de queijo]
+[]
+</pre>
+
+<dl class="anatomy">
+  <dt>notas.filter { it &gt;= 7 } → [8, 10, 7]</dt><dd>"Fique com as notas maiores ou iguais a 7." Os itens que ficam continuam na ordem em que estavam e não mudam de valor.</dd>
+  <dt>notas.filterNot { it &gt;= 7 } → [5, 6]</dt><dd><code>filterNot</code> ("filtrar o contrário") fica com os itens em que a resposta é <code>false</code>. É o mesmo que <code>filter { !(it &gt;= 7) }</code>, mais fácil de ler.</dd>
+  <dt>produtos.filter { it.startsWith("pão") }</dt><dd>Qualquer pergunta serve, desde que a resposta seja <code>true</code> ou <code>false</code>: aqui, "o nome começa com <em>pão</em>?".</dd>
+  <dt>notas.filter { it &gt; 10 } → []</dt><dd>Nenhuma nota passou de 10: o resultado é uma lista <strong>vazia</strong>, sem erro nenhum.</dd>
+</dl>
+
+<div class="trykotlin" data-goal="out:[0.75, 4.5];;src:\.filter">
+<p class="try-task"><strong>Missão:</strong> a Ana quer a lista dos preços <strong>baratos</strong>, abaixo de 5 reais. Use <code>precos.filter { … }</code> no lugar de <code>precos</code> dentro do <code>println</code>. Deve aparecer <code>[0.75, 4.5]</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val precos = listOf(0.75, 12.0, 4.5, 25.0)
+    println(precos)
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val precos = listOf(0.75, 12.0, 4.5, 25.0)
+    println(precos.filter { it &lt; 5.0 })
+}
+</pre>
+</div>
+
+<hr>
+
+<h2>3. Encadeando: um depois do outro</h2>
+<p>Como <code>filter</code> e <code>map</code> devolvem listas, dá para chamar um em seguida do outro. A Ana quer a metade do preço dos produtos que custam mais de 10 reais:</p>
+
+<pre class="file" data-file="encadear.kt">fun main() {
+    val precos = listOf(3.0, 12.0, 25.0, 8.0)
+    val metade = precos
+        .filter { it &gt; 10.0 }
+        .map { it / 2 }
+    println(metade)
+    val notas = listOf(8, 6, 10, 5)
+    println(notas.filter { it &gt;= 7 }.map { it + 1 })
+    println(notas.map { it + 1 }.filter { it &gt;= 7 })
+}
+</pre>
+
+<pre class="term">$ kotlinc encadear.kt -include-runtime -d encadear.jar
+$ java -jar encadear.jar
+[6.0, 12.5]
+[9, 11]
+[9, 7, 11]
+</pre>
+
+<dl class="anatomy">
+  <dt>.filter { it &gt; 10.0 }</dt><dd>Primeiro passo: sobram <code>12.0</code> e <code>25.0</code>.</dd>
+  <dt>.map { it / 2 }</dt><dd>Segundo passo, sobre o que sobrou: <code>6.0</code> e <code>12.5</code>. Uma chamada por linha, começando com o ponto, é o estilo recomendado quando a corrente fica comprida.</dd>
+  <dt>filter e depois map → [9, 11]</dt><dd>"Escolha as aprovadas e dê 1 ponto de bônus": só o 8 e o 10 passaram, e viraram 9 e 11.</dd>
+  <dt>map e depois filter → [9, 7, 11]</dt><dd>"Dê 1 ponto a todo mundo e depois escolha as aprovadas": o 6 virou 7 e também passou. <strong>A ordem muda o resultado.</strong> Leia a corrente da esquerda para a direita, como uma receita.</dd>
+</dl>
+
+<hr>
+
+<h2>4. <code>forEach</code>: fazer algo com cada item</h2>
+<p>O <code>forEach</code> não monta lista nenhuma. Ele só roda a lambda para cada item, na ordem. É o jeito de "fazer alguma coisa" com cada um: mostrar na tela, somar num total, mandar uma mensagem.</p>
+
+<pre class="file" data-file="cada.kt">fun main() {
+    val clientes = listOf("Bia", "Caio", "Duda")
+    clientes.forEach { println("Bom dia, $it!") }
+    clientes.forEach { nome -&gt;
+        val letras = nome.length
+        println("$nome tem $letras letras")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc cada.kt -include-runtime -d cada.jar
+$ java -jar cada.jar
+Bom dia, Bia!
+Bom dia, Caio!
+Bom dia, Duda!
+Bia tem 3 letras
+Caio tem 4 letras
+Duda tem 4 letras
+</pre>
+
+<dl class="anatomy">
+  <dt>clientes.forEach { println("Bom dia, $it!") }</dt><dd>Um cumprimento por cliente, na ordem da lista.</dd>
+  <dt>{ nome -&gt; … }</dt><dd>Quando a lambda tem mais de uma linha, dar um nome ao item (<code>nome</code> em vez de <code>it</code>) deixa o código mais claro. Dentro das chaves vale tudo que vale num bloco comum: variáveis, <code>if</code>, várias linhas.</dd>
+</dl>
+
+<p>O <code>forEach</code> faz o mesmo que um <code>for (nome in clientes) { … }</code>. Use o que achar mais claro: o <code>for</code> é melhor quando o laço precisa de <code>break</code> ou <code>continue</code> (veja <a href="break-continue.html">break, continue e Rótulos</a>); o <code>forEach</code> combina bem no fim de uma corrente de <code>filter</code> e <code>map</code>.</p>
+
+<hr>
+
+<h2>5. Com o índice: <code>mapIndexed</code> e <code>forEachIndexed</code></h2>
+<p>Às vezes a posição do item importa: "1. Bia", "2. Caio". As versões <code>Indexed</code> ("com índice") entregam <strong>dois</strong> valores para a lambda: primeiro a posição (começando em 0), depois o item.</p>
+
+<pre class="file" data-file="indice.kt">fun main() {
+    val fila = listOf("Bia", "Caio", "Duda")
+    val senhas = fila.mapIndexed { indice, nome -&gt; "${indice + 1}. $nome" }
+    println(senhas)
+    fila.forEachIndexed { indice, nome -&gt;
+        println("Senha ${indice + 1}: $nome")
+    }
+}
+</pre>
+
+<pre class="term">$ kotlinc indice.kt -include-runtime -d indice.jar
+$ java -jar indice.jar
+[1. Bia, 2. Caio, 3. Duda]
+Senha 1: Bia
+Senha 2: Caio
+Senha 3: Duda
+</pre>
+
+<dl class="anatomy">
+  <dt>{ indice, nome -&gt; … }</dt><dd>Dois parâmetros, separados por vírgula, antes da seta. Com dois parâmetros não existe <code>it</code>: os dois precisam de nome. A ordem é fixa: <strong>índice primeiro</strong>, item depois.</dd>
+  <dt>${indice + 1}</dt><dd>A posição começa em 0, como em <code>fila[0]</code>. Para a senha começar em 1, some 1.</dd>
+  <dt>mapIndexed</dt><dd>Igual ao <code>map</code>, com a posição junto: devolve a lista nova.</dd>
+  <dt>forEachIndexed</dt><dd>Igual ao <code>forEach</code>, com a posição junto: só faz, não devolve lista.</dd>
+</dl>
+
+<hr>
+
+<h2>6. <code>mapNotNull</code>: transformar e jogar fora os nulos</h2>
+<p>As clientes digitaram quantidades no site, e nem todas digitaram números. O <code>toIntOrNull()</code> (de <a href="conversao.html">Conversão de Tipos</a>) devolve <code>null</code> quando o texto não é número. Compare o <code>map</code> com o <code>mapNotNull</code>:</p>
+
+<pre class="file" data-file="semnull.kt">fun main() {
+    val digitados = listOf("3", "dois", "5", "", "2")
+    val comNull = digitados.map { it.toIntOrNull() }
+    val numeros = digitados.mapNotNull { it.toIntOrNull() }
+    println(comNull)
+    println(numeros)
+}
+</pre>
+
+<pre class="term">$ kotlinc semnull.kt -include-runtime -d semnull.jar
+$ java -jar semnull.jar
+[3, null, 5, null, 2]
+[3, 5, 2]
+</pre>
+
+<dl class="anatomy">
+  <dt>map { it.toIntOrNull() } → [3, null, 5, null, 2]</dt><dd>O <code>map</code> guarda tudo o que a lambda devolveu, inclusive os <code>null</code> de <code>"dois"</code> e do texto vazio. O tipo é <code>List&lt;Int?&gt;</code>, uma lista de "números que podem faltar" (veja <a href="tipos-anulaveis.html">Tipos Anuláveis</a>).</dd>
+  <dt>mapNotNull { it.toIntOrNull() } → [3, 5, 2]</dt><dd>Transforma e já descarta os <code>null</code>. O tipo é <code>List&lt;Int&gt;</code>, sem <code>?</code>: daqui em diante, dá para fazer contas com cada número sem nenhum cuidado extra.</dd>
+</dl>
+
+<hr>
+
+<h2 id="formas">Formas diferentes de fazer</h2>
+<p>Antes do <code>map</code>, o jeito era criar uma lista vazia e ir pondo os itens com um <code>for</code>:</p>
+
+<pre class="file" data-file="formas.kt">fun main() {
+    val precos = listOf(2.0, 5.0, 8.0)
+    val comFor = mutableListOf&lt;Double&gt;()
+    for (p in precos) {
+        comFor.add(p * 2)
+    }
+    val comMap = precos.map { it * 2 }
+    println(comFor)
+    println(comMap)
+}
+</pre>
+
+<pre class="term">$ kotlinc formas.kt -include-runtime -d formas.jar
+$ java -jar formas.jar
+[4.0, 10.0, 16.0]
+[4.0, 10.0, 16.0]
+</pre>
+
+<p>O resultado é igual. O <code>map</code> é mais curto, diz logo o que faz ("transformar") e devolve uma lista que não muda (<code>List</code>), o que evita alguém mexer nela sem querer. O <code>for</code> continua útil quando o laço faz muitas coisas ao mesmo tempo.</p>
+
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Você quer…</th><th>Use</th><th>Devolve</th></tr>
+<tr><td>Uma lista nova com cada item transformado</td><td><code>map { … }</code></td><td>lista do mesmo tamanho</td></tr>
+<tr><td>Só os itens que passam num teste</td><td><code>filter { … }</code></td><td>lista igual ou menor</td></tr>
+<tr><td>Só os itens que <strong>não</strong> passam</td><td><code>filterNot { … }</code></td><td>lista igual ou menor</td></tr>
+<tr><td>Transformar e descartar os <code>null</code></td><td><code>mapNotNull { … }</code></td><td>lista sem <code>null</code></td></tr>
+<tr><td>A posição junto com o item</td><td><code>mapIndexed { i, x -&gt; … }</code></td><td>lista do mesmo tamanho</td></tr>
+<tr><td>Fazer algo com cada item (mostrar, somar)</td><td><code>forEach { … }</code> ou <code>for</code></td><td>nada (<code>Unit</code>)</td></tr>
+<tr><td>Fazer algo com a posição junto</td><td><code>forEachIndexed { i, x -&gt; … }</code></td><td>nada (<code>Unit</code>)</td></tr>
+<tr><td>Parar no meio do laço</td><td><code>for</code> com <code>break</code></td><td>—</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="errado">Quando dá errado</h2>
+
+<div class="cenario">
+<strong>Aviso: o resultado do <code>map</code> foi jogado fora</strong>
+<pre class="file" data-file="naoguardou.kt">fun main() {
+    val notas = listOf(6, 7, 8)
+    notas.map { it + 1 }
+    println(notas)
+}
+</pre>
+<pre class="term">$ kotlinc naoguardou.kt -include-runtime -d naoguardou.jar
+naoguardou.kt:3:11: warning: unused return value of 'map'.
+    notas.map { it + 1 }
+          ^^^
+$ java -jar naoguardou.jar
+[6, 7, 8]
+</pre>
+<p>A Ana queria dar 1 ponto de bônus, mas as notas continuam <code>[6, 7, 8]</code>. O <code>map</code> fez a lista nova <code>[7, 8, 9]</code> e ninguém a guardou. O <code>kotlinc</code> percebe e avisa: "valor devolvido pelo <code>map</code> não foi usado" (linha 3, coluna 11, onde começa o <code>map</code>). É só um aviso: o programa compila e roda, errado. <strong>Como consertar:</strong> guarde a lista nova, <code>val comBonus = notas.map { it + 1 }</code>, e mostre <code>comBonus</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>A lambda do <code>filter</code> não é uma pergunta</strong>
+<pre class="file" data-file="filtroint.kt">fun main() {
+    val notas = listOf(6, 7, 8)
+    println(notas.filter { it + 1 })
+}
+</pre>
+<pre class="term">$ kotlinc filtroint.kt -include-runtime -d filtroint.jar
+filtroint.kt:3:28: error: return type mismatch: expected 'Boolean', actual 'Int'.
+    println(notas.filter { it + 1 })
+                           ^^^^^^
+$ echo $?
+1
+</pre>
+<p>"Tipo do retorno não combina: esperado <code>'Boolean'</code>, veio <code>'Int'</code>." O <code>filter</code> precisa de uma resposta <code>true</code> ou <code>false</code> para cada item, e <code>it + 1</code> dá um número. Os <code>^^^^^^</code> apontam a conta. O <code>kotlinc</code> termina com código 1 e não gera o jar. <strong>Como consertar:</strong> se a ideia era transformar, o certo é <code>map</code>; se era escolher, escreva uma comparação, como <code>{ it &gt;= 7 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Guardou o resultado do <code>forEach</code></strong>
+<pre class="file" data-file="unidade.kt">fun main() {
+    val notas = listOf(6, 7, 8)
+    val dobradas = notas.forEach { it * 2 }
+    println(dobradas)
+}
+</pre>
+<pre class="term">$ kotlinc unidade.kt -include-runtime -d unidade.jar
+unidade.kt:3:39: warning: unused return value of 'times'. It was coerced to 'Unit' due to a functional parameter type.
+    val dobradas = notas.forEach { it * 2 }
+                                      ^
+$ java -jar unidade.jar
+kotlin.Unit
+</pre>
+<p>O <code>forEach</code> não devolve lista: devolve <code>Unit</code> ("nada", veja <a href="funcoes.html">Funções</a>), e o <code>println</code> de um <code>Unit</code> mostra <code>kotlin.Unit</code>. O aviso explica o resto: "o valor da conta <code>times</code> (o <code>*</code>) não foi usado; ele foi trocado por <code>Unit</code> por causa do tipo do parâmetro". Ou seja, a lambda do <code>forEach</code> faz a conta e a joga fora. <strong>Como consertar:</strong> para uma lista nova, use <code>map</code>: <code>val dobradas = notas.map { it * 2 }</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Tentou pôr item na lista do <code>map</code></strong>
+<pre class="file" data-file="leitura.kt">fun main() {
+    val notas = mutableListOf(6, 7, 8)
+    val novas = notas.map { it + 1 }
+    novas.add(10)
+    println(novas)
+}
+</pre>
+<pre class="term">$ kotlinc leitura.kt -include-runtime -d leitura.jar
+leitura.kt:4:11: error: unresolved reference 'add' on receiver of type 'List&lt;Int&gt;'.
+    novas.add(10)
+          ^^^
+</pre>
+<p>"Referência não encontrada: <code>add</code> num valor do tipo <code>List&lt;Int&gt;</code>." Mesmo partindo de uma <code>mutableListOf</code>, o <code>map</code> devolve uma <code>List</code>, a lista que só se lê (veja <a href="listas-metodos.html">Métodos de Lista</a>). <strong>Como consertar:</strong> peça uma cópia que muda, <code>val novas = notas.map { it + 1 }.toMutableList()</code>, ou use <code>+</code>: <code>val novas = notas.map { it + 1 } + 10</code>.</p>
+</div>
+
+<div class="cenario">
+<strong>Trocou a ordem do índice e do item (sem erro nenhum)</strong>
+<pre class="file" data-file="trocado.kt">fun main() {
+    val fila = listOf("Bia", "Caio")
+    println(fila.mapIndexed { nome, indice -&gt; "${indice + 1}. $nome" })
+}
+</pre>
+<pre class="term">$ kotlinc trocado.kt -include-runtime -d trocado.jar
+$ java -jar trocado.jar
+[Bia1. 0, Caio1. 1]
+</pre>
+<p>Compilou e rodou, com uma saída estranha. Os nomes que você dá aos parâmetros não importam para o Kotlin: o <strong>primeiro</strong> é sempre a posição e o <strong>segundo</strong> é sempre o item. Aqui, <code>nome</code> recebeu 0 e 1, e <code>indice</code> recebeu <code>"Bia"</code> e <code>"Caio"</code>. Como texto + número é permitido (<code>"Bia" + 1</code> dá <code>"Bia1"</code>), nada reclamou. <strong>Como consertar:</strong> <code>{ indice, nome -&gt; … }</code>, nessa ordem.</p>
+</div>
+
+<hr>
+
+<h2>Referência rápida</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Função</th><th>O que faz</th><th>Exemplo → resultado</th></tr>
+<tr><td><code>map { … }</code></td><td>Transforma cada item</td><td><code>listOf(1, 2).map { it * 10 }</code> → <code>[10, 20]</code></td></tr>
+<tr><td><code>mapIndexed { i, x -&gt; … }</code></td><td>Transforma com a posição</td><td><code>listOf("a", "b").mapIndexed { i, x -&gt; "$i$x" }</code> → <code>[0a, 1b]</code></td></tr>
+<tr><td><code>mapNotNull { … }</code></td><td>Transforma e tira os <code>null</code></td><td><code>listOf("1", "x").mapNotNull { it.toIntOrNull() }</code> → <code>[1]</code></td></tr>
+<tr><td><code>filter { … }</code></td><td>Fica com os que dão <code>true</code></td><td><code>listOf(5, 8).filter { it &gt;= 7 }</code> → <code>[8]</code></td></tr>
+<tr><td><code>filterNot { … }</code></td><td>Fica com os que dão <code>false</code></td><td><code>listOf(5, 8).filterNot { it &gt;= 7 }</code> → <code>[5]</code></td></tr>
+<tr><td><code>forEach { … }</code></td><td>Roda a lambda para cada item</td><td><code>listOf("Bia").forEach { println(it) }</code> → mostra <code>Bia</code></td></tr>
+<tr><td><code>forEachIndexed { i, x -&gt; … }</code></td><td>Roda a lambda com a posição</td><td><code>(i, x)</code> = <code>(0, "Bia")</code>, <code>(1, "Caio")</code>…</td></tr>
+</table>
+</div>
+<p>Todas funcionam também com <a href="arrays.html">arrays</a> e <a href="sets.html">conjuntos</a> (o <code>map</code> e o <code>filter</code> de um conjunto devolvem uma <code>List</code>). A lista completa fica em <a href="ref-colecoes.html">Funções de List, Set e Map</a>.</p>
+
+<hr>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Complete</h3>
+<p>Complete para criar a lista com o dobro de cada número:</p>
+<div class="ex-code">val dobros = numeros.<input data-answer="map" aria-label="nome da função"> { it * 2 }</div>
+</div>
+
+<div class="exercise">
+<h3>2. Qual a saída?</h3>
+<pre class="file" data-file="ex2.kt">fun main() {
+    println(listOf(3, 8, 5, 9).filter { it &gt; 4 })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[8, 5, 9]" aria-label="saída do programa"></div>
+</div>
+
+<div class="exercise">
+<h3>3. Qual a saída?</h3>
+<pre class="file" data-file="ex3.kt">fun main() {
+    println(listOf("a", "bb", "ccc").map { it.length })
+}
+</pre>
+<div class="ex-code">Mostra <input data-answer="[1, 2, 3]" aria-label="saída do programa"></div>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. O que mostra o último <code>println</code> de <code>val r = listOf(1, 2, 3).forEach { println(it * 10) }</code> seguido de <code>println(r)</code>?</p>
+<label><input type="radio" name="q4"> <code>[10, 20, 30]</code></label>
+<label><input type="radio" name="q4"> <code>30</code></label>
+<label><input type="radio" name="q4"> <code>kotlin.Unit</code></label>
+<label><input type="radio" name="q4"> Não compila</label>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">5. Qual destas dá <code>[9, 7, 11]</code> com <code>val notas = listOf(8, 6, 10, 5)</code>?</p>
+<label><input type="radio" name="q5"> <code>notas.filter { it &gt;= 7 }.map { it + 1 }</code></label>
+<label><input type="radio" name="q5"> <code>notas.map { it + 1 }.filter { it &gt;= 7 }</code></label>
+<label><input type="radio" name="q5"> <code>notas.filterNot { it &gt;= 7 }.map { it + 1 }</code></label>
+</div>
+
+<h3>Missão final: os pedidos de pão</h3>
+
+<div class="trykotlin" data-goal="out:Pedido 1: 2 pães;;out:Pedido 2: 5 pães;;out:Pedido 3: 3 pães;;src:mapNotNull;;src:forEachIndexed">
+<p class="try-task"><strong>Missão:</strong> os pedidos chegaram como texto, e alguns vieram errados (<code>"x"</code>) ou zerados (<code>"0"</code>). Monte uma corrente: <code>mapNotNull { it.toIntOrNull() }</code> para virar números, <code>filter { it &gt; 0 }</code> para tirar os zerados e <code>forEachIndexed { i, q -&gt; … }</code> para mostrar <code>Pedido 1: 2 pães</code>, <code>Pedido 2: 5 pães</code> e <code>Pedido 3: 3 pães</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val pedidos = listOf("2", "x", "5", "0", "3")
+    pedidos.forEach { println("Pedido: $it pães") }
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    val pedidos = listOf("2", "x", "5", "0", "3")
+    pedidos.mapNotNull { it.toIntOrNull() }
+        .filter { it &gt; 0 }
+        .forEachIndexed { i, q -&gt; println("Pedido ${i + 1}: $q pães") }
+}
+</pre>
+</div>
+
+<p>No lab, a solução mostrou as três linhas, de <code>Pedido 1: 2 pães</code> a <code>Pedido 3: 3 pães</code>: o <code>"x"</code> saiu no <code>mapNotNull</code> e o <code>0</code> no <code>filter</code>.</p>
+
+<hr>
+
+<h2>Resumo</h2>
+<ul>
+  <li><code>map</code> transforma cada item e devolve uma lista nova do mesmo tamanho; o tipo dos itens pode mudar.</li>
+  <li><code>filter</code> fica com os itens em que a lambda dá <code>true</code>; <code>filterNot</code>, com os que dão <code>false</code>. Nenhum dos dois muda a lista original.</li>
+  <li>Dá para encadear (<code>.filter { … }.map { … }</code>), e a ordem muda o resultado.</li>
+  <li><code>forEach</code> só faz algo com cada item e devolve <code>Unit</code>; para uma lista nova, é <code>map</code>.</li>
+  <li><code>mapIndexed</code> e <code>forEachIndexed</code> entregam a posição primeiro e o item depois; <code>mapNotNull</code> transforma e tira os <code>null</code>.</li>
+  <li>O Kotlin 2.5 avisa quando o resultado do <code>map</code> é jogado fora: <code>unused return value of 'map'</code>.</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
