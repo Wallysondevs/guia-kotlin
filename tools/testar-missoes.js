@@ -453,8 +453,9 @@ function gravarDiferencas(pagina, lista) {
         const cod = esconder(d.codigo);
         s += "\n**" + d.onde + "** — " + esconder(d.motivo) + (d.esperado.length ? " (esperado: " + d.esperado.join("; ") + ")" : "") + "\n\n" +
           cerca(cod) + "kotlin\n" + cod + "\n" + cerca(cod) + "\n\n" +
-          "- editor (código de saída " + d.editor.exit + "):\n\n" + bloco(d.editor.saida) +
-          "- lab, kotlinc + java (código de saída " + d.lab.exit + "):\n\n" + bloco(d.lab.saida);
+          // as mensagens do kotlinc (erros e avisos) vêm antes da saída do java, como no terminal
+          "- editor (código de saída " + d.editor.exit + "):\n\n" + bloco(String(d.editor.kotlinc || "") + String(d.editor.saida || "")) +
+          "- lab, kotlinc + java (código de saída " + d.lab.exit + "):\n\n" + bloco(String((d.lab.kotlinc && d.lab.kotlinc.saida) || "") + String(d.lab.saida || ""));
       }
       txt = txt.replace(/\n*$/, "\n") + s + fecha + "\n";
     }
@@ -606,7 +607,7 @@ async function testarPagina(arq, motor, lab) {
       const d = lab.comparar(e.ed, e.lab, e.req.arquivos.map((a) => a.codigo).join("\n"));
       if (!d) return;
       const onde = p.nome + ", " + (e.qual === "ini" ? "código inicial" : "solução");
-      difs.push({ onde: onde + " (linha " + p.L + ")", codigo: e.req.arquivos.map((a, i) => (e.req.arquivos.length > 1 ? "// ---- " + a.nome + "\n" : "") + a.codigo.replace(/\n$/, "") + (i < e.req.arquivos.length - 1 ? "\n" : "")).join(""), editor: { saida: e.ed.saida, exit: e.ed.exit }, lab: e.lab, motivo: d.motivo, esperado: d.esperado });
+      difs.push({ onde: onde + " (linha " + p.L + ")", codigo: e.req.arquivos.map((a, i) => (e.req.arquivos.length > 1 ? "// ---- " + a.nome + "\n" : "") + a.codigo.replace(/\n$/, "") + (i < e.req.arquivos.length - 1 ? "\n" : "")).join(""), editor: { saida: e.ed.saida, kotlinc: e.ed.kotlinc, exit: e.ed.exit }, lab: e.lab, motivo: d.motivo, esperado: d.esperado });
       msgs.push([d.esperado.length ? "ok" : "aviso", (e.qual === "ini" ? "código inicial" : "solução") + ": o editor difere do lab (" + curto(d.motivo) + ")" + (d.esperado.length ? " — esperado: " + d.esperado.join("; ") : " — veja tools/DIFERENCAS.md [motor]")]);
     };
 
