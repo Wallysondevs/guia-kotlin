@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin Mensagens de Erro Comuns — referência do kotlinc e das exceções | Guia Kotlin</title>
+<meta name="description" content="As mensagens de erro e aviso mais comuns do kotlinc 2.5 (unresolved reference, type mismatch, val cannot be reassigned, unsafe call, when must be exhaustive…) e as exceções do Java mais vistas (NumberFormatException, NullPointerException, IndexOutOfBoundsException, ArithmeticException…), cada uma com o código que a provoca, a mensagem real, a tradução, o conserto e o link para a aula.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="Tópicos"></nav>
+<main class="main">
+<div class="content">
+
+<div class="pager"></div>
+
+<h1>Kotlin <span class="hl">Mensagens de Erro Comuns</span></h1>
+
+<p class="intro">As mensagens do <code>kotlinc</code> e do <code>java</code> saem em inglês. Esta página reúne as que mais aparecem para quem está começando, todas <strong>colhidas no computador da Ana</strong> (Kotlin 2.5.0 e Java 25), com a tradução, a causa mais comum, o conserto e a aula onde o erro aparece. Procure pelo começo da mensagem com <kbd>Ctrl</kbd>+<kbd>F</kbd>. Para aprender a ler uma mensagem do zero, veja a aula <a href="erros.html">Lendo uma Mensagem de Erro</a>.</p>
+
+<h2 id="tipos">Os dois tipos de erro</h2>
+<div class="table-wrap">
+<table class="ref">
+<tr><th></th><th>Erro de compilação</th><th>Exceção (em tempo de execução)</th></tr>
+<tr><td>Quem avisa</td><td>O <code>kotlinc</code>, antes de rodar: ele lê o código e recusa.</td><td>O <code>java</code>, durante a execução: o programa rodou até um ponto e quebrou.</td></tr>
+<tr><td>Começa com</td><td><code>main.kt:linha:coluna: error: …</code></td><td><code>Exception in thread "main" …</code></td></tr>
+<tr><td>Depois vem</td><td>A linha do código e os <code>^^^</code> embaixo do lugar exato.</td><td>O nome da exceção, a mensagem e as linhas <code>at …</code> (o <em>stack trace</em>, o caminho das chamadas). Procure a primeira linha com <code>main.kt</code>: é o seu código.</td></tr>
+<tr><td>O jar</td><td>Não é gerado. Nada roda, nem os <code>println</code> de antes do erro.</td><td>Existe. O que rodou antes do erro aparece normalmente.</td></tr>
+<tr><td>Código de saída</td><td><code>1</code> (do <code>kotlinc</code>)</td><td><code>1</code> (do <code>java</code>)</td></tr>
+</table>
+</div>
+<p>Há também os <strong>avisos</strong> (<code>warning:</code>): o código compila e roda, mas o <code>kotlinc</code> acha que algo está estranho. Veja a <a href="#avisos">tabela de avisos</a>.</p>
+
+<p>Um erro de compilação, inteiro:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    val nome = "Ana"
+    println(nme)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+main.kt:3:13: error: unresolved reference 'nme'.
+    println(nme)
+            ^^^
+</pre>
+<p>Arquivo <code>main.kt</code>, linha 3, coluna 13; "referência não resolvida": o Kotlin não conhece nenhum <code>nme</code> (a variável se chama <code>nome</code>). Os <code>^^^</code> ficam embaixo do nome errado. O <code>kotlinc</code> terminou com código 1 e não criou o <code>main.jar</code>.</p>
+
+<hr>
+
+<h2 id="compilacao">Erros de compilação</h2>
+<p>Na coluna "Mensagem", os nomes entre aspas simples (<code>'nme'</code>) e os tipos mudam conforme o seu código. O exemplo é a linha que causou o erro no lab.</p>
+
+<h3 id="sintaxe">Escrita (sintaxe)</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>syntax error: Expecting ')'.</code></td><td>Esperava um <code>)</code>.</td><td><code>println("Olá, Ana!"</code></td><td>Feche o parêntese. Os <code>^</code> apontam onde ele devia estar.</td><td><a href="compilar-executar.html">Compilando e Rodando</a></td></tr>
+<tr><td><code>syntax error: Expecting '"'.</code></td><td>Esperava as aspas que fecham o texto.</td><td><code>println("Olá, Ana!)</code></td><td>Feche as aspas. Esse erro vem junto com <code>Expecting ')'</code>: conserte o primeiro e o outro some.</td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>'break' and 'continue' are only allowed inside loops.</code></td><td><code>break</code> e <code>continue</code> só valem dentro de um laço.</td><td><code>if (x &gt; 2) break</code> fora de um <code>for</code>/<code>while</code></td><td>Para sair da função, use <code>return</code>.</td><td><a href="break-continue.html">break e continue</a></td></tr>
+<tr><td><code>function invocation 'uppercase()' expected.</code></td><td>Esperava a chamada da função, com parênteses.</td><td><code>"ana".uppercase</code></td><td>Ponha os parênteses: <code>"ana".uppercase()</code>.</td><td><a href="funcoes.html">Funções</a></td></tr>
+</table>
+</div>
+
+<h3 id="nomes">Nomes que o Kotlin não conhece</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>unresolved reference 'nme'.</code></td><td>Referência não resolvida: esse nome não existe aqui.</td><td><code>println(nme)</code> (a variável é <code>nome</code>)</td><td>Erro de digitação, ou a variável foi criada em outro bloco, ou falta um <code>import</code>.</td><td><a href="nomes-variaveis.html">Nomes de Variáveis</a></td></tr>
+<tr><td><code>unresolved reference 'length' on receiver of type 'List&lt;String&gt;'.</code></td><td>Esse tipo não tem esse membro.</td><td><code>compras.length</code> numa lista</td><td>O nome certo na lista é <code>size</code> (o <code>length</code> é da <code>String</code>).</td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.</code></td><td>Função obsoleta (aqui, com nível de erro): use <code>uppercase()</code>.</td><td><code>"ana".toUpperCase()</code></td><td>Troque pela função nova que a mensagem indica.</td><td><a href="strings-metodos.html">Métodos de String</a></td></tr>
+<tr><td><code>cannot access 'var saldo: Double': it is private in 'Conta'.</code></td><td>Não dá para acessar: é <code>private</code> dentro de <code>Conta</code>.</td><td><code>conta.saldo</code> com <code>private var saldo</code></td><td>É de propósito: use uma função pública da classe (ou tire o <code>private</code>, se fizer sentido).</td><td><a href="visibilidade.html">Visibilidade</a></td></tr>
+</table>
+</div>
+
+<h3 id="tipos-erro">Tipos</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>initializer type mismatch: expected 'Int', actual 'String'.</code></td><td>O valor inicial não é do tipo declarado: esperava <code>Int</code>, veio <code>String</code>.</td><td><code>val idade: Int = "15"</code></td><td>Tire as aspas (<code>15</code>) ou converta (<code>"15".toInt()</code>).</td><td><a href="tipos.html">Os Tipos Básicos</a></td></tr>
+<tr><td><code>none of the following candidates is applicable:</code> (seguido de 6 <code>fun plus(other: …)</code>)</td><td>Nenhuma versão do <code>+</code> do <code>Int</code> aceita um <code>String</code>.</td><td><code>idade + " anos"</code></td><td>Use um template: <code>"$idade anos"</code> (veja <a href="templates.html">String Templates</a>).</td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>argument type mismatch: actual type is 'String', but 'Int' was expected.</code></td><td>O argumento é <code>String</code>, mas a função espera <code>Int</code>.</td><td><code>dobro("3")</code> com <code>fun dobro(n: Int)</code></td><td>Passe o tipo certo: <code>dobro(3)</code>.</td><td><a href="parametros.html">Parâmetros</a></td></tr>
+<tr><td><code>return type mismatch: expected 'Int', actual 'Double'.</code></td><td>A função promete <code>Int</code>, mas devolve <code>Double</code>.</td><td><code>return preco * qtd</code> numa função <code>: Int</code></td><td>Mude o tipo de retorno para <code>Double</code> ou converta (<code>.toInt()</code>).</td><td><a href="parametros.html">Parâmetros e Retorno</a></td></tr>
+<tr><td><code>condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.</code></td><td>A condição do <code>if</code> tem de ser <code>Boolean</code>.</td><td><code>if (pedidos) { … }</code> com <code>pedidos</code> <code>Int</code></td><td>Escreva a comparação: <code>if (pedidos &gt; 0)</code>.</td><td><a href="if-else.html">if e else</a></td></tr>
+<tr><td><code>smart cast to 'String' is impossible, because 'obs' is a mutable property that could be mutated concurrently.</code></td><td>Não dá para tratar como <code>String</code>: a propriedade é <code>var</code> e pode mudar entre o teste e o uso.</td><td><code>if (pedido.obs != null) pedido.obs.length</code></td><td>Copie para um <code>val</code> local antes do teste, ou use <code>pedido.obs?.length</code>.</td><td><a href="is-as.html">is e as</a></td></tr>
+</table>
+</div>
+
+<h3 id="null">Null safety</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>null cannot be a value of a non-null type 'String'.</code></td><td><code>null</code> não pode ser valor de um tipo que não aceita nulo.</td><td><code>val nome: String = null</code></td><td>Se pode faltar, use <code>String?</code>.</td><td><a href="tipos-anulaveis.html">Tipos Anuláveis</a></td></tr>
+<tr><td><code>unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.</code></td><td>Chamada insegura num valor que pode ser <code>null</code>; use <code>?.</code> ou <code>!!.</code>.</td><td><code>apelido.length</code> com <code>apelido: String?</code></td><td><code>apelido?.length</code>, ou <code>apelido?.length ?: 0</code>.</td><td><a href="chamada-segura.html">Chamada Segura</a></td></tr>
+</table>
+</div>
+
+<h3 id="variaveis">Variáveis</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>'val' cannot be reassigned.</code></td><td>Um <code>val</code> não pode receber outro valor.</td><td><code>preco = 6.0</code> com <code>val preco = 5.0</code></td><td>Se precisa mudar, declare com <code>var</code>.</td><td><a href="val-var.html">val e var</a></td></tr>
+<tr><td><code>variable 'total' must be initialized.</code></td><td>A variável precisa de um valor antes de ser usada.</td><td><code>val total: Int</code> e logo <code>println(total)</code></td><td>Dê um valor: <code>val total = 0</code>.</td><td><a href="atribuicao.html">Atribuição</a></td></tr>
+<tr><td><code>no 'set' operator method providing array access.</code></td><td>Não há <code>set</code> para escrever com <code>[ ]</code>.</td><td><code>notas[0] = 10</code> com <code>listOf</code></td><td>A <code>listOf</code> não muda: use <code>mutableListOf</code>.</td><td><a href="listas.html">Listas</a></td></tr>
+</table>
+</div>
+
+<h3 id="funcoes-erro">Funções e controle de fluxo</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>no value passed for parameter 'hora'.</code></td><td>Faltou o valor do parâmetro <code>hora</code>.</td><td><code>saudar("Ana")</code> com <code>fun saudar(nome: String, hora: Int)</code></td><td>Passe todos os argumentos, ou dê um valor padrão (<code>hora: Int = 8</code>).</td><td><a href="parametros.html">Parâmetros</a></td></tr>
+<tr><td><code>too many arguments for 'fun saudar(nome: String): Unit'.</code></td><td>Argumentos demais para essa função.</td><td><code>saudar("Ana", "Bia")</code></td><td>Passe só os que a função pede.</td><td><a href="parametros.html">Parâmetros</a></td></tr>
+<tr><td><code>'if' must have both main and 'else' branches when used as an expression.</code></td><td>Um <code>if</code> que devolve valor precisa de <code>else</code>.</td><td><code>val situacao = if (nota &gt;= 7) "aprovada"</code></td><td>Acrescente o <code>else "reprovada"</code>.</td><td><a href="if-expressao.html">if como Expressão</a></td></tr>
+<tr><td><code>'when' expression must be exhaustive. Add the 'NOITE' branch or an 'else' branch.</code></td><td>O <code>when</code> que devolve valor tem de cobrir todos os casos: falta o <code>NOITE</code> ou um <code>else</code>.</td><td><code>when (turno)</code> só com <code>MANHA</code> e <code>TARDE</code></td><td>Acrescente o caso que falta (ou um <code>else</code>).</td><td><a href="enum.html">Enum</a></td></tr>
+</table>
+</div>
+
+<h3 id="classes-erro">Classes</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>this type is final, so it cannot be extended.</code></td><td>Essa classe é final: não dá para herdar dela.</td><td><code>class Bolo : Produto("bolo")</code> com <code>class Produto</code></td><td>Marque a classe mãe com <code>open class Produto</code>.</td><td><a href="heranca.html">Herança</a></td></tr>
+<tr><td><code>'etiqueta' hides member of supertype 'Produto' and needs an 'override' modifier.</code></td><td>Essa função esconde a da classe mãe e precisa de <code>override</code>.</td><td><code>fun etiqueta() = "pão"</code> na classe filha</td><td><code>override fun etiqueta() = "pão"</code>.</td><td><a href="override.html">override</a></td></tr>
+<tr><td><code>class 'Pao' is not abstract and does not implement abstract member:</code> (e na linha de baixo, <code>fun preco(): Double</code>)</td><td>A classe não é abstrata e não implementou um membro abstrato.</td><td><code>class Pao : Produto</code> sem a <code>fun preco()</code> da interface</td><td>Implemente o que falta: <code>override fun preco() = 0.75</code>.</td><td><a href="interfaces.html">Interfaces</a></td></tr>
+<tr><td><code>cannot create an instance of an abstract class.</code></td><td>Não dá para criar um objeto de uma classe abstrata.</td><td><code>Forma()</code> com <code>abstract class Forma</code></td><td>Crie um objeto de uma classe filha, que implementa tudo.</td><td><a href="abstract.html">Classes Abstratas</a></td></tr>
+</table>
+</div>
+
+<h2 id="avisos">Avisos (warning)</h2>
+<p>Com aviso, o <code>kotlinc</code> termina com código 0, cria o jar e o programa roda. Mas o aviso quase sempre aponta um engano.</p>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Aviso</th><th>Em português</th><th>Exemplo que causou</th><th>O que acontece / conserto</th><th>Aula</th></tr>
+<tr><td><code>'fun readLine(): String?' is deprecated. Use `readln()` instead of `readLine()!!`, and `readlnOrNull()` instead of `readLine()`.</code></td><td>Função obsoleta: use <code>readln()</code> ou <code>readlnOrNull()</code>.</td><td><code>val nome = readLine()</code></td><td>Roda (sem entrada, mostrou <code>Olá, null</code>). Troque por <code>readln()</code>.</td><td><a href="readln.html">Lendo do Teclado</a></td></tr>
+<tr><td><code>unused return value of 'sorted'.</code></td><td>O resultado de <code>sorted</code> foi jogado fora.</td><td><code>notas.sorted()</code> sozinho na linha</td><td>A lista continuou <code>[9, 7]</code>: guarde o resultado (<code>val ordenadas = notas.sorted()</code>) ou use <code>sort()</code> numa lista mutável.</td><td><a href="ordenar.html">Ordenar</a></td></tr>
+<tr><td><code>unnecessary safe call on a receiver of non-null type 'String'.</code></td><td><code>?.</code> desnecessário: o valor nunca é <code>null</code>.</td><td><code>nome?.length</code> com <code>val nome = "Ana"</code></td><td>Use só <code>.</code>.</td><td><a href="chamada-segura.html">Chamada Segura</a></td></tr>
+<tr><td><code>elvis operator (?:) always returns the left operand of non-nullable type 'String'.</code></td><td>O Elvis sempre devolve o lado esquerdo, que nunca é <code>null</code>.</td><td><code>nome ?: "sem nome"</code> com <code>val nome = "Ana"</code></td><td>Tire o <code>?:</code>, ou declare o tipo como <code>String?</code> se pode faltar.</td><td><a href="elvis.html">Operador Elvis</a></td></tr>
+<tr><td><code>division by zero.</code></td><td>Divisão por zero.</td><td><code>total / 0</code></td><td>Compila, mas ao rodar lança <code>ArithmeticException: / by zero</code>.</td><td><a href="operadores-aritmeticos.html">Operadores Aritméticos</a></td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="excecoes">Exceções (Exception in thread "main")</h2>
+<p>Uma exceção, inteira. O programa compila, mas a conversão falha ao rodar:</p>
+<pre class="file" data-file="main.kt">fun main() {
+    val quantidade = "seis".toInt()
+    println(quantidade)
+}
+</pre>
+<pre class="term">$ kotlinc main.kt -include-runtime -d main.jar
+$ java -jar main.jar
+Exception in thread "main" java.lang.NumberFormatException: For input string: "seis"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:565)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at MainKt.main(main.kt:2)
+	at MainKt.main(main.kt)
+</pre>
+<dl class="anatomy">
+  <dt><code>Exception in thread "main"</code></dt><dd>Exceção na linha de execução principal (o seu <code>main</code>).</dd>
+  <dt><code>NumberFormatException</code></dt><dd>O nome da exceção: "erro de formato de número". O <code>java.lang.</code> antes é o pacote onde ela mora.</dd>
+  <dt><code>For input string: "seis"</code></dt><dd>A mensagem: "para o texto de entrada <code>"seis"</code>".</dd>
+  <dt><code>at java.base/…</code></dt><dd>As funções do Java por onde o erro passou. Pode pular.</dd>
+  <dt><code>at MainKt.main(main.kt:2)</code></dt><dd>O seu código: arquivo <code>main.kt</code>, linha 2. Comece por aqui.</dd>
+</dl>
+<p>O <code>java</code> terminou com código 1. Nas tabelas abaixo, "Mensagem" é a primeira linha, sem o <code>Exception in thread "main"</code>.</p>
+
+<h3 id="excecoes-numeros">Números e conversões</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>java.lang.ArithmeticException: / by zero</code></td><td>Divisão de inteiro por zero.</td><td><code>pizzas / pessoas</code> com <code>pessoas = 0</code></td><td>Teste antes: <code>if (pessoas &gt; 0)</code>. (Com <code>Double</code>, não lança: dá <code>Infinity</code> ou <code>NaN</code>.)</td><td><a href="operadores-aritmeticos.html">Operadores Aritméticos</a></td></tr>
+<tr><td><code>java.lang.NumberFormatException: For input string: "seis"</code></td><td>O texto não é um número.</td><td><code>"seis".toInt()</code></td><td><code>"seis".toIntOrNull() ?: 0</code>.</td><td><a href="conversao.html">Conversão de Tipos</a></td></tr>
+<tr><td><code>java.util.IllegalFormatConversionException: d != java.lang.Double</code></td><td>O <code>%d</code> (inteiro) recebeu um <code>Double</code>.</td><td><code>"Total: %d".format(12.5)</code></td><td>Para decimais, <code>%.2f</code>.</td><td><a href="format.html">Formatação</a></td></tr>
+</table>
+</div>
+
+<h3 id="excecoes-null">Null e tipos</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>java.lang.NullPointerException</code> (sem mensagem)</td><td>Usou um <code>null</code> como se tivesse valor.</td><td><code>apelido!!.length</code> com <code>apelido</code> <code>null</code></td><td>Troque o <code>!!</code> por <code>?.</code> e <code>?:</code>.</td><td><a href="nao-nulo.html">Afirmação Não-Nula</a></td></tr>
+<tr><td><code>java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer (…)</code></td><td>Não dá para tratar um <code>String</code> como <code>Integer</code>.</td><td><code>itens[0] as Int</code> com <code>itens[0]</code> = <code>"12"</code></td><td>Use <code>as?</code> (dá <code>null</code>) ou teste com <code>is</code> antes.</td><td><a href="is-as.html">is e as</a></td></tr>
+<tr><td><code>kotlin.UninitializedPropertyAccessException: lateinit property cliente has not been initialized</code></td><td>A propriedade <code>lateinit</code> foi lida antes de receber valor.</td><td><code>pedido.cliente</code> com <code>lateinit var cliente: String</code></td><td>Dê o valor antes de ler, ou use <code>String?</code>.</td><td><a href="lateinit-lazy.html">lateinit e lazy</a></td></tr>
+</table>
+</div>
+
+<h3 id="excecoes-colecoes">Listas, textos e maps</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>java.lang.IndexOutOfBoundsException: Index 2 out of bounds for length 2</code></td><td>Posição 2 fora dos limites, para tamanho 2.</td><td><code>fila[2]</code> com <code>mutableListOf("Ana", "Bia")</code></td><td>As posições vão de 0 a <code>size - 1</code>; use <code>getOrNull</code>.</td><td><a href="listas.html">Listas</a></td></tr>
+<tr><td><code>java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3</code></td><td>O mesmo, numa <code>listOf</code> (ou num array).</td><td><code>notas[3]</code> com <code>listOf(7, 8, 9)</code></td><td>Idem.</td><td><a href="arrays.html">Arrays</a></td></tr>
+<tr id="stringindex"><td><code>java.lang.StringIndexOutOfBoundsException: Index 5 out of bounds for length 3</code></td><td>Posição 5 fora do texto de 3 letras.</td><td><code>nome[5]</code> com <code>nome = "Ana"</code></td><td>Confira o <code>length</code>, ou use <code>getOrNull</code>.</td><td><a href="strings.html">Strings</a></td></tr>
+<tr><td><code>java.util.NoSuchElementException: List is empty.</code></td><td>A lista está vazia.</td><td><code>pedidos.first()</code> numa lista vazia</td><td><code>firstOrNull()</code>.</td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>java.util.NoSuchElementException: Key bolo is missing in the map.</code></td><td>A chave <code>bolo</code> não existe no Map.</td><td><code>precos.getValue("bolo")</code></td><td><code>precos["bolo"] ?: 0.0</code> ou <code>getOrDefault</code>.</td><td><a href="maps.html">Maps</a></td></tr>
+<tr><td><code>java.lang.UnsupportedOperationException: Empty collection can't be reduced.</code></td><td>Não dá para fazer <code>reduce</code> numa coleção vazia.</td><td><code>vendas.reduce { a, b -&gt; a + b }</code> com <code>listOf&lt;Int&gt;()</code></td><td><code>fold(0) { a, b -&gt; a + b }</code>. (O <code>at MainKt.main(main.kt:7)</code> desse erro aponta uma linha que nem existe no arquivo de 4 linhas: o <code>reduce</code> é uma função <code>inline</code>, copiada para dentro do seu código.)</td><td><a href="fold-reduce.html">fold e reduce</a></td></tr>
+<tr><td><code>java.util.ConcurrentModificationException</code> (sem mensagem)</td><td>A lista mudou enquanto o <code>for</code> passava por ela.</td><td><code>fila.remove(nome)</code> dentro de <code>for (nome in fila)</code></td><td><code>fila.removeAll { it == "Ana" }</code>, fora do laço.</td><td><a href="listas-metodos.html">Métodos de Lista</a></td></tr>
+</table>
+</div>
+
+<h3 id="excecoes-suas">Lançadas de propósito</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>java.lang.IllegalArgumentException: Quantidade inválida: -2</code></td><td>Argumento inválido (a mensagem é a do seu <code>require</code>).</td><td><code>require(qtd &gt; 0) { "Quantidade inválida: $qtd" }</code> com <code>-2</code></td><td>É o aviso que você mesmo pôs: corrija quem chamou com o valor errado.</td><td><a href="require-check.html">require e check</a></td></tr>
+<tr><td><code>java.lang.IllegalStateException: O caixa está fechado</code></td><td>Estado inválido (a mensagem é a do seu <code>check</code> ou <code>error</code>).</td><td><code>check(caixaAberto()) { "O caixa está fechado" }</code></td><td>Idem: o programa chegou num estado que não devia.</td><td><a href="require-check.html">require e check</a></td></tr>
+<tr><td><code>kotlin.NotImplementedError: An operation is not implemented: calcular o frete por bairro</code></td><td>Operação ainda não feita: o <code>TODO("…")</code> foi executado.</td><td><code>fun frete(bairro: String): Double = TODO("calcular o frete por bairro")</code></td><td>Escreva o corpo da função.</td><td><a href="any-unit-nothing.html">Any, Unit e Nothing</a></td></tr>
+</table>
+</div>
+
+<h3 id="excecoes-sistema">Entrada, arquivos e o próprio programa</h3>
+<div class="table-wrap">
+<table class="ref">
+<tr><th>Mensagem</th><th>Em português</th><th>Exemplo que causou</th><th>Conserto</th><th>Aula</th></tr>
+<tr><td><code>kotlin.io.ReadAfterEOFException: EOF has already been reached</code></td><td>Tentou ler depois do fim da entrada.</td><td><code>readln()</code> sem nada para ler (<code>java -jar main.jar &lt; /dev/null</code>)</td><td><code>readlnOrNull()</code>, que dá <code>null</code> no fim.</td><td><a href="readln.html">Lendo do Teclado</a></td></tr>
+<tr><td><code>java.io.FileNotFoundException: encomendas.txt (Arquivo ou diretório inexistente)</code></td><td>O arquivo não existe (essa parte final vem em português, do sistema).</td><td><code>File("encomendas.txt").readText()</code></td><td>Confira o nome e a pasta, ou teste com <code>File(…).exists()</code>.</td><td><a href="arquivos.html">Arquivos</a></td></tr>
+<tr><td><code>java.lang.StackOverflowError</code></td><td>A pilha de chamadas estourou: uma função chamou a si mesma sem parar.</td><td><code>fun contagem(n: Int): Int = contagem(n - 1) + 1</code></td><td>Toda recursão precisa de um caso de parada (<code>if (n == 0) return 0</code>).</td><td><a href="recursao.html">Recursão</a></td></tr>
+<tr><td><code>java.lang.NoClassDefFoundError: kotlin/collections/CollectionsKt</code></td><td>Não achou uma classe da biblioteca do Kotlin.</td><td><code>kotlinc main.kt -d main.jar</code> (sem o <code>-include-runtime</code>) e <code>java -jar main.jar</code></td><td>Compile com <code>-include-runtime</code>.</td><td><a href="compilar-executar.html">Compilando e Rodando</a></td></tr>
+<tr><td><code>nenhum atributo de manifesto principal em main.jar</code></td><td>O jar não tem programa principal para rodar (mensagem do <code>java</code>, em português).</td><td>um <code>main.kt</code> sem <code>fun main</code></td><td>Escreva a <code>fun main()</code>.</td><td><a href="primeiro-programa.html">Primeiro Programa</a></td></tr>
+</table>
+</div>
+
+<p>O <code>StackOverflowError</code> imprime mais de mil linhas <code>at</code>, todas iguais. Para ver só o começo, a Ana usou o <code>head</code>:</p>
+<pre class="term">$ java -jar main.jar 2&gt;&amp;1 | head -4
+Exception in thread "main" java.lang.StackOverflowError
+	at MainKt.contagem(main.kt:1)
+	at MainKt.contagem(main.kt:1)
+	at MainKt.contagem(main.kt:1)
+</pre>
+
+<h2>Experimente</h2>
+<p>Rode e leia a mensagem. Depois troque o <code>!!</code> por <code>?.length ?: 0</code> e rode de novo:</p>
+<div class="trykotlin">
+<pre class="script" data-file="main.kt">fun buscarApelido(nome: String): String? = if (nome == "Ana") "Aninha" else null
+
+fun main() {
+    val apelido = buscarApelido("Bia")
+    println(apelido!!.length)
+}
+</pre>
+</div>
+
+<h2>Missão</h2>
+<div class="trykotlin" data-goal="semerro;;out:Preço novo: 6.0">
+<p class="try-task"><strong>Missão:</strong> o programa não compila: <code>'val' cannot be reassigned</code>. Conserte para o preço do pão poder mudar e sair <code>Preço novo: 6.0</code>.</p>
+<pre class="script" data-file="main.kt">fun main() {
+    val preco = 5.0
+    preco = 6.0
+    println("Preço novo: $preco")
+}
+</pre>
+<pre class="solucao" data-file="main.kt">fun main() {
+    var preco = 5.0
+    preco = 6.0
+    println("Preço novo: $preco")
+}
+</pre>
+</div>
+
+<h2>Exercícios</h2>
+
+<div class="exercise">
+<h3>1. Qual linha?</h3>
+<p>Em <code>main.kt:7:19: error: …</code>, em que linha está o erro?</p>
+<div class="ex-code">Linha <input data-answer="7" aria-label="número da linha"></div>
+</div>
+
+<div class="exercise">
+<h3>2. Sem exceção</h3>
+<p>Complete para o texto ruim virar 0 em vez de lançar <code>NumberFormatException</code>:</p>
+<div class="ex-code">val qtd = digitado.<input data-answer="toIntOrNull()" aria-label="função"> ?: 0</div>
+</div>
+
+<div class="mc" data-answer="2">
+<p class="mc-q">3. Com um erro de compilação, o que acontece com os <code>println</code> que vêm antes da linha errada?</p>
+<label><input type="radio" name="q3"> Aparecem normalmente</label>
+<label><input type="radio" name="q3"> Não aparecem: o programa nem chega a rodar</label>
+<label><input type="radio" name="q3"> Aparecem em vermelho</label>
+<label><input type="radio" name="q3"> Só o primeiro aparece</label>
+</div>
+
+<div class="mc" data-answer="3">
+<p class="mc-q">4. <code>unsafe call on receiver of nullable type 'String?'</code> quer dizer:</p>
+<label><input type="radio" name="q4"> O texto está vazio</label>
+<label><input type="radio" name="q4"> A função não existe na String</label>
+<label><input type="radio" name="q4"> O valor pode ser <code>null</code> e você chamou com <code>.</code> em vez de <code>?.</code></label>
+<label><input type="radio" name="q4"> O programa lançou uma <code>NullPointerException</code></label>
+</div>
+
+<h2>Resumo</h2>
+<ul>
+  <li>Erro de compilação: <code>main.kt:linha:coluna: error:</code>, os <code>^^^</code> no lugar exato, código 1, nenhum jar. Conserte o <strong>primeiro</strong> erro e compile de novo.</li>
+  <li>Aviso (<code>warning:</code>): compila e roda, mas leia: muitas vezes é um engano (como o <code>sorted()</code> jogado fora).</li>
+  <li>Exceção: <code>Exception in thread "main"</code>, o nome, a mensagem e as linhas <code>at</code>; a primeira com <code>main.kt</code> é a sua. Código 1.</li>
+  <li>As mais comuns: <code>NumberFormatException</code> (use <code>toIntOrNull</code>), <code>NullPointerException</code> (evite o <code>!!</code>), <code>IndexOutOfBoundsException</code> (use <code>getOrNull</code>), <code>ArithmeticException</code> (teste o zero).</li>
+</ul>
+
+<div class="pager"></div>
+
+</div>
+</main>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
