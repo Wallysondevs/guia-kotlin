@@ -340,6 +340,7 @@ table.ref code { overflow-wrap: normal; }
   font-family: "Ubuntu Mono", ui-monospace, Menlo, Consolas, monospace;
   font-size: 16px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 2.2;
 }
 .ex-code input {
@@ -600,8 +601,11 @@ pre.term {
   text-align: center;
 }
 .anat-parte::after { color: inherit; }
-dl.anatomy { margin: 12px 0 8px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: baseline; }
+/* fit-content(40%) e overflow-wrap: um termo comprido sem espaço (java.lang.StringIndexOutOfBoundsException: …)
+   quebra em vez de esticar a coluna e fazer a página rolar para o lado (celular e tablet) */
+dl.anatomy { margin: 12px 0 8px; display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 8px 14px; align-items: baseline; }
 dl.anatomy dt {
+  overflow-wrap: anywhere;
   font: 600 15px "Ubuntu Mono", ui-monospace, Menlo, Consolas, monospace;
   padding: 1px 8px;
   border-radius: 4px;
