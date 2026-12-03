@@ -134,6 +134,9 @@ java -cp main.jar:kotlinx-coroutines-core-jvm-1.11.0.jar MainKt
 (o `java -jar main.jar` sozinho não acha as classes da biblioteca: `-include-runtime` só põe a biblioteca
 padrão do Kotlin dentro do jar). Para colher saídas de coroutines numa aula, faça o mesmo no lab: copie o
 jar para a sua home do lab (`/home/ana`) e use esses dois comandos, ou um projeto Gradle (Nível 3).
+Cuidado: um `rm -f *.jar` nos comandos (para limpar os `main.jar` velhos) apaga também essa cópia, e o
+`kotlinc` responde `warning: classpath entry points to a non-existent location`; apague só os jars que o
+`kotlinc` gerou (`rm -f main.jar`).
 
 ## 5. `testar-navegador.js` — as páginas num navegador de verdade
 ```bash
