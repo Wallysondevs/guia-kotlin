@@ -64,7 +64,7 @@
 <tr><th>Função</th><th>O que faz</th><th>Exemplo</th><th>Resultado</th><th>Aula</th></tr>
 <tr><td><code>sum()</code></td><td>soma</td><td><code>notas.sum()</code></td><td><code>38</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
 <tr><td><code>average()</code></td><td>média (sempre Double)</td><td><code>notas.average()</code></td><td><code>7.6</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
-<tr><td><code>max()</code></td><td>o maior e o menor (lançam exceção com a lista vazia)</td><td><code>notas.max()</code></td><td><code>9</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
+<tr><td><code>max()</code></td><td>o maior (com a lista vazia, lança <code>NoSuchElementException</code>; <code>maxOrNull()</code> dá <code>null</code>)</td><td><code>notas.max()</code></td><td><code>9</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
 <tr><td><code>min()</code></td><td>o menor</td><td><code>notas.min()</code></td><td><code>5</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
 <tr><td><code>sumOf { }</code></td><td>soma o que o bloco devolve</td><td><code>notas.sumOf { it * 2 }</code></td><td><code>76</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
 <tr><td><code>maxBy { }</code></td><td>o item com o maior valor no bloco</td><td><code>frutas.maxBy { it.length }</code></td><td><code>"banana"</code></td><td><a href="colecoes-consultas.html">Consultas</a></td></tr>
@@ -230,6 +230,7 @@ estoque.forEach → café: 0
 <tr><td><code>listOf(7, 8, 9)[3]</code></td><td><code>ArrayIndexOutOfBoundsException</code></td><td><code>getOrNull(3)</code>, ou conferir com <code>indices</code></td></tr>
 <tr><td><code>mutableListOf("Ana", "Bia")[2]</code></td><td><code>IndexOutOfBoundsException</code></td><td><code>getOrNull(2)</code></td></tr>
 <tr><td><code>first()</code> numa lista vazia</td><td><code>NoSuchElementException: List is empty.</code></td><td><code>firstOrNull()</code></td></tr>
+<tr><td><code>max()</code> numa lista vazia</td><td><code>NoSuchElementException</code> (sem mensagem)</td><td><code>maxOrNull()</code></td></tr>
 <tr><td><code>reduce</code> numa lista vazia</td><td><code>UnsupportedOperationException</code></td><td><code>fold</code> com um valor inicial</td></tr>
 <tr><td><code>getValue("bolo")</code> sem a chave</td><td><code>NoSuchElementException: Key bolo is missing in the map.</code></td><td><code>precos["bolo"]</code> com <code>?:</code>, ou <code>getOrDefault</code></td></tr>
 <tr><td>tirar itens dentro de um <code>for</code> da mesma lista</td><td><code>ConcurrentModificationException</code></td><td><code>removeAll { }</code></td></tr>
